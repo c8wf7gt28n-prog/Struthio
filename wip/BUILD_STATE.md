@@ -89,6 +89,12 @@ rules holding you back".
   own repository on the 1.0 System set; every kas-* command present; kas-computer --version says Kas 1.1.6;
   graphite-startx names kas-startx; kas-doctor accepts Debian's PySide6). Log in `wip/2026-11-28_release_116/`.
   When HX lands: merge, 1.1.7, cut_pre.sh, send.
+- **THE ROAD TO 2.0 RC IN DETAIL (the hour talk, 28 Nov): `wip/2026-11-28_TALK_kas_2.0_rc_hour.md`.** Five tests (stick,
+  month, trust, week, cheaper); the evening kit `kas-doctor --evening` (one scrubbed report); the hardware page (Works /
+  Not confirmed / Needs something); the forty-job Windows month as RC's acceptance list; backups as 1.2's headline; Kas's
+  grounding in man pages, teach me and explain this, plans, routines (system changes never unattended), noticing, a
+  visible memory page, one voice; live-build + Calamares + first run with "Bring my files from Windows"; the owner's own
+  signing key; six invariants as tests; the ten owner decisions listed at 54:00.
 - **THE ROAD TO 2.0 RC (proposed 28 Nov, for the owner to change): `wip/2026-11-28_TALK_kas_2.0_rc.md`.** 1.2 = the
   ThinkPad results fixed, the hardware page, the computer's missing pages (software and updates, printers, Bluetooth, the
   Task Manager, backups); 1.3 = Kas at full reach (grounding and teach me, plans across tools, routines, noticing, the
