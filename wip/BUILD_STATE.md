@@ -89,6 +89,13 @@ rules holding you back".
   own repository on the 1.0 System set; every kas-* command present; kas-computer --version says Kas 1.1.6;
   graphite-startx names kas-startx; kas-doctor accepts Debian's PySide6). Log in `wip/2026-11-28_release_116/`.
   When HX lands: merge, 1.1.7, cut_pre.sh, send.
+- **THE ROAD TO 2.0 RC (proposed 28 Nov, for the owner to change): `wip/2026-11-28_TALK_kas_2.0_rc.md`.** 1.2 = the
+  ThinkPad results fixed, the hardware page, the computer's missing pages (software and updates, printers, Bluetooth, the
+  Task Manager, backups); 1.3 = Kas at full reach (grounding and teach me, plans across tools, routines, noticing, the
+  35B tuned, her voice in amber everywhere); 1.4 = a distribution (live image, installer, signed repository, update
+  channel, recovery); 1.5 = trust (an independent security review of every door, a threat model, accessibility,
+  performance budgets, the suites green on every build); 2.0 RC = the old rooms retired, one manual, the checklist green,
+  and the owner living on it for a week.
 - **KAS 1.1.7 RELEASED (09:46 UTC): Night's hero touches** (HX, 6596be4: the seven-segment clock, her lines typed out,
   amber peak marks, Night: Paper). Cut from 7d12b32; release check PASSED (1,667 files); 18 files sent with a frame;
   record `wip/2026-11-28_release_117/`; base kit `$S/work/r117/kit/`. The hour-long talk on Kas was written and sent
