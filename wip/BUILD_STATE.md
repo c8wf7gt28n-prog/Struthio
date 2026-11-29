@@ -89,6 +89,11 @@ rules holding you back".
   own repository on the 1.0 System set; every kas-* command present; kas-computer --version says Kas 1.1.6;
   graphite-startx names kas-startx; kas-doctor accepts Debian's PySide6). Log in `wip/2026-11-28_release_116/`.
   When HX lands: merge, 1.1.7, cut_pre.sh, send.
+- **THE FULL 1.1.7 KIT RESENT (29 Nov)** for a first install on the ThinkPad: all 39 files (377 MB; KIT.sha256 checked
+  before sending). The kit's repository is a closure against the 1.0 System set; install.sh adds the kit as an extra
+  apt source, so on a ThinkPad without the System set apt fetches the rest from Debian if it is online (untested). A
+  fully offline kit for a machine without the System set needs a build_repo.sh rebuild against a bare Debian 13 (the
+  0.8.x set's debs are not in scratch; the 1.0 additions are in b100/R1/debs_new).
 - **THE ROOMS, MEASURED (29 Nov).** A static import map from workbench.launch, workbench.baseline and tools/graphite-do
   reaches 611 of 647 modules; only 36 (about 7,200 lines: demos, old self-checks, the old agent loop, qt_theme) are
   orphaned. The room rail (Home, Office, Files, Slate, Engineering; rooms.py) is built and then hidden by shell2
