@@ -89,6 +89,13 @@ rules holding you back".
   own repository on the 1.0 System set; every kas-* command present; kas-computer --version says Kas 1.1.6;
   graphite-startx names kas-startx; kas-doctor accepts Debian's PySide6). Log in `wip/2026-11-28_release_116/`.
   When HX lands: merge, 1.1.7, cut_pre.sh, send.
+- **THE ROOMS, MEASURED (29 Nov).** A static import map from workbench.launch, workbench.baseline and tools/graphite-do
+  reaches 611 of 647 modules; only 36 (about 7,200 lines: demos, old self-checks, the old agent loop, qt_theme) are
+  orphaned. The room rail (Home, Office, Files, Slate, Engineering; rooms.py) is built and then hidden by shell2
+  (`host.activity_rail.hide()`), but the rooms' destinations are still reached by menus2 (Project Desk, Engineering) and
+  the line's destination list. So "retire the old" means moving the abilities the owner keeps into 1.1's shape, then
+  removing the old frames, not deleting dead code. The hour talk's "a large share of the lines" is corrected. The owner
+  decides room by room.
 - **THE ROAD TO 2.0 RC IN DETAIL (the hour talk, 28 Nov): `wip/2026-11-28_TALK_kas_2.0_rc_hour.md`.** Five tests (stick,
   month, trust, week, cheaper); the evening kit `kas-doctor --evening` (one scrubbed report); the hardware page (Works /
   Not confirmed / Needs something); the forty-job Windows month as RC's acceptance list; backups as 1.2's headline; Kas's
