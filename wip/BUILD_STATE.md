@@ -89,6 +89,14 @@ rules holding you back".
   own repository on the 1.0 System set; every kas-* command present; kas-computer --version says Kas 1.1.6;
   graphite-startx names kas-startx; kas-doctor accepts Debian's PySide6). Log in `wip/2026-11-28_release_116/`.
   When HX lands: merge, 1.1.7, cut_pre.sh, send.
+- **FIRST REAL-HARDWARE EVENING (29-30 Nov), the owner's ThinkPad, Debian 13 + Fluxbox, online.** Installed with
+  `apt-get install ./kas-computer ./kas-session ./kas-llama-runtime` (deps from Debian): OK. kas-startx ended with status
+  139 four times: the X SERVER segfaulted (xinit: connection to X server lost; Kas never started; offscreen Kas runs).
+  Fixed with /etc/X11/xorg.conf.d/20-kas-safe.conf (Driver modesetting, AccelMethod none): Kas UP, window above the bar
+  (proven), the stick shown as D:. Then: the Windows key does nothing; `dir` on the bar's line does nothing; asking her
+  "why" gives no answer (no model loaded); the equalizer shows little. Next: wip/build_tools/kas_evening_check.sh (one
+  read-only report). 1.2 first slices: ship a safe X fallback, Win key under real Fluxbox, the line's Enter, her
+  no-model answer, the equalizer's sources on real hardware, the clock (NTP was off), the slim package.
 - **THE FULL 1.1.7 KIT RESENT (29 Nov)** for a first install on the ThinkPad: all 39 files (377 MB; KIT.sha256 checked
   before sending). The kit's repository is a closure against the 1.0 System set; install.sh adds the kit as an extra
   apt source, so on a ThinkPad without the System set apt fetches the rest from Debian if it is online (untested). A
