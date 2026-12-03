@@ -89,6 +89,12 @@ rules holding you back".
   own repository on the 1.0 System set; every kas-* command present; kas-computer --version says Kas 1.1.6;
   graphite-startx names kas-startx; kas-doctor accepts Debian's PySide6). Log in `wip/2026-11-28_release_116/`.
   When HX lands: merge, 1.1.7, cut_pre.sh, send.
+- **THE OWNER'S SECOND MOCK-UP (3 Dec), "a good version":** darker, amber-and-teal (Night Duo's split, not neon pink);
+  app pills across the top left (running/minimized apps: the corner cards become a top row); the rail as a lined tree
+  (Machine/Cabinet/Settings); Kas as plain floating text on the right with a progress bar, no bubbles; Fluxbox's own
+  right-click root menu styled to match; a Start menu at the lower left; meters as sparklines top right; the wide line.
+  Fix on build: "Kasandra"/"Graphite Assistant" -> Kas; "Programs" -> Apps; no "staC" on screen; the wallpaper's
+  figure must not stand in as a picture of Kas (wallpaper is the owner's choice, never shipped).
 - **THE OWNER'S DECISION (3 Dec): ONE DESKTOP, THE WHOLE SCREEN.** From the owner's mock-up: the desktop is the
   whole screen; the wallpaper is the scene; apps float over it as dark glass (picom compositor on Fluxbox, after the X
   acceleration fix); the three trees become ONE master nav rail on the left (Machine, Cabinet, Settings) as part of the
