@@ -89,6 +89,17 @@ rules holding you back".
   own repository on the 1.0 System set; every kas-* command present; kas-computer --version says Kas 1.1.6;
   graphite-startx names kas-startx; kas-doctor accepts Debian's PySide6). Log in `wip/2026-11-28_release_116/`.
   When HX lands: merge, 1.1.7, cut_pre.sh, send.
+- **THINKPAD SESSION FINDINGS (3 Dec, a Remote Control session on the owner's ThinkPad, ~/kas-lab/REPORT.md):**
+  (1) the "X crash" (status 139, 12 kernel records) is NOT the GPU: every crash is in Qt's
+  QDockAreaLayoutInfo::next (qdockarealayout.cpp:96) walking a dock item already deleted -> a Kas main-window dock bug;
+  suspect system_dock_qt.py deleting a dock that "can't stand" while it is still in the layout; not reproduced
+  offscreen with the old or new session-r10.json. 20-kas-safe.conf (accel off) is probably not what stopped it.
+  (2) Vulkan fixed (mesa-vulkan-drivers): 4B on the Radeon, reads 43 -> 218 tok/s, writes 11 -> 19 tok/s (memory-bound),
+  full seal held on Vulkan. kas-session must Depend/Recommend mesa-vulkan-drivers. (3) Brain room: work was HELD
+  (Service details -> Resume work). (4) Clock: NTP on, RTC to UTC. (5) Windows key fixed in Fluxbox keys.
+  Pending at the laptop: Wi-Fi to NetworkManager; X without 20-kas-safe.conf + PYTHONFAULTHANDLER=1. Temporary
+  /etc/sudoers.d/90-kas-lab to remove; owner to change the root password. 1.1.8: fix the dock crash, the held-work
+  wording, the Vulkan dependency, the Windows key in the shipped fluxbox keys.
 - **THE OWNER'S SECOND MOCK-UP (3 Dec), "a good version":** darker, amber-and-teal (Night Duo's split, not neon pink);
   app pills across the top left (running/minimized apps: the corner cards become a top row); the rail as a lined tree
   (Machine/Cabinet/Settings); Kas as plain floating text on the right with a progress bar, no bubbles; Fluxbox's own
