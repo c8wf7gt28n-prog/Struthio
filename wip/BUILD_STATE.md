@@ -89,6 +89,14 @@ rules holding you back".
   own repository on the 1.0 System set; every kas-* command present; kas-computer --version says Kas 1.1.6;
   graphite-startx names kas-startx; kas-doctor accepts Debian's PySide6). Log in `wip/2026-11-28_release_116/`.
   When HX lands: merge, 1.1.7, cut_pre.sh, send.
+- **THE OWNER'S DECISION (3 Dec): ONE DESKTOP, THE WHOLE SCREEN.** From the owner's mock-up: the desktop is the
+  whole screen; the wallpaper is the scene; apps float over it as dark glass (picom compositor on Fluxbox, after the X
+  acceleration fix); the three trees become ONE master nav rail on the left (Machine, Cabinet, Settings) as part of the
+  desktop, not inside a window; Kas is part of the desktop, floating on the right (her chat with a faint backing), not a
+  window; meter tiles + clock + Wi-Fi/sound at the top right; minimized apps become cards pinned to the upper left; the
+  bottom is Start and one wide line ("Ask Kas, or type a command"). It replaces Day/Night/the old window as the only
+  desktop. Rules kept: public name Kas (not Kasandra), no internal words (staC) on screen, every colour a word or shape.
+  Owner said: "I felt the old ones weren't like a desktop environment I was familiar with."
 - **FIRST REAL-HARDWARE EVENING (29-30 Nov), the owner's ThinkPad, Debian 13 + Fluxbox, online.** Installed with
   `apt-get install ./kas-computer ./kas-session ./kas-llama-runtime` (deps from Debian): OK. kas-startx ended with status
   139 four times: the X SERVER segfaulted (xinit: connection to X server lost; Kas never started; offscreen Kas runs).
