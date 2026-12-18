@@ -54,3 +54,4 @@ Area: per-chapter browser modules in browser/ other than game.js
   Per-module readout/api/cmd table computed (node one-liner). Direct api.play only in sample starts (then resume()) and walking loops (night.js:47, house.js:61; both store()).
   fork twin WASM is per-dialog, disposed on close (by design).
   NEXT: StructuredOutput.
+- [09:0x] All evidence re-quoted; calling StructuredOutput now (10 opportunities, 5 Playwright-verified + dialog-name + race).

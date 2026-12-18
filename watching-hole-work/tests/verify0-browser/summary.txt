@@ -50,3 +50,7 @@ away exit=0 secs=69
 night exit=0 secs=18
 words exit=0 secs=63
 threshold exit=0 secs=22
+world_frames exit=0 secs=348
+address exit=0 secs=58
+prose exit=0 secs=0
+ferry exit=0 secs=56
