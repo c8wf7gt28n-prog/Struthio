@@ -32,3 +32,11 @@ letters exit=0 secs=1
 cuts exit=0 secs=5
 life exit=0 secs=7
 chime exit=0 secs=2
+chimes exit=0 secs=6
+footsteps exit=0 secs=6
+mind exit=0 secs=3
+fork exit=0 secs=6
+hours exit=0 secs=10
+renderlife exit=0 secs=2
+weather exit=0 secs=5
+rotation exit=0 secs=28

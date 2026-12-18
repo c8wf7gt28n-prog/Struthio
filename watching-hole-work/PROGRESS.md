@@ -29,6 +29,20 @@ make browser-test                        # 53 Playwright checks; Chromium from P
 - `make parity`: 528 matching states and 6,864 matching pixel hashes, no WebAssembly imports.
 - Browser suite: see `tests/baseline-browser/summary.txt` (still running when this was written).
 
+## Release constraint
+
+`tools/release.py` refuses any ZIP over 14,000,000 bytes. Delivered sizes and headroom:
+
+| ZIP | Bytes | Headroom |
+| --- | ---: | ---: |
+| 01-Game | 12,947,357 | 1,052,643 |
+| 02-Panels | 13,367,820 | 632,180 |
+| 03-Source | 13,978,164 | **21,836** |
+
+03-Source is dominated by `assets/ink.pak` (8.66 MB compressed) and `Kasandras-Word-Book.html`
+(3.72 MB compressed, mostly base64 one-bit PNGs written by `tools/word_art.js` at zlib's default level).
+Any source growth must fit, or room must be made losslessly.
+
 ## Status
 
 1. Understand: workflow `understand-watching-hole` (run `wf_a190c43e-ef4`) maps engine, chapters,
