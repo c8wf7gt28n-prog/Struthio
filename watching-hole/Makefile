@@ -164,6 +164,7 @@ browser-test: $(OUT)/watch
 	$(NODE) tests/house.js
 	$(NODE) tests/gates.js
 	$(NODE) tests/keeps.js
+	$(NODE) tests/notes.js
 	$(NODE) tests/engravings.js
 	$(NODE) tests/gallery.js
 	$(NODE) tests/world_frames.js

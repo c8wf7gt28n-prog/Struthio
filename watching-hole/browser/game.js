@@ -461,7 +461,7 @@ $("help").onclick=()=>{
     ["Kasandra","Use the numbered knocks and watch how she answers. Each knock adds to a ritual between you and earns a little trust. She notices when you turn to look at the glass itself. Rest at her bench to reach 02:14. Wait advances an hour. She can move on her own when the water rises."],
     ["Wayfinding","Choose a passage to move. The arrows beneath the picture change your viewpoint. Show route suggests the next passage. Map shows rooms she remembers and the next doors."],
     ["Away time","When you close or hide the game, the local save keeps the time. On your next visit Kas lives through up to 31 days in a single turn. Important choices wait. You can switch this off under Bell. Imported saves start their clock when loaded."],
-    ["Evidence","Coat keeps her finds. History lets you review recorded turns, including earlier maps, without changing the present. Select Live to return."],
+    ["Evidence","Coat keeps her finds and, in Notes on the glass, what she has noticed about you. History lets you review recorded turns, including earlier maps, without changing the present. Select Live to return."],
     ["Controls","Left and right change views. Press 1, 2 or 3 to knock. M opens the map, C the coat, B the bell, P the post, H history and Escape the room. W opens the word book and L the Loupe. Sound is optional."]
   ])say(name,s);
   body.append(make("h3","","Chapters"),make("p","muted","In the order Kas meets them. Saves can start any of them directly."));
@@ -815,6 +815,7 @@ function coat(){
     const k=button(read(341)===8?"Parcel lift":"Key bench",()=>openHouse(),"control wide");k.id="keyCoat";side.append(k);
     fact("Tool roll",read(354)+" / 2");
   }
+  glassNotesSection();
   if(read(81)){
     section("The Fourth Place",placeCount());
     for(const [i,name] of tableThings.entries())if(read(83)&(1<<i))fact(name,tablePeople[i]);
@@ -1051,6 +1052,7 @@ function historyPane(r){
     const detail=itinerary(pos);
     if(detail.children.length){section("While you were away");side.append(detail)}
   }
+  glassNotesSection();
   const on=trail.querySelector(".picked");if(on)trail.scrollTop=Math.max(0,on.offsetTop-trail.firstChild.offsetTop-80);
   if(!max)side.append(make("p","muted","Take an action in Room to add the next turn."));
 }
