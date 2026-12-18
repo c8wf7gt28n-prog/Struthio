@@ -1,0 +1,138 @@
+{
+ "timings": [
+  {
+   "tLoad": 636,
+   "tReady": 1764,
+   "nav": {
+    "domContentLoaded": 627,
+    "load": 633,
+    "transfer": 30565783,
+    "decoded": 30565483
+   },
+   "heapMB": 364
+  },
+  {
+   "tLoad": 629,
+   "tReady": 1558,
+   "nav": {
+    "domContentLoaded": 615,
+    "load": 623,
+    "transfer": 30565783,
+    "decoded": 30565483
+   },
+   "heapMB": 364
+  },
+  {
+   "tLoad": 625,
+   "tReady": 1595,
+   "nav": {
+    "domContentLoaded": 616,
+    "load": 622,
+    "transfer": 30565783,
+    "decoded": 30565483
+   },
+   "heapMB": 364
+  }
+ ],
+ "state": {
+  "chapter": "THE SHELTER / B5-02",
+  "title": "Warm Wall",
+  "copy": "I leave my blanket open so the pipe can warm the inside. Someone’s folded it. They’ve put the burnt corner up by my mouth.",
+  "clock": "DAY 01 / 20:12",
+  "status": "GLASS 09-K / B5-02",
+  "viewText": "01 / 05\nARRIVAL",
+  "saveState": "SAVED LOCALLY / 0 TURNS",
+  "error": null,
+  "canvasLabel": "Warm Wall. The lamp throws a wedge of light across the bench.",
+  "tab": "scene",
+  "turn": [
+   0,
+   0
+  ],
+  "room": 0,
+  "buttons": [
+   "Ways forward",
+   "B5-01 Brass Landing",
+   "B5-03 Drain Gallery",
+   "B4-17 Service Hatch",
+   "Knock once",
+   "Knock 2 times",
+   "Knock 3 times",
+   "Rest to 02:14",
+   "Wait 1 hour",
+   "Show route"
+  ],
+  "dialogOpen": false,
+  "dialogTitle": null
+ },
+ "layout": {
+  "scrollW": 1340,
+  "scrollH": 945,
+  "innerW": 1340,
+  "innerH": 900,
+  "canvas": {
+   "x": 77,
+   "y": 155.328125,
+   "width": 763.390625,
+   "height": 458.03125,
+   "top": 155.328125,
+   "right": 840.390625,
+   "bottom": 613.359375,
+   "left": 77
+  },
+  "desk": {
+   "x": 888.921875,
+   "y": 119.9375,
+   "width": 381.078125,
+   "height": 756.640625,
+   "top": 119.9375,
+   "right": 1270,
+   "bottom": 876.578125,
+   "left": 888.921875
+  },
+  "choices": {
+   "x": 888.921875,
+   "y": 359.703125,
+   "width": 381.078125,
+   "height": 516.875,
+   "top": 359.703125,
+   "right": 1270,
+   "bottom": 876.578125,
+   "left": 888.921875
+  },
+  "nav": {
+   "x": 70,
+   "y": 742.359375,
+   "width": 777.390625,
+   "height": 45,
+   "top": 742.359375,
+   "right": 847.390625,
+   "bottom": 787.359375,
+   "left": 70
+  },
+  "header": {
+   "x": 70,
+   "y": 32.390625,
+   "width": 1200,
+   "height": 59.546875,
+   "top": 32.390625,
+   "right": 1270,
+   "bottom": 91.9375,
+   "left": 70
+  },
+  "title": "The Watching Hole · Living Engravings",
+  "localStorageKeys": [
+   "wh.tape.v17.0"
+  ],
+  "wordCount": "2",
+  "disabledHeader": [
+   "audio:enabled",
+   "album:enabled",
+   "words:enabled",
+   "help:enabled",
+   "files:enabled"
+  ],
+  "bodyText": "The Watching Hole\nOur story\nWords\n2\nGuide\nSaves\nGLASS 09-K / B5-02\nDAY 01 / 20:12\n01 / 05\nARRIVAL\nStory\nWindows\nCutaway\nCompare\nLoupe\nRoom\nMap\nCoat\nBell\nPost\nHistory\n\nTHE SHELTER / B5-02\n\nWarm Wall\n\nI leave my blanket open so the pipe can warm the inside. Someone’s folded it. They’ve put the burnt corner up by my mouth.\n\nWays forward\nPASSAGES\n03\nB5-01\nBrass Landing\nB5-03\nDrain Gallery\nB4-17\nService Hatch\nKNOCK ON THE GLASS\nRest to 02:14\nWait 1 hour\nB5-11 / MANIFOLD\nFollow the single band. Shut the line heating her bed.\nShow route\nSAVED LOCALLY / 0 TURNS\nWH / 0.21.0"
+ },
+ "log": []
+}
