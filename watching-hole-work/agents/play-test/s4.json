@@ -1,0 +1,547 @@
+{
+ "tabOrder": [
+  {
+   "el": "BUTTON#audio",
+   "text": "Enable sound",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#album",
+   "text": "Our story",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#words",
+   "text": "Words 2",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#help",
+   "text": "Guide",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#files",
+   "text": "Saves",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#expand",
+   "text": "Enlarge picture",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#prev",
+   "text": "Previous view",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#nextView",
+   "text": "Next view",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Windows",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Cutaway",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Compare",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#lpOpen",
+   "text": "Loupe",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=scene]",
+   "text": "Room",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=map]",
+   "text": "Map",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=coat]",
+   "text": "Coat",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=bell]",
+   "text": "Bell",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=post]",
+   "text": "Post",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=past]",
+   "text": "History",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#gates",
+   "text": "Ways forward",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "B5-01 Brass Landing",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "B5-03 Drain Gallery",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "B4-17 Service Hatch",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Knock once",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Knock 2 times",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Knock 3 times",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Rest to 02:14",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Wait 1 hour",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Show route",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BODY"
+  },
+  {
+   "el": "BUTTON#audio",
+   "text": "Enable sound",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#album",
+   "text": "Our story",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#words",
+   "text": "Words 2",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#help",
+   "text": "Guide",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#files",
+   "text": "Saves",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#expand",
+   "text": "Enlarge picture",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#prev",
+   "text": "Previous view",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#nextView",
+   "text": "Next view",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Windows",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Cutaway",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Compare",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON#lpOpen",
+   "text": "Loupe",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=scene]",
+   "text": "Room",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=map]",
+   "text": "Map",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=coat]",
+   "text": "Coat",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON[tab=bell]",
+   "text": "Bell",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": false,
+   "inFrame": false
+  }
+ ],
+ "tabsToFirstPassage": 4,
+ "afterEnter": {
+  "focus": {
+   "el": "BODY"
+  },
+  "title": "Brass Landing",
+  "turn": 1
+ },
+ "nextFocusText": "B5-02 Warm Wall •",
+ "tabsBackToPassagesAfterMove": 2,
+ "dialogInitialFocus": {
+  "el": "BUTTON#dismiss",
+  "text": "Close",
+  "outline": "none 3px rgb(236, 230, 214)",
+  "shadow": "",
+  "visible": true,
+  "inView": true,
+  "inDialog": true,
+  "inFrame": false
+ },
+ "dialogShiftTab": [
+  {
+   "el": "DIALOG#popup",
+   "text": "Saves Day 01 / 20:25 · Brass Landing · 7",
+   "outline": "auto 1px rgb(238, 238, 238)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": true,
+   "inFrame": false
+  },
+  {
+   "el": "BODY"
+  },
+  {
+   "el": "BUTTON",
+   "text": "New playthrough",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": true,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Start at the Night Post",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": true,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Start the district post",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": true,
+   "inFrame": false
+  },
+  {
+   "el": "BUTTON",
+   "text": "Start Six Minutes",
+   "outline": "solid 2px rgb(250, 136, 86)",
+   "shadow": "",
+   "visible": true,
+   "inView": true,
+   "inDialog": true,
+   "inFrame": false
+  }
+ ],
+ "focusAfterDialogClose": {
+  "el": "BUTTON#files",
+  "text": "Saves",
+  "outline": "solid 2px rgb(250, 136, 86)",
+  "shadow": "",
+  "visible": true,
+  "inView": true,
+  "inDialog": false,
+  "inFrame": false
+ },
+ "guideInitialFocus": {
+  "el": "BUTTON#dismiss",
+  "text": "Close",
+  "outline": "none 3px rgb(236, 230, 214)",
+  "shadow": "",
+  "visible": true,
+  "inView": true,
+  "inDialog": true,
+  "inFrame": false
+ },
+ "guideScrollAfterPageDown": [
+  0,
+  0
+ ],
+ "log": []
+}

@@ -33,3 +33,6 @@ Area: per-chapter browser modules in browser/ other than game.js
   C) Inner Life: focus #ilWire + Enter -> activeElement BODY; next Tab -> #ilTable (dialog start). Long Years #yrTab1 same. CONFIRMED focus loss on in-dialog re-render.
   D) Watershed: Map tab -> #worldPlace -> #wellTick803 (+15 min): turn 211->212 and tab switches map->scene behind open dialog; after close user is on Room. CONFIRMED.
   E) A sky indoors: History tab at cursor 211/211 -> #tinKey (Seventeenth light): 16/16 .dieOption enabled, no "Return to Live" note; clicking records turn 212 and exits History. CONFIRMED (cuts.js:7 lacks tab check).
+- [08:1x] Perf probe (probe3.js) on 10,724-turn "long way" tape: api.recall 0.3-8ms, full recall sweep 24ms, drawUI 8.8ms,
+  strata indexing 260ms, album 34ms, keeps 43ms, gates 14ms, History tab 108ms. => no perf problem in readers; double drawUI ~9ms nit.
+  a11y: canvases with aria-label but no role=img: land.js:66,136 six.js:91 thread.js:22 weather.js:87 (others use role=img).

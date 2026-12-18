@@ -1,0 +1,16 @@
+python3 tools/wordbook.py
+python3 world/tools/validate_world.py world/data --expand
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/years.c -o build/years_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/inner.c -o build/inner_test
+Atlas valid. 16 authored + 2032 generated rooms, 4778 directed edges, 5651 views.
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/guards.c -o build/guards_test
+Word book validated {'readings': 64, 'echoes': 9, 'margins': 39, 'words': 246, 'forms': 733, 'papers': 36, 'letters': 16, 'verbs': 115, 'previews': 6210, 'textWords': 30287, 'tokens': 2865, 'rows': 2775}
+python3 tools/wordpack.py build/corpus.tsv build/wordbank
+Word pack: 2775 rows, 1636 fragments, 178618 raw text bytes, 99083 packed bytes including all indexes. Net saving 79535 bytes.
+build/decoder_test build/corpus.tsv build/wordbank/words.bin
+Decoder: 2775 rows verified byte for byte. Longest row 656 bytes. Bounds and damage tests passed.
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/lategates.c -o build/lategates_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/house.c -o build/house_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/rounds.c -o build/rounds_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/fabric.c -o build/fabric_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/watershed.c -o build/watershed_test

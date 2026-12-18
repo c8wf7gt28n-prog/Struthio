@@ -20,3 +20,7 @@
 - NEXT: s3 phone 390x844, s4 keyboard, s5 away time.
 - s3 phone 390x844: no horizontal overflow in any tab/dialog; header icon buttons 32x40, expand 32x32 (below 44 but above 24); bell checkbox 19x19 (label clickable). Words count badge hidden on phone. Dialogs fit (word book full-screen iframe ok).
 - s3b: after tapping a passage low on page, go() scrolls .liner into view; title+copy visible. OK. BUT focus falls to BODY after every action (choices re-rendered) -> check keyboard cost in s4.
+- s4 keyboard: Tab order logical (header 5 -> expand -> prev/next -> lenses -> nav 6 -> Ways forward -> passages -> knocks -> rest/wait -> Show route); focus ring solid 2px orange everywhere. All documented shortcuts work (M C B P H W L 1-3 arrows Esc; uppercase too). After an action focus -> BODY (Chrome keeps nav start point: 2 Tabs back to passages). Dialog close returns focus to opener.
+  * A11Y: long dialogs (Guide 3886px scroll, Saves 1506px) open with focus on Close; pressing Space (page-down for readers) CLOSES the dialog (s4b.json). 
+  * UX: knocking (1-3) in Bell tab before bell is ready spends a turn+minute with no visible reply (bell pane shows bell_note, not knock line).
+- NEXT: s5 away-time.

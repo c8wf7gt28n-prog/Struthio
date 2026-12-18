@@ -1,0 +1,106 @@
+{
+ "#help": {
+  "open": {
+   "popup": 0,
+   "body": 0,
+   "max": 3886,
+   "scrollBehavior": "auto",
+   "focus": "dismiss"
+  },
+  "PageDown": {
+   "popup": 722,
+   "body": 0,
+   "max": 3886,
+   "scrollBehavior": "auto",
+   "focus": "dismiss"
+  },
+  "ArrowDown": {
+   "popup": 762,
+   "body": 0,
+   "max": 3886,
+   "scrollBehavior": "auto",
+   "focus": "dismiss"
+  },
+  "Space": {
+   "popup": 0,
+   "body": 0,
+   "max": 0,
+   "scrollBehavior": "auto",
+   "focus": "help"
+  },
+  "End": {
+   "popup": 0,
+   "body": 0,
+   "max": 0,
+   "scrollBehavior": "auto",
+   "focus": "help"
+  },
+  "afterTab": {
+   "popup": 0,
+   "body": 0,
+   "max": 0,
+   "scrollBehavior": "auto",
+   "focus": "files"
+  },
+  "afterTabPageDown": {
+   "popup": 0,
+   "body": 0,
+   "max": 0,
+   "scrollBehavior": "auto",
+   "focus": "files"
+  },
+  "focusAfterClose": "files"
+ },
+ "#files": {
+  "open": {
+   "popup": 0,
+   "body": 0,
+   "max": 1506,
+   "scrollBehavior": "auto",
+   "focus": "dismiss"
+  },
+  "PageDown": {
+   "popup": 722,
+   "body": 0,
+   "max": 1506,
+   "scrollBehavior": "auto",
+   "focus": "dismiss"
+  },
+  "ArrowDown": {
+   "popup": 762,
+   "body": 0,
+   "max": 1506,
+   "scrollBehavior": "auto",
+   "focus": "dismiss"
+  },
+  "Space": {
+   "popup": 0,
+   "body": 0,
+   "max": 0,
+   "scrollBehavior": "auto",
+   "focus": "files"
+  },
+  "End": {
+   "popup": 0,
+   "body": 0,
+   "max": 0,
+   "scrollBehavior": "auto",
+   "focus": "files"
+  },
+  "afterTab": {
+   "popup": 0,
+   "body": 0,
+   "max": 0,
+   "scrollBehavior": "auto",
+   "focus": "expand"
+  },
+  "afterTabPageDown": {
+   "popup": 0,
+   "body": 0,
+   "max": 0,
+   "scrollBehavior": "auto",
+   "focus": "expand"
+  },
+  "focusAfterClose": "expand"
+ }
+}
