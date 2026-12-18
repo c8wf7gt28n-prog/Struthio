@@ -60,7 +60,8 @@ function runShift(){
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopWatch()});
 document.addEventListener("click",e=>{if(watchLeft&&!e.target.closest("#watchShift"))stopWatch()},true);
-document.addEventListener("keydown",()=>{if(watchLeft)stopWatch()},true);
+// Any key stops a shift, except the keys that press Stop watching itself: that button stops it on its own.
+document.addEventListener("keydown",e=>{if(watchLeft&&!(e.target.id==="watchShift"&&(e.key==="Enter"||e.key===" ")))stopWatch()},true);
 function hoursBar(r,closed){
   const el=$("hoursBar");el.replaceChildren();
   el.hidden=closed||!read(120)||r>=512||!["past","scene","map"].includes(tab);

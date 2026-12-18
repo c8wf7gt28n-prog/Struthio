@@ -75,16 +75,19 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.locator('[data-cmd="520"]').focus();await p.keyboard.press("Enter");
   assert.equal(await r(p,5),1);
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.cmd),"520");
+  // Holding the key down presses it once, not once per repeat.
+  await p.keyboard.down("Enter");for(let i=0;i<6;i++)await p.keyboard.down("Enter");await p.keyboard.up("Enter");
+  assert.equal(await r(p,5),2,"A held Enter must record one turn");
   // A passage leads elsewhere, so the keyboard lands on the new room's title.
   const exit=p.locator("#choices button.route:not([disabled])").first();
   await exit.focus();await p.keyboard.press("Enter");
-  assert.equal(await r(p,5),2);
+  assert.equal(await r(p,5),3);
   assert.equal(await p.evaluate(()=>document.activeElement.id),"title");
 
   // A knock from the Bell page shows her answer there.
   await p.click('[data-tab="bell"]');
   await p.keyboard.press("2");
-  assert.equal(await r(p,5),3);
+  assert.equal(await r(p,5),4);
   assert.ok(await p.evaluate(()=>$("copy").textContent===text(api.line()).replace(/(^|[\s(])'/g,"$1‘").replaceAll("'","’")));
 
   // Past 02:14 the rest button says it runs to the next night.
@@ -157,6 +160,31 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   }
   await p.selectOption("#nightPref",plan0);
   assert.equal(String(await r(p,293)),plan0);
+  // Arrowing past the end of the list still lets Enter set the plan, once.
+  const t2=await r(p,5);await p.focus("#nightPref");
+  for(let i=0;i<8;i++)await p.keyboard.press("ArrowDown");
+  const end=await p.inputValue("#nightPref");
+  await p.keyboard.press("Enter");
+  assert.equal(await r(p,5),t2+(end!==plan0?1:0));
+  assert.equal(String(await r(p,293)),end);
+  // Leaving by Tab sets the plan after the focus moves, and the keyboard stays where Tab sent it.
+  await p.focus("#nightPref");await p.keyboard.press("ArrowUp");
+  const up=await p.inputValue("#nightPref"),t3=await r(p,5);
+  await p.keyboard.press("Tab");
+  await p.waitForFunction(t=>read(5)===t+1,t3);
+  assert.equal(String(await r(p,293)),up);
+  assert.notEqual(await p.evaluate(()=>document.activeElement.tagName),"BODY");
+
+  // Stop watching stops a shift from the keyboard as well as by click.
+  await sample(p,"Hours · Salt Orchard");
+  await p.click('[data-tab="scene"]');
+  await p.locator("#watchShift").focus();await p.keyboard.press("Enter");
+  await p.waitForFunction(()=>watchLeft>0&&watchLeft<24);
+  assert.equal(await p.evaluate(()=>document.activeElement.id),"watchShift");
+  await p.keyboard.press("Enter");
+  assert.equal(await p.evaluate(()=>watchLeft),0);
+  const tw=await r(p,5);await p.waitForTimeout(2500);
+  assert.equal(await r(p,5),tw,"A stopped shift must not record more turns");
 
   // A desk opened by the player stays open after an action inside it.
   await sample(p,"The Tin Mouse");
@@ -237,6 +265,6 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.keyboard.press("Escape");
   await p.evaluate(()=>{api=realApi});
   assert.deepEqual(errors,[]);
-  console.log("Shell passed. Fast decode, dialog focus, guide and saves order, keyboard after actions, bell replies, rest label, word book drafts and held time, read-only History, plan list, open desks, loader, two tabs, full journal.");
+  console.log("Shell passed. Fast decode, dialog focus, guide and saves order, keyboard after actions and held keys, bell replies, rest label, word book drafts and held time, read-only History, plan list, keyboard shift stop, open desks, loader, two tabs, full journal.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

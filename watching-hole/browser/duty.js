@@ -60,18 +60,22 @@ function dutyBar(r){
         nightChoices.forEach((v,k)=>pref.add(new Option(v,k)));
         pref.value=String(pin>=0?-1:read(293));
         // Arrow keys browse the plans without recording a turn for each one.
-        // Enter, a click or leaving the list sets the plan.
-        const initial=pref.value;let browsing=false;
-        const commit=()=>{browsing=false;if(pref.value!==initial&&+pref.value>=0)go(808+Number(pref.value))};
+        // Enter, a click or leaving the list sets the plan, once, on the story it was drawn for.
+        const initial=pref.value,drawnAt=read(5);let browsing=false;
+        const commit=()=>{
+          browsing=false;
+          if(pref.isConnected&&read(5)===drawnAt&&pref.value!==initial&&+pref.value>=0)go(808+Number(pref.value));
+        };
         pref.onkeydown=e=>{
-          if(e.key==="Enter"&&browsing){e.preventDefault();commit();return}
+          if(e.key==="Enter"){if(pref.value!==initial){e.preventDefault();commit()}return}
           if(e.altKey||!/^(Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown)$/.test(e.key))return;
-          const before=pref.value;browsing=true;
-          // Where the arrows open a list instead (macOS), a choice made there counts at once.
-          setTimeout(()=>{if(pref.value===before)browsing=false});
+          browsing=true;
+          // Where the arrows open a list instead (macOS), the value stays put and a choice made there counts at once.
+          setTimeout(()=>{browsing=pref.value!==initial});
         };
         pref.onchange=()=>{if(!browsing)commit()};
-        pref.onblur=()=>{if(browsing)commit()};
+        // After the focus has moved, so Tab lands where it was aimed. A list a redraw removed sets nothing.
+        pref.onblur=()=>{if(browsing)setTimeout(commit)};
         dest.append(pref);
         if(name>=0){
           const b=button((pin>=0?"Pin":years?"Heading to":roundJobs[job])+" · "+rooms[name].code,()=>openPlace(name),"control");

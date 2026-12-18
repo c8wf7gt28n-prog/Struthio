@@ -48,6 +48,10 @@ function refocus(root,key){
   el.focus({preventScroll:true});
   return document.activeElement===el;
 }
+// Focus returns to the control that acted, so a held key must not press it again and again.
+document.addEventListener("keydown",e=>{
+  if(e.repeat&&(e.key==="Enter"||e.key===" ")&&e.target.closest?.("button,summary"))e.preventDefault();
+},true);
 function modal(title,large=false){
   const again=popup.open,prior=again&&body.contains(document.activeElement)?focusKey(document.activeElement):null;
   $("dtitle").textContent=title;body.replaceChildren();popup.className=large?"large":"";
