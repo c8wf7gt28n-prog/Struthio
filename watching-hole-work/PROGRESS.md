@@ -108,6 +108,30 @@ Any source growth must fit, or room must be made losslessly.
    - Saves: this playthrough first, then 32 chapter starts in 14 groups in story order, each with a one-line
      description (README sample table), linked by aria-describedby. Labels unchanged, so every test still finds them.
    - shell.js checks the guide and saves order and the full-journal messages (with a stubbed journal).
-8. Adversarial review (`wf_238d6015-eda`) still running. Early scenario output already shows two real problems:
-   two windows with the book open can lose held away time (adoptSave zeroes heldAway), and route walks in house.js /
-   night.js call api.play directly, so they take turns during a conflict.
+8. Adversarial review (`wf_238d6015-eda`): focus, storage, chapters and tests reviewers done; verifiers running.
+   Fixed from it, each with a test:
+   - Held Enter repeating turns on a refocused button (guard now limited to controls refocus() put back, so
+     dialogs that were never rebuilt keep native key repeat); Stop watching restarting a shift (now stops on the
+     key press, also when Space is held across a tick); the plan list overshoot, commit-on-blur during a redraw, and
+     a real mouse press on another control after browsing (the plan is set as that click begins, so it still lands).
+   - Time away: held time survives adoption between two tabs with books open; a tab in conflict while hidden keeps
+     its time for whichever story the player keeps; walks and House Key visits are blocked during a conflict.
+   - The Bell page shows a knock's answer only for knocks made on it (`bellReply`).
+9. Two tabs, crossing saves (the review's most serious finding). Two tabs can save within the same few milliseconds,
+   each before its storage cache has the other's write. With step 1's "a clean tab follows", the tab holding the
+   newer turn could adopt the other tab's older copy: the turn vanished from storage and both tabs, with no prompt
+   (24 of 51 attempts in a real two-process sweep). Fix (`browser/game.js` reconcile()):
+   - Every record carries a random `id` and a `trail` of the 15 records it grew from, each with a 53-bit hash of
+     its story (tape, margins, clock switch, deep post). `sealed()` writes them; backups restored locally too.
+   - A storage event is only a signal. The tab reads what storage holds, finds the newest record both grew from,
+     and decides: a tab whose story hasn't moved since then follows; a tab whose story moved while the other only
+     kept time writes its own back; when both moved, the tab that was written over asks (Open / Keep / Export).
+     Identical stories never ask. A tab that shares no recent record follows only a story that carries on every
+     turn and margin it holds (tape prefix check), else asks.
+   - "Open the saved story" compares the save with memory, not with the last record, so it really reloads.
+   - New `tests/tabs.js` replays every crossing in both orders by letting a tab hold its view of storage and its
+     events, plus new playthroughs, the same turn twice, missed events (20 turns, back-forward cache), a 0.21.0
+     record, and 26 real races at -6..+6 ms. It fails on 0.21.0 and on the step-1 build, and passes now; a traced
+     run shows each case takes the intended path (writes back / follows / asks).
+   - The reviewer's scenarios s1, s6 (19,000-turn tab opened mid-turn: turn now kept), s7 now pass; s2-s4 no
+     longer reach a conflict because the stories merge (rerun with distinct moves: away time and locks correct).
