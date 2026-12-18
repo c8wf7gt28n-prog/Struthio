@@ -296,6 +296,36 @@ function confirmed(title,run){
     ...(myLines.size?backupButtons():[]),button("Export current save",exportTape,"control wide"),button("Continue",()=>{popup.close();run()},"primary wide"),
     button("Cancel",()=>popup.close(),"quiet wide"));
 }
+// Sample starts in the order Kas meets them. The labels are the ones players already know.
+function chapterStarts(){
+  return [
+    [["Start at the Night Post",startPost,"The first N01 dispatch office"],
+     ["Start the district post",surfaceStart,"The same letters by street-level routes, after the shutter"]],
+    [["Start Six Minutes",sixStart,"The chair at the Warm Wall, ready to mark the floor"]],
+    [["Start The Second Address",addressStart,"Kas has lifted the cup after tea"]],
+    [["Night Ferry · Sail alone",()=>ferryStart(0),"The letter is open. Kas gave away her key"],
+     ["Night Ferry · With Eight",()=>ferryStart(1),"The letter is open. Kas took a wax impression"]],
+    [["Fourth Place · After supper",()=>tableStart(0),"The first ferry ending, ready for the invitation"],
+     ["Fourth Place · At the window",()=>tableStart(1),"The second ferry ending, ready for the invitation"],
+     ["Fourth Place · The long way",()=>tableStart(2),"After 10,723 turns, the invitation is waiting at home"]],
+    [["Start The Deep End",deepStart,"A first look at the flooded bath, before touching the shoes"]],
+    [["Hours · The Second Cup",()=>startHours(false),"Waiting for Eight at the Warm Wall"],
+     ["Hours · Salt Orchard",()=>startHours(true),"The garden before the first pip"]],
+    [["A Life of Her Own",()=>beginLife(false),"One day alone and a chime almost finished"],
+     ["A month apart",()=>beginLife(true),"31 days, 744 decisions and 110 rooms where she stopped"]],
+    [["The Tin Mouse",()=>tinSample(72),"72 hours, two journeys and nine new stars"],
+     ["A sky indoors",()=>tinSample(744),"31 days and 31 deliveries using sheltered routes"]],
+    [["The Watershed",()=>waterStart(false),"All four survey floors at 10:50, before the test"],
+     ["Water in the post",()=>waterStart(true),"The test water reaches Quay Valve Stair at 11:30"]],
+    [["The Night Rounds",()=>beginRounds(false),"Ready for the first quarter hour of rounds"],
+     ["Four nights",()=>beginRounds(true),"Two travelers, 384 stops and a new bed"]],
+    [["The House Key",()=>houseSample(0),"The first glimpse of the lock"],
+     ["Before the cut",()=>houseSample(1),"A traced blank and a file"],
+     ["The parcel lift",()=>houseSample(2),"A fitted key and the first landing"]],
+    ilStarts.map((n,i)=>[n,()=>ilSample(i),["Workroom selected, table clear","The first rhythm","The second test","The third test","After three replies","A twelve-day absence"][i]]),
+    yrStarts.map((n,i)=>[n,()=>yrSample(i),["Day zero of the four-year calendar","The first card through the glass","The finished example, with eight marked cards"][i]])
+  ];
+}
 $("files").onclick=()=>{
   modal("Saves");
   // The journal ends a run at 20,000 turns or 1,048,576 events. Say so before it closes.
@@ -307,31 +337,19 @@ $("files").onclick=()=>{
     make("p","","This browser keeps one local save when storage is available. Back up everything to keep your story, notes and clock settings. A .whs file carries only the story. Both save the present."),
     button("Export save",exportTape,"primary wide"),button("Load save file",()=>$("upload").click(),"control wide"),
     ...backupButtons(),
-    ...yrStarts.map((n,i)=>button(n,()=>yrSample(i),i?"control wide":"primary wide")),
-    ...ilStarts.map((n,i)=>button(n,()=>ilSample(i),i?"control wide":"primary wide")),
-    button("The House Key",()=>houseSample(0),"primary wide"),
-    button("Before the cut",()=>houseSample(1),"control wide"),
-    button("The parcel lift",()=>houseSample(2),"control wide"),
-    button("The Night Rounds",()=>beginRounds(false),"primary wide"),button("Four nights",()=>beginRounds(true),"control wide"),
-    button("The Watershed",()=>waterStart(false),"primary wide"),
-    button("Water in the post",()=>waterStart(true),"control wide"),
-    button("The Tin Mouse",()=>tinSample(72),"primary wide"),
-    button("A sky indoors",()=>tinSample(744),"control wide"),
-    button("A Life of Her Own",()=>beginLife(false),"primary wide"),
-    button("A month apart",()=>beginLife(true),"control wide"),
-    button("Hours · The Second Cup",()=>startHours(false),"primary wide"),
-    button("Hours · Salt Orchard",()=>startHours(true),"control wide"),
-    button("Start The Deep End",deepStart,"primary wide"),
-    button("Fourth Place · The long way",()=>tableStart(2),"control wide"),
-    button("Fourth Place · After supper",()=>tableStart(0),"control wide"),
-    button("Fourth Place · At the window",()=>tableStart(1),"control wide"),
-    button("Night Ferry · Sail alone",()=>ferryStart(0),"control wide"),
-    button("Night Ferry · With Eight",()=>ferryStart(1),"control wide"),
-    button("Start The Second Address",addressStart,"control wide"),
-    button("Start Six Minutes",sixStart,"control wide"),
-    button("Start the district post",surfaceStart,"control wide"),
-    button("Start at the Night Post",startPost,"control wide"),
-    button("New playthrough",()=>confirmed("Start again?",()=>{api.new_game();resume();}),"quiet wide"));
+    make("h3","","Start a chapter"),
+    make("p","muted","In the order Kas meets them. Each start replaces this playthrough, so export it first."));
+  let n=0;
+  for(const group of chapterStarts()){
+    const set=make("div","savegroup");
+    for(const [label,start,about] of group){
+      const b=button(label,start,"control wide"),note=make("small","",about);
+      note.id="startNote"+(++n);b.setAttribute("aria-describedby",note.id);
+      set.append(b,note);
+    }
+    body.append(set);
+  }
+  body.append(button("New playthrough",()=>confirmed("Start again?",()=>{api.new_game();resume();}),"quiet wide"));
 };
 function resume(){nightLens=true;nightCamera=0;hourBearing=-1;stopWatch();deepPost=read(0)>=512;myLines.clear();seaTarget=0;problem("");keep=true;point=false;waypoint=-1;carry=0;clockInfo="";store();select("scene")}
 $("upload").onchange=async e=>{
@@ -359,39 +377,53 @@ $("upload").onchange=async e=>{
 };
 $("help").onclick=()=>{
   modal("At the glass");
+  const say=(name,s)=>body.append(make("b","",name),make("p","",s));
+  // Chapters stay folded so the guide doesn’t spoil the first evening.
+  const fold=(name,s)=>{const d=make("details","guideEntry");d.append(make("summary","",name),make("p","",s));body.append(d)};
+  body.append(make("p","","Kasandra lives behind the glass in Aethelgard, a flooded city under the ground. She knows you are watching. What you do here, and how long you stay away, becomes part of her story."));
+  body.append(make("h3","","Start here"));
   for(const [name,s] of [
-    ["Living Engravings","Choose Enlarge picture and open the Loupe, or press L. Turn the room without spending time. Tap to magnify. Where Kas has been twice, slide the earlier picture over the later one. The room list also holds pairs from her walks."],
-    ["The Tin Mouse","From Saves, choose The Tin Mouse. For your own story start Hours and give Kas her own time. Unfold The Tin Mouse and wind the key. Leave her a day. Two journeys shows both sides of the maze. A sky indoors lets you read the letters by starlight. Each new district lights a star when the mouse gets home."],
-    ["A Life of Her Own","After the shutter, choose Hours and unfold A Life of Her Own. Or start with her first day in Saves. Choose Footsteps to follow a walk, The balance to study a decision. When she finishes her wind chime you can play the tune her route made."],
+    ["Your first move","From the Warm Wall, follow the Brass Landing to the Manifold. Match the bands on the pipes. Tap the picture for a larger view."],
+    ["Kasandra","Use the numbered knocks and watch how she answers. Each knock adds to a ritual between you and earns a little trust. She notices when you turn to look at the glass itself. Rest at her bench to reach 02:14. Wait advances an hour. She can move on her own when the water rises."],
+    ["Wayfinding","Choose a passage to move. The arrows beneath the picture change your viewpoint. Show route suggests the next passage. Map shows rooms she remembers and the next doors."],
+    ["Away time","When you close or hide the game, the local save keeps the time. On your next visit Kas lives through up to 31 days in a single turn. Important choices wait. You can switch this off under Bell. Imported saves start their clock when loaded."],
+    ["Evidence","Coat keeps her finds. History lets you review recorded turns, including earlier maps, without changing the present. Select Live to return."],
+    ["Controls","Left and right change views. Press 1, 2 or 3 to knock. M opens the map, C the coat, B the bell, P the post, H history and Escape the room. W opens the word book and L the Loupe. Sound is optional."]
+  ])say(name,s);
+  body.append(make("h3","","Chapters"),make("p","muted","In the order Kas meets them. Saves can start any of them directly."));
+  for(const [name,s] of [
+    ["The Night Bell","Open Bell or press B. Try Leave for 8 hours to see what Kas builds. If the bell rings three times, you can knock three times in answer."],
+    ["Night Post","Press P for the second chapter. Find three punched tickets beside each district’s copper plates. Take them to room 01. Post also opens the old underground route. At Dispatch dial the hole counts in the order on your slip. Four letters make the case for a lock."],
+    ["Six Minutes","After Kas fits the shutter, inspect the chair at the Warm Wall. Saves also contains a direct start. Leave Kas at home and come back after six minutes, or use the time button. Tap each group of holes in turn. What you do at the door becomes part of History."],
+    ["The Second Address","After tea, lift the cup. Each bridge leads to a machine and a loose part. Try carrying parts between rooms. The map remembers the order of your first crossings. At the clock, ring the four bells with the buttons or keys 1 through 4. You can also start this chapter from Saves."],
+    ["The Night Ferry","Open Eight’s letter at the Warm Wall, or choose a Night Ferry start in Saves. Tap a landing on the tide chart to plot a course. Change views at the three marked landings and listen. Back at Terminal Nine, choose a cabin by tapping its door or pressing 1 through 8. Every clue is also written down."],
+    ["The Fourth Place","After either ferry ending, take the invitation home. Pick an object and tap its place on the picture or use the four numbered buttons. A wrong guess earns a clue. After supper, try two knocks at the Warm Wall."],
+    ["The Deep End","After the shutter, walk through the Drain Gallery to the Lower Reservoir. Look through its four windows. Saves includes a direct start."],
     ["The Hours Between","Start at either Hours chapter in Saves, or use Hours in your room after the shutter story. Time, weather and visitors keep moving as you play. Export before replacing a run."],
     ["Tending the orchard","From the Warm Wall take Drain Gallery, Lower Reservoir and Salt Orchard 01. Plant the pips. Set a pan out, wait for water and fit a wick. Light attracts moths. A lamp or the spare bulb helps at night. Check the weather dial for a growing tree in each circuit."],
     ["What changes while you’re away","On the Hours page mark a repair, then leave for an hour. Choose independent rounds for Kas to visit an adjoining room she knows. Weather follows the same game clock as visits, naps and travel."],
-    ["Windows and cutaways","Under the picture, turn the room to any of four corners. Try changing the water, steam and relay. Compare holds one place still while you move through its history."],
-    ["The Deep End","After the shutter, walk through the Drain Gallery to the Lower Reservoir. Look through its four windows. Saves includes a direct start."],
-    ["Your first move","From the Warm Wall, follow the Brass Landing to the Manifold. Match the bands on the pipes. Tap the picture for a larger view."],
-    ["Kasandra","Use the numbered knocks and watch how she answers. Rest at her bench to reach 02:14. Wait advances an hour. She can move on her own when the water rises."],
-    ["Wayfinding","Choose a passage to move. The arrows beneath the picture change your viewpoint. Show route suggests the next passage. Map shows rooms she remembers and the next doors."],
-    ["Words","Open the little book or press W. Every room or district adds two words. What she does can add others. Read found papers, try writing lines, or open History to see her book at an earlier turn."],
-    ["Evidence","Coat keeps her finds. History lets you review recorded turns, including earlier maps, without changing the present. Select Live to return."],
-    ["Controls","Left and right change views. Press 1, 2 or 3 to knock. M opens the map, C the coat, B the bell, P the post, H history and Escape the room. W opens the word book and L the Loupe. Sound is optional."],
-    ["The Fourth Place","After either ferry ending, take the invitation home. Pick an object and tap its place on the picture or use the four numbered buttons. A wrong guess earns a clue. After supper, try two knocks at the Warm Wall."],
-    ["Our story","The picture icon opens your illustrated journey. In Words, choose Build a line and add your own sentence to a turn. Save book includes your lines. The .whs save contains only play. In History the book stops at the turn you selected."],
-    ["The Night Ferry","Open Eight’s letter at the Warm Wall, or choose a Night Ferry start in Saves. Tap a landing on the tide chart to plot a course. Change views at the three marked landings and listen. Back at Terminal Nine, choose a cabin by tapping its door or pressing 1 through 8. Every clue is also written down."],
-    ["Ways forward","Open Ways forward for a progress check. Coat → Object history follows individual pieces. In History, the same readers show only what she knew then."],
-    ["The Inner Life","Choose Saves → The Inner Life, or join active Night Rounds and open The Inner Life. Time on rounds moves Kas along real streets. Open Her map to see what she remembers. On The wire answer her with one, two or three taps. A question stays open for 16 hours of rounds. Her days records the places and the objects. Visit an earlier turn in History to see her work in progress."],
-    ["The House Key","After the shutter reopens, look behind the blanket at the Warm Wall or use Saves → The House Key. Select one of four benches. Walk there to pack tools or set them down. Two loops will hold two pieces. Work with anything on that bench or in your roll. Ask for a clue to see one step along a shortest ordinary route."],
-    ["The Night Rounds","Export your game before starting a sample. In Saves choose Four nights to read a complete journey or The Night Rounds to set out. Advance a quarter hour to watch Kas choose. Replay shows the cat’s simultaneous journey. Open Four floors to see their tracks or inspect a room to leave her a pin. Pause rounds to use her earlier routine."],
+    ["A Life of Her Own","After the shutter, choose Hours and unfold A Life of Her Own. Or start with her first day in Saves. Choose Footsteps to follow a walk, The balance to study a decision. When she finishes her wind chime you can play the tune her route made."],
+    ["The Tin Mouse","From Saves, choose The Tin Mouse. For your own story start Hours and give Kas her own time. Unfold The Tin Mouse and wind the key. Leave her a day. Two journeys shows both sides of the maze. A sky indoors lets you read the letters by starlight. Each new district lights a star when the mouse gets home."],
     ["The Watershed","Open Saves to start here, or unfold the survey in Hours. City atlas shows every address, including places Kas has yet to visit. Trace a route, inspect a room from four sides, or send a measured flood through the drains. In History the same tools show the city as it was."],
-    ["The Second Address","After tea, lift the cup. Each bridge leads to a machine and a loose part. Try carrying parts between rooms. The map remembers the order of your first crossings. At the clock, ring the four bells with the buttons or keys 1 through 4. You can also start this chapter from Saves."],
-    ["Six Minutes","After Kas fits the shutter, inspect the chair at the Warm Wall. Saves also contains a direct start. Leave Kas at home and come back after six minutes, or use the time button. Tap each group of holes in turn. What you do at the door becomes part of History."],
-    ["Night Post","Press P for the second chapter. Find three punched tickets beside each district’s copper plates. Take them to room 01. Post also opens the old underground route. At Dispatch dial the hole counts in the order on your slip. Four letters make the case for a lock."],
-    ["The Night Bell","Open Bell or press B. Try Leave for 8 hours to see what Kas builds. If the bell rings three times, you can knock three times in answer."],
-    ["Away time","When you close or hide the game, the local save keeps the time. On your next visit Kas lives through up to 31 days in a single turn. Important choices wait. You can switch this off under Bell. Imported saves start their clock when loaded."],
-    ["The Long Years","After Kas makes her decision in The Inner Life, or when the first book fills, choose Begin The Long Years. Each season she sends one photograph. Mark it and look in Returns."],
+    ["The Night Rounds","Export your game before starting a sample. In Saves choose Four nights to read a complete journey or The Night Rounds to set out. Advance a quarter hour to watch Kas choose. Replay shows the cat’s simultaneous journey. Open Four floors to see their tracks or inspect a room to leave her a pin. Pause rounds to use her earlier routine."],
+    ["The House Key","After the shutter reopens, look behind the blanket at the Warm Wall or use Saves → The House Key. Select one of four benches. Walk there to pack tools or set them down. Two loops will hold two pieces. Work with anything on that bench or in your roll. Ask for a clue to see one step along a shortest ordinary route."],
+    ["The Inner Life","Choose Saves → The Inner Life, or join active Night Rounds and open The Inner Life. Time on rounds moves Kas along real streets. Open Her map to see what she remembers. On The wire answer her with one, two or three taps. A question stays open for 16 hours of rounds. Her days records the places and the objects. Visit an earlier turn in History to see her work in progress."],
+    ["The Long Years","After Kas makes her decision in The Inner Life, or when the first book fills, choose Begin The Long Years. Each season she sends one photograph. Mark it and look in Returns."]
+  ])fold(name,s);
+  body.append(make("h3","","Reading her story"),make("p","muted","Ways to look back without changing the present."));
+  for(const [name,s] of [
+    ["Words","Open the little book or press W. Every room or district adds two words. What she does can add others. Read found papers, try writing lines, or open History to see her book at an earlier turn."],
     ["Second readings","Open Words to read what Kas wrote when two words met. Both have to belong to her at this turn. Under Build a line, Try a memory favours the vocabulary in your recent margins."],
+    ["Our story","The picture icon opens your illustrated journey. In Words, choose Build a line and add your own sentence to a turn. Save book includes your lines. The .whs save contains only play. In History the book stops at the turn you selected."],
+    ["Living Engravings","Choose Enlarge picture and open the Loupe, or press L. Turn the room without spending time. Tap to magnify. Where Kas has been twice, slide the earlier picture over the later one. The room list also holds pairs from her walks."],
+    ["Windows and cutaways","Under the picture, turn the room to any of four corners. Try changing the water, steam and relay. Compare holds one place still while you move through its history."],
+    ["Ways forward","Open Ways forward for a progress check. Coat → Object history follows individual pieces. In History, the same readers show only what she knew then."]
+  ])fold(name,s);
+  body.append(make("h3","","Keeping your story"));
+  for(const [name,s] of [
     ["Full backups","In Saves, Back up everything keeps the current story, your notes and clock preferences in a portable .whb. To check a file before committing, use Restore backup."],
-    ["Offline edition","The 16 story rooms lead into 16 generated districts. Your run holds up to 20,000 turns. Export a .whs from Saves to keep your history."]
-  ])body.append(make("b","",name),make("p","",s));
+    ["Offline edition","The 16 story rooms lead into 16 generated districts. Your run holds up to 20,000 turns and 1,048,576 recorded events. Saves warns when the journal is nearly full. Export a .whs from Saves to keep your history."]
+  ])say(name,s);
 };
 let ctx;
 function tone(hz,length,offset=0,gain=.10,end=60,pan=0){
