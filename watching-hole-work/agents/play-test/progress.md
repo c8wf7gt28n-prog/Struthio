@@ -16,3 +16,5 @@
 - s2 (Saves): 37 buttons in one flat list (bodyH 2220px in 828px dialog), newest chapter first, no per-sample description (README has a table of starting points). Loads: First spring 408ms, Night Rounds 212, Long Years 338, Four years 1162, Four nights 337, Long way (10,723 turns) 103ms(!), Month apart 120, Inner Life 254. Reload persists. No errors.
   * BUG (low): duty.js:33 "Day 91 · 1 letters" (no singular); same line n+" stops", read(291)+" jobs".
   * UX: header clock "DAY 101" vs Long Years "Day 91" on same screen (two calendars).
+- s2b: README Living Engravings walk-through works (First spring -> L -> D2-01 under The Long Years -> Watch 12 vs Watch 331 slider). Loupe list ~70+ options per journal in one select. Closing Loupe leaves turn unchanged (247). No errors.
+- NEXT: s3 phone 390x844, s4 keyboard, s5 away time.
