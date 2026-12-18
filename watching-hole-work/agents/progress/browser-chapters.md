@@ -29,3 +29,7 @@ Area: per-chapter browser modules in browser/ other than game.js
   B) Night Rounds sample: focus #nightPref, ArrowDown -> turn 212->213 recorded "Explore", activeElement=BODY (focus lost); 2nd ArrowDown no-op. CONFIRMED.
   Read also: footsteps(fork-safe release pattern), fork(2nd wasm instance, hardcoded 345*48000 plates), mind/chimes/thread/tin/mouse heads, house, cuts, gates openGates.
   New candidate: cuts.js:7 fixed=read(4)!==read(5) lacks tab!=="past" (others use live=tab!=="past"&&read(4)===read(5)) -> in History at latest turn, Seventeenth-light cut buttons enabled; go() records + leaves History. verify (probe E).
+- [08:0x] PLAYWRIGHT VERIFIED (probe2.js):
+  C) Inner Life: focus #ilWire + Enter -> activeElement BODY; next Tab -> #ilTable (dialog start). Long Years #yrTab1 same. CONFIRMED focus loss on in-dialog re-render.
+  D) Watershed: Map tab -> #worldPlace -> #wellTick803 (+15 min): turn 211->212 and tab switches map->scene behind open dialog; after close user is on Room. CONFIRMED.
+  E) A sky indoors: History tab at cursor 211/211 -> #tinKey (Seventeenth light): 16/16 .dieOption enabled, no "Return to Live" note; clicking records turn 212 and exits History. CONFIRMED (cuts.js:7 lacks tab check).
