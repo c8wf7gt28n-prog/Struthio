@@ -28,3 +28,63 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -
 cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/ferry.c -o build/ferry_test
 cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/table.c -o build/table_test
 cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c game/section.c game/fixtures.c game/table.c game/berths.c game/tidechart.c game/bridges.c game/folio.c game/rooms.c game/district.c game/render.c game/wire.c game/night.c game/lock.c legacy-core/core/draw.c legacy-core/core/font.c tests/compare.c -o build/compare
+./build/fabric_test
+Fabric passed. 2048 rooms, all-pairs traffic, 112 landmarks, 64 shafts, exit cuts, lamp and 96-hour history. Survey startup 37 ms.
+./build/years_test
+Years: 5844 watches, 29496 doors, 1777 places, 3130 revisions, 959 meetings, 174609 events.
+Years: v14 through 24576 night rounds and four years, 574318 events.
+Years passed. Split clocks, shutters, routes, seasonal cards, rewind and v17 import.
+./build/inner_test
+Inner branch 0, 3 answers, decision 1 at step 577, 136 rooms.
+Inner branch 1, 3 answers, decision 2 at step 577, 136 rooms.
+Inner branch 2, 3 answers, decision 2 at step 577, 136 rooms.
+Observer matrix, 27 patterns, 4 hinges kept, 23 doors sealed, 3 two-correct seals.
+Inner long run, 24576 quarter hours, 1034 remembered addresses, 446621 events.
+Inner Life passed. 2210 accepted commands, split time, three replies, two decisions, history, shutter and v16 replay.
+./build/house_test
+House key passed. All three workshop orders, two slots, 16 destinations by both evidence paths, privacy, rollback and v15 recall. 3448 actions, 743 rejections.
+./build/lategates_test
+744 hours with the mouse. 4 trees, 6 harvested, 4 shared, 2 in reserve, 31 replies delivered.
+Late gates passed. One pear per visit, pollination on a growth tick, two legacy v10 endings and a mixed v10/v15 journal.
+./build/guards_test
+Shelter frontier: 27 reachable prerequisite sets and 304 walkable room checks.
+Gates passed. Privacy window, v4/v15 history, ticket aliases, away clocks, installed parts, invitations and table custody.
+./build/rounds_test
+31 days: 2976 steps, 507 rooms, 222 projects, 131 meetings.
+Night Rounds passed. Two trails, split clocks, pins, pauses, checkpoints, privacy, v14 replay and the 24576-step limit.
+./build/watershed_test
+Watershed passed. 288 rain ticks, groundwater, 4096 release commands, 16 simultaneous 38,400 L pulses, retired crests, streets, stops, privacy and v13 replay.
+./build/geography_test
+2048 rooms, 2385 passages, 940 bridges, 16 outfalls. Height -1681..405 cm.
+./build/tin_test
+Tin Mouse: 184 movements, 31 returned letters, 16 districts. Two walks, split clock, recall, damaged saves, policy and retrieval passed.
+./build/autonomy_test
+Life: 2 x 744 decisions, 110 vs 238 places. Scores, movement, learning, tape, pause and recall OK.
+Same 9 hours in Brass Market. Hourly returns: 90%, home 68 vs keys 67. One long gap: 33%, keys 67 vs home 64.
+./build/visits_test
+Second Cup passed. Eight traces, private gap, intrusions, learned knock, 31 days, home-grown pear and replay.
+./build/hours_test
+Hours passed. Rain, split visits, timed return trip, rounds, crops, century clock and v10 replay.
+./build/compact_test
+District post passed. 48 tickets and copper plates, 16 letters and return lifts, lock, rain, no deep visits. 1135 turns.
+Mixed post passed. Both chutes and both dials share a single delivery.
+./build/layers_test
+Layers passed. Circuit, prints, lamp, footprints, wet and dry routes, old tape, v9 replay and 20,000 turns.
+./build/world_test
+9 world tests passed. 2048 rooms, 6144 edges, 8192 events. Replay, overflow, actor, corruption, hazard and rollback checks passed.
+./build/story_test
+Story passed. Four privacy paths, 2048 rooms, 5651 views, 48 plates, 11921 turns, 29590 events, digest 45d5f229.
+Full 20000-turn save, corruption rejection and recovery passed.
+./build/shift_test
+Shift passed. 48 tickets, 16 letters, wrong counts, mail lifts, three signs, visitors, bell, epilogue, replay and imports. 1372 turns, 3753 events, digest bf82ebf9.
+./build/absence_test
+Absence passed. Bell, scouting, privacy, flood, 31 days, recall and old saves.
+./build/six_test
+Six Minutes passed. Both choices, split absences, interruptions, wrong rhythm, recall, old saves, v5 export, a month away and four bench scenes.
+./build/address_test
+The Second Address passed. 96 runs across all 24 visit orders, both replies and both key choices, four return routes, mistakes, interruptions, recall, v5 to v6 and rollback.
+./build/ferry_test
+Ferry passed. 24 full routes plus 16 earlier histories, all 8 cabins, 824 crossings, 167 tide waits. Both v6 keys, all witness orders, cabin retries, split privacy, both outcomes, all piers, v7 saves, recall and rollback.
+./build/table_test
+Fourth Place passed. 96 routes plus two first-night histories, both v7 endings, all 24 orders, 588 mismatches, onward sailing, both replies, split absences, seven visits, v8 replay, 3374 recalled turns and rollback.
+./build/compare

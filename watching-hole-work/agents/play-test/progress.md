@@ -24,3 +24,6 @@
   * A11Y: long dialogs (Guide 3886px scroll, Saves 1506px) open with focus on Close; pressing Space (page-down for readers) CLOSES the dialog (s4b.json). 
   * UX: knocking (1-3) in Bell tab before bell is ready spends a turn+minute with no visible reply (bell pane shows bell_note, not knock line).
 - NEXT: s5 away-time.
+- s5 away (fake Date.now, new page per visit): 8h -> Bell tab "While you were away / 8h · Three rings" + itinerary (strong). 5 min reopen also makes an "Away 5m" turn and forces Bell tab. 3 days with bell pending -> same "Three more rings" text. Pending decision -> "She waited for your answer. No time was added." 40d -> "31 days recorded..." Clock back -> message. Hidden 90 min -> Bell tab 1h30m. No errors.
+  * UX: "Leave for 8 hours" stays even when "She needs 6h 30m more".
+- s5b VERIFIED DATA LOSS: word book Build a line kept lines/drafts lost when (1) tab hidden >=1 min while book open (catchUp game.js:91 popup.close()), or (2) Escape pressed inside draft textarea (game.js:849-851 only exempts non-empty search). <1 min hidden: safe.

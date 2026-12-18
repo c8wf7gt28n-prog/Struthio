@@ -1,0 +1,71 @@
+{
+ "hidden-2min": {
+  "variant": "hidden-2min",
+  "before": {
+   "kept": [
+    "I folded it for her and kept the burnt corner warm"
+   ],
+   "draft": "I folded it for her and kept the burnt corner warm"
+  },
+  "after": {
+   "popupOpen": false,
+   "iframe": false,
+   "tab": "bell",
+   "turn": [
+    1,
+    1
+   ],
+   "title": "The Night Bell",
+   "chapter": "WHILE YOU WERE AWAY / 2M"
+  },
+  "reopened": {
+   "kept": []
+  },
+  "log": []
+ },
+ "escape-in-textarea": {
+  "variant": "escape-in-textarea",
+  "before": {
+   "kept": [
+    "I folded it for her and kept the burnt corner warm"
+   ],
+   "draft": "I folded it for her and kept the burnt corner warm"
+  },
+  "after": {
+   "popupOpen": false,
+   "iframe": false,
+   "tab": "scene",
+   "turn": [
+    0,
+    0
+   ],
+   "title": "Warm Wall",
+   "chapter": "THE SHELTER / B5-02"
+  },
+  "reopened": {
+   "kept": []
+  },
+  "log": []
+ },
+ "hidden-30s": {
+  "variant": "hidden-30s",
+  "before": {
+   "kept": [
+    "I folded it for her and kept the burnt corner warm"
+   ],
+   "draft": "I folded it for her and kept the burnt corner warm"
+  },
+  "after": {
+   "popupOpen": true,
+   "iframe": true,
+   "tab": "scene",
+   "turn": [
+    0,
+    0
+   ],
+   "title": "Warm Wall",
+   "chapter": "THE SHELTER / B5-02"
+  },
+  "log": []
+ }
+}

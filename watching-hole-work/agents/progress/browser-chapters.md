@@ -36,3 +36,6 @@ Area: per-chapter browser modules in browser/ other than game.js
 - [08:1x] Perf probe (probe3.js) on 10,724-turn "long way" tape: api.recall 0.3-8ms, full recall sweep 24ms, drawUI 8.8ms,
   strata indexing 260ms, album 34ms, keeps 43ms, gates 14ms, History tab 108ms. => no perf problem in readers; double drawUI ~9ms nit.
   a11y: canvases with aria-label but no role=img: land.js:66,136 six.js:91 thread.js:22 weather.js:87 (others use role=img).
+- [08:2x] Direct History entries bypass select(): album.js:269 keeps.js:318 strata.js:112 game.js:628 -> only tab-scoped transient flags stale (bellLook/survey/transcript/atLock/waterMap/bridgeMap) => maintainability note, not visible bug.
+  Keyboard conventions: Arrow/Home/End handlers in album, city, district, footsteps, house, keeps, layers, mouse, paths, rounds, strata, table, years (each its own keys(); rounds guards input/select targets).
+  NEXT: skim sky/year_cards/watch_notes/letters/life_lines/place_voice/round_voice/association; check fork 345*48000 vs plates size; then StructuredOutput.
