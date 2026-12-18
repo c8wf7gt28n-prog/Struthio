@@ -375,7 +375,10 @@ let mode="word",rows=[],key=firstWord?.id,alpha=false;
 const chosen={read:writing.near(key)[0]?.id||paired[0]?.id,word:key,paper:firstPaper?.id||documentsByPlace.get(firstWord?.place)?.id||docs[0]?.id,
   build:canBuild.has(firstWord?.place)?firstWord.place:verbs[0]?.id};
 const sorted={read:false,word:false,paper:false,build:false};
-const pick=[0,0,0],lines=new Set(),drafts=new Map();
+// Inside the game the host keeps the desk, so kept lines and drafts outlive
+// one opening of the book. The standalone book keeps them for the page.
+const desk=live&&window.frameElement?.desk;
+const pick=desk?.pick||[0,0,0],lines=desk?.lines||new Set(),drafts=desk?.drafts||new Map();
 function areaOptions(){
   const select=$("area");
   select.replaceChildren(new Option(mode==="paper"?"All papers":"All locations",""));
@@ -759,7 +762,7 @@ function build(dest,x){
   suggest.title="Weigh the words in this entry and your latest margins. Vary the rhythm and the ending.";
 
   toolbar.append(count,another,suggest,edit,keep);
-  area.append(quote,editor,toolbar,saved,el("p","count","Try a memory uses her word and recent lines in your margins. Save drafts before closing the book."));
+  area.append(quote,editor,toolbar,saved,el("p","count","Try a memory uses her word and recent lines in your margins. "+(desk?"Kept lines and drafts stay here until you close the game.":"Save drafts before closing the book.")));
   if(hand)area.append(note);
   dest.append(area);loadDraft();
 }

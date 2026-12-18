@@ -65,6 +65,7 @@ function openPlace(r=read(0),initial=0){
   const title=make("h2","",placeName(r));picture.append(title);
   const glass=group(picture,"wellGlass"),sheet=mark(make("canvas"),"Ink");
   sheet.width=800;sheet.height=480;glass.append(sheet);
+  sheet.setAttribute("role","img");sheet.setAttribute("aria-label","Cutaway of "+placeName(r));
   sheet.title="Turn one quarter clockwise";sheet.onclick=()=>{angle=(angle+1)&3;drawSheet()};
   const pen=sheet.getContext("2d",{alpha:false}),slide=pen.createImageData(800,480);
   const angles=group(picture),cams=compass.map((label,i)=>add(angles,label,()=>{angle=i;drawSheet()},"Cam"+i));
@@ -134,6 +135,7 @@ function openPlace(r=read(0),initial=0){
   const timer=group(panel,"wellTop");
   timer.append(make("span","","Water  /  Next 6 hours"),make("span","","mm"));
   const chart=mark(make("canvas"),"Chart");chart.width=860;chart.height=158;
+  chart.setAttribute("role","img");chart.setAttribute("aria-label","Water depth over the next 6 hours");
   const values=Array.from({length:25},(_,i)=>api.forecast(r,i));
   const forecastLabel=make("small","wellHint");
   function plot(i){

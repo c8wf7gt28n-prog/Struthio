@@ -25,6 +25,7 @@ const f=mask=>(read(2)&mask)!==0;
 const decoder=new TextDecoder();
 const text=ptr=>decoder.decode(U.subarray(ptr,U.indexOf(0,ptr)));
 const pad=n=>String(n).padStart(2,"0");
+const plural=(n,one,many=one+"s")=>n+" "+(n===1?one:many);
 const time=m=>pad(Math.floor(m/60)%24)+":"+pad(m%60);
 const stamp=m=>"Day "+pad(1+Math.floor(m/1440))+"  /  "+time(m);
 const side=$("choices"), body=$("dialogbody"), popup=$("popup");

@@ -4,7 +4,8 @@ function openCuts(){
   if(popup.open||read(205)!==65535||read(154)||f(2048))return;
   const district=d=>districts[d],root=make("div","dieBox"),plate=make("canvas","dieKey");
   const note=make("div","dieFace"),list=make("div","dieList"),bar=make("div","dieBar");
-  const fixed=read(4)!==read(5);
+  // Read-only from History, even at the latest turn.
+  const fixed=tab==="past"||read(4)!==read(5);
   const rows=districts.map((name,d)=>{
     const i=read(227,d),dur=i-api.episode(i,85)+1,wait=api.episode(i,101),r=api.episode(i,77);
     return {name,d,i,dur,wait,r};

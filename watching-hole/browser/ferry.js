@@ -100,8 +100,9 @@ function cabins(){
   for(const start of [5,1]){
     const buttons=[];
     for(let i=start;i<start+4;i++){
-      const b=btn(631+i,read(73)&(1<<(i-1))?"× "+i:String(i),"control punch");
-      b.setAttribute("aria-label","Cabin "+i);
+      const out=read(73)&(1<<(i-1));
+      const b=btn(631+i,out?"× "+i:String(i),"control punch");
+      b.setAttribute("aria-label","Cabin "+i+(out?", ruled out":""));
       buttons.push(b);
     }
     row(...buttons);

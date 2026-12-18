@@ -30,7 +30,7 @@ function dutyBar(r){
       $("lenses").hidden=true;
     }
     const line=make("div","nightLine");
-    line.append(make("span","",years?"The Long Years":active?"Night rounds":"Off duty"),make("span","",years?"Day "+read(432)+" · "+read(433)+" letters":n+" stops · "+read(291)+" jobs"));
+    line.append(make("span","",years?"The Long Years":active?"Night rounds":"Off duty"),make("span","",years?"Day "+read(432)+" · "+plural(read(433),"letter"):plural(n,"stop")+" · "+plural(read(291),"job")));
     box.append(line);
     if(active){
       const time=make("div","roundTimes");
@@ -59,7 +59,19 @@ function dutyBar(r){
         if(pin>=0)pref.add(new Option("Pinned room","-1"));
         nightChoices.forEach((v,k)=>pref.add(new Option(v,k)));
         pref.value=String(pin>=0?-1:read(293));
-        pref.onchange=()=>{if(+pref.value>=0)go(808+Number(pref.value))};
+        // Arrow keys browse the plans without recording a turn for each one.
+        // Enter, a click or leaving the list sets the plan.
+        const initial=pref.value;let browsing=false;
+        const commit=()=>{browsing=false;if(pref.value!==initial&&+pref.value>=0)go(808+Number(pref.value))};
+        pref.onkeydown=e=>{
+          if(e.key==="Enter"&&browsing){e.preventDefault();commit();return}
+          if(e.altKey||!/^(Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown)$/.test(e.key))return;
+          const before=pref.value;browsing=true;
+          // Where the arrows open a list instead (macOS), a choice made there counts at once.
+          setTimeout(()=>{if(pref.value===before)browsing=false});
+        };
+        pref.onchange=()=>{if(!browsing)commit()};
+        pref.onblur=()=>{if(browsing)commit()};
         dest.append(pref);
         if(name>=0){
           const b=button((pin>=0?"Pin":years?"Heading to":roundJobs[job])+" · "+rooms[name].code,()=>openPlace(name),"control");
@@ -68,7 +80,7 @@ function dutyBar(r){
         box.append(dest);
         if(pin>=0)box.append(btn(813,"Remove pin","control wide"));
         const span=read(289);
-        box.append(make("p","nightNote",years?read(439)+" places · "+read(438)+" doors · "+read(441)+" meetings":read(290)+" rooms · "+(span>=10000?(span/10000).toFixed(2)+" km":(span/10).toFixed(1)+" m")+" · "+read(292)+" meetings"));
+        box.append(make("p","nightNote",years?plural(read(439),"place")+" · "+plural(read(438),"door")+" · "+plural(read(441),"meeting"):plural(read(290),"room")+" · "+(span>=10000?(span/10000).toFixed(2)+" km":(span/10).toFixed(1)+" m")+" · "+plural(read(292),"meeting")));
       }
       const tools=make("div","nightAim");
       if(active){

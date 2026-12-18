@@ -85,6 +85,7 @@ function openWeather(){
     following=hint(choice("›",()=>turn(1)),"Turn cutaway right");
   const camera=group("Room",address,previous,direction,following);
   const picture=id(make("canvas"),"View");picture.width=800;picture.height=480;
+  picture.setAttribute("role","img");picture.setAttribute("aria-label","Cutaway of the room in this weather");
   const ctx=picture.getContext("2d",{alpha:false}),image=ctx.createImageData(800,480);
   const cover=id(group("Cover"),"Cover"),glass=group("Glass",picture,cover),
     details=id(group("Details"),"Details"),go=id(choice("Mark route",mark,"primary"),"Route");

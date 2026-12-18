@@ -20,6 +20,7 @@ function openThread(){
   const back=button("‹",()=>go(at-1),"quiet"),next=button("›",()=>go(at+1),"quiet");
   back.setAttribute("aria-label","Earlier decision");next.setAttribute("aria-label","Later decision");
   const glass=make("canvas");glass.width=800;glass.height=480;glass.id="thGlass";
+  glass.setAttribute("role","img");glass.setAttribute("aria-label","The room at this decision");
   const g=glass.getContext("2d"),pixels=g.createImageData(800,480);
   const title=make("h3"),line=make("p"),ink=make("p","thInk"),value=make("span"),more=make("details");
   const enter=button("See this moment",jump,"primary wide");

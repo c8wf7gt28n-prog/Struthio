@@ -89,7 +89,7 @@ function compareRoom(a,b,place,link=null){
   }finally{api.recall(here)}
   modal((place||rooms[room].name)+" · Then and now",true);
   const surface=document.createElement("canvas"),brush=surface.getContext("2d");
-  surface.width=800;surface.height=480;surface.className="compare";
+  surface.width=800;surface.height=480;surface.className="compare";surface.setAttribute("role","img");
   surface.setAttribute("aria-label","Room at turn "+a+" on the left and turn "+b+" on the right");
   const slider=make("input","scrub");slider.type="range";slider.min=0;slider.max=800;slider.value=400;
   slider.setAttribute("aria-label","Reveal the earlier view");

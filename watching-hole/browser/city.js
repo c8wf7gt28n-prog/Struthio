@@ -231,7 +231,7 @@ function openCity(r=read(0)){
       }
       if(a.i<16)ring(g,x,y,radius+2.4*unit,honey,1.3*unit);
       if(z>=3.5){
-        const field=layer<=2?a.mm[layer]+" mm":layer===3?a.visits+" stops":layer===4?a.z.toFixed(2)+" m":a.catchment+" fed";
+        const field=layer<=2?a.mm[layer]+" mm":layer===3?plural(a.visits,"stop"):layer===4?a.z.toFixed(2)+" m":a.catchment+" fed";
         const s=clamp(3.2*z,16,23)*u;
         const offset=a===focus?room*1.7+6*unit:radius+2*unit;
         label(g,x,y+offset+s*.6,z>=6?placeName(a.i):a.code,s,paper,"Sans","center",scale*9,4*u);
@@ -404,7 +404,7 @@ function openCity(r=read(0)){
       if(hands.size||e.pointerType==="touch")return;
       const a=nearest(pt);hint.hidden=!a;
       if(a){
-        hint.textContent=a.code+"  ·  "+placeName(a.i)+"  ·  "+(layer<=2?a.mm[layer]+" mm":layer===3?a.visits+" stops":layer===4?a.z.toFixed(2)+" m":a.catchment+" in basin");
+        hint.textContent=a.code+"  ·  "+placeName(a.i)+"  ·  "+(layer<=2?a.mm[layer]+" mm":layer===3?plural(a.visits,"stop"):layer===4?a.z.toFixed(2)+" m":a.catchment+" in basin");
         hint.style.left=clamp(x*glass.clientWidth+14,0,glass.clientWidth-hint.offsetWidth)+"px";
         hint.style.top=(y*glass.clientHeight+(y>.25?-hint.offsetHeight-10:20))+"px";
       }
