@@ -1,0 +1,108 @@
+{
+ "export": {
+  "name": "Aethelgard-turn-1.whs",
+  "bytes": 18,
+  "head": [
+   87,
+   72,
+   57,
+   4,
+   1,
+   0,
+   0,
+   0
+  ]
+ },
+ "backup": {
+  "name": "Watching-Hole-2026-12-18T07-28-08Z-turn-1.whb",
+  "bytes": 107
+ },
+ "loadConfirm": {
+  "dlg": "Load this playthrough? :: This replaces your current playthrough. Export a copy first if you want to keep both. / Export current save / Continue / Cancel",
+  "turn": [
+   1,
+   1
+  ],
+  "title": "Warm Wall",
+  "saveState": "SAVED LOCALLY / 1 TURNS",
+  "error": null
+ },
+ "loadMs": 796,
+ "afterLoad": {
+  "dlg": null,
+  "turn": [
+   212,
+   212
+  ],
+  "title": "Warm Wall",
+  "saveState": "SAVED LOCALLY / 212 TURNS",
+  "error": null
+ },
+ "afterJunk": {
+  "dlg": "Save rejected :: Wrong version, damaged data or an impossible action. Your current run is intact.",
+  "turn": [
+   212,
+   212
+  ],
+  "title": "Warm Wall",
+  "saveState": "SAVED LOCALLY / 212 TURNS",
+  "error": null
+ },
+ "whbInWhsLoader": {
+  "dlg": "Load this playthrough? :: This replaces your current playthrough. Export a copy first if you want to keep both. / Export current save / Continue / Cancel",
+  "turn": [
+   212,
+   212
+  ],
+  "title": "Warm Wall",
+  "saveState": "SAVED LOCALLY / 212 TURNS",
+  "error": null
+ },
+ "restorePreview": {
+  "dlg": "Restore backup? :: VERIFIED / TURN 1 / Warm Wall / Day 01 / 20:13 · 0 margins / Away clock on · 0 s carried / Night Post · Street rounds / Copied 12/18/2026, 7:28:08 AM / This replaces turn 212 and 0 margins. Recover the previous run in Saves until you reload or restore again. / The away clock starts again here. Time in the file won't count. / Back up current run / Restore this backup / Cancel",
+  "turn": [
+   212,
+   212
+  ],
+  "title": "Warm Wall",
+  "saveState": "SAVED LOCALLY / 212 TURNS",
+  "error": null
+ },
+ "page2Start": [
+  212,
+  212,
+  "Warm Wall"
+ ],
+ "page1AfterPage2Acts": {
+  "dlg": null,
+  "turn": [
+   212,
+   212
+  ],
+  "title": "Warm Wall",
+  "saveState": "ANOTHER TAB CHANGED THIS SAVE. EXPORT THIS RUN OR RELOAD TO USE THE OTHER TAB'S PROGRESS.",
+  "error": "Another tab changed this save. Export this run or reload to use the other tab's progress."
+ },
+ "page1AfterOwnAct": {
+  "dlg": null,
+  "turn": [
+   212,
+   212
+  ],
+  "title": "Warm Wall",
+  "saveState": "ANOTHER TAB CHANGED THIS SAVE. EXPORT THIS RUN OR RELOAD TO USE THE OTHER TAB'S PROGRESS.",
+  "error": "Another tab changed this save. Export this run or reload to use the other tab's progress."
+ },
+ "page1AfterReload": {
+  "dlg": null,
+  "turn": [
+   212,
+   212
+  ],
+  "title": "Warm Wall",
+  "saveState": "SAVED LOCALLY / 212 TURNS",
+  "error": null
+ },
+ "log2": [],
+ "log": []
+}

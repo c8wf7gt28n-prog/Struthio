@@ -1,0 +1,4 @@
+Warm Wall to reopened shutter — 5156 states, 22765 directed actions, no traps, 37 commands minimum, 60 shortest command sequences.
+Four bridges to open clock — 18545 states, 46084 directed actions, no traps, 26 commands minimum, 4 shortest command sequences.
+First crossing orders by minimum bridge commands { '26': 4, '28': 16, '30': 4 }
+WASM witnesses — 10837 legal actions, 221748 permission checks, 130 rejected attempts with unchanged state, 22 replay round trips.

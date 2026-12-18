@@ -39,3 +39,8 @@ Area: per-chapter browser modules in browser/ other than game.js
 - [08:2x] Direct History entries bypass select(): album.js:269 keeps.js:318 strata.js:112 game.js:628 -> only tab-scoped transient flags stale (bellLook/survey/transcript/atLock/waterMap/bridgeMap) => maintainability note, not visible bug.
   Keyboard conventions: Arrow/Home/End handlers in album, city, district, footsteps, house, keeps, layers, mouse, paths, rounds, strata, table, years (each its own keys(); rounds guards input/select targets).
   NEXT: skim sky/year_cards/watch_notes/letters/life_lines/place_voice/round_voice/association; check fork 345*48000 vs plates size; then StructuredOutput.
+- [08:3x] fork.js 345*48000 == assets/ink.pak (16,560,000) == game.h INK_SIZE; constant duplicated in tests/parity.js, tools/plates.js, tools/year_print.js => not a live bug (downgrade).
+  tests: tests/duty.js:44 selectOption("#nightPref","2") expects immediate commit (r293==2) -> any nightPref fix must update test.
+  tests/cuts.js:24 clicks '#tinDesk summary' once; tests/hours.js:83 '#treeBook summary' once -> persisting <details> open state is test-compatible.
+  PROBE4 CONFIRMED: shared #popup dialog (shell.html:59) has empty accessible name (AX name ""), no aria-labelledby -> every chapter reader opens unnamed. Fix: aria-labelledby="dtitle".
+  sky.js: RAF loop guarded by intact() + stop on close; robust.

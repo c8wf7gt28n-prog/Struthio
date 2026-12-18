@@ -88,3 +88,4 @@ Ferry passed. 24 full routes plus 16 earlier histories, all 8 cabins, 824 crossi
 ./build/table_test
 Fourth Place passed. 96 routes plus two first-night histories, both v7 endings, all 24 orders, 588 mismatches, onward sailing, both replies, split absences, seven visits, v8 replay, 3374 recalled turns and rollback.
 ./build/compare
+Native: 264 positions live + recalled, 6864 frames, final state dea56a93, pixels ae392c7b a5d935fb c95a990b 06e4beb2 940fd1d5 b6b4fea5 fb229487 c2d113c8 7ff1d296 65b507a1 321f15a6 ee4df035 13c8c7d0

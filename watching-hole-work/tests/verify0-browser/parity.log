@@ -1,0 +1,2 @@
+node tests/parity.js
+Native/Wasm: no imports, 528 matching states and 6864 matching pixel hashes (live + recalled)

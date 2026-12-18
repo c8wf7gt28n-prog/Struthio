@@ -1,0 +1,21 @@
+python3 tools/wordbook.py
+Word book validated {'readings': 64, 'echoes': 9, 'margins': 39, 'words': 246, 'forms': 733, 'papers': 36, 'letters': 16, 'verbs': 115, 'previews': 6210, 'textWords': 30287, 'tokens': 2865, 'rows': 2775}
+python3 tools/wordpack.py build/corpus.tsv build/wordbank
+Word pack: 2775 rows, 1636 fragments, 178618 raw text bytes, 99083 packed bytes including all indexes. Net saving 79535 bytes.
+build/decoder_test build/corpus.tsv build/wordbank/words.bin
+Decoder: 2775 rows verified byte for byte. Longest row 656 bytes. Bounds and damage tests passed.
+node tools/bundle.js
+Word book built. 5176947 bytes.
+Sixteen Trees 478 turns, 16 living beds and 16 ripe pears
+The Long Way 10746 turns, 48 plates, 16 letters, lock, bell, chair, key, ferry, supper and rain.
+House Key 30 commands, 19952 arrangements, 91113 transitions, 0 traps.
+The-Inner-Life step 0 stage 0 verdict 0 rooms 0 revisions 0
+A-Pipe-Could-Do-That step 120 stage 2 verdict 0 rooms 31 revisions 7
+Three-Photographs step 336 stage 4 verdict 0 rooms 84 revisions 40
+The-White-Lie step 528 stage 6 verdict 0 rooms 125 revisions 74
+The-Other-Chair step 696 stage 6 verdict 1 rooms 162 revisions 95
+From-This-Side step 1152 stage 6 verdict 2 rooms 231 revisions 157
+The-Long-Years 0 days 0 doors 0 places 0 glass plates 0 meetings 0 revisions 0 returns mask 14197 events
+First-Spring 91 days 1951 doors 513 places 1 glass plates 58 meetings 177 revisions 0 returns mask 25543 events
+Four-Years 1461 days 29653 doors 1793 places 16 glass plates 956 meetings 3093 revisions 21293 returns mask 174473 events
+Offline game built. 30565483 bytes.
