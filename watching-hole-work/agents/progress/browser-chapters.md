@@ -50,3 +50,7 @@ Area: per-chapter browser modules in browser/ other than game.js
   Robust pattern exists: city.js:530/district.js:583 `if(popup.open&&layout.isConnected)return;` and footsteps/mouse/rounds/chimes release().
   Sliders without aria-valuetext: inner.js:290 #ilScrub, land.js:81, six.js:94, thread.js:17 #thTime, years.js:109 #yrSeek (others set it).
   thread.js:106 local function go(n) shadows global go(cmd) (maintainability).
+- [08:5x] probe8: Watershed +15min x400 never closed shutter -> land/city/district/paths/rounds missing shutter guard NOT reachable here (open question only).
+  Per-module readout/api/cmd table computed (node one-liner). Direct api.play only in sample starts (then resume()) and walking loops (night.js:47, house.js:61; both store()).
+  fork twin WASM is per-dialog, disposed on close (by design).
+  NEXT: StructuredOutput.

@@ -46,3 +46,7 @@ strata exit=0 secs=13
 layers exit=0 secs=10
 offline exit=0 secs=25
 rotation exit=0 secs=109
+away exit=0 secs=69
+night exit=0 secs=18
+words exit=0 secs=63
+threshold exit=0 secs=22
