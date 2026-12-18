@@ -125,24 +125,71 @@ function readNotes(rows){
     if(Array.isArray(row)&&Number.isInteger(row[0])&&row[0]>=0&&row[0]<=read(5)&&shortLine(row[1]))myLines.set(row[0],row[1]);
   }
 }
-// Every action is saved the moment it happens. When the story in memory still
-// matches the last save, this tab has nothing that another tab could overwrite.
-function clean(){
-  if(model===null||!keep)return false;
-  try{
-    const last=JSON.parse(model);
-    return last.tape===btoa(String.fromCharCode(...saveBytes()))&&last.realTime===realTime&&last.deepPost===deepPost&&
-      JSON.stringify(last.notes)===JSON.stringify(Array.from(myLines));
-  }catch(e){return false}
+// A save's story is its tape, its margins and the two settings that change play. The clock is not part of it.
+const storyOf=r=>JSON.stringify([r.tape,r.realTime,r.deepPost,r.notes]);
+function liveStory(){return storyOf({tape:btoa(String.fromCharCode(...saveBytes())),realTime,deepPost,notes:Array.from(myLines)})}
+// A 53-bit string hash (cyrb53), enough to tell two stories apart.
+function storyHash(s){
+  let h1=0xdeadbeef,h2=0x41c6ce57;
+  for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);
+}
+// Every save names itself and the 15 saves it grew from, newest first, each with a hash of its story.
+// Saves from before 0.21.1 have no name, so their clock and story stand in for one.
+function lineage(r){
+  if(!r||typeof r.tape!=="string")return [];
+  const hash=storyHash(storyOf(r)),trail=Array.isArray(r.trail)?r.trail.filter(e=>
+    Array.isArray(e)&&e.length===2&&typeof e[0]==="string"&&typeof e[1]==="string"):[];
+  return [[typeof r.id==="string"?r.id:"0."+hash+"."+r.at,hash],...trail].slice(0,16);
+}
+// The record of a save that grows from the save this tab holds.
+function sealed(fields){
+  let last=null;try{last=JSON.parse(model)}catch(e){}
+  const name=crypto.getRandomValues(new Uint32Array(2));
+  return JSON.stringify({...fields,id:name[0].toString(36)+name[1].toString(36),trail:lineage(last).slice(0,15)});
+}
+// True when record b carries on everything in record a: the same opening, every turn of a, and its margins.
+function carriesOn(a,b){
+  let x,y;try{x=unpack(a.tape);y=unpack(b.tape)}catch(e){return false}
+  if(x.length<16||y.length<x.length||a.realTime!==b.realTime||a.deepPost!==b.deepPost)return false;
+  for(let i=0;i<x.length-4;i++)if((i<4||i>5&&i<8||i>=12)&&x[i]!==y[i])return false;
+  const kept=new Map(Array.isArray(b.notes)?b.notes.filter(Array.isArray):[]);
+  return !Array.isArray(a.notes)||a.notes.every(row=>Array.isArray(row)&&kept.get(row[0])===row[1]);
+}
+// Storage holds a save that this tab didn't write last. Two tabs can save within the same few
+// milliseconds, each before it hears of the other, so the save both grew from decides. A tab whose
+// story hasn't moved since then takes the other story. A tab whose story moved on while the other
+// only kept time writes its own story back. When both moved on, the player chooses.
+// Returns true when this tab should now save its own story over the stored one.
+function reconcile(stored){
+  let theirs=null,mine=null;
+  try{theirs=JSON.parse(stored)}catch(e){}
+  try{mine=JSON.parse(model)}catch(e){}
+  if(!theirs||typeof theirs.tape!=="string"||theirs.tape.length>54000){stale();return false}
+  const live=liveStory(),told=storyOf(theirs);
+  // The same story with a newer clock.
+  if(told===live){takeOver(stored);return false}
+  const known=new Set(lineage(theirs).map(e=>e[0])),root=lineage(mine).find(e=>known.has(e[0]));
+  if(!root){
+    // Too far apart to share a save, after a long sleep or with an older edition. Follow only a story
+    // that carries on everything this tab holds.
+    if(mine&&live===storyOf(mine)&&carriesOn(mine,theirs))takeOver(stored);else stale();
+    return false;
+  }
+  const theyMoved=storyHash(told)!==root[1],weMoved=storyHash(live)!==root[1];
+  if(theyMoved&&weMoved){stale();return false}
+  if(theyMoved){takeOver(stored);return false}
+  model=stored;return true;
 }
 // Take another tab's save. Returns null when it can't be used.
 function adoptSave(value){
   let record;
   try{record=JSON.parse(value)}catch(e){return null}
   if(!record||typeof record.tape!=="string"||record.tape.length>54000)return null;
-  let last=null;try{last=JSON.parse(model)}catch(e){}
-  const same=!!last&&last.tape===record.tape&&last.realTime===record.realTime&&last.deepPost===record.deepPost&&
-    JSON.stringify(last.notes)===JSON.stringify(record.notes);
+  // Compare with the story in memory, which may hold a turn that never reached storage.
+  const same=storyOf(record)===liveStory();
   if(!same){
     let tape;try{tape=unpack(record.tape)}catch(e){return null}
     if(!accept(tape))return null;
@@ -215,17 +262,16 @@ function store(now=Date.now()){
   if(!keep){$("saveState").textContent="Session only · Export to keep";return}
   try{
     const stored=localStorage.getItem(storageKey);
+    // Another tab saved since this one did: follow it, save over it, or ask.
     if(stored!==model){
-      // A tab with nothing new takes the other tab's save. A tab that has
-      // taken a turn since keeps both stories apart and asks.
-      if(stored!==null&&clean())takeOver(stored);else stale();
-      return;
+      if(stored===null){stale();return}
+      if(!reconcile(stored))return;
     }
     const tape=btoa(String.fromCharCode(...saveBytes()));
     // Persist the tape and its wall clock together. An import starts a fresh
     // clock, so passing a file between computers never creates a false absence.
     // Time held back while the word book is open still counts on the next visit.
-    const next=JSON.stringify({tape,at:now-heldAway,carry,realTime,deepPost,notes:Array.from(myLines)});
+    const next=sealed({tape,at:now-heldAway,carry,realTime,deepPost,notes:Array.from(myLines)});
     localStorage.setItem(storageKey,next);model=next;
     $("saveState").textContent="Saved locally  /  "+read(5)+" turns";
   }catch(e){keep=false;$("saveState").textContent="Session only · Export to keep"}
@@ -283,22 +329,22 @@ function wake(){
   // A page asleep in the back-forward cache can miss storage events.
   if(keep&&!conflict)try{
     const stored=localStorage.getItem(storageKey);
-    if(stored!==model){
-      if(stored!==null&&clean())takeOver(stored);
-      // A story that can't follow the save keeps the time away for whichever story the player keeps.
-      else{heldAway+=Math.max(0,now-parked);parked=null;return stale()}
-    }
+    if(stored!==model){if(stored===null)stale();else reconcile(stored)}
   }catch(e){keep=false}
   const then=parked;parked=null;
-  // With the book open, or a choice of story pending, the time waits until it can pass.
+  // With the book open, or a choice of story pending, the time waits until it can pass. A story
+  // that can't follow the save keeps the time away for whichever story the player keeps.
   if(bookOpen()||conflict){heldAway+=Math.max(0,now-then);if(conflict)drawUI();else store(now);return}
   catchUp(then,now);store(now);drawUI();
 }
 window.addEventListener("storage",e=>{
-  if(e.key!==storageKey&&e.key!==null)return;
-  if(!api||conflict||e.newValue===model)return;
-  if(e.newValue!==null&&clean())takeOver(e.newValue);
-  else stale();
+  if(e.key!==storageKey&&e.key!==null||!api||conflict)return;
+  // The event only says the save changed. What storage holds now decides, which also covers a
+  // write of this tab's own that landed after the one the event reports.
+  let stored=null;try{stored=localStorage.getItem(storageKey)}catch(err){}
+  if(stored===model)return;
+  if(!keep||stored===null)stale();
+  else if(reconcile(stored))store();
 });
 window.addEventListener("pagehide",park);
 window.addEventListener("pageshow",wake);

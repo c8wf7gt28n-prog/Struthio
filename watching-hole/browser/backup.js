@@ -76,7 +76,7 @@ const backupButtons=(()=>{
       const now=Date.now();
       before=snapshot(now);
       const {carry,realTime,deepPost,notes}=meta;
-      next=JSON.stringify({tape,at:now,carry,realTime,deepPost,notes});
+      next=sealed({tape,at:now,carry,realTime,deepPost,notes});
       // A single atomic storage write precedes the in-memory switch.
       if(local){
         if(localStorage.getItem(storageKey)!==model){
