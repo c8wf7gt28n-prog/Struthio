@@ -26,5 +26,14 @@
   "label": "review:tests",
   "phase": "Review",
   "state": "started"
+ },
+ {
+  "label": "review:chapters",
+  "state": "result"
+ },
+ {
+  "label": "verify:focus",
+  "phase": "Verify",
+  "state": "started"
  }
 ]
