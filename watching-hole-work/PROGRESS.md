@@ -54,4 +54,36 @@ Any source growth must fit, or room must be made losslessly.
    - `wf_ba610492-f73`: tooling, vision-gap
    - `wf_aa18d7ac-bcb`: play-test (Playwright against the shipped HTML)
    The script for the last four is `workflows/map-readers.workflow.js`-style (copied under `scripts/`).
-3. Next: synthesize, choose improvements, verify adversarially, implement, rebuild, rerun every suite.
+3. Understanding is complete. Three readers (renderer, tooling, play-test) hit the usage limit before returning,
+   but their own notes cover their areas and are kept in `agents/play-test/progress.md`,
+   `agents/progress/renderer-a190.md` and the tooling notes summarized below.
+   Tooling notes, verified by that agent: the three ZIPs rebuild byte for byte with `release.py --check --set`;
+   `release.py` accepts a stale HTML when `build/watch.wasm` is missing (no source check); `inner_reel.js` without
+   ImageMagick 7 silently drops `The-Last-Door.png` from 02-Panels; every native test recompiles `game.c`
+   (about 85 s of CPU); `tests/geography.c:31` has a side effect inside `assert`; the version string is hard-coded in
+   five places; `world_frames.js` (132 s) could be split across workers; `make browser-test` does not depend on the
+   bundle it tests.
+4. 0.21.1, step 1 (save-safe correctness), implemented:
+   - Engine: Warm Wall window captions (off by four plates; read past the array after supper). Pinned in
+     `tests/layers.c` and the parity tour (`tests/compare.c`); the compare output is unchanged.
+   - Word book: kept lines and drafts live in the host (`bookDesk`), so closing the book by Escape or a return keeps
+     them. Escape in a filled draft leaves the field first. Away time that arrives while the book is open is held
+     (`heldAway`) and applied when it closes; the stored `at` subtracts it, so a crash still counts it.
+   - Two tabs: a tab with nothing unsaved (`clean()`) adopts the other tab's save (`adoptSave()`), and time spent in
+     the other tab no longer counts as away. A real race shows a banner with Open the saved story / Keep this tab's
+     story / Export, and turns are blocked until the player chooses.
+   - Load save file: a .whb goes to the backup preview; a damaged or foreign file is refused before the
+     confirmation; a failed rebuild after rejection no longer claims the run is intact.
+   - History guard in the seventeenth light (`cuts.js`); the Night Rounds plan list no longer records a turn per
+     arrow key (Enter, click or leaving the list sets it).
+   - Dialogs open on themselves (Space scrolls, Escape closes), have an accessible name, and keep focus when a
+     reader redraws. After an action the keyboard returns to the same control, or to the room title. Desks the
+     player opened stay open.
+   - A knock from the Bell page shows her answer there; Rest to 02:14 says when it runs to the next night;
+     Controls in the Guide lists every key; plurals in Night Rounds and the city map; canvas image roles; ruled-out
+     cabins announced.
+   - Boot: base64 decoded natively or in a plain loop (was a callback per byte: 2-3 s for the 22 MB art pack under
+     load); the word book's 3 MB document is decoded once per visit.
+   - New browser test `tests/shell.js` covers all of the above; `tests/offline.js` now expects a damaged file to be
+     refused before the confirmation and checks a well-formed impossible tape separately.
+5. Verification in progress: full suite (`scripts/verify.sh`) and an adversarial review workflow (`wf_238d6015-eda`).
