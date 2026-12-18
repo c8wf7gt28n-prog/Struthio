@@ -182,3 +182,5 @@ Any source growth must fit, or room must be made losslessly.
     The-Last-Door.png are copied from the 0.21.0 02-Panels; Four-Years.png regenerates identical.
     `release.py` now refuses to run without build/watch.wasm and requires the shipped prints; The House Key and
     Cat Came Back prints stay optional, as in 0.21.0.
+20. `make press` and `make press-test`: all seven Panel Press checks pass on the 0.22.0 build (345 plates identical
+    to source, both journals offline, Long Years 354 prints, Inner Life 256 prints, House Key both sizes).
