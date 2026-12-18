@@ -135,3 +135,14 @@ Any source growth must fit, or room must be made losslessly.
      run shows each case takes the intended path (writes back / follows / asks).
    - The reviewer's scenarios s1, s6 (19,000-turn tab opened mid-turn: turn now kept), s7 now pass; s2-s4 no
      longer reach a conflict because the stories merge (rerun with distinct moves: away time and locks correct).
+10. Verification run 3 (`scripts/verify.sh` into the scratch `verify3`): native, HTML and parity pass; 57 of 58
+    browser tests passed. `tests/backup.js` compared a restored record byte for byte, which the new `id`/`trail`
+    change on purpose; it now compares the story fields and checks the id is fresh. Rerun: passes.
+11. Test review applied to `tests/shell.js`: the 30 s heartbeat is off in tests, preconditions are asserts (not `if`
+    branches), the conflict loop captures what each tab holds before showing the other, the journal note is
+    checked alone (`refused=0`), and a new case checks "room for 600 more turns".
+12. Space: `tools/word_art.js` now deflates the word-book pictures at level 9 (pictures identical, PNG bytes
+    smaller): the word book shrinks 51,664 bytes, about 18 KB in the 03-Source zip, which had only 21,836 bytes of
+    headroom under 14 MB before our changes.
+13. `PROPOSAL-v18.md`: design for step 4 (the RETURNED signal and "her own dark"), written for the user to decide.
+    Nothing in it is built.
