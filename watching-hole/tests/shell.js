@@ -11,7 +11,12 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   const errors=[];
   const ctx=await browser.newContext({viewport:{width:1340,height:900},offline:true,acceptDownloads:true});
   // A host clock the test can move. Pages opened later share the same time.
-  await ctx.addInitScript(()=>{window.fakeTime=1797500000000;Date.now=()=>window.fakeTime});
+  // No 30-second heartbeat either: each save here is one the test makes, so a slow runner can't
+  // save an unsaved turn in the middle of a simulated race.
+  await ctx.addInitScript(()=>{
+    window.fakeTime=1797500000000;Date.now=()=>window.fakeTime;
+    const every=window.setInterval;window.setInterval=(fn,ms,...a)=>ms===30000?-1:every(fn,ms,...a);
+  });
   async function open(init){
     const p=await ctx.newPage();p.setDefaultTimeout(15000);
     p.on("pageerror",e=>errors.push(e.message));
@@ -34,6 +39,7 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   assert.equal(await loop.evaluate(()=>typeof Uint8Array.fromBase64),"undefined");
   const inkLoop=await ink(loop);await loop.close();
   const p=await open();
+  assert.equal(await p.evaluate(()=>typeof Uint8Array.fromBase64),"function","The normal page decodes natively");
   assert.equal(await ink(p),inkLoop);
 
   // A dialog opens on itself: Space scrolls a long reader and Escape closes it.
@@ -132,10 +138,9 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(storageKey)).at),await p.evaluate(()=>Date.now()-3*3600000));
   await p.click("#dismiss");
   await p.waitForFunction(()=>!popup.open&&heldAway===0);
-  if(away){
-    assert.equal(await r(p,5),turns+1);
-    assert.equal(await r(p,20,turns+1),1024+180);
-  }
+  assert.ok(away,"The sample must accept three hours away");
+  assert.equal(await r(p,5),turns+1);
+  assert.equal(await r(p,20,turns+1),1024+180);
   assert.equal(await p.evaluate(()=>heldAway),0);
 
   // History is read-only in the seventeenth light, even at the latest turn.
@@ -160,10 +165,9 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   assert.equal(await r(p,5),t0,"Arrow keys must not record turns");
   const plan1=await p.inputValue("#nightPref");
   await p.keyboard.press("Enter");
-  if(plan1!==plan0){
-    assert.equal(await r(p,5),t0+1);assert.equal(String(await r(p,293)),plan1);
-    assert.equal(await p.evaluate(()=>document.activeElement.id),"nightPref");
-  }
+  assert.notEqual(plan1,plan0,"The arrows must move the list");
+  assert.equal(await r(p,5),t0+1);assert.equal(String(await r(p,293)),plan1);
+  assert.equal(await p.evaluate(()=>document.activeElement.id),"nightPref");
   await p.selectOption("#nightPref",plan0);
   assert.equal(String(await r(p,293)),plan0);
   // Arrowing past the end of the list still lets Enter set the plan, once.
@@ -171,7 +175,8 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   for(let i=0;i<8;i++)await p.keyboard.press("ArrowDown");
   const end=await p.inputValue("#nightPref");
   await p.keyboard.press("Enter");
-  assert.equal(await r(p,5),t2+(end!==plan0?1:0));
+  assert.notEqual(end,plan0);
+  assert.equal(await r(p,5),t2+1);
   assert.equal(String(await r(p,293)),end);
   // Leaving by Tab sets the plan after the focus moves, and the keyboard stays where Tab sent it.
   await p.focus("#nightPref");await p.keyboard.press("ArrowUp");
@@ -300,8 +305,11 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
     assert.equal(await p.evaluate(()=>conflict),false);
     assert.equal(await r(p,5),(keepOwn?mine:saved)+1);
     assert.equal(await awayMinutes(p),480,(keepOwn?"Keep":"Open")+": eight hours away must count");
+    // The other tab follows the kept story and must not count the eight hours a second time.
+    const want=await p.evaluate(()=>api.digest()),kept=await r(p,5);
     await show(q);await settle();
-    await q.waitForFunction(d=>api.digest()===d,await p.evaluate(()=>api.digest()));
+    await q.waitForFunction(d=>api.digest()===d,want);
+    assert.equal(await r(q,5),kept);assert.equal(await p.evaluate(()=>api.digest()),want);
   }
   await q.close();
 
@@ -329,9 +337,16 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.locator("#choices [data-cmd]:not([disabled])").first().click();
   assert.equal(await p.textContent("#error"),"That couldn’t be recorded. Her story is unchanged.");
   assert.equal(await r(p,5),t1+1);
-  await p.evaluate(()=>{fail=false;room=1000});
+  // Saves warns about the event journal on its own, with no refusal behind it.
+  await p.evaluate(()=>{fail=false;refused=0;room=1000});
+  assert.equal(await r(p,19),0);
   await p.click("#files");
   await p.getByText("The journal is nearly full. Export it to keep this playthrough.",{exact:true}).waitFor();
+  await p.keyboard.press("Escape");
+  // And about the turn limit, counting what is left.
+  await p.evaluate(()=>{room=500000;const play=api.readout;api={...api,readout:(k,i)=>k===5?19400:play(k,i)}});
+  await p.click("#files");
+  await p.getByText("The journal has room for 600 more turns. Export it to keep this playthrough.",{exact:true}).waitFor();
   await p.keyboard.press("Escape");
   await p.evaluate(()=>{api=realApi});
   assert.deepEqual(errors,[]);
