@@ -48,14 +48,14 @@ function refocus(root,key){
   return document.activeElement===el;
 }
 function modal(title,large=false){
-  const again=popup.open,held=again&&body.contains(document.activeElement)?focusKey(document.activeElement):null;
+  const again=popup.open,prior=again&&body.contains(document.activeElement)?focusKey(document.activeElement):null;
   $("dtitle").textContent=title;body.replaceChildren();popup.className=large?"large":"";
   if(!again){
     // Start on the dialog itself, not its Close button, so Space and the
     // arrow keys scroll a long reader instead of dismissing it.
     popup.showModal();popup.focus({preventScroll:true});
-  }else if(held)queueMicrotask(()=>{
-    if(popup.open&&!popup.contains(document.activeElement)&&!refocus(body,held))popup.focus({preventScroll:true});
+  }else if(prior)queueMicrotask(()=>{
+    if(popup.open&&!popup.contains(document.activeElement)&&!refocus(body,prior))popup.focus({preventScroll:true});
   });
 }
 $("dismiss").onclick=()=>popup.close();
@@ -66,8 +66,8 @@ const storageKey="wh.tape.v17.0",oldKey="wh.tape.v2.0",AWAY=1024,MAX_MIN=31*1440
 let keep=true,conflict=false,model=null,realTime=true,carry=0,parked=null,clockInfo="",pastBell=false,bellLook=-1;
 // Away time that arrived while the word book was open. It is applied when the
 // book closes, so a return never throws away a page or a draft.
-let held=0;
-const reading=()=>popup.open&&popup.classList.contains("reading");
+let heldAway=0;
+const bookOpen=()=>popup.open&&popup.classList.contains("reading");
 const isAway=cmd=>cmd>AWAY && cmd<=AWAY+MAX_MIN;
 const duration=n=>[Math.floor(n/1440)?Math.floor(n/1440)+"d":"",Math.floor(n%1440/60)?Math.floor(n%1440/60)+"h":"",n%60?n%60+"m":""].filter(Boolean).join(" ")||"0m";
 // Notes live next to the clock, outside the portable deterministic tape.
@@ -95,17 +95,101 @@ function accept(buf){
   U.set(buf,api.savebuf());return api.decode(buf.length)===1;
 }
 function stale(){
-  conflict=true;problem("Another tab changed this save. Export this run or reload to use the other tab's progress.");
+  conflict=true;problem("Another tab saved a different story. Choose which one to keep.");
+  if(api)drawUI();
+}
+function readNotes(rows){
+  myLines.clear();
+  if(Array.isArray(rows))for(const row of rows.slice(0,48)){
+    if(Array.isArray(row)&&Number.isInteger(row[0])&&row[0]>=0&&row[0]<=read(5)&&shortLine(row[1]))myLines.set(row[0],row[1]);
+  }
+}
+// Every action is saved the moment it happens. When the story in memory still
+// matches the last save, this tab has nothing that another tab could overwrite.
+function clean(){
+  if(model===null||!keep)return false;
+  try{
+    const last=JSON.parse(model);
+    return last.tape===btoa(String.fromCharCode(...saveBytes()))&&last.realTime===realTime&&last.deepPost===deepPost&&
+      JSON.stringify(last.notes)===JSON.stringify(Array.from(myLines));
+  }catch(e){return false}
+}
+// Take another tab's save. Returns null when it can't be used.
+function adoptSave(value){
+  let record;
+  try{record=JSON.parse(value)}catch(e){return null}
+  if(!record||typeof record.tape!=="string"||record.tape.length>54000)return null;
+  let last=null;try{last=JSON.parse(model)}catch(e){}
+  const same=!!last&&last.tape===record.tape&&last.realTime===record.realTime&&last.deepPost===record.deepPost&&
+    JSON.stringify(last.notes)===JSON.stringify(record.notes);
+  if(!same){
+    let tape;try{tape=unpack(record.tape)}catch(e){return null}
+    if(!accept(tape))return null;
+    readNotes(record.notes);
+    deepPost=typeof record.deepPost==="boolean"?record.deepPost:read(0)>=512;realTime=record.realTime!==false;
+  }
+  carry=Number.isInteger(record.carry)&&record.carry>=0&&record.carry<60000?record.carry:0;
+  model=value;heldAway=0;
+  // Time spent in the other tab was not time away.
+  if(parked!==null&&Number.isSafeInteger(record.at)&&record.at>0)parked=Math.max(parked,record.at);
+  return {same};
+}
+function resetView(){
+  nightLens=true;nightCamera=0;hourBearing=-1;stopWatch();seaTarget=0;housePlanner=null;point=false;waypoint=-1;clockInfo="";
+  if(popup.open)popup.close();
+  select("scene");
+}
+function takeOver(value){
+  const got=adoptSave(value);
+  if(!got){stale();return}
+  if(got.same)return;
+  // Another tab moved the story on. Show the present it saved.
+  $("saveState").textContent="Saved locally  /  "+read(5)+" turns";
+  resetView();
+}
+function conflictNote(){
+  const box=make("div","goal conflict");box.id="conflictNote";
+  box.append(make("strong","","Another tab saved a different story"),
+    make("p","","Nothing you do here is saved until you choose which story to keep."),
+    button("Open the saved story",useSaved,"primary wide"),
+    button("Keep this tab’s story",keepMine,"control wide"),
+    button("Export this run",exportTape,"quiet wide"));
+  return box;
+}
+function useSaved(){
+  let value=null;try{value=localStorage.getItem(storageKey)}catch(e){}
+  conflict=false;
+  if(value===null||!adoptSave(value)){
+    conflict=true;problem("The saved story couldn’t be opened. Export this run to keep it.");drawUI();return;
+  }
+  problem("");$("saveState").textContent="Saved locally  /  "+read(5)+" turns";resetView();
+}
+function keepMine(){
+  modal("Keep this tab’s story?");
+  body.append(make("p","","The story saved by the other tab will be replaced. Export it from that tab first if you want to keep both."),
+    button("Replace the saved story",()=>{
+      popup.close();
+      try{model=localStorage.getItem(storageKey)}catch(e){}
+      conflict=false;problem("");store();drawUI();
+    },"primary wide"),
+    button("Cancel",()=>popup.close(),"quiet wide"));
 }
 function store(now=Date.now()){
-  if(conflict){problem("Another tab has changed this save. Export your run.");return}
+  if(conflict){problem("Another tab saved a different story. Choose which one to keep.");return}
   if(!keep){$("saveState").textContent="Session only · Export to keep";return}
   try{
-    if(localStorage.getItem(storageKey)!==model){stale();return}
+    const stored=localStorage.getItem(storageKey);
+    if(stored!==model){
+      // A tab with nothing new takes the other tab's save. A tab that has
+      // taken a turn since keeps both stories apart and asks.
+      if(stored!==null&&clean())takeOver(stored);else stale();
+      return;
+    }
     const tape=btoa(String.fromCharCode(...saveBytes()));
     // Persist the tape and its wall clock together. An import starts a fresh
     // clock, so passing a file between computers never creates a false absence.
-    const next=JSON.stringify({tape,at:now,carry,realTime,deepPost,notes:Array.from(myLines)});
+    // Time held back while the word book is open still counts on the next visit.
+    const next=JSON.stringify({tape,at:now-heldAway,carry,realTime,deepPost,notes:Array.from(myLines)});
     localStorage.setItem(storageKey,next);model=next;
     $("saveState").textContent="Saved locally  /  "+read(5)+" turns";
   }catch(e){keep=false;$("saveState").textContent="Session only · Export to keep"}
@@ -138,9 +222,7 @@ function restore(){
     const record=model!==null?JSON.parse(model):previous!==null?JSON.parse(previous):{tape:localStorage.getItem(oldKey)};
     if((model!==null||record.tape!==null)&&
        (typeof record.tape!=="string"||record.tape.length>54000||!accept(unpack(record.tape))))throw Error("Bad tape");
-    if(Array.isArray(record.notes))for(const row of record.notes.slice(0,48)){
-      if(Array.isArray(row)&&Number.isInteger(row[0])&&row[0]>=0&&row[0]<=read(5)&&shortLine(row[1]))myLines.set(row[0],row[1]);
-    }
+    readNotes(record.notes);
     deepPost=typeof record.deepPost==="boolean"?record.deepPost:read(0)>=512;realTime=record.realTime!==false;
     carry=Number.isInteger(record.carry)&&record.carry>=0&&record.carry<60000?record.carry:0;
     catchUp(record.at,now);
@@ -157,11 +239,25 @@ function park(){
 }
 function wake(){
   if(!api||parked===null||document.hidden)return;
-  const then=parked,now=Date.now();parked=null;
-  if(keep)try{if(localStorage.getItem(storageKey)!==model)return stale()}catch(e){keep=false}
+  const now=Date.now();
+  // A page asleep in the back-forward cache can miss storage events.
+  if(keep&&!conflict)try{
+    const stored=localStorage.getItem(storageKey);
+    if(stored!==model){
+      if(stored!==null&&clean())takeOver(stored);
+      else{parked=null;return stale()}
+    }
+  }catch(e){keep=false}
+  const then=parked;parked=null;
+  if(bookOpen()){heldAway+=Math.max(0,now-then);store(now);return}
   catchUp(then,now);store(now);drawUI();
 }
-window.addEventListener("storage",e=>{if(e.key===storageKey||e.key===null)stale()});
+window.addEventListener("storage",e=>{
+  if(e.key!==storageKey&&e.key!==null)return;
+  if(!api||conflict||e.newValue===model)return;
+  if(e.newValue!==null&&clean())takeOver(e.newValue);
+  else stale();
+});
 window.addEventListener("pagehide",park);
 window.addEventListener("pageshow",wake);
 document.addEventListener("visibilitychange",()=>document.hidden?park():wake());
@@ -862,6 +958,10 @@ function wordAccess(){
   return {ids,count};
 }
 $("words").onclick=()=>openBook();
+// The book's kept lines and drafts belong to this visit, not to one opening
+// of the book. Closing it by accident, or a return from away, keeps them.
+const bookDesk={lines:new Set(),drafts:new Map(),pick:[0,0,0]};
+let bookDoc=null;
 function openBook(wanted,writing=false){
   if(!api||(f(2048)||read(154)>0)||popup.open)return;
   const {ids}=wordAccess();
@@ -876,18 +976,33 @@ function openBook(wanted,writing=false){
   const frame=make("iframe");
   frame.title="Kasandra’s word book";
   frame.hand=handAt(read(4));
+  frame.desk=bookDesk;
   frame.wordPlate=n=>U.subarray(api.plates_buf()+48000*n,api.plates_buf()+48000*(n+1));
   frame.onload=()=>{
     if(writing&&frame.contentDocument)frame.contentDocument.querySelector('[data-mode="build"]')?.click();
     if(frame.contentDocument)frame.contentDocument.addEventListener("keydown",e=>{
-      if(e.key==="Escape"&&!e.target.matches('input[type="search"]:not(:placeholder-shown)'))popup.close();
+      if(e.key!=="Escape")return;
+      // A filled search box clears itself first. A draft keeps its text: the
+      // first Escape leaves the field and the next one closes the book.
+      if(e.target.matches('input[type="search"]:not(:placeholder-shown)'))return;
+      if(e.target.matches("textarea,input[type=text]")&&e.target.value){e.target.blur();return}
+      popup.close();
     });
   };
-  frame.srcdoc=decoder.decode(unpack(bookHTML)).replace('data-access="" data-start=""',
+  // Decode the 3 MB book once per visit, not on every opening.
+  bookDoc??=decoder.decode(unpack(bookHTML));
+  frame.srcdoc=bookDoc.replace('data-access="" data-start=""',
     'data-access="'+Array.from(ids).join(",")+'" data-start="'+start+'"');
   body.append(frame);
 };
-popup.addEventListener("close",()=>{if(popup.classList.contains("reading"))body.replaceChildren()});
+popup.addEventListener("close",()=>{
+  if(!popup.classList.contains("reading"))return;
+  body.replaceChildren();
+  if(heldAway){
+    const now=Date.now(),then=now-heldAway;heldAway=0;
+    catchUp(then,now);store(now);drawUI();
+  }
+});
 function drawUI(){
   const r=read(0),room=rooms[r],v=read(1),count=room.views.length;
   const closed=(f(2048)||read(154)>0);
