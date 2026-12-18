@@ -60,8 +60,14 @@ function runShift(){
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopWatch()});
 document.addEventListener("click",e=>{if(watchLeft&&!e.target.closest("#watchShift"))stopWatch()},true);
-// Any key stops a shift, except the keys that press Stop watching itself: that button stops it on its own.
-document.addEventListener("keydown",e=>{if(watchLeft&&!(e.target.id==="watchShift"&&(e.key==="Enter"||e.key===" ")))stopWatch()},true);
+// Any key stops a shift. Enter or Space on Stop watching stops it here and keeps the button from
+// starting another, even when a tick rebuilt the button while Space was down. A held Enter that
+// started the shift doesn't stop it.
+document.addEventListener("keydown",e=>{
+  if(!watchLeft)return;
+  if(e.target.id==="watchShift"&&(e.key==="Enter"||e.key===" ")){e.preventDefault();if(e.repeat)return}
+  stopWatch();
+},true);
 function hoursBar(r,closed){
   const el=$("hoursBar");el.replaceChildren();
   el.hidden=closed||!read(120)||r>=512||!["past","scene","map"].includes(tab);

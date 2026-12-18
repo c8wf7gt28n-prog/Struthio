@@ -46,11 +46,14 @@ function refocus(root,key){
   if(!el)el=[...root.querySelectorAll(key.tag)].find(x=>(x.getAttribute("aria-label")||x.textContent.trim())===key.name);
   if(!el)return false;
   el.focus({preventScroll:true});
-  return document.activeElement===el;
+  if(document.activeElement!==el)return false;
+  restored.add(el);return true;
 }
 // Focus returns to the control that acted, so a held key must not press it again and again.
+// Controls that were never rebuilt keep the browser's own key repeat.
+const restored=new WeakSet();
 document.addEventListener("keydown",e=>{
-  if(e.repeat&&(e.key==="Enter"||e.key===" ")&&e.target.closest?.("button,summary"))e.preventDefault();
+  if(e.repeat&&(e.key==="Enter"||e.key===" ")&&restored.has(e.target))e.preventDefault();
 },true);
 function modal(title,large=false){
   const again=popup.open,prior=again&&body.contains(document.activeElement)?focusKey(document.activeElement):null;
@@ -72,6 +75,8 @@ let keep=true,conflict=false,model=null,realTime=true,carry=0,parked=null,clockI
 // Away time that arrived while the word book was open. It is applied when the
 // book closes, so a return never throws away a page or a draft.
 let heldAway=0;
+// The turn of the last knock made on the Bell page, whose answer that page shows instead of its note.
+let bellReply=-1;
 const bookOpen=()=>popup.open&&popup.classList.contains("reading");
 const isAway=cmd=>cmd>AWAY && cmd<=AWAY+MAX_MIN;
 const duration=n=>[Math.floor(n/1440)?Math.floor(n/1440)+"d":"",Math.floor(n%1440/60)?Math.floor(n%1440/60)+"h":"",n%60?n%60+"m":""].filter(Boolean).join(" ")||"0m";
@@ -212,7 +217,7 @@ function settle(at){
   catchUp(at,Date.now());store();drawUI();
 }
 function resetView(){
-  nightLens=true;nightCamera=0;hourBearing=-1;stopWatch();seaTarget=0;housePlanner=null;point=false;waypoint=-1;clockInfo="";
+  bellReply=-1;nightLens=true;nightCamera=0;hourBearing=-1;stopWatch();seaTarget=0;housePlanner=null;point=false;waypoint=-1;clockInfo="";
   if(popup.open)popup.close();
   select("scene");
 }
@@ -418,7 +423,7 @@ $("files").onclick=()=>{
   }
   body.append(button("New playthrough",()=>confirmed("Start again?",()=>{api.new_game();resume();}),"quiet wide"));
 };
-function resume(){nightLens=true;nightCamera=0;hourBearing=-1;stopWatch();deepPost=read(0)>=512;myLines.clear();seaTarget=0;problem("");keep=true;point=false;waypoint=-1;carry=0;clockInfo="";store();select("scene")}
+function resume(){bellReply=-1;nightLens=true;nightCamera=0;hourBearing=-1;stopWatch();deepPost=read(0)>=512;myLines.clear();seaTarget=0;problem("");keep=true;point=false;waypoint=-1;carry=0;clockInfo="";store();select("scene")}
 $("upload").onchange=async e=>{
   const file=e.target.files[0];e.target.value="";
   if(!file)return;
@@ -657,7 +662,7 @@ function go(cmd){
   if(!yes(cmd))return;
   const fromBell=tab==="bell",fromLock=tab==="post"&&atLock,refused=read(19);
   if(api.play(cmd)!==1){problem(read(19)>refused?"This journal is full. Export it from Saves.":"That couldn’t be recorded. Her story is unchanged.");return}
-  clockInfo="";
+  clockInfo="";bellReply=fromBell&&cmd>=520&&cmd<=522?read(5):-1;
   if(cmd===806||cmd===807||(cmd>=814&&cmd<=817))nightLens=true;
   if(waypoint===read(0))waypoint=-1;
   sounds(cmd);store();
@@ -878,7 +883,7 @@ function bell(){
   let last=pos;while(last>0&&!isAway(read(20,last)))last--;
   const away=last?read(20,last)-AWAY:0;
   // A knock from this page gets her answer here, not the bell's progress note.
-  const knocked=pos===read(5)&&read(20,pos)>=520&&read(20,pos)<=522&&!(answered&&read(20,pos)===522);
+  const knocked=bellReply===pos&&pos===read(5)&&read(20,pos)>=520&&read(20,pos)<=522&&!(answered&&read(20,pos)===522);
   let line=last&&last===pos||knocked||answered&&read(20,pos)===522?text(api.line()):text(api.bell_note(answered?6:stage));
   describe(last&&!knocked?"While you were away  /  "+duration(away):"Kasandra  /  B5-02",
     pending?"Three rings":answered?"A line between us":"The Night Bell",line);

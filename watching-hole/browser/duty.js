@@ -1,5 +1,10 @@
 /* The cutaway is a local camera. Rotating it never writes a turn. */
 let nightLens=true,nightCamera=0;
+// Whether a pointer is down, so the plan list can tell a press elsewhere from a key that moved the focus.
+let pointerHeld=false;
+document.addEventListener("pointerdown",()=>{pointerHeld=true},true);
+document.addEventListener("pointerup",()=>setTimeout(()=>{pointerHeld=false}),true);
+document.addEventListener("pointercancel",()=>{pointerHeld=false},true);
 const nightChoices=["Her own route","Explore","Repairs","Find the cat","Go home"];
 function nightView(){return tab==="scene"&&nightLens&&read(280)===1&&read(282)===1}
 function beginRounds(past){
@@ -75,7 +80,15 @@ function dutyBar(r){
         };
         pref.onchange=()=>{if(!browsing)commit()};
         // After the focus has moved, so Tab lands where it was aimed. A list a redraw removed sets nothing.
-        pref.onblur=()=>{if(browsing)setTimeout(commit)};
+        // A press on another control sets the plan as that press's click begins: the click keeps its
+        // target through the redraw, so it still lands. Without a click, it sets the plan on release.
+        pref.onblur=()=>{
+          if(!browsing)return;
+          if(!pointerHeld){setTimeout(commit);return}
+          const early=()=>{document.removeEventListener("click",early,true);commit()};
+          document.addEventListener("click",early,true);
+          document.addEventListener("pointerup",()=>setTimeout(early),{capture:true,once:true});
+        };
         dest.append(pref);
         if(name>=0){
           const b=button((pin>=0?"Pin":years?"Heading to":roundJobs[job])+" · "+rooms[name].code,()=>openPlace(name),"control");
