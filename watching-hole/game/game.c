@@ -433,6 +433,15 @@ static const char *away_base(int minutes){
     if(before==480)return "Three more rings. This time she holds the thread between finger and thumb and feels for the first tug.";
     return "She leaves the needle in her cuff. The thread still runs to her pocket.";
 }
+/* A bell stage reached while you were away is the news, as in away_base.
+ * Not behind the shutter or her slats, nor at the Warm Wall when she has
+ * asked for them and they may come down before you are back. Text only. */
+static const char *bell_news(int stage,const char *message){
+    int now=stage_of(work(&live));
+    if(now<=stage||bit(CLOSED)||drawn_shutter(&live)||
+       (!live.kasandra.room&&visits_read(&live,150,0)==CUP_REQUEST))return message;
+    return bell_note(now);
+}
 static const char *absence(int minutes){
     if(!live.kasandra.room && sitting(&live)==9 && table_quiet(&live)<3){
         away_base(minutes);
@@ -467,9 +476,11 @@ static const char *act(int cmd){
     if(cmd>=675&&cmd<=695)return compact_act(cmd);
     if(cmd>=NIGHT_STEP){elapsed(7);return walk(512+cmd-NIGHT_STEP);}
     if(cmd>AWAY_BASE){
-        int before=live.kasandra.room;
-        const char *message=absence(cmd-AWAY_BASE);
-        return tend_room(before,cmd-AWAY_BASE,message);
+        int before=live.kasandra.room,stage=stage_of(work(&live));
+        const char *message=absence(cmd-AWAY_BASE),*lamp=tend_room(before,cmd-AWAY_BASE,message);
+        /* A finished lamp job waits its turn behind the bell. */
+        const char *bell=bell_news(stage,NULL);
+        return bell&&message==bell?message:lamp;
     }
     if(cmd>=INVITE)return table_act(cmd);
     if(cmd>=NIGHT_FERRY)return ferry_act(cmd);
@@ -541,7 +552,13 @@ static const char *act(int cmd){
         if(r==0 && live.state[0].water){
             arrive(8);return "The cold gets up into her knees. She takes the stairs to the Brass Landing without waiting for a signal.";
         }
-        if(r==0 && !bit(HOME)){focus(1);return "She unpicks the seam as far as the last good stitch, turns the cloth inside out and starts again.";}
+        if(r==0 && !bit(HOME)){
+            focus(1);
+            /* The hour ran past four and nobody answered her question. */
+            if(pending&&!night_question())
+                return "At four she draws the corner of the cloth back onto the bench. 'Not tonight, then.' She turns to face the glass again.";
+            return "She unpicks the seam as far as the last good stitch, turns the cloth inside out and starts again.";
+        }
         return "An hour goes by. The ticks in the cooling pipes get farther and farther apart.";
     }
     if(cmd==RETURN){
@@ -593,8 +610,10 @@ int play(int cmd){
     }else if(patrol){
         message=round_time(away?cmd-AWAY_BASE:cmd==814?15:cmd==815?60:cmd==816?360:1440);
     }else if(own){
+        int rung=stage_of(work(&live));
         message=own_time(cmd-AWAY_BASE);
         (void)tend_room(source,cmd-AWAY_BASE,message);
+        message=bell_news(rung,message);
     }else{
         message=act(cmd);
         hours_tick(old_minute,cmd);

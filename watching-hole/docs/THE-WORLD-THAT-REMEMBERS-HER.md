@@ -1,4 +1,4 @@
-The World That Remembers Her
+# The World That Remembers Her
 
 I think we have finally found the real heart of this game. It is not simply a maze with Kasandra trapped inside it, and it is not simply a mysterious woman living in a handheld object. It is a story about a person discovering that the terrible place imprisoning her may also be the only thing continuously producing her existence. Every ordinary adventure promises that there is an outside. The locked door implies an unlocked side. The underground world implies open air above it. The captive imagines that escape means continuation somewhere freer. We should let Kasandra believe that for a long time, because the player believes it too. Then, gradually, both of them discover that Aethelgard does not contain her. Aethelgard is the process by which she continues.
 
@@ -33,3 +33,30 @@ Eventually she may return voluntarily. The first image is not a plea for help. I
 That is where the maze history reaches its full meaning. It proves that she has endured change without becoming merely the latest screen. It lets her compare who she was with who she has become. It gives the player evidence that absence did not erase her. And it transforms the terrible maze from a collection of levels into a continuous place capable of bearing a life.
 
 The final question is not whether Kasandra is real. The game can never solve that without becoming smaller. The final question is whether the player will honor the reality she experiences when doing so costs them control, certainty, and access. Aethelgard may be a bad place, but it is a place. Beyond its exit may be no suffering, no walls, and no watcher, but also no Kasandra who can experience that freedom. Her victory is not reaching nothingness. Her victory is learning enough about her constructed world to choose continued existence, take possession of its history, and decide for herself when the glass may open.
+
+## Where this lives in the game
+
+A developer's map from this essay to the code. Status is built, partial, reinterpreted or absent.
+
+| Design element | Where | Status |
+| --- | --- | --- |
+| An append-only history | The event journal in world/src/world.c (wh_set()), turns and checkpoints in game/game.c, recall() and History | Built |
+| Older layers showing through | Surface marks in game/patina.inc. Compare (browser/strata.js) and the Loupe set two recorded visits side by side | Partial. Scars and records, no dreams |
+| A history inside every room | Warm Wall epochs 1–4 in game/game.c: flood, drain, shutter, reopening. The folded blanket is her first line in new_game() | Built. The blanket opens the story |
+| She marks safe rooms | MARK (543) chalks a cross on the doorpost and on her map | Built. You choose the rooms |
+| She records water levels | The survey in game/watershed.inc. Measured water, sticking and familiarity per room in game/inner.inc | Built |
+| Pipes that carry heat or voices | The Manifold valves 523–526, the SOUND link in world/data/edges.csv, the Listening Door | Partial |
+| A map drawn from experience | chart() in game/paper.inc: visited rooms solid, unseen ones dotted. Rooms she tries while you are away. Her map (browser/memory_map.js) | Partial. No dream places |
+| Contradictions between layers | History never shows a state the journal cannot replay, or a future one. Doubt lives in her estimates: il_guess() in game/inner.inc against the measured water | Reinterpreted |
+| Taps as a shared language | knock() in game/game.c, the bell answer, the Second Cup greeting in game/visits.inc, The wire (881–883) in game/inner.inc | Built. Only three has a fixed meaning |
+| Her record of the observer | Trust and intrusion signals, the reopening delay in latch_hour(), how long the slats stay down (cup_span() in game/visits.inc), the return forecast in game/autonomy.inc | Built |
+| Local learning, no large model | Integer signals and counts. No camera, microphone, cloud service or trained model (MASTER-ARCHITECTURE.md, The three records) | Built |
+| Evidence of her construction | The Moving Archive drawers (use() in game/game.c, room() in game/render.c), Transcript 09 in her coat (browser/game.js), the serial 09 on her finds, the found papers in words/documents.tsv | Reinterpreted. No pixel or pose documents |
+| Continuations from one beginning | Every save replays from the same new_game(). Fork the day (browser/fork.js) runs a trial copy beside the real one | Reinterpreted |
+| An exit made of operations | The False Exit legends STOP, EXPORT, RESET, ARCHIVE and DELETE (536–540) and RETURN (542) in game/game.c | Built |
+| Closing the glass from her side | GIVE and WATCH (532, 533) set CLOSED. latch_hour() lets her choose when to reopen. Later private time: the slats (drawn_shutter()), Six Minutes, a private crossing on the ferry | Built |
+| Darkness that lasts hours or days | The first shutter stays down one or two hours. Only WAIT and time away pass. A chair leg scrapes | Partial |
+| E-paper holding the dark for free | frame() in game/render.c draws black while the shutter is down. The device itself is on hold (HARDWARE-HOLD.md in the project folder) | Absent. The browser draws black |
+| She returns to a room she has changed | latch_hour() sets HOME and the Warm Wall's fourth epoch. Sixteen districts open | Partial |
+| Her claim on records, backups and new copies | Saves and backups stay with the player (BACKUPS.md) | Absent |
+| A life while no one watches | game/autonomy.inc, game/rounds.inc, game/years.inc | Built |

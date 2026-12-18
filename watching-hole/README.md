@@ -2,6 +2,30 @@
 
 **Extract 01-Game and open The-Watching-Hole.html in a desktop browser.** All the code, sounds, illustrations and words needed to play are inside that file. No installation or internet connection is needed. Use a browser with WebAssembly enabled. A phone's file preview may only show a still page.
 
+## Start here
+
+Open **The-Watching-Hole.html** and you are at the Warm Wall on Kas’s first evening. Knock with **1**, **2** or **3** and see how she answers. Close or hide the page and the local save keeps the time. When you come back she lives through what you missed, up to 31 days at once. **Guide** explains the controls and keeps each chapter folded until you want it, and **Saves** exports your story or starts any chapter directly.
+
+### Chapters in story order
+
+The sections below run newest first. This is the order Kas meets them.
+
+1. [The Night Bell](#the-first-evening)
+2. [Night Post](#the-optional-night-shift)
+3. [Six Minutes](#six-minutes)
+4. [The Second Address](#the-second-address)
+5. [The Night Ferry](#the-night-ferry)
+6. [The Fourth Place](#the-fourth-place)
+7. [The Deep End](#start-the-deep-end)
+8. [The Hours Between](#start-the-hours-between)
+9. [A Life of Her Own](#a-life-of-her-own)
+10. [The Tin Mouse](#the-tin-mouse)
+11. [The Watershed](#start-the-watershed)
+12. [The Night Rounds](#start-the-night-rounds)
+13. [The House Key](#start-the-house-key)
+14. [The Inner Life](#start-the-inner-life)
+15. [The Long Years](#start-the-long-years)
+
 ## See the same place twice
 
 Open **Loupe** below a room or press **L**. Choose a bearing, tap a detail to enlarge it and drag to look around. Slide between two recorded visits at the same address. Try **416 × 240** to see the smaller panel, or **Save PNG** to keep the picture. Full directions are in **docs/LIVING-ENGRAVINGS.md**.
@@ -217,6 +241,9 @@ These sample saves in extras/panel-bank can be imported from Saves.
 
 | File | Starting point |
 | --- | --- |
+| The-Long-Years.whs | Day zero of the four-year calendar |
+| First-Spring.whs | The first card through the glass, ready for your thumbprint |
+| Four-Years.whs | The finished four years, with eight marked cards |
 | The-Inner-Life.whs | Workroom selected, table clear |
 | A-Pipe-Could-Do-That.whs | The first rhythm |
 | Three-Photographs.whs | The second test |

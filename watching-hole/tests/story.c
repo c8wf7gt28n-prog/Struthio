@@ -124,6 +124,33 @@ static void pending_night(void)
     denied(USE);
 }
 
+/* Wait out her question. The hour that runs past four closes it with
+ * neither answer and a line of its own. The next night asks again. */
+static const char lapse[] = "At four she draws the corner of the cloth back onto the bench. 'Not tonight, then.' She turns to face the glass again.";
+static void lapsed_night(void)
+{
+    begin();
+    step(REST);
+    denied(AWAY_BASE + 1);
+    step(WAIT);
+    CHECK(get(MINUTE) % 1440 == 194 && allowed(USE) && strcmp(line(), lapse));
+    step(WAIT);
+    int closed = get(TOTAL);
+    CHECK(get(MINUTE) % 1440 == 254 && !allowed(USE) && allowed(AWAY_BASE + 1));
+    CHECK(!has(KEPT) && !has(SAW) && !strcmp(line(), lapse));
+    step(WAIT);
+    CHECK(strcmp(line(), lapse));
+    see(closed - 1); CHECK(strcmp(line(), lapse));
+    see(closed); CHECK(!strcmp(line(), lapse) && !strcmp(turn_text(closed), lapse));
+    see(get(TOTAL));
+    step(REST);
+    CHECK(get(MINUTE) % 1440 == 134 && allowed(USE));
+    step(USE);
+    CHECK(has(KEPT) && !has(SAW));
+    step(WAIT); step(WAIT);
+    CHECK(get(MINUTE) % 1440 == 255 && strcmp(line(), lapse));
+}
+
 /* Solve each physical gate. The two choices are independent, so exercise
  * all four combinations of the night at B5-02 and the later shutter. */
 static void play_story(int watch_at_night, int give)
@@ -253,6 +280,7 @@ static void explore(int room)
 int main(void)
 {
     pending_night();
+    lapsed_night();
     for (int watch = 0; watch <= 1; ++watch)
         for (int give = 0; give <= 1; ++give) play_story(watch, give);
     explore(0);

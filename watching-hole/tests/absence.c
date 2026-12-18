@@ -126,6 +126,82 @@ static void old_save(const char *name, int plates)
     CHECK(get(STAGE) == 1 && get(11) == plates);
 }
 
+/* Which bell note, if any, the latest turn says. */
+static int bell_line(void)
+{
+    for (int k = 0; k <= 6; ++k) if (!strcmp(line(), bell_note(k))) return k;
+    return -1;
+}
+
+static void shutter_save(void)
+{
+    FILE *f = fopen("extras/panel-bank/After-the-shutter.whs", "rb");
+    CHECK(f);
+    size_t n = fread(savebuf(), 1, SAVE_CAP, f);
+    CHECK(fgetc(f) == EOF && !ferror(f) && fclose(f) == 0);
+    CHECK(decode((int)n) == 1 && (get(NOW_FLAGS) & HOME));
+    CHECK(!get(STAGE) && !get(MINUTES) && !get(ANSWERED));
+}
+
+/* Her own hours move the bell's clock in one write. The stage it reaches
+ * is still the news when you come back, and replay keeps the same words. */
+static void life_bell(void)
+{
+    shutter_save();
+    step(HOURS); step(OWN_LIFE);
+    CHECK(readout(180, 0) == 1);
+    away(10);
+    CHECK(!get(STAGE) && bell_line() < 0);
+    away(5);
+    CHECK(get(STAGE) == 1 && bell_line() == 1);
+    int decisions = readout(181, 0), t = get(TOTAL) + 1;
+    away(600);
+    CHECK(readout(181, 0) == decisions + 10);
+    CHECK(get(STAGE) == 5 && !get(ANSWERED) && bell_line() == 5);
+    step(KNOCK + 2);
+    CHECK(get(ANSWERED) && bell_line() == 6);
+    away(60);
+    CHECK(bell_line() < 0);
+    CHECK(recall(t) && !get(ANSWERED) && bell_line() == 5);
+    reload_live();
+    CHECK(!strcmp(turn_text(t), bell_note(5)) && !strcmp(turn_text(t + 1), bell_note(6)));
+}
+
+/* A lamp job finished in the same absence waits behind the bell. With
+ * nothing new on the bell, the lamp speaks as before. */
+static void lamp_bell(void)
+{
+    CHECK(new_game());
+    step(8); step(1); step(662); step(669); step(708);
+    CHECK(readout(107, 1) == 1);
+    away(60);
+    CHECK(get(ROOM) == 1 && get(STAGE) == 2 && bell_line() == 2);
+    CHECK(!readout(107, 1) && readout(111, 1) == 1);
+    step(708);
+    away(60);
+    CHECK(get(STAGE) == 2 && !readout(107, 1) && bell_line() < 0 && *line());
+}
+
+/* A stage reached in an absence that ends behind Kas's slats stays
+ * unsaid. Her own hours bring her home into her private time. On the
+ * ordinary route a lamp job at the Warm Wall finishes as the slats close. */
+static void private_bell(void)
+{
+    const int own[] = {HOURS, OWN_LIFE, 758, AWAY_BASE + 50, 741, 742, 743, 8};
+    const int lamp[] = {HOURS, AWAY_BASE + 300, 8, 0, 662, 669, 708, AWAY_BASE + 55, 740, 741, 742, 743};
+    shutter_save();
+    for (size_t i = 0; i < sizeof own / sizeof *own; ++i) step(own[i]);
+    CHECK(get(ROOM) == 8 && get(STAGE) == 1 && !readout(154, 0));
+    away(12);
+    CHECK(get(ROOM) == 0 && readout(154, 0) && get(STAGE) == 2 && bell_line() < 0);
+    shutter_save();
+    for (size_t i = 0; i < sizeof lamp / sizeof *lamp; ++i) step(lamp[i]);
+    CHECK(get(ROOM) == 0 && get(STAGE) == 3 && readout(150, 0) == 4 && readout(107, 0));
+    away(8);
+    CHECK(get(ROOM) == 0 && readout(154, 0) && get(STAGE) == 4 && bell_line() < 0);
+    CHECK(!readout(107, 0) && readout(111, 0) == 1);
+}
+
 int main(void)
 {
     milestones();
@@ -134,6 +210,9 @@ int main(void)
     long_absence();
     old_save("extras/panel-bank/After-the-shutter.whs", 0);
     old_save("extras/panel-bank/tour.whs", 48);
+    life_bell();
+    lamp_bell();
+    private_bell();
     puts("Absence passed. Bell, scouting, privacy, flood, 31 days, recall and old saves.");
     return 0;
 }
