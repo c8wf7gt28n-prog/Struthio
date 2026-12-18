@@ -8,5 +8,9 @@
   "label": "vision-gap",
   "phase": "Map",
   "state": "started"
+ },
+ {
+  "label": "vision-gap",
+  "state": "result"
  }
 ]

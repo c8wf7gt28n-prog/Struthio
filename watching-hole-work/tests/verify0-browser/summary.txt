@@ -21,3 +21,14 @@ land exit=0 secs=15
 round_voice exit=0 secs=2
 voice_history exit=0 secs=2
 district exit=0 secs=22
+rounds exit=0 secs=12
+duty exit=0 secs=19
+city exit=0 secs=15
+place_voice exit=0 secs=1
+paths exit=0 secs=8
+tapes exit=0 secs=5
+tin_ink exit=0 secs=11
+mouse exit=0 secs=14
+letters exit=0 secs=3
+sky exit=0 secs=13
+cuts exit=0 secs=11

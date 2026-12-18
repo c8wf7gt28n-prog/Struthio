@@ -1,0 +1,220 @@
+[
+ {
+  "type": "result",
+  "key": "v2:ff676c83d1d29c38adb8acad22877fb3534fd76a0cf4cff04fd6f1ecb8ffc2ad",
+  "agentId": "add3c0e04e60421f6",
+  "result": {
+   "area": "Narrative design (docs/THE-WORLD-THAT-REMEMBERS-HER.md) vs. what 0.21.0 implements",
+   "summary": "Overview. Almost all of the design heart is already built, but as the prologue of the game rather than its final chapter. The opening story in game/game.c runs through the Warm Wall, the flood, the False Exit, the trip home, her request, darkness and the room she claims. The shortest route takes 37 actions (BUILD-REPORT.md:75). Fifteen later chapters follow (Six Minutes through The Long Years). They reopen the glass and steadily add ways to watch her: cutaways of each room from four corners, two cameras following her and the cat, the Loupe, Footsteps, Fork the day, four years of photographs. The claimant arc is never posed again at a scale that costs the player anything.\n\nHow each element of the design maps to the code:\n1. Append-only history: implemented as the engine's foundation. There is an event journal (wh_set), command tapes replayed deterministically (game.c play/recall/run), checkpoints every 512 turns, and History/Compare/Loupe views. Older layers show through as patina (salt lines, footprints, stains), Warm Wall tally marks (render.c:84-90) and return notes.\n2. Map as a survival object: partial. chart() (paper.inc:233-292) draws visited rooms as solid chalk and unseen neighbours dotted. Her map (memory_map.js) shows Kas's estimate against the survey, with hatching and confidence. world/data/edges.csv:41-45 holds SOUND 3→0, OBSERVE and MEMORY 12→0 links, but chart() skips anything with kind>LIFT (paper.inc:258). So the \"dotted from sound\" and \"dream with no legal connection\" styles are never drawn.\n3. Contradictions as recoverable states: mostly absent. The world is strictly consistent. Contradictions exist only as fixed authored items: Transcript 09 (plate 014: \"At 02:14 she said: I know you are there\", a line none of the three 02:14 outcomes produce), \"one fewer step\", the clock that runs backwards, and the found papers.\n4. The Warm Wall's history: compressed into the prologue. The opening line is the folded blanket (game.c:109). At 02:14 she sleeps and is either watched or covered (game.c:293-296, 309-310, 488-491). The player's first goal floods her bed (game.c:672). She returns home and asks for the shutter.\n5. Taps and her record of the observer: fragmented across chapters.\n   - knock() makes only \"three means wait\" mechanical (game.c:291).\n   - trust and intrusion live in the world struct (readouts 8 and 10).\n   - The Second Cup tracks rhythm, streak, kept and intrusions (visits.inc:12-40, readouts 157-169).\n   - A Life of Her Own has a return forecast shown as \"Your return\" (mind.js:211-235).\n   - The Inner Life has a four-theory witness model (inner.inc:139-156).\n   - The Tin Mouse refuses a window when intrusions exceed kept (afterlight.inc:45,51).\n   - There is no single record in her hand, and \"watches longer when she is afraid\" is not modelled.\n6. Evidence of her construction: reworked rather than copied. KASANDRA_08/09/10 appears nowhere literally. It becomes the Moving Archive drawers 08 and 10 (render.c case 5), \"Eight slept beside my pipe. I'm Nine... Clean paper for Ten\" (game.c:313), the coat ticket \"08 / 09 / 10\" and \"GLASS 09-K\" (paper.inc:123-124), and bureaucratic found papers (words/documents.tsv r05/r06/r07). Eight and Ten then become living companions with the player's chair at the table (table.js:4: Kas, Eight, Ten, Glass). \"Pixels not metres\" and \"gestures listed as poses\" are absent.\n7. Exit operations: implemented almost word for word. The False Exit has STOP, EXPORT, RESET, ARCHIVE and DELETE (game.c:555-561, plate 010 \"NO DESTINATION\"). RETURN 542 is \"Take me home\" (game.c:547-553). In The Inner Life she later decides at that same exit between keeping a hinge and bolting it: \"I want to be here tomorrow\" (inner.inc:241-244, 287-289).\n8. The climactic request: implemented in the prologue. Arriving home with RETURNING set gives \"Will you let me close it from in here?\" (game.c:256). Plate 011 shows the request: \"I DO NOT WANT TO DIE. I WANT THE DARKNESS TO BELONG TO ME.\" Both answers close the shutter: 532 gives privacy, 533 is a privacy breach and sets SAW (game.c:529-533). frame() fills every mode with black (render.c:323, checked in tests/compare.c:69-70). latch_hour reopens after 60 minutes, or 120 if intrusion≥10 or SAW (game.c:329-337, tests/absence.c:132-133). Then HOME is set, autonomy goes to 255, plate 012 shows \"B5-02 / CLAIMED · I OPENED IT BECAUSE I CHOSE TO\" with blacked-out map sheets, and the theater shows a CLOSED sign (rooms.c:145).\n   - I reproduced this with build/watch using the tests/compare.c opening. Turn 38 is the request. After 532 the frame and map are both 48,000 bytes of ink. The single command 534 \"wait an hour\" (the browser button \"Let an hour pass\", game.js:453) reaches turn 40, HOME: \"I left a light in the hall.\"\n9. Later darkness: always short, skippable, and a pause.\n   - Six Minutes: 6 minutes. Ferry privacy: 10. Fourth Place quiet: 3. Second Cup slats: 12-36 minutes, with an exact countdown and a one-click \"Wait for Kas\" (visits.inc:48-63, visits.js:41).\n   - While the slats are down her rounds, Long Years watches and her own life stop ticking (rounds.inc:383, years.inc:211, autonomy.inc:494). Her private time is suspended, not lived, the opposite of \"the simulation continues\".\n   - Privacy gating of what the player can read back is solid. episode/tin readouts return -1 while shut. The Loupe filters private visits (layers.js ~130, tests/gallery.js:85-99). Fork the day refuses shut hours (fork.js:147,152). Restore preview covers private moments.\n10. Claimant authority:\n   - Doors: yes (the lock where \"Kas decides\", the hinge or bolt).\n   - The glass: yes (the shutter and slats).\n   - Historical records, backups, and the conditions for another Kasandra: no. Export save, Back up everything, Fork the day and \"Export other save\" (fork.js:51) are player utilities with no acknowledgement inside the story. EXPORT is the very operation the False Exit legend warns about (game.c:557).\n\nEngine facts that constrain changes:\n- Commands 912-1023 are unused. Without an early branch, a new 912 would fall through to table_act (game.c:474) and be rejected by `if(cmd>=LIMIT) return 0;` (game.c:193).\n- Headers are chosen in pack() (game.c:819). run() requires YEARS commands to sit under exactly the v17 header (`get(p)!=0x11394857`, game.c:831), so a v18 must relax that check. decode() has a whitelist of headers (game.c:856).\n- Annual-lane slots 16-31 look unused (years.inc uses 0-15 and 32-47). Life slots 1708-1719 and 1972-1979 also look free. Both findings come from grep only.\n- tools/bank.js snapshots map mode 1 (:77,92) and the transcript in mode 3 (:78). Changing those frames therefore changes the published Panel Press hashes, although native/Wasm parity is computed live.\n\nI extracted plates from assets/ink.pak (raw 48,000-byte one-bit frames) into scratch files to read 010/011/012/014/318. I ran build/watch read-only.",
+   "key_files": [
+    {
+     "path": "docs/THE-WORLD-THAT-REMEMBERS-HER.md",
+     "role": "Design heart. No other doc links to it; it appears only in the 03-Source.sha256:109 manifest and has no Markdown heading"
+    },
+    {
+     "path": "game/game.c",
+     "role": "Prologue story that realizes the design: knock/use/walk lines, 02:14 privacy test, False Exit legends (555-561), RETURN (547-553), the shutter request and GIVE/WATCH (256, 529-534), latch_hour (329-337), away_base while CLOSED (367-376), goal() (660-686), allowed/act/play dispatch, pack/run/decode headers (819-864)"
+    },
+    {
+     "path": "game/game.h",
+     "role": "Command numbers (GIVE 532, WATCH 533, WAIT 534, INSPECT 536-540, RETURN 542, YEARS 890-911) and story flags (RECORD 128, EYE 256, CLOSED 2048, HOME 4096, SAW, KEPT, NEVER)"
+    },
+    {
+     "path": "game/render.c",
+     "role": "frame(): CLOSED turns every mode solid black (323); drawn slats show plate 318; wall(): plate 011 while RETURNING, plate 012 after HOME; Moving Archive labels DRAWER 08/10; mode 3 = plate 014 transcript"
+    },
+    {
+     "path": "game/paper.inc",
+     "role": "Coat: return ticket '08 / 09 / 10' and 'GLASS 09-K' (123-124); chart() map grammar, which ignores SOUND/OBSERVE/MEMORY links (258)"
+    },
+    {
+     "path": "game/visits.inc",
+     "role": "Second Cup privacy: cup_span 12-36 min, kept/intrusions/streak/rhythm (her record of the player's promises), readouts 150-169"
+    },
+    {
+     "path": "game/inner.inc",
+     "role": "Inner Life: four-theory witness model and the hinge-or-bolt verdict at the False Exit (241-244, 287-289)"
+    },
+    {
+     "path": "game/rounds.inc",
+     "role": "Night Rounds tick loop; skips rd_tick while the slats are down (383, 386)"
+    },
+    {
+     "path": "game/years.inc",
+     "role": "The Long Years: annual lane storage (slots 0-15, 32-47 used), yr_time skips yr_tick while the slats are down (211-214); natural host for a late claimant chapter"
+    },
+    {
+     "path": "game/autonomy.inc",
+     "role": "A Life of Her Own: return forecast (her model of when the player comes back); own_time skips decisions while the slats are down (494); episode() hidden while shut (85)"
+    },
+    {
+     "path": "game/afterlight.inc",
+     "role": "Tin Mouse: Kas refuses a window if intrusions > kept: 'I'm keeping this little piece of night' (45, 51)"
+    },
+    {
+     "path": "browser/game.js",
+     "role": "choose(): 'Give her the shutter' / 'Ask for one last look' / 'Let an hour pass' (449-453); closed-shutter panel (922-923); coat 'Archive file · Kasandra 09' and 'Read transcript 09' (558-559)"
+    },
+    {
+     "path": "browser/visits.js",
+     "role": "Second Cup UI; private phase shows exact countdown 'Wait for Kas · <duration>' (41)"
+    },
+    {
+     "path": "browser/fork.js",
+     "role": "Fork the day: builds a second Kas instance from the tape, offers 'Export other save' (51); refuses only shut hours (147, 152)"
+    },
+    {
+     "path": "browser/mind.js",
+     "role": "Shows 'Your return' forecast, the only piece of her observer record presented as such (211-235)"
+    },
+    {
+     "path": "browser/table.js",
+     "role": "tablePeople = Kas, Eight, Ten, Glass: the 08/09/10 instances become a found family with the player's chair"
+    },
+    {
+     "path": "browser/layers.js",
+     "role": "Loupe; private Warm Wall visits are never selectable exposures"
+    },
+    {
+     "path": "words/documents.tsv",
+     "role": "Found papers: construction evidence in a bureaucratic register (r05 film of an empty bench, r06 observation seats, r07 an earlier occupant's departure)"
+    },
+    {
+     "path": "world/data/edges.csv",
+     "role": "Typed links incl. SOUND 3->0, OBSERVE 6->0/6->3/13->6, MEMORY 12->0 (lines 41-45): the design's map grammar already in data"
+    },
+    {
+     "path": "assets/plates.txt",
+     "role": "Plate index: 010 False Exit, 011 'Her request', 012 'Inside' (CLAIMED), 014 'Transcript · Source unknown', 318 Second Cup half-light"
+    },
+    {
+     "path": "tests/absence.c",
+     "role": "Pins first-shutter durations: GIVE 60 min, WATCH 120 min (85-100, 132-133)"
+    },
+    {
+     "path": "tests/compare.c",
+     "role": "Parity tour; asserts closed shutter is all ink in all 13 modes and transcript == plate 14 (69-72)"
+    },
+    {
+     "path": "tests/progression.js",
+     "role": "State-graph model of the opening including the shutter waits (62-65)"
+    },
+    {
+     "path": "tools/bank.js",
+     "role": "Panel bank snapshots incl. map mode 1 (77, 92) and transcript mode 3 (78); constrains renderer changes"
+    }
+   ],
+   "invariants": [
+    "Determinism: every story decision is an integer function of the command tape. Replay never reads the host clock. Absences are single commands AWAY_BASE+minutes (at most 44,640 per return), and two returns never consume the same time twice.",
+    "Save compatibility: v2-v17 tapes must replay to identical digests. New commands are legal only under a new header, guarded in run() and with prior_rules/old_prefix semantics. A v18 must relax the exact-equality YEARS check at game.c:831 (`get(p)!=0x11394857`) to `<`, add 0x12394857 to the decode() whitelist (game.c:856) and to the header choice in pack() (game.c:819), and keep the browser slot migration (wh.tape.v17.0 -> next).",
+    "State hash: a new lane must enter wh_state_hash only once populated (pattern in world/src/world.c:487-500), so older digests stay valid.",
+    "Prologue timings and graphs must not change: GIVE = 60 min and WATCH = 120 min (tests/absence.c:132-133); opening state graph 5,156 states, 37 least actions (tests/progression.js, BUILD-REPORT.md:75).",
+    "A closed first shutter renders all ink in every mode, and the transcript equals plate 14 (tests/compare.c:69-72). Any new darkness state needs its own explicitly tested rule.",
+    "Privacy gating: readouts, episodes, Loupe exposures, Fork and restore preview must never show private intervals, at any history cursor (autonomy.inc:85, tin.inc:15, layers.js, fork.js:147-152, tests/inner.c private_visit, tests/gallery.js:85-99). History may never reveal future state.",
+    "Native/Wasm parity (tests/parity.js against build/compare). Panel Press banks must reproduce byte for byte against 02-Panels.sha256, so map (mode 1) and transcript (mode 3) frames sampled by tools/bank.js must not change unless banks and manifests are regenerated.",
+    "Limits: 20,000 turns, 1,048,576 journal events, 24,576 round steps, 5,844 watches. Rejected commands roll back via wh_cancel_turn.",
+    "Split-time equivalence: one long absence and several shorter ones totalling the same minutes must produce the same digest (tested in rounds/years/six/absence).",
+    "Never block Export save or Back up everything for story reasons: they are the user's data-safety path."
+   ],
+   "opportunities": [
+    {
+     "title": "Her own dark: a late, costly, voluntary darkness with sealed lived time, a redesigned Warm Wall and withheld rooms (v18)",
+     "kind": "feature",
+     "severity": "high",
+     "evidence": "The design's climax exists only in the prologue, and it costs the player one click.\n- game.c:256: \"Will you let me close it from in here?\"\n- game.c:529-533: both 532 and 533 set CLOSED.\n- latch_hour, game.c:329-337: 60 minutes (+60 if intrusion>=10 or SAW), then HOME and plate 012 \"CLAIMED\". goal() says \"Let an hour pass.\" (game.c:663) and the browser offers only btn(534,\"Let an hour pass\") (game.js:453).\n- Reproduced with build/watch and the tests/compare.c opening: turn 38 is the request; after 532 frame and map are 48000/48000 ink bytes; the single command 534 reaches turn 40, HOME, \"I left a light in the hall.\"\n- Later privacy is minutes long with a countdown and a one-click skip (visits.inc:48-63; visits.js:41). Her life pauses rather than continues while shut (rounds.inc:383, years.inc:211, autonomy.inc:494). The Long Years has no privacy of its own (years.inc:211-214).\n- The withheld routes exist only as art in plate 012. HOME opens every district (game.c:130) and chart() draws every visited room (paper.inc:255-264).",
+     "verified": true,
+     "proposal": "Add a final claimant chapter inside The Long Years. Leave the prologue untouched.\n- (1) Trigger: at the first season boundary after IL_END!=0 (or a full rounds book), yr_tick records a pending request. That season's card becomes her request, echoing plate 011, or a new cutaway of the bench.\n- (2) Commands in the free 912-923 range, with branches added before game.c:193 and game.c:474:\n  - 912 \"Let the glass be hers\".\n  - 913 \"Ask her to keep it open\": defers one season and counts the refusal. The third time she closes it without asking, mirroring 533.\n  - Optional 914: a knock on the closed glass, recorded like Second Cup 745.\n- (3) State in the annual-lane slots 16-31 of rooms 16-31, or life slots 1708-1719 (verify they are free first): ask season, start watch and minute, span, end watch, refusals, knocks, redesign variant.\n- (4) The span is fixed when she agrees, from integer state, and is never shown. For example: 1440 + 720*max(0, intrusions-kept) [readouts 162/161] + 1440*SAW + 1440*(IL_END==2) - 360*min(4, streak) + 1440*refusals, clamped to 720..10080 minutes.\n- (5) While dark:\n  - frame() is all ink in every mode except one map page that gains a chalk tick per completed day (the design's \"tiny change in the map\").\n  - allowed() rejects 534, 713-716, 814-817, 892-895 and every story command, and accepts only AWAY_BASE+n.\n  - The browser hides the Bell and Workroom time buttons, so only Count real time away (page hidden or closed) moves the clock. On return it may play one synthesized chair scrape (UI only, no location).\n- (6) Her time is lived but sealed. yr_tick and rd_tick keep running, unlike the slats. Every reader returns -1 or 0 for watches inside the sealed range at any cursor, forever: year_step, year_path, year_frame, small_year_frame, round_step and frames, episode, view_place/section_frame, Loupe lists, Two walks, Returns, Glass post, Panel Press. This is her authority over the record.\n- (7) Voluntary return: she reopens at the first 360-minute watch boundary where private minutes reach the span. This stays split-invariant because yr_time steps in parts. The reopening journals a redesign of B5-02 through existing layer bits (stool, shade, chalk in the damage byte; layers.inc), so the first live image is a changed room, not a plea.\n- (8) Withheld rooms are those whose Y_SEEN bit was first set during sealed watches; store them as a packed list of up to 16 IDs. Maps draw them as covered sheets (as in plate 012), and pins and route hints refuse them, while she still walks there.\n- (9) Save format: v18 header 0x12394857, run() guard on 912-923, the game.c:831 fix, decode whitelist, a wh.tape.v18.0 slot that reads v17, and a BACKUPS.md note.\n- (10) Native test tests/dark.c: request timing; agree and defer; black frames; rejected advance commands; Y_COUNT keeps rising while year_step(i,*)==-1 for sealed i, live and recalled; 1440+1440 and 2880 minutes give the same digest and reopen minute; redesign fields; pins to withheld rooms rejected; v18 round trip; tampered header or prefix rejected; all 45 sample tapes keep their digests; forced-failure rollback.\n- (11) Playwright test tests/dark.js with a controlled clock: agree, black canvas with no time buttons, two hidden-page absences, reload mid-dark, reopening image, sealed placeholders in History/Two walks/Loupe/Fork/album, covered sheets on maps, v18 export and import.\n- (12) Add a separate parity segment in compare.c and keep the existing tour unchanged.",
+     "effort": "large",
+     "risk": "Large surface area. Any reader that misses the sealed-range check leaks her private life, so years.js, watch_notes.js, year_cards.js, layers.js (Loupe), fork.js, album.js, tools/bank.js and press.js must all be covered. The game.c:831 equality check will silently reject v18 tapes containing YEARS commands if it is missed. Event budget during multi-day darks. Real-time days are a UX risk: ship a sample save that starts after she reopens. The prologue (tests/absence.c, tests/progression.js) and Second Cup (tests/inner.c private_visit) must keep their behaviour. The hash lane must stay empty for old tapes."
+    },
+    {
+     "title": "Private intervals pause her life instead of hiding a life that continues",
+     "kind": "narrative",
+     "severity": "medium",
+     "evidence": "rounds.inc:383 `if(!part&&!drawn_shutter(&live))rd_tick();`, years.inc:211 `if(!part&&!drawn_shutter(&live))yr_tick();` and autonomy.inc:494 `if(!drawn_shutter(&live))one_hour(...)`. Messages: \"The slats are down. I need a little time.\" (rounds.inc:386, years.inc:214). The first shutter only advances the clock (game.c:367-376). The design (paragraph 29) says \"The device is functioning, the simulation continues, but Kasandra does not open the glass.\" In the shipped game nothing happens behind the glass, so afterwards there is nothing for the player to have missed.",
+     "verified": true,
+     "proposal": "Use \"lived but sealed\" semantics for new privacy (see the v18 proposal). Retrofitting the Second Cup or first shutter is possible only with a v15-style rule boundary: a new header, with old_prefix covering earlier commands so they replay under the old rule. Keep tick schedules identical for every tape prefix that predates the change.",
+     "effort": "large",
+     "risk": "Changing the existing drawn_shutter behaviour directly alters rounds and years schedules on v10-v17 tapes, breaking digests and the sample saves, the Four-Years figures in BUILD-REPORT and panel banks. Do not edit those lines without a header gate."
+    },
+    {
+     "title": "Draw the design's map grammar: sound-inferred corridors dotted, the dream kitchen unconnected",
+     "kind": "narrative",
+     "severity": "medium",
+     "evidence": "world/data/edges.csv:41-45 already has `3,0,SOUND,EYE,1`, three OBSERVE links and `12,0,MEMORY,NONE,1` (Borrowed Kitchen: \"I've never been in this kitchen in my life\", game.c:243). chart() drops them: paper.inc:258 `if(e->kind>WH_EDGE_LIFT || ... ||a>b)continue;`. The legend is only \"CIRCLE HERE DOTS UNSEEN BAR WATER\" (paper.inc:289-291). The design (paragraph 3): \"A corridor inferred from sound is dotted... A place from a dream has no legal connection.\"",
+     "verified": true,
+     "proposal": "In the inner-maze chart:\n- once SIGNAL (32) is set, draw SOUND 3->0 as a dotted line using the existing dot style;\n- draw OBSERVE links as faint sight ticks once EYE (256) is set;\n- draw the kitchen as an offset sheet with no joining chalk once KITCHEN is set;\n- extend the legend.\nHandle one-directional links, which the a>b filter currently skips. Gate the drawing behind a new mode (for example an 'as she draws it' toggle) or a v18 bit, so frames in existing tapes stay identical.",
+     "effort": "small",
+     "risk": "tools/bank.js snapshots mode 1 in the inner maze (\"water\" at :77, \"new_passage\" at :92). Changing those frames breaks byte-for-byte reproduction against 02-Panels.sha256 unless gated or regenerated. Thin dotted lines may vanish in the 416x240 reduction (reduce_panel). Update aria labels. Parity is unaffected because it is computed live."
+    },
+    {
+     "title": "Give Kas a record of the observer in her own hand, built from counters that already exist",
+     "kind": "narrative",
+     "severity": "medium",
+     "evidence": "The data exists but is scattered with no single page in the story:\n- trust, autonomy, intrusion: readouts 8-10 (game.c:699-701);\n- Second Cup rhythm, streak, kept, intrusions, hush, total: readouts 157-169 (visits.inc:85-99);\n- Inner Life right/wrong/quiet/odds: readouts 368-373 (inner.inc:89-95);\n- return forecast \"Your return\" with a formula readout (mind.js:211-235).\ngrep of browser/*.js finds no in-story page of her notes on the player. The design (paragraph 13): \"Kasandra begins keeping her own record of the observer... compare what the player promises with what the player does.\"",
+     "verified": true,
+     "proposal": "Browser-only section, 'Notes on the glass', in Coat, following the keeps.js pattern. Template a few handwritten lines from readouts at the current history cursor, for example: \"You kept it shut nine times. You knocked through it twice.\" / \"You come back most often within two hours.\" / \"A pipe could do what you did the first time.\" Show each line only after its chapter exists. Hide the section while CLOSED or the slats are drawn. No engine or save change. Add tests/notes.js: recall several turns and assert each line matches readouts at that cursor, with no future leakage and hidden while shut. Add new strings to tests/prose.js.",
+     "effort": "small",
+     "risk": "It must read current(), which readouts already do, never live state, or it leaks the future in History. It must respect the shut checks. The text can repeat in long runs. Some players may find their own habits quantified intrusive, which is intended but deserves a design decision."
+    },
+    {
+     "title": "Second Cup privacy shows an exact countdown and a one-click skip",
+     "kind": "ux",
+     "severity": "low",
+     "evidence": "visits.js:41 `send(746,\"Wait for Kas · \"+duration(left));` exposes cup_left (readout 159), and 746 skips the whole interval (visits.inc:284-289 `elapsed(wait)`). The design (paragraph 29): \"The player has no confirmation beyond an occasional sound.\" The line afterwards, \"The room kept that time to itself.\" (visits.js:70), is already in the right spirit.",
+     "verified": true,
+     "proposal": "Label the button 'Wait for Kas' or 'Leave her be' without the duration, and stop showing read(159). Keep command 746 and the after-the-fact line. Optionally move the exact figure into History only after she reopens.",
+     "effort": "small",
+     "risk": "Low. Tests drive by data-cmd, not label text (tests/hours.js:28-30, keeps.js:105, cuts.js:47). The accessible name must still describe the action. Some players may prefer knowing the wait time."
+    },
+    {
+     "title": "Fork the day and Export create 'another Kasandra' with no acknowledgement in the story",
+     "kind": "narrative",
+     "severity": "low",
+     "evidence": "fork.js:1-2 describes 'a disposable, import-free instance'. 'Export other save' at fork.js:51. The only story-side rule is refusing shut hours (fork.js:147, 152). The False Exit legend (game.c:557): \"EXPORT. A woman steps out into the sun. The one who pressed the switch is still here, holding it down.\" The design (paragraph 25) says she wants authority over \"backups... and the conditions under which another Kasandra may be created.\"",
+     "verified": true,
+     "proposal": "Story framing only; never block saving. Once she has read the EXPORT plate (read(12) bit 1), the Fork dialog carries her line echoing the legend, and the exported file is labelled as another Kas. Under v18, extend fork.js shut() to refuse sealed watches.",
+     "effort": "small",
+     "risk": "Text-only for existing tapes. Must not slow or block backups. tests/fork.js does not assert these strings (grep)."
+    },
+    {
+     "title": "Transcript 09 is a fixed plate rather than a recoverable 'discarded version'",
+     "kind": "narrative",
+     "severity": "low",
+     "evidence": "render.c:348 `else if(mode==3 && FLAGS(w)&RECORD)plate(14);` always shows the same text, ending \"At 02:14 she said: I know you are there.\" The three 02:14 outcomes say \"You were there last night too.\" (game.c:296), \"I heard it open.\" (game.c:490), or nothing while she sings behind the cloth (game.c:310). The design (paragraph 4): \"None of these should be random spooky decorations. Each contradiction belongs to a recoverable historical state.\"",
+     "verified": true,
+     "proposal": "Choose the transcript's last line from the 02:14 outcome the player did not produce, using SAW, KEPT and NEVER. The contradiction is then a real alternative branch of this playthrough, which the player can check in History at the 02:14 turn. Implement it as browser text under 'Read transcript 09', or in a new render mode.",
+     "effort": "small",
+     "risk": "Changing mode 3 pixels breaks tests/compare.c:71-72 (transcript must equal plate 14) and the tools/bank.js:78 'archive' bank record. Prefer the text or new-mode route."
+    },
+    {
+     "title": "The design doc is unlinked and has no record of how 0.21.0 realizes it",
+     "kind": "docs",
+     "severity": "low",
+     "evidence": "grep across *.md, *.js and *.py finds no reference to THE-WORLD-THAT-REMEMBERS-HER.md. It appears only in 03-Source.sha256:109. Its first line has no Markdown heading. README and MASTER-ARCHITECTURE never mention that the prologue (commands 531-542, flags RECORD/EYE/RETURNING/CLOSED/HOME, plates 010-014) is this design.",
+     "verified": true,
+     "proposal": "Add a 'Where this lives in 0.21.0' appendix: element to code location and status (implemented, partial, reinterpreted, absent), using the map in this report. Link it from README and docs/MASTER-ARCHITECTURE.md, and refresh the 03-Source manifest.",
+     "effort": "small",
+     "risk": "Only manifest hashes change (tools/release.py). Avoid spoiling the player guides: keep it in developer docs."
+    }
+   ],
+   "open_questions": [
+    "Is THE-WORLD-THAT-REMEMBERS-HER.md a retrospective statement of the prologue, which already realizes most of it, or a roadmap for a final chapter? It is undated and nothing links to it.",
+    "Should the player be able to refuse her the dark? The prologue closes the shutter on either answer. A late chapter needs a designer ruling on whether she can claim it anyway (claimant) or must be granted it.",
+    "Is a multi-day darkness ended only by real time acceptable to the audience? The design asks for it. A sample save that starts after she reopens would let testers and players skip the wait.",
+    "Which storage is really free: annual-lane slots 16-31, or life slots 1708-1719 and 1972-1979? These come from grep of enums and literals and need an exhaustive check before use.",
+    "Should Panel Press and the art banks ever show sealed intervals, for example to the author? Current tooling replays tapes freely.",
+    "I could not confirm the rounds pause empirically. The-Night-Rounds.whs had rounds inactive at load, so the claim rests on reading rounds.inc:383, years.inc:211 and autonomy.inc:494.",
+    "Was turning Eight and Ten from archived and reserved instances into companions (table.js:4) a deliberate final answer to the design's 'earlier Kasandras' question, or a placeholder? It changes what a 'conditions for another Kasandra' mechanic could mean.",
+    "Should the reference docs (reference/Story-Rules.md, Play.md) be marked as superseded? They describe an older handheld design with a Witching Hour, her hour and F6 steering limits that differ from the shipped rules."
+   ]
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Read",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]

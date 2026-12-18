@@ -145,7 +145,16 @@ static const char *layer_act(int c){
           "Eight caught me looking up. She looked up too.",
           "From the door you can see how little it took to make two beds.",
           "There's a fourth shadow under the table. I counted twice."};
-        look(c-691);return view[layer_read(&live,108,r)-289+c-696];
+        look(c-691);
+        {
+            /* The captions follow the plates: 289-296 at the bath, then
+               301-312 at the Warm Wall. Plates 297-300 have none, so the
+               Warm Wall blocks start four places earlier in view[]. */
+            int k=layer_read(&live,108,r)-289;
+            if(k>=8)k-=4;
+            k+=c-696;
+            return k>=0&&k<(int)(sizeof view/sizeof *view)?view[k]:"";
+        }
     }
     if(c==710){look(0);return "She puts her eye back to the crack in the plaster.";}
     if(c==707){
