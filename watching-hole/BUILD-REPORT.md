@@ -4,7 +4,7 @@ December 18, 2026
 
 ## Two tabs, one story
 
-This edition keeps every rule, picture and save of 0.21.0. Both panel banks, all of their tapes and every picture hash are unchanged. It changes how your story is kept, how a new player finds their way, and two things Kas says.
+This edition keeps every rule, picture and save of 0.21.0. Both panel banks, all of their tapes and every picture hash are unchanged. It changes how your story is kept, how a new player finds their way, and what Kas says, including the notes she now keeps on you.
 
 Two tabs of one browser share one local save. In 0.21.0 the first save one tab heard from the other, even a clock update, stopped it until the player chose a story. Now each save carries a name and a trail of the 15 saves it grew from, each with a 53-bit hash of its story: the tape, the margins, the clock setting and the deep post. A tab that hears of a save finds the newest save both stories share. If only one story moved, the other tab follows it. If both moved, only the tab that was written over asks, and its turn is still there to keep or export. tests/tabs.js plays every crossing in both orders, missed events, a 0.21.0 save and 26 real races at -6 to +6 ms.
 
@@ -18,6 +18,7 @@ The README has the same Start here and a chapter map in story order. docs/MASTER
 
 ## What she says
 
+- Notes on the glass: the Coat, and History at any turn, now show a short page in her hand about you. Whether you knocked before she saw the glint above the lamp, what you did at 02:14, the bell, the shutter, the slats, your greeting, whether she expects you back within the hour, and in The Inner Life what she thinks you are. Each line reads only the selected turn, appears once its event has happened, and the page is hidden while the shutter or the slats are closed. At most six lines show. tests/notes.js checks all 24 lines, History and privacy.
 - A stage of bell work reached during her own hours is the news when you come back. In 0.21.0 the hour's line replaced it. A finished lamp job waits behind the bell, and nothing is said behind her slats or the shutter.
 - Her 02:14 question can lapse. If the hour passes four with neither answer: "At four she draws the corner of the cloth back onto the bench. 'Not tonight, then.' She turns to face the glass again." The line survives a reload.
 - The Bell page shows a knock's reply only for knocks made on it. The Warm Wall window captions match their views again. In 0.21.0 they were four places off and, after supper, read past the end of their list.
@@ -31,6 +32,13 @@ The README has the same Start here and a chapter map in story order. docs/MASTER
 - The art pack decodes natively where the browser can, which shortens start-up under load.
 - The word book's pictures are compressed at zlib level 9. The pixels are identical and the book is 51,664 bytes smaller.
 - release.py refuses to build without build/watch.wasm, and no longer drops a missing print from ZIP 02 silently.
+
+### Verification of 0.22.0
+
+- All 25 native test programs, 56 browser checks and seven Panel Press checks passed. The room survey found 8,192 distinct room and camera rasters.
+- Native and WebAssembly replay agreed across 528 states and 6,864 picture hashes. Both exported picture banks and all 15 tapes matched 0.21.0 byte for byte.
+- The three ZIPs, unpacked together into an empty folder, rebuilt the game and the word book byte for byte and passed every native test.
+- Both panel sizes were checked in software. Hardware timing, energy, ghosting and fit remain open.
 
 ## 0.21.0 · A room seen twice
 
