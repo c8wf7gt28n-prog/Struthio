@@ -198,6 +198,7 @@ browser-test: $(OUT)/watch
 	$(NODE) tests/offline.js
 	$(NODE) tests/away.js
 	$(NODE) tests/shell.js
+	$(NODE) tests/tabs.js
 	$(NODE) tests/words.js
 	$(NODE) tests/night.js
 	$(NODE) tests/threshold.js
