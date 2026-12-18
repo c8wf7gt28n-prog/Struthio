@@ -8,7 +8,14 @@ function icon(id){
   const ns="http://www.w3.org/2000/svg", svg=document.createElementNS(ns,"svg"),use=document.createElementNS(ns,"use");
   svg.setAttribute("aria-hidden","true");use.setAttribute("href","#"+id);svg.append(use);return svg;
 }
-const unpack=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0));
+// The art pack alone is 22 MB of base64. A callback per byte took seconds on
+// slower machines, so decode natively where we can and in a plain loop otherwise.
+function unpack(s){
+  if(typeof Uint8Array.fromBase64==="function")return Uint8Array.fromBase64(s);
+  const bin=atob(s),out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+  return out;
+}
 const {rooms,edges,districts}=atlas, adj=rooms.map(()=>[]);
 for(const e of edges)if(["DOOR","LIFT","LADDER","CRAWL"].includes(e.kind)&&e.open) adj[e.from].push(e.to);
 let api,U,tab="scene",mapPast=false,transcript=false,point=false,survey=false,waypoint=-1;
