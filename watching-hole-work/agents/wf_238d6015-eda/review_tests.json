@@ -1,0 +1,94 @@
+[
+ {
+  "type": "result",
+  "key": "v2:d4b552867f633765b1801d881d28ee61e57f051877536fbe3704c179900d2d0b",
+  "agentId": "a128c818fe788f3a1",
+  "result": {
+   "findings": [
+    {
+     "title": "Final two-tab check reads p's digest only after q's write has reached p, so it can't catch q counting the absence twice",
+     "file": "tests/shell.js",
+     "line": 304,
+     "severity": "medium",
+     "scenario": "In the 'tab left in conflict' loop the test calls show(q) and settle() (line 303), and only then evaluates p's digest as the expected value (line 304). By that point p has already followed whatever q wrote when it returned. Suppose a regression makes a returning hidden tab count its own 8 h absence again, on top of the story p already moved on by those 8 h. Then q records a second AWAY+480, p follows it, the digests match, and the test passes. The 8 h end up in the story twice.",
+     "evidence": "Reproduced on the 09:00 build. Mutant own_park: park() also stores window.__ownPark, and wake() uses `const then=window.__ownPark??parked`. Shipped tests/shell.js: PASSES. Variant that captures `want=p digest` and p's turn count before show(q) (scratch shell_capture_first_0901.js): fails with TimeoutError, printing `p turns before q shows: 3 q turns after: 4 q last cmd: 1504` (1504=1024+480). The same variant PASSES on the real build (keepOwn=false: 3/3, keepOwn=true: 5/5). On the 08:26 build the plain mutant adopt_parked (deleting `if(parked!==null)parked=at;` in adoptSave) was also MISSED by the shell.js of that time and caught by the capture-first variant (q 4 turns vs p 3).",
+     "reproduced": true,
+     "fix": "Before show(q): `const want=await p.evaluate(()=>api.digest()),turns=await r(p,5);`. Then `await q.waitForFunction(d=>api.digest()===d,want)`, assert `r(q,5)===turns`, and optionally assert p's digest is still `want` afterwards."
+    },
+    {
+     "title": "Journal-warning step passes for the wrong reason: the earlier refusals already trigger the warning",
+     "file": "tests/shell.js",
+     "line": 332,
+     "severity": "medium",
+     "scenario": "Line 332 sets the mocked room to 1000, so that read(18)<65536 makes Saves show 'The journal is nearly full' (line 334). But earlier steps already pushed the mocked `refused` counter to 11. The check `near=room<=1000||read(18)<65536||read(19)>0` (browser/game.js:404) is therefore true through read(19)>0, whatever room is. The new warning for a nearly full event journal (read(18)) is never actually tested.",
+     "evidence": "On the 09:00 build, a variant with room=500000 still PASSES and prints `room 500000 refused 11` (scratch shell_room_large_0901.js). Mutant near_room18 (drop `read(18)<65536`) is MISSED by shell.js on all three builds I tested. A variant that adds `refused=0` next to `room=1000` (shell_room_isolated_0901.js) passes on the real build and fails on the mutant (TimeoutError at line 334).",
+     "reproduced": true,
+     "fix": "Write `await p.evaluate(()=>{fail=false;refused=0;room=1000})` and assert read(19)===0 first. Also add a case for room<=1000 turns ('room for N more turns'), which is untested."
+    },
+    {
+     "title": "The offline.js hunk in diff.patch is stale and would time out; the working tree has the fix",
+     "file": "tests/offline.js",
+     "line": 104,
+     "severity": "low",
+     "scenario": "diff.patch's offline.js hunk has no `await hit(\"#dismiss\")` after the first 'Save rejected'. The next load(buffer) clicks #files while that modal dialog is still open, so #files is inert and the click retries until the 4.2 s timeout. If the final patch is built from diff.patch rather than the working tree, `make browser-test` fails at offline.js.",
+     "evidence": "Ran the snapshot offline.js with only line 104 removed (scratch offline_diffpatch_version.js): TimeoutError, `<dialog open id=\"popup\" ...> intercepts pointer events` while waiting for locator('#files'). The tree's version (with line 104) passes in 7.7 s. Both new offline.js assertions discriminate: the loader_shape and crc_off mutants each fail at offline.js:101.",
+     "reproduced": true,
+     "fix": "Regenerate the patch from the working tree. diff.patch (07:57) also predates later tree changes, e.g. shell.js went from 187 to 337 lines and game.js now uses lineage-based reconcile."
+    },
+    {
+     "title": "Simulated two-tab race breaks if p's 30 s heartbeat fires inside the race window",
+     "file": "tests/shell.js",
+     "line": 252,
+     "severity": "low",
+     "scenario": "The race is simulated by giving p an unsaved turn (unsaved() at 252 and 261, api.play(534) at 291) and then having q save. If p's heartbeat (browser/game.js:358, which calls store() every 30 s of real time) fires between those two steps, p saves its turn first. q then follows p, p follows q, no conflict appears, and waitForFunction(()=>conflict) times out (lines 254, 263, 293). This only matters when page p has been open for more than about 30 s at that point, i.e. on slow runners.",
+     "evidence": "Modeled reproduction (scratch shell_heartbeat.js): running the heartbeat body `if(api&&keep&&realTime&&!conflict&&!document.hidden&&parked===null)store()` in p right after unsaved() gives TimeoutError at the conflict wait. Not seen naturally: about 40 plain runs passed, including 8/8 at 4x (24-26 s), 16/16 at 8x (42-48 s) and 8/8 at 8x with the latest test (58-60 s).",
+     "reproduced": true,
+     "fix": "Turn off the 30 s heartbeat in this test's context, e.g. an addInitScript that wraps setInterval and skips delay===30000 (the heartbeat isn't what this section tests), or install Playwright's clock for timers."
+    },
+    {
+     "title": "Core assertions sit behind conditions and would be skipped silently if their setup changed",
+     "file": "tests/shell.js",
+     "line": 135,
+     "severity": "low",
+     "scenario": "`if(away){...}` (line 135) holds the only check that time held while the book was open is applied when it closes. `if(plan1!==plan0){...}` (line 163) holds the only check that Enter commits the plan once and keeps focus. Line 174 expects `t2+(end!==plan0?1:0)`. If the Night Rounds sample started freezing the away clock (yes(1204) false), or the arrow keys stopped moving the select, these checks would be skipped and the test would still pass.",
+     "evidence": "An instrumented run shows every branch is taken today: away=true, realTime=true, plan0=0, plan1=2, end=4, options 0..4. The rest-label fallback at line 96 isn't needed either (room is already 0). So nothing is vacuous yet; the risk is future silent skips.",
+     "reproduced": false,
+     "fix": "Assert the preconditions instead of branching: `assert.ok(away)`, `assert.notEqual(plan1,plan0)`, `assert.notEqual(end,plan0)`."
+    },
+    {
+     "title": "Fast-decode check never confirms the normal page used native Uint8Array.fromBase64",
+     "file": "tests/shell.js",
+     "line": 37,
+     "severity": "low",
+     "scenario": "The test compares the art hash from a page with fromBase64 deleted (the loop path) against a normal page. It never checks that the normal page actually has fromBase64. With CHROMIUM set to a browser that lacks it, both pages use the loop and the comparison tests nothing.",
+     "evidence": "Bundled Chromium 158.0.8127.88 has `typeof Uint8Array.fromBase64 === \"function\"` (probe), so the check is real here. Nothing in the test pins this.",
+     "reproduced": false,
+     "fix": "Add `assert.equal(await p.evaluate(()=>typeof Uint8Array.fromBase64),\"function\")`, or log a skip when it's absent."
+    }
+   ],
+   "untested": [
+    "go() refuses turns during a conflict (browser/game.js:661): keyboard knocks 1-3 and the cabin, bridge and table keys during a conflict are never exercised. The mutant without the guard passes shell.js.",
+    "Conflict guards on multi-turn walks: night.js:42 walkHere and house.js:58 visit. Both mutants pass.",
+    "New reconcile paths (browser/game.js): write-back when this tab moved and the other only saved a newer clock (189 `model=stored;return true`, and the storage listener's store() at 352); wake() reconciling after a missed storage event, e.g. from the back-forward cache (337); no shared ancestor or older edition via carriesOn (183). All four mutants pass shell.js.",
+    "adoptSave's `same` shortcut (browser/game.js:197) keeps an open word book alive when another tab saves the same story with a newer clock. Probe: with the shortcut removed, the other tab's heartbeat closes the reader's book (`open:false, frame:false`); the real build keeps it open. The mutant passes shell.js.",
+    "accept() setting keep=false when decode() returns -1 (browser/game.js:108), and the loader's 'Reload' branch (444): no test produces decode()==-1. The mutant passes.",
+    "duty.js:72 stale-commit guard `pref.isConnected&&read(5)===drawnAt` (a list removed by a redraw sets nothing). The mutant passes.",
+    "Saves journal warnings: the read(18)<65536 event-slot branch (masked, see finding), plus the 'room for N more turns' and 'journal is full' texts (game.js:404 onward).",
+    "modal() re-render keeping keyboard focus (`again` and the queueMicrotask refocus, browser/game.js:65). The mutant passes.",
+    "Word book: restoring a draft's non-default picks through desk.last (wordbook.js:342). The test only drafts the default line, so the pick is the same either way. Also Escape in a filled input[type=text].",
+    "Accessibility additions: role=img and aria-label on canvases in land.js, thread.js, weather.js and six.js, and the ferry cabin label ', ruled out' (ferry.js:105). plural() wording in duty.js and city.js is never asserted.",
+    "walkHere's journal-full message (night.js), useSaved's failure path ('The saved story couldn't be opened'), and stale() on an unreadable save from another tab.",
+    "Weak negative assertion in the newest shell.js (lines 92-97): it only checks the Bell page text is not the knock reply. Any other text, including an error, would pass. Comparing against text(api.bell_note(...)) would be stronger."
+   ],
+   "notes": "The tree changed while I reviewed it. diff.patch is from 07:57. Since then tests/shell.js went 187 → 311 → 316 → 337 lines, game.js's storage logic was rewritten (lineage/reconcile at 08:46, bellReply and repeat guard at 08:56), and the HTML was rebuilt at 08:26, 08:47 and 09:00. So I tested three states: the 08:26 build, a copy taken at 08:49, and a copy of the latest tree taken at 09:01. Line numbers above refer to the tree at 09:01.\n\nRunning tests/shell.js as asked (`cd /home/user/Struthio/watching-hole && node tests/shell.js`): PASSED in 17.3 s on the 08:26 build (311-line test). The 08:49 and 09:01 copies, each run with its own shell.js, also passed (17.0 s for the 08:49 copy). No failure to diagnose.\n\nStress: 8/8 at 4x concurrency (24-26 s), 5/5 at 5x (28-31 s), 16/16 at 8x (42-48 s), and 8/8 at 8x with the latest test (58-60 s), all on 4 cores. Pages raised no errors.\n\nNo leftover state: shell.js uses one fresh browser context with its own localStorage, downloads go to Playwright's temp directory, it writes nothing to build/, and the browser closes in a finally block.\n\nMutation testing: each run reverts one fix in a scratch copy of the built HTML and runs shell.js against it. On the 08:26 build, 26 of 36 were caught. On the 08:49 copy, 29 of 41 were caught, using updated storage mutants; what slipped past is in the untested list. Every check that was caught failed at the intended assertion: held Enter, History read-only, book Escape and desk, held away time, loader and .whb routing, Tab and blur, details reopen, modal focus, bell reply, rest label, partial absence, the stop-watch key, conflict UI and buttons, and reconcile's follow, both-moved and same-story paths.\n\nC side: both new window checks actually run. layers.c covers plates 289-308 and compare.c covers 309-312 (and 289-296), so all 20 captions are compared. Readout 108 can only be 289, 293, 301, 305 or 309 (game/layers.inc:75), so 297-300 never occur, and the header's pairing matches words/deep_views.tsv. layers_test and compare build cleanly with gcc 13 and clang 18 under -Werror -pedantic, and both pass. years_test, years_cap_test (it intentionally returns early after rollback()) and geography_test also pass. The Makefile dependencies are right, nothing else builds these tests, and parity.js only uses build/compare --trace. The wasm (08:14) was rebuilt after the layers.inc change, and in the browser the plate 301 captions come out correct.\n\nExisting browser tests: 28 related ones pass on the 08:26 build: away, offline, backup, words, duty, cuts, hours, rounds, house, ferry, life, layers, night, tapes, mouse, city, progression, inner, land, paths, prose, sky, table, threshold, years, glass_letters, fork, letters. offline.js also passes on the 08:49 copy.\n\nEverything is in /tmp/claude-0/s/708282960787/scratchpad/review/tests/:\n- Mutation harnesses: mutate.js, mutate2.js\n- Mutation results: mutation-shell.log, mutation-snap-shell.log\n- Repro variants: shell_capture_first_0901.js, shell_room_large_0901.js, shell_room_isolated_0901.js, shell_heartbeat.js, offline_diffpatch_version.js\n- Book probe: probe_book_heartbeat.js\n- Snapshots: snap0849/, snap0901/"
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Read",
+   "Write",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]

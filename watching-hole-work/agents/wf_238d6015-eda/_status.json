@@ -44,5 +44,14 @@
   "label": "verify:storage",
   "phase": "Verify",
   "state": "started"
+ },
+ {
+  "label": "review:tests",
+  "state": "result"
+ },
+ {
+  "label": "verify:chapters",
+  "phase": "Verify",
+  "state": "started"
  }
 ]
