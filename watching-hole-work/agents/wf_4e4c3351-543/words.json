@@ -1,0 +1,235 @@
+[
+ {
+  "type": "result",
+  "key": "v2:7b892cd61e51f3567cf18151e7a1b4e7f638b5589b9e7761d6e5626e5002f495",
+  "agentId": "af684d49b056dbc09",
+  "result": {
+   "area": "Writing system and word book: words/*.tsv, wordbook.py and wordpack.py, the WHW1 decoder, the word book reader, and the generated prose modules (life_lines, letters, round_voice, place_voice, watch_notes, year_cards, association)",
+   "summary": "TWO HALVES. (1) An authored word book compiled at build time. (2) Generated prose built in the browser at read time from the replayed engine. Neither half writes into the command tape, so text changes never touch saves, digests or frame hashes, unless world/data CSVs are edited. Those CSVs feed engine captions.\n\nAUTHORED SOURCES (words/*.tsv). ASCII text with literal tabs. `|` separates paragraphs and verb forms. IDs are in fixed order and act as stable keys for gates, margins, echoes and plates. Each place ID (prefixes r, d, n, a, f, t, b, h, v, g, e) has an `a` noun row and a `b` verb row. Verb forms run base|3sg|past|pp|ing. The other tables are papers (documents.tsv), the 16 night-post letters (l01–l16, signed in district order), 64 readings (title, line, note), 9 echoes and 39 margins. tools/wordbook.py enforces these rules:\n- Word limits: meaning 16, line 14 (and the line must contain the headword), note 72, papers 120 with no first or second person, letters 120 plus a 72-word reply and a title of at most 36 characters, readings 7/14/88.\n- An out-of-voice regex.\n- Art ranges per prefix.\n- Event, deep and hours gate masks (hours `~marks`: trace, quiet, intruded, recognize, buried, sapling, bloom, moth, split).\n- Every builder line: 115 verbs × TENSES [I can, I, I keep, I've, I might, I'll] × 3×3 endings gives 6,210 lines. Each must be unique, at most 14 words and 140 characters, and end in . ! or ?.\nOutputs go to BASE/build: words.json, word-gates.json, corpus.tsv (2,775 rows), concordance.tsv, Kasandras-Word-Book.txt and Kasandras-Dictionary.tsv. The script writes into its base tree, so I ran it only on a scratch copy. It is deterministic: the scratch outputs were byte-identical to the shipped ones.\n\nPACKED BANK. tools/wordpack.py packs corpus.tsv into WHW1 (words.bin plus dictionary.tsv). The layout is:\n- a 16-byte header `<4sIHHI` (magic, N rows, D ≤ 4241 entries, B ≤ 65535 dictionary bytes, P payload);\n- 2(D+1) dictionary offsets, then the dictionary characters;\n- 4(N+1) row offsets, then the rows;\n- a CRC-32.\nToken bytes: 00–1f are entries 0–31; 20–7e are literal bytes; 7f–ef are entries 32–144; f0–ff plus one more byte are entries 145–4240. The dictionary is trained from 2–4-byte fragments, words and word pairs. Encoding is a trie shortest path, and pruning runs until stable. Result: 178,618 bytes become 99,083. words/decoder.c is freestanding C11 with no allocation. On open it validates size, magic, counts, offsets, entry length (2–31), printable characters, the CRC and every row; tests/decoder.c covers malformed input. NOTE: the browser game never reads words.bin. It ships only in compiled/ (release.py).\n\nBOOK SHELL. tools/bundle.js embeds words.json into browser/wordbook.html twice:\n- the standalone Kasandras-Word-Book.html, with PNG art from tools/word_art.js (149 images, 67 masters);\n- the gameDesk copy, where masters become live plates through frame.wordPlate.\nIn game.js, wordAccess() (801–830) collects visible IDs from:\n- night decks (read 41);\n- visited rooms (read 30: i<16 → r, 16–511 → d, ≥512 → n);\n- address (57/58/61), ferry (67/71) and table (81/83);\n- letters (read 45 → l01–l16, no count);\n- wordGates: events grant 1, deep and hours grant 2, marks grant 0. b06 scans history for command 704.\nThe count is 2 × places + grants, which equals the book's terms.length (at most 246). openBook() (832–856) fills data-access and data-start in the iframe srcdoc. Inside the book, wordbook.js gates terms, docs, margins, echoes and pairs through `allowed` (13–30). It has four modes: word, paper, read and build. Build mode keeps kept lines and drafts per session only (line 48) and offers \"Save as text\". The player's own lines (handAt: at most 14 words, 140 characters and 48 lines, keyed by turn) live in localStorage `notes`, not in the tape. association.js inkIndex is display-only. It uses TF-IDF, (1+log tf)·log(1+(N+.5)/(df+.5)), on unit vectors. near() ranks readings. choose() runs MMR over 54 drafts with penalties against the last 9 trail items and 12 kept lines, rounds to 1e-5 and breaks ties in source order.\n\nGENERATED PROSE. Every module is a pure function of api.episode(i,k) and readouts at or before the described index. No module uses Math.random or the wall clock.\n- life_lines.js (Kas's journal; decks sleep, mend, explore, notes, tea, garden, chime, walk, shelter, listen, details). Ranks are counts within the current and previous 512-entry blocks, rank = count + block × 17. Walks use coprime strides. Sequels cite the earlier place. Second thoughts use an Math.imul seed.\n- letters.js (the tin mouse). Questions freeze on departure and answers at the needle. Per district: rounds[d][0..2], then laterStill[d], then late[(d*7+prior-4)%24], where prior is the visit count for that district (episode 91 = T_TOTAL+d). Traveller journal lines use pick(a)=a[(age+trip*7+3d)%len], selected by flag bits from game/tin.inc.\n- round_voice.js: round-step lines. issue() steps with a coprime stride through 96-step blocks. ago() formats durations.\n- place_voice.js: street and motif lines (@first etc.).\n- watch_notes.js: a prefix-built memo cache with salted scores.\n- year_cards.js: replays the correspondence in order up to the exposure.\nTests enforce prefix stability, recall equivalence and re-export equivalence (tests/letters.js), plus bounded API reads, character bans and repetition caps (tests/voice_history.js).\n\nQUALITY. The authored prose is clean. A scan of all 1,884 words.json fields found no typos, a/an slips or quote errors; the only double space is the deliberate form layout in l10. Builder lines read naturally, and life decks almost never repeat (14 repeats within 50 entries out of 10,071 journal entries). Weak spots, all measured with probes against build/watch.wasm on the Two-Keys tape:\n- The tin decks are small. The late letters loop every 24 deliveries when a district is ringed on the map, and the arrive and home lines repeat heavily.\n- round_voice prints raw minute counts such as \"3315 minutes ago\".\n- 12 journal titles are used twice.\n- Four first names cross districts between world motifs and letter signers.\n- Escape while drafting in the book silently discards the drafts.\n- The book art could compress about 50 KB smaller, which matters because the release size headroom is only about 21.8 KB.",
+   "key_files": [
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/words/README.md",
+     "role": "Authoring guide: four voices and their word limits, source table, forms convention, gate examples (all checked accurate)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/words/FORMAT.md",
+     "role": "WHW1 packed-bank spec (header, offsets, token ranges, CRC); accurate apart from calling words.bin the runtime bank (line 23)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/words",
+     "role": "TSV sources: places (a noun / b verb), documents.tsv papers, letters.tsv night post l01-l16, readings/echoes/margins, night.tsv etc."
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/tools/wordbook.py",
+     "role": "Validator and compiler: limits, voice regex, ID order, gate masks, 6,210 builder lines; writes BASE/build/words.json, word-gates.json, corpus.tsv, concordance, txt/tsv dictionary (never run in-tree)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/tools/wordpack.py",
+     "role": "Deterministic WHW1 packer: fragment/word/pair candidates, trie shortest-path encoding, pruning; corpus.tsv -> words.bin + dictionary.tsv"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/words/decoder.c",
+     "role": "Freestanding C11 WHW1 reader (no allocation; full validation on open); tested by tests/decoder.c; not used by the browser game"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/wordbook.js",
+     "role": "Book reader: gating `allowed` (13-30), word/paper/read/build modes, illustration plate selection (172-210), build() drafts and kept lines (lines/drafts at 48, editor textarea 337, keep 358, save-as-text 388-395)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/game.js",
+     "role": "Host side of the book: handAt (43-58), wordAccess gates and count (801-830), openBook iframe srcdoc and Escape handler (832-856), popup close destroys the frame (857)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/association.js",
+     "role": "Display-only TF-IDF ink index: near() reading recommendations, MMR choose() of 54 drafts with trail and kept penalties"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/letters.js",
+     "role": "Tin mouse letters and traveller journal lines: rounds/laterStill/late selection (289), pick() (302), decks wind 157, inSight 165, arrive 171, home 227, still 254"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/life_lines.js",
+     "role": "Kas's journal generator: block-bounded ranks, coprime walks, sequels, keepsakes template (676), mouse hand-off (545)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/round_voice.js",
+     "role": "Round-step lines; ago() duration formatter (9-10); issue() stride over 96-step blocks"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/place_voice.js",
+     "role": "Pure place lines: street names, @first/@motif substitution from world/data/night_motifs.csv, underfoot water lines"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/watch_notes.js",
+     "role": "Watch notes from a prefix-built memo with salted, recency-penalised scores"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/year_cards.js",
+     "role": "Year cards replaying the correspondence in order up to the exposure; every case has at least one option"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/tools/word_art.js",
+     "role": "PNG art for the book (149 images, 67 masters); png() deflate at line 17"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/tin.inc",
+     "role": "Tin flags and modes; commands 761-785 (770-785 ring a district: T_WISH=c-769)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/dispatch.inc",
+     "role": "Mouse goal choice: a ringed district gets +1000 score (lines 5-12), so it is chosen every launch"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/world/data/night_motifs.csv",
+     "role": "Per-district recurring first name ({first}/@first) used by 37 night_sites templates and place_voice"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/tests/letters.js",
+     "role": "Tin letters test: frozen questions, no undefined/NaN/[:;], recall and re-export equivalence, questions>=64, quiet>=24, stars==16"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/tests/voice_history.js",
+     "role": "Voice bounds: lines <=240 chars, no [#{}<>:;], repetition caps (repeated<30, full<10)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/docs/SECOND-READINGS.md",
+     "role": "Player guide to readings and margins (checked accurate: 30,287 words, eight recent margins, 54 combinations)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/agents/writing-wordbook/probe",
+     "role": "Scratch probes used for the evidence (tin_letters.js, rounds_probe.js, life_probe.js, life_stats2.js, titles.js, art_opts.js); not part of the project"
+    }
+   ],
+   "invariants": [
+    "Prose is display-only. Never feed generated or authored text back into the engine. The .whs tape, api.digest(), save versions v2..v17 and frame hashes must stay unchanged by any change in words/*.tsv or browser/*voice*/letters/life_lines.",
+    "Prefix stability: the text for episode i may read only engine state at or before i. No look-ahead, no player clock, no Math.random or Date. tests/letters.js asserts that a question is frozen across non-WIND episodes, that recall(0)/recall(end-1) give identical pages, and that encode/decode re-export gives identical pages.",
+    "History gating: a book opened at turn t sees only IDs allowed at t (wordAccess, game.js:801-830). The game's count (2 × places + grants) must equal the book's terms.length (at most 246). ~marks grant 0. Recommendation order (association.js) must not leak later entries.",
+    "wordbook.py rules: word limits per voice, out-of-voice regex, ID order and stable IDs (keys for gates, margins, echoes, plates), headword inside the line, and all 6,210 builder lines unique, at most 14 words and 140 characters, ending in . ! or ?.",
+    "WHW1 format: D<=4241, B<=65535, entries 2-31 printable bytes, CRC-32. decoder.c stays freestanding and allocation-free. wordpack.py stays deterministic (scratch rebuild is byte-identical to compiled/words.bin).",
+    "Byte-reproducible bundling: identical inputs must give identical HTML. The release ZIP must stay <=14,000,000 bytes; 03-Source headroom is only about 21.8 KB, so any text or art growth must be budgeted.",
+    "Test bounds: tests/voice_history.js (<=240 chars, no [#{}<>:;], repetition caps), tests/letters.js (no undefined/NaN/[:;], questions>=64, quiet>=24, stars==16), tests/words.js, readings.js, prose.js, round_voice.js, place_voice.js and decoder_test must pass.",
+    "World data (night_motifs.csv first names, rooms.csv names such as Observation Theater) feeds engine captions. Editing it can change rendered frames and hashes; prefer text-only changes in words/*.tsv and browser JS.",
+    "The player's own lines stay in localStorage `notes` (handAt limits: 14 words, 140 chars, 48 lines). Do not move them into the tape."
+   ],
+   "opportunities": [
+    {
+     "title": "Tin night-post letters loop verbatim every 24 deliveries when a district is ringed on the map (and collide across districts)",
+     "kind": "narrative",
+     "severity": "medium",
+     "evidence": "browser/letters.js:289 `const strip=rounds[d][prior]||(prior===3?laterStill[d]:late[(d*7+prior-4)%late.length]);` with late = 24 entries (letters.js:130). prior = episode 91 = T_TOTAL+d, the visit count for the district. Ringing a district (game/tin.inc:59,80, commands 770-785 set T_WISH=c-769) adds +1000 to every room in it (game/dispatch.inc:10 `(wish==d?1000:0)`), so every launch goes there. Probe (agents/writing-wordbook/probe/tin_letters.js, Two-Keys tape, go 712/752/761 then 771, then 4×45664 minutes): 221 deliveries, all in district 1, prior up to 220, only 28 distinct questions (3 rounds + 1 laterStill + 24 late), 193 verbatim repeats. For example, 'Could it run all the way out of here if I wound it tight enough' at episodes 32, 501, 1015, 1555 and so on. Without a ring (modes 0/1/3: about 80 deliveries) there are still 2-7 repeats from cross-district index collisions, e.g. district 15 prior 4 and district 8 prior 5 both map to late[9] ('Somebody’s been eating my pencil. Any thoughts?').",
+     "verified": true,
+     "proposal": "Make later laps vary without breaking prefix stability. Let lap=floor((prior-4)/24). On lap>=1, use second-lap variants that refer back to the earlier exchange in that district. That exchange is already delivered, so the text is still frozen at departure. For example, a question that quotes the earlier one ('You asked me once what colour the light is here. It’s changed.'), or an answer suffix keyed by lap. Also use a district-salted permutation, e.g. late[(d*7+(prior-4)*s)%L] with L prime (extend the deck to 29 or 31) and s coprime, to cut cross-district collisions. Add a test that counts distinct questions per run.",
+     "effort": "medium",
+     "risk": "Text only, so no tape, digest or hash impact. tests/letters.js requires questions frozen across non-WIND episodes: derive everything from start-episode fields, as now. No ':' or ';' in new strings. questions.size>=64 only gets easier. The answer length cap of 156 for appended news must hold."
+    },
+    {
+     "title": "Traveller 'arrive' and 'home' journal lines repeat dozens of times within short spans",
+     "kind": "narrative",
+     "severity": "medium",
+     "evidence": "letters.js:171 `arrive:[` has 4 lines and letters.js:227 `home:[` has 6. Both are chosen by letters.js:302 `function pick(a){return a[(age+trip*7+3*d)%a.length]}`. Probe (life_probe.js + life_stats2.js, Two-Keys, modes 0-3, 4×45664 minutes): traveller.arrive was used 425 times, with 226 repeats within 50 journal entries and 33 within 20. The top line ('I think of it putting its four little feet down...') appeared 98 times. traveller.home: 413 uses, 123 repeats within 50 and 18 within 20. For comparison, life_lines decks show only 14 repeats within 50 out of 10,071 entries.",
+     "verified": true,
+     "proposal": "Expand arrive and home to at least 12-16 lines each, and wind (6) and wet (6) too. Select by an ordinal over a bounded prefix window rather than by age/trip arithmetic, which correlates between consecutive trips. Count earlier uses of the same deck within the current and previous block, the way life_lines rank (count + block×17) and round_voice issue() do, and step with a coprime stride. Add a repetition cap to tests/letters.js, e.g. no line twice within 20 mouse pages.",
+     "effort": "medium",
+     "risk": "Display text only. The selector must read only episodes at or before i (bounded loop, as voice_history.js requires). Keep titles and lines free of [:;], and keep tests/letters.js quiet>=24 and stars==16 intact (star and still decks unchanged)."
+    },
+    {
+     "title": "round_voice ago() prints raw minute counts ('3315 minutes ago')",
+     "kind": "narrative",
+     "severity": "medium",
+     "evidence": "browser/round_voice.js:9-10 `const ago=m=>m===15?\"a quarter of an hour\":...m%1440===0?m/1440+\" days\":m%60===0?m/60+\" hours\":m+\" minutes\";` is used at lines 345, 362, 370, 523, 531, 580 and 690. Probe (rounds_probe.js and rounds_durations.js, 13,440 steps): 2,143 lines mention a duration. 1,489 of them use 'N minutes', 462 'N hours', 105 'an hour', 46 a quarter, 40 three quarters and 1 'a day'. Examples: 'I could have sat on the floor at Roofer’s Sleeve when I was here 3315 minutes ago.'; 'There’s 104 mm less water at Four Keys than there was 315 minutes ago.'; 'It’s taken less than 195 minutes for the wet to leave the brick at Fuse Loft.'",
+     "verified": true,
+     "proposal": "Write a deterministic humanizer in Kas's voice. Under 60 minutes: 'N minutes' with words for small numbers. Quarters: 'an hour and a quarter', 'five and a quarter hours'. Days: 'a day and a half', 'more than two days', using 'just over' and 'nearly' rounding to the nearest quarter hour, or half day past 24 hours. Keep the exact sentence frames.",
+     "effort": "small",
+     "risk": "No test pins duration text (grep of tests for 'minutes ago', 'hours ago' and 'quarter of an hour' found nothing). Lines must stay <=240 chars with no [#{}<>:;] (voice_history.js). Must stay a pure function of the readout."
+    },
+    {
+     "title": "Escape while typing a draft closes the word book and silently discards all drafts and kept lines",
+     "kind": "ux",
+     "severity": "medium",
+     "evidence": "game.js:849-850 handles Escape in the book frame: `if(e.key===\"Escape\"&&!e.target.matches('input[type=\"search\"]:not(:placeholder-shown)'))popup.close();`. Only a non-empty search box is exempt. The draft editor is a textarea (wordbook.js:337 `const editor=el(\"textarea\",\"editor\")`). On close, game.js:857 `body.replaceChildren()` destroys the iframe, and with it wordbook.js:48 `lines=new Set(),drafts=new Map()`. The only warning is the hint 'Save drafts before closing the book.' (wordbook.js:432). No test presses Escape inside the book frame (tests/words.js presses only 'w'). Verified by reading the code; I did not run it in a browser because Playwright is not installed here.",
+     "verified": true,
+     "proposal": "Exempt textarea, and inputs with a value, from the Escape close: Escape inside the editor blurs it or cancels the draft instead. When lines.size or drafts.size is non-zero, either ask before closing or persist kept lines in sessionStorage keyed by turn, so reopening the book restores them. Add a Playwright check: type a draft, press Escape, and the book should still be open.",
+     "effort": "small",
+     "risk": "Browser shell only; no engine, tape or hash impact. Do not store drafts in the .whs tape or change the localStorage `notes` format."
+    },
+    {
+     "title": "Twelve journal titles are used by two different decks",
+     "kind": "narrative",
+     "severity": "low",
+     "evidence": "titles.js probe over the life_lines and letters title decks (440 titles) found 12 duplicates. Examples: 'Handwriting' at life_lines.js:45 and :241. 'One at a time' at letters.js:25 (rounds) and :216 (traveller.back). 'Still life' at life_lines.js:39 and letters.js:265. 'Two sugars' at letters.js:56 and life_lines.js:119. 'High water' at letters.js:220 and life_lines.js:71. 'Off duty' at letters.js:277 and life_lines.js:294. Also duplicated: 'A new neighbour', 'The space between', 'On the way', 'No hurry', 'In confidence', 'The hem'.",
+     "verified": true,
+     "proposal": "Rename one title of each pair and add a uniqueness assertion over all title decks in tests/prose.js or tests/letters.js.",
+     "effort": "small",
+     "risk": "Titles appear in the album and year cards. Keep them free of [:;] and within existing length habits. Text only."
+    },
+    {
+     "title": "Four first names belong to two districts each (world motifs vs night-post signers)",
+     "kind": "narrative",
+     "severity": "low",
+     "evidence": "world/data/night_motifs.csv `first` column: Steam Court=Kit, Silt Exchange=Jo, Carbon Stacks=May, Paper Mills=Tess. These are used by 37 night_sites.csv templates, e.g. 'Every notice signed by {first} is coming unstuck.', and by place_voice @first. words/letters.tsv signatures: l09 'Tess at the scales' (Brass Market), l12 'May' (Paper Mills), l14 'Kit, annealing ovens' (Glassworks), l16 'Jo, roofs' (Copper Roofs). letters.js repeats them: line 74 'Shall I ask Kit to open it?' (Glassworks) and line 103 'Tess has sent a bill for the hand.' (Brass Market). Paper Mills therefore has both Tess (world) and May (letter).",
+     "verified": true,
+     "proposal": "If this is not intended, rename the four letter signers in letters.tsv and the matching letters.js lines. That is text only. Do not change night_motifs.csv, because it feeds engine captions. Otherwise, document the shared-name convention in words/README.md.",
+     "effort": "small",
+     "risk": "wordbook.py letter limits (120 words, title <=36 chars) are unaffected by a name swap. Rebuild words.json and the book HTML. Editing world/data would change captions and possibly frame hashes, so avoid that."
+    },
+    {
+     "title": "Book PNG art is deflated at default settings; about 50 KB is free against about 21.8 KB of release headroom",
+     "kind": "perf",
+     "severity": "low",
+     "evidence": "tools/word_art.js:17 `chunk('IDAT',z.deflateSync(raw))` (default level, filter 0). Measured with probe art_opts.js on all 149 images: total IDAT 3,446,107 bytes at default; 3,416,347 at level 9; 3,395,620 at {level:9,memLevel:9,strategy:Z_FILTERED}, saving 50,487 bytes. 21,850 of that is in the non-master images, which are also embedded inside the game's base64 bookHTML. PNG Up and adaptive filters made things worse (+229 KB and +99 KB). release.py's 14,000,000-byte limit leaves 03-Source about 21,836 bytes of headroom.",
+     "verified": true,
+     "proposal": "Pass {level:9,memLevel:9,strategy:z.constants.Z_FILTERED} to deflateSync, keep filter 0, then rebuild the HTML files and checksums.",
+     "effort": "small",
+     "risk": "Changes the HTML bytes and the published checksums in BUILD-REPORT. Byte-reproducibility depends on the Node and zlib versions, as it already does. Pixels are unchanged, so tests comparing decoded images still pass."
+    },
+    {
+     "title": "Awkward keepsake sentence when the keepsake is a long phrase",
+     "kind": "narrative",
+     "severity": "low",
+     "evidence": "life_lines.js:676 `\"There’s a line about \"+keepsakes[then]+\" here on the page for day \"+day+\".\"` with keepsakes[10] = 'the letter I rolled up and put inside the mouse' produces 'There’s a line about the letter I rolled up and put inside the mouse here on the page for day 7.' (life_sample.js probe).",
+     "verified": true,
+     "proposal": "Put the place first: 'On the page for day 7 there’s a line about the letter I rolled up and put inside the mouse.' Alternatively, shorten keepsakes[9] and [10].",
+     "effort": "small",
+     "risk": "Text only. Keep lines <=240 chars and free of [:;]."
+    },
+    {
+     "title": "Repetition tests do not cover the tin prose",
+     "kind": "test",
+     "severity": "low",
+     "evidence": "tests/letters.js:47 asserts only `questions.size>=64` summed over four runs, plus quiet>=24 and stars==16. It passes even though the ringed-district run has 28 distinct questions in 221 deliveries, and traveller.arrive repeats 33 times within 20 entries (probes above). voice_history.js has repetition caps, but only for the voice lines.",
+     "verified": true,
+     "proposal": "Add per-run caps to tests/letters.js: distinct questions / deliveries >= 0.8 for unringed runs; no question repeats within one lap for a ringed run once the fix lands; no traveller line twice within 20 pages.",
+     "effort": "small",
+     "risk": "Thresholds must be set after the deck changes, otherwise the suite goes red on the current text."
+    },
+    {
+     "title": "FORMAT.md calls words.bin the runtime bank, but the browser uses words.json",
+     "kind": "docs",
+     "severity": "low",
+     "evidence": "words/FORMAT.md:23 describes words.bin as 'the runtime bank'. game.js and wordbook.js use words.json embedded by tools/bundle.js. words.bin ships only in compiled/ (release.py) and is read only by build/decoder_test. words/README.md:135 already says this.",
+     "verified": true,
+     "proposal": "Reword: 'the packed bank for small or native readers (not used by the browser build)'.",
+     "effort": "small",
+     "risk": "None."
+    }
+   ],
+   "open_questions": [
+    "Is ringing a district on the map meant to send Eight's mouse there indefinitely? If so, how many laps of the late letters should a player see before the loop is noticeable?",
+    "Are the shared first names (Kit, Jo, Tess, May in two districts each) a deliberate 'common names' texture? night.tsv n09a jokes that the next crew member should 'have the sense to be called Jo'.",
+    "Is words.bin (WHW1) meant for a future hardware or e-paper reader? If not, could it be dropped from compiled/ to save release headroom?",
+    "Should kept lines and drafts from the book's build mode outlive the popup, e.g. in sessionStorage or alongside the localStorage notes? Or is session-only intentional?",
+    "Mixed spelling: documents.tsv r06 uses the proper noun 'Observation Theater' (from world/data/rooms.csv and world/src/demo.c) beside British 'Centre'. Is the US spelling of the room name intended? Changing it touches world data and possibly captions and hashes, so I did not propose it as a change.",
+    "I did not run anything in a browser (Playwright is not installed in this environment). The Escape-closes-book finding is verified by reading the code path only. I relied on the baseline Playwright suite summary saved in the workspace, which showed all checks passing."
+   ]
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Write",
+   "Read",
+   "Grep",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]

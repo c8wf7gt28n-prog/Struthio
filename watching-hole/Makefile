@@ -101,7 +101,7 @@ $(OUT)/address_test: $(HEAD) $(SIM) tests/address.c
 $(OUT)/absence_test: $(HEAD) $(SIM) tests/absence.c
 	$(CC) $(CFLAGS) $(INC) $(SIM) tests/absence.c -o $@
 
-$(OUT)/compare: $(HEAD) $(SIM) $(INK) tests/compare.c
+$(OUT)/compare: $(HEAD) $(SIM) $(INK) tests/compare.c tests/window_captions.h
 	$(CC) $(CFLAGS) $(INC) $(SIM) $(INK) tests/compare.c -o $@
 
 $(OUT)/captions.h: $(TABLES) | $(OUT)
@@ -220,7 +220,7 @@ clean:
 $(OUT)/compact_test: $(HEAD) $(SIM) tests/compact.c
 	$(CC) $(CFLAGS) $(INC) $(SIM) tests/compact.c -o $@
 
-$(OUT)/layers_test: $(HEAD) $(SIM) tests/layers.c
+$(OUT)/layers_test: $(HEAD) $(SIM) tests/layers.c tests/window_captions.h
 	$(CC) $(CFLAGS) $(INC) $(SIM) tests/layers.c -o $@
 
 $(OUT)/visits_test: $(HEAD) $(SIM) tests/visits.c

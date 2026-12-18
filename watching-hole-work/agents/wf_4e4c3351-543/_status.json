@@ -8,5 +8,9 @@
   "label": "words",
   "phase": "Map",
   "state": "started"
+ },
+ {
+  "label": "words",
+  "state": "result"
  }
 ]

@@ -45,3 +45,4 @@ compact exit=0 secs=17
 strata exit=0 secs=13
 layers exit=0 secs=10
 offline exit=0 secs=25
+rotation exit=0 secs=109
