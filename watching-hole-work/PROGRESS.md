@@ -170,3 +170,10 @@ Any source growth must fit, or room must be made losslessly.
     a House Key walk during a conflict now closes the desk and shows the choice behind it (it did nothing,
     silently); and a tab whose storage failed keeps saying "Session only · Export to keep" after it opens the
     saved story (it claimed "Saved locally").
+17. Review workflow `wf_238d6015-eda` complete (8 agents). Tests verifier: two findings refuted, four confirmed
+    and already fixed in the tree. Two refinements applied to `tests/shell.js`:
+    - The decode check counts native calls on the normal page, so it proves both paths were compared. On a
+      browser without `Uint8Array.fromBase64` it logs a note instead of failing the whole suite.
+    - Saves is also checked with only a refused event behind the warning, using the real journal room.
+18. Version strings bumped to 0.22.0 (shell, word book, Panel Press, README, docs, release.py with a
+    2026-12-18 ZIP date, wordbook.py). Verification run 4 started on a snapshot of the tree.
