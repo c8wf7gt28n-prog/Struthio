@@ -377,8 +377,10 @@ const chosen={read:writing.near(key)[0]?.id||paired[0]?.id,word:key,paper:firstP
 const sorted={read:false,word:false,paper:false,build:false};
 // Inside the game the host keeps the desk, so kept lines and drafts outlive
 // one opening of the book. The standalone book keeps them for the page.
+// Each opening still starts from the first choices, so the book reads the
+// same at a given turn, unless a draft in progress brings its choices back.
 const desk=live&&window.frameElement?.desk;
-const pick=desk?.pick||[0,0,0],lines=desk?.lines||new Set(),drafts=desk?.drafts||new Map();
+const pick=[0,0,0],lines=desk?.lines||new Set(),drafts=desk?.drafts||new Map();
 function areaOptions(){
   const select=$("area");
   select.replaceChildren(new Option(mode==="paper"?"All papers":"All locations",""));
@@ -667,6 +669,8 @@ function build(dest,x){
   const labels=["Verb form","What follows","Afterthought"],clusters=[];
   const quote=el("blockquote","preview"),count=el("div","count"),toolbar=el("div","buildline"),saved=el("div","saved");
   const source=()=>groups[0][pick[0]]+" "+groups[1][pick[1]]+". "+groups[2][pick[2]];
+  if(desk?.last&&desk.last.verb===x.id&&drafts.has(desk.last.source))pick.splice(0,3,...desk.last.pick);
+  const remember=()=>{if(desk)desk.last=drafts.has(source())?{verb:x.id,pick:[...pick],source:source()}:null};
   const editor=el("textarea","editor");
   editor.rows=3;editor.setAttribute("aria-label","Edit draft");
   editor.hidden=!drafts.has(source());
@@ -677,8 +681,8 @@ function build(dest,x){
     redraw();
   }
   const edit=btn("Edit line",()=>{
-    if(editor.hidden){drafts.set(source(),source());loadDraft();editor.focus();editor.select()}
-    else{drafts.delete(source());loadDraft()}
+    if(editor.hidden){drafts.set(source(),source());remember();loadDraft();editor.focus();editor.select()}
+    else{drafts.delete(source());remember();loadDraft()}
   },"textbtn edit");
   function limit(){
     const s=current(),n=s?s.split(/\s+/).length:0;
@@ -687,7 +691,7 @@ function build(dest,x){
     if(hand)inscribe.disabled=!n||n>14||s.length>140||hand.text===s;
     count.textContent=n+" / 14 words";count.classList.toggle("over",n>14);
   }
-  editor.oninput=()=>{drafts.set(source(),editor.value);limit()};
+  editor.oninput=()=>{drafts.set(source(),editor.value);remember();limit()};
   const keep=btn("Keep line",()=>{lines.add(current());redraw()},"solid");
   const note=el("div","myInk"),myLine=el("p"),status=el("div","count");
   const inscribe=btn("Add to Our story",()=>write(current()),"solid");
