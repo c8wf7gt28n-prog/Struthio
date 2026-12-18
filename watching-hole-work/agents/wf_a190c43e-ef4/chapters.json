@@ -1,0 +1,205 @@
+[
+ {
+  "type": "result",
+  "key": "v2:867c021ca13c4b9a08bc226c36b9e6de2c8fadbce6b1735811b45a5c6980781e",
+  "agentId": "aa8ed3b170702a888",
+  "result": {
+   "area": "Chapter logic in game/*.inc (+ the dispatcher in game/game.c and night_shift.h): first evening, Night Post, Six Minutes, Second Address, Night Ferry, Fourth Place, Deep End, House Key, Hours/Second Cup, A Life of Her Own, Tin Mouse, Watershed, Night Rounds, Inner Life, Long Years",
+   "summary": "STRUCTURE. The chapter logic compiles as one translation unit. game/game.c #includes the .inc files in dependency order: compact, six, address, ferry, table, sightlines, layers, geography, climate→watershed, fieldnotes, visits, hours, autonomy→tin→afterlight, dispatch, fabric, seep, rounds→inner, house, years. render.c and section.c include the drawers, which only read state: return, thinking, occupied, cat, inner_room and patina. Each chapter provides x_allowed(cmd,room) and x_act(cmd), which returns the caption. allowed() (game.c:171-228) checks conditions in a fixed order:\n- away time, refused only at the Warm Wall while RETURNING and during the 02:14 question\n- the Second Cup's drawn shutter (WAIT and visit commands only)\n- night steps, Years, Inner Life, House Key, Rounds and pins, Watershed and test heads\n- anything at or above 818 is refused\n- CLOSED (WAIT only); RETURNING at room 0 (GIVE or WATCH only)\n- Life/Tin, Hours/Second Cup, street post, Deep End, Fourth Place, Ferry, Address, Six, night post, then the first-evening rules.\n\nEvery mutation goes through a journaled setter (set, flags, affect, network, elapsed, arrive, wheel, life_set). If a write fails it sets `bad`, and play() (game.c:570-623) cancels the whole turn. play() sends away commands (1025..45664) to one of four handlers:\n- yr_time (Years)\n- round_time (Rounds)\n- own_time (Life of Her Own)\n- absence()/away_base(). This covers latch hours, flood evacuation, Hours errands, the Night Bell wire (stages at 15/60/180/360/480 work minutes, with Kas walking 0→8→3→8→0), two-hour scouting trips once the bell is answered, and chapter splits: Six Minutes stages 2/9, supper quiet, and the ferry's ten private minutes.\n\nSAVE HEADERS. pack() (game.c:819) chooses the header from the furthest chapter reached:\n- v17 Years, v16 Inner Life\n- v15 `upgraded`: a House Key command, or a turn that replays differently under the revised privacy/pollination rules\n- v14 Rounds, v13 Watershed, v12 Tin, v11 Life, v10 Hours\n- v9 the first command in 662-711, v8 table, v7 ferry, v6 address, v5 chair, otherwise v4.\n\nrun() rejects any command newer than the header. For v15+ it replays the legacy prefix (count high16) with prior_rules.\n\nCHAPTERS (commands, header, gate, mechanics, endings)\n- First evening (0-543, v4). The puzzle chain:\n  1. Valve 526 at the Manifold floods the bench. Wrong valves count as LOOK 1.\n  2. USE at the Warm Wall reads the tag.\n  3. Drain 529 at the Sluice.\n  4. Fuse in room 9.\n  5. Three knocks at the Listening Door (SIGNAL).\n  6. Lift in room 15.\n  7. Drawer in room 5.\n  8. Lens in room 13.\n  9. Projector in room 6 (EYE).\n  10. False Exit, room 7: the legends STOP/EXPORT/RESET/ARCHIVE/DELETE, then RETURN.\n  \n  Back at the Warm Wall only GIVE 532 (RESPECT 20) or WATCH 533 (SAW, BREACH 15) is accepted. Both give her the shutter (CLOSED). Each latch hour ends in HOME, except that SAW or intrusion≥10 costs one refused hour. Optional: REST 535 jumps to 02:14. There the watcher can draw the cloth (USE → KEPT, RESPECT 12) or look or knock at the hidden glass (SAW, BREACH 7). Flags live in room 0's object word; rooms 1-15 serve as chapter registers.\n- Night post 544-569 and street post 675-695: need HOME and share ticket bits. The lock sign comes after 4 letters, the last envelope after 16.\n- Six Minutes 570-582 (v5): room 0, HOME, SIX_STORE=12. Chair, chalk, six real minutes alone, rhythm groups (TAP), spoon through ear. Then either a soft knock or six more minutes alone; it ends with two cups.\n- Second Address 583-607 (v6): needs Six stage 12; registers in rooms 4 and 9. Wings, pocket items, machines, chimes read backwards. Key choice: GIVE_KEY or COPY_KEY. Then a note in a letterbox (stage 12 or 13).\n- Night Ferry 608-644 (v7): needs address stage ≥12; rooms 1 and 5. Tides, three pier signals, the register, and a cabin chosen by berth code (first wing, key parity, knock branch). Ten's ending is PUNCH_FARE (Kas goes home) or PRIVACY: ten real minutes away while aboard, after which Ten stays and says \"I am home\".\n- Fourth Place 645-661 (v8): needs voyage ≥11; room 10. Seat the blanket (Kas), spoon (Eight), boat (Ten) and a cup on a string, which is the watcher's place. Then tap the glass, or leave her in the dark (three minutes absent). Afterwards two knocks cycle through seven calls home.\n- Deep End 662-710 (v9): cameras, the Warm Wall and bath windows, and the circuit controls work from turn 0. The bath, passages and lamp reel need HOME.\n- House Key 840-871 (v15): room 0 after HOME. It runs on a pure key_try transition model.\n- Hours 712-735 (v10): HOME, once only. The Second Cup (740-751) is Eight's visit. While her slats are closed, a knock counts as an intrusion and waiting counts as \"kept\".\n- Life of Her Own 752-760 (v11), then Tin Mouse 761-801 (v12). At the seventeenth light, asking for a window is refused if Second Cup intrusions exceed kept (afterlight.inc:45).\n- Watershed 802-805 (v13): needs only Hours.\n- Night Rounds 806-817 plus pins (v14): Kas and the cat walk every quarter hour, cap 24,576.\n- Inner Life 880-884 (v16): a desk, six finds, and three questions (rhythm, photographs, white lie). Answers update odds over four theories: echo, clock, visitor, continuous witness. The priors are seeded from trust. After six finds she walks to the False Exit. She keeps one hinge only if ≥2 answers were right and witness ≥30%; otherwise she screws the exit shut (\"I want to be here tomorrow\").\n- Long Years 890-911 (v17): opens after IL_END or after the rounds run out. Steps of 6 h to 30 d, plus thumbprinted cards she returns to.\n\nSTORY GRAPH. A fresh game goes through the first evening to HOME. After that there are three strands:\n- (a) Six → Address → Ferry → Fourth Place, strictly in order.\n- (b) Independent: post, the 48 plates → RAIN roof, the Deep End bath, House Key.\n- (c) Hours → {Second Cup; Life → Tin; Watershed → Rounds → Inner → Years}.\n\nThe only hard stops are capacity limits: 20,000 turns, 1,048,576 events, 24,576 rounds, 5,844 watches. If the rounds run out before 880, the Inner Life can no longer be reached, but the Years open.\n\nRELATIONSHIP MODEL (world.c:338-378). Signals and their effects:\n- TAP (knocks, Six groups): ritual +n, trust +n/2+1.\n- LOOK (selecting the hidden_glass view, a wrong valve): intrusion and fear rise.\n- RESPECT (cloth, GIVE): patience, protectiveness, trust and privacy rise.\n- BREACH (the 02:14 look or knock, WATCH): intrusion +2n, trust −2n.\n\nIntrusion never goes down. The RETURNED signal is never emitted.\n\nConsent is built into the structure: she always gets the shutter. Private intervals (CLOSED, the Second Cup slats, supper quiet, Ten's minutes) allow only waiting or real absence, and they are hidden from history. Real absence counts as respect. SAW, KEPT, BELL_ANSWER, trust and intrusion carry forward into later lines, the latch delay, Second Cup durations, the Tin Mouse refusal and the Inner Life priors.",
+   "key_files": [
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/game.c",
+     "role": "Dispatcher. allowed() precedence (171-228), first-evening rules, knock/use/latch_hour (278-337), away_base/absence (363-453), act() (454-567), play() routing and rollback (570-623), readouts, pack/run/decode header gating (819-864)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/game.h",
+     "role": "Command ranges (VIEW 512, KNOCK 520, GIVE 532, WATCH 533, CHAIR 570 … HOUSE 840, INNER 880, YEARS 890, LIMIT 818), room-0 flag bits, AWAY_BASE/AWAY_MAX, TURN_CAP"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/night_shift.h",
+     "role": "Night post 544-569: tickets, dial, lock signs, visitor rules (BELL_ANSWER), letters"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/compact.inc",
+     "role": "Street post 675-695, sharing the night ticket bits"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/six.inc",
+     "role": "Six Minutes (v5): SIX_STORE room 12, rhythm TAP groups, knock vs quiet branch"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/address.inc",
+     "role": "Second Address (v6): ADR_BOOK room 4, ADR_TRACE room 9, key decision GIVE_KEY/COPY_KEY"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/ferry.inc",
+     "role": "Night Ferry (v7): LOG_FERRY room 1, LOG_PORTS room 5, berth code, PUNCH_FARE vs PRIVACY ending (ten real minutes away)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/table.inc",
+     "role": "Fourth Place (v8): TABLE_LOG room 10, seating rotation, TAP_GLASS vs LEAVE_DARK, calls home"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/layers.inc",
+     "role": "Deep End (v9): layer readouts (case 108 window plates at line 75), layer_allowed, layer_act incl. buggy window caption index (line 148), bath, passages, lamp job (tend_room)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/visits.inc",
+     "role": "The Second Cup: visit phases, drawn_shutter privacy, kept/intrusions counters, private-time lengths (line 56-58)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/hours.inc",
+     "role": "Hours (v10): beds, pans, pears, projects, errands, life slots 1551+"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/autonomy.inc",
+     "role": "A Life of Her Own (v11): free_hours gate, own_time (silent bell advance at 486), hourly decisions, diary"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/tin.inc",
+     "role": "Tin Mouse (v12) gate and actions; with dispatch.inc and afterlight.inc (seventeenth light, window request refusal at afterlight.inc:45)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/watershed.inc",
+     "role": "Watershed (v13): hydro_allowed (needs Hours only), hydro_visible, valves/test heads; geography.inc/climate.inc supply static geometry and weather"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/rounds.inc",
+     "role": "Night Rounds (v14): round_visible/round_free/round_allowed, quarter-hour walks of Kas and the cat; fabric.inc/seep.inc model air and staining"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/inner.inc",
+     "role": "Inner Life (v16): desk choice, trust-seeded priors (169-171), Bayesian il_answer (140-156), finds/questions/expiry, hinge vs bolt decision (242-243, lines 287-289)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/house.inc",
+     "role": "House Key (v15): hk_allowed (88-97), key_try transition model, landings"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/years.inc",
+     "role": "Long Years (v17): yr_allowed (66-78; unlock by IL_END or exhausted rounds), yr_time, thumbprint cards"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/world/src/world.c",
+     "role": "Journal and observer model: wh_signal TAP/LOOK/RETURNED/RESPECT/BREACH (338-378)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/words/deep_views.tsv",
+     "role": "Plate descriptions 289-312 confirming the intended window caption to plate mapping"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/layers.js",
+     "role": "Browser Deep End: lens bar shows Windows at rooms 0/4 except during the consent question (21-28); layerScene shows engine caption via api.line() (94)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/tests/compare.c",
+     "role": "Native/WASM parity tour; line 31 plays 696-699 at room 0 after supper (out-of-bounds caption path) but compares only state and pixel hashes"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/docs/MASTER-ARCHITECTURE.md",
+     "role": "Per-chapter architecture and save header table (186-199)"
+    }
+   ],
+   "invariants": [
+    "Every world change must go through the journaled setters (set/change/flags/affect/network/elapsed/arrive/wheel/life_set). No host clock or randomness; variety comes from geo_grain hashes of state. This is what makes recall, Panel Press reconstruction and replay deterministic.",
+    "Turns are atomic. Any failed write sets `bad`, and play() rolls back the journal (wh_cancel_turn) together with the rounds and diary indexes. New chapter code must not mutate static caches without a matching rollback path.",
+    "Never renumber or repurpose a command ID. Any change to which commands are accepted, or to the state effect of an existing command, makes old tapes fail or diverge. Gate it with a header version (pack/run/decode), with prior_rules/old_prefix, or with the `upgraded` mechanism, and update the post-run checks for v15-v17.",
+    "The save hash (wh_state_hash) covers world state, not caption text. Text-only fixes are save-safe. Still keep the order and number of C story literals: the word book, concordance and Second Readings rely on them (BUILD-REPORT 0.20.0).",
+    "Storage layout is shared and dense. Room 0 is the flag word; rooms 1-15 are chapter registers (LOG_FERRY 1, SURVEY_CLOCK 2, WIRE_CLOCK 3, ADR_BOOK 4, LOG_PORTS 5, LOCK_BITS 6, room 7 switches, AWAY_CLOCK 8, ADR_TRACE 9, TABLE_LOG 10, gear 11, SIX_STORE 12, bath 13, LATCH_CLOCK 15). Life slots 1536-2047 go through life_set, which preserves the low 7 postal bits. 512+r, 1024+r and 1536+r hold prints and epochs. Do not reuse slots.",
+    "Privacy gates come first and must stay first. drawn_shutter allows only WAIT, visit commands and absence. CLOSED allows only WAIT and absence. Away time is barred at the Warm Wall while RETURNING and during the 02:14 question. Closed intervals stay hidden from history views.",
+    "Capacity limits are part of the rules: TURN_CAP 20,000 turns, AWAY_MAX 44,640 minutes per command, 1,048,576 journal events, NR_MAX 24,576 rounds, Y_MAX 5,844 watches.",
+    "allowed() and act() dispatch orders must agree. For example, commands 662-711 set DEEP_MARK (v9). Years, Inner, House, Rounds and Watershed are checked before the CLOSED gate.",
+    "Native and WASM must stay in parity (528 states and 6,864 frame hashes in tests/compare.c). Avoid undefined behaviour such as out-of-bounds table reads, which can differ between the native and wasm32 builds.",
+    "All 24 native tests (build/*_test), the Playwright checks in tests/*.js and the Panel Press checks must keep passing. The sample tapes in extras/panel-bank/*.whs must still decode to their recorded hashes."
+   ],
+   "opportunities": [
+    {
+     "title": "Warm Wall window captions are off by four; after supper they read past the end of the array",
+     "kind": "bug",
+     "severity": "high",
+     "evidence": "game/layers.inc:148 `look(c-691);return view[layer_read(&live,108,r)-289+c-696];`. Case 108 (layers.inc:75) returns 301/305/309 for room 0, but view[] holds 20 captions in plate order 289-296, 301-312: plates 297-300 have no caption. words/deep_views.tsv confirms the intended pairing (301 'Reading', 305 'Flood', 309 'Four cups'). Reproduced with build/watch --script:\n(1) Fresh game, `696` → 'The wool's gone heavy. Give me a hand with this end.' This is a flood caption on a dry evening.\n(2) `8,1,526,8,0,696,697` → 'We saved the chipped cup for you.' / 'Eight caught me looking up. She looked up too.' These are supper captions, which mention Eight, shown during the first-evening flood.\n(3) `import extras/panel-bank/Supper.whs`, then 645,646,647,648, pick 2/seat 1, 648, pick 3/seat 2, 648, pick 1/seat 3, 648, pick 4/seat 4, 648, 657, then 696-699 → an empty line followed by visits.inc cup-greeting strings ('One. This time she knocks at the very same instant…'). That is view[20..23], an out-of-bounds read.\nThe browser displays this text through layerScene → text(api.line()) (browser/layers.js:94) and offers Windows at room 0 from the first evening (layers.js:21,28).",
+     "verified": true,
+     "proposal": "Map each plate base to its caption block, for example `int k=layer_read(&live,108,r)-289; if(k>=12)k-=4; k+=c-696; return (k>=0&&k<20)?view[k]:\"\";`, or use an explicit table {289:0, 293:4, 301:8, 305:12, 309:16}. Leave the 20 literals and their order untouched.",
+     "effort": "small",
+     "risk": "Text only. Captions are not hashed, so tapes, state hashes and parity hashes are unchanged, and the picture choice (render.c window_frame) is untouched. Check whether anything stored the wrong caption text (Second Readings pairings, Panel Press record captions, tests/words.js) and regenerate it if so."
+    },
+    {
+     "title": "The parity tour runs the out-of-bounds caption path but checks only hashes",
+     "kind": "test",
+     "severity": "medium",
+     "evidence": "tests/compare.c:29-31 plays SIT,SIT,LEAVE_DARK,…,RETURN_TABLE,KNOCK+1, then the Hours/visit commands and 710, then `696,697,698,699` at room 0 after supper (sitting>=6 → plate 309 → view[20..23]). The test compares state and pixel hashes only. tests/layers.c:34-35 and tests/words.js:364 use 696-699 only at the bath (room 4), so no test checks the Warm Wall captions. This path was confirmed by reading the code; the same state was reproduced with Supper.whs.",
+     "verified": true,
+     "proposal": "Add a native check, for example in tests/layers.c. For room 0 dry, flooded and after supper, and for room 4 full and empty, assert that line() after 696+i equals the caption expected for plate read(108)+i. Also run compare under -fsanitize=address,undefined in CI.",
+     "effort": "small",
+     "risk": "Test-only. No effect on saves or hashes."
+    },
+    {
+     "title": "Life of Her Own absences finish the Night Bell silently and drop the lamp-job line",
+     "kind": "narrative",
+     "severity": "low",
+     "evidence": "autonomy.inc:486 `int bell=work(&live);if(bell<480)set(WIRE_CLOCK,WH_F_OBJECT_BITS,bell+minutes>480?480:bell+minutes);`. There is no wire_step walk and no bell_note, unlike away_base (game.c:391-403). Reproduced:\n- import After-the-shutter.whs (Night Bell 0/5), 712, 752, `away 600` → 'Night Bell 5/5 waiting for three knocks (522)'. Kas is at R09-01 and the line returned is a diary sentence.\n- 522 then gives 'I can call you now. I used to have to stand under that lamp…'.\n- The same import with 712 and away 600 but without 752 returns 'Three rings. She cups the whole thing to her ear, screw and all.'\nAlso, from reading the code, game.c:597 `(void)tend_room(...)` discards the lamp-job completion line in own mode.",
+     "verified": true,
+     "proposal": "Text only: when own_time crosses a marks[] stage, put bell_note(stage_of(new)) before the returned message or use it instead, and do the same for the tend_room message. Keep the state writes exactly as they are.",
+     "effort": "small",
+     "risk": "No state change, so hashes are unaffected. Making Kas physically walk the wire would change replays and needs a new header gate. Check that browser diary and footsteps views do not assume the own_time line is always the diary sentence."
+    },
+    {
+     "title": "The 02:14 question can be waited out, although away time is blocked to protect it",
+     "kind": "narrative",
+     "severity": "low",
+     "evidence": "game.c:177 `/* Never use elapsed time to skip her question at 02:14. */` refuses away time, but WAIT stays allowed (game.c:210) and costs 60 minutes. Reproduced on a fresh game: `535` → '02:14. She turns her back to the glass. A corner of the cloth hangs within your reach.' Then `534`,`534` → 04:14 with the generic line 'She unpicks the seam as far as the last good stitch…'. The question is over with neither KEPT nor SAW, the cloth is gone, and `away 30` is accepted again.",
+     "verified": true,
+     "proposal": "If 'neither' is meant to be a third answer, give it a closing line when a WAIT ends the window with the question unanswered. This is text only and safe. If it is not meant to be an answer, refuse WAIT during night_question(), but only behind a new rules gate.",
+     "effort": "small",
+     "risk": "The text-only option is save-safe. Refusing WAIT changes which commands are accepted and breaks existing tapes that waited through the scene, unless it is version-gated with prior_rules."
+    },
+    {
+     "title": "Spamming knocks raises trust, and glancing at the glass adds permanent intrusion; both steer later outcomes",
+     "kind": "narrative",
+     "severity": "medium",
+     "evidence": "world.c:349-351: TAP adds trust n/2+1 with no rate limit. game.c:492 `if(r==0 && cmd==VIEW+4) affect(WH_SIGNAL_LOOK,2);` fires every time the hidden_glass view is selected, in any chapter, and intrusion never decreases. Reproduced from After-the-shutter.whs: 40×`520` → Trust 58→98; then 6×(`516`,`512`) → Intrusion 6→18. Where these values are used:\n- inner.inc:169-171 seeds the continuous-witness prior as 1900+42·(trust/5), and the hinge test needs witness ≥3000 (inner.inc:242-243).\n- visits.inc:57 adds 6 private minutes when intrusion≥10.\n- game.c:284 and 330 set the bell text and the latch delay.",
+     "verified": true,
+     "proposal": "This is a design decision. One option: say in the UI and docs that looking at the glass counts against her privacy, and that knocks build ritual and trust. Another: stop counting LOOK after HOME, or cap TAP trust per hour or per scene. Any change to signal effects must sit behind a new header version (v18), with prior_rules for older prefixes.",
+     "effort": "medium",
+     "risk": "Changing signal effects alters the state hash of almost every tape. inner_test's 27-pattern answer matrix, story and guards tests, and the parity hashes would all need regenerating under the new gate. Disclosure-only changes are safe."
+    },
+    {
+     "title": "The observer model's RETURNED signal is never emitted",
+     "kind": "feature",
+     "severity": "low",
+     "evidence": "world/src/world.c:357-359 defines WH_SIGNAL_RETURNED (reliability +n, absence −n). Searching the project for SIGNAL_RETURNED, OBS_RELIABILITY and OBS_ABSENCE finds only world.c and world/include/wh_world.h; nothing in game/ or browser/ emits it. Returning after an absence, the game's central gesture, shows up only in chapter counters (Second Cup kept, supper quiet, Ten's minutes, ferry hush).",
+     "verified": true,
+     "proposal": "Either emit RETURNED on the first command after an away command and use reliability in later lines (for example the bell, the table, Inner Life priors), with a version gate, or document the field as reserved so nobody assumes it is live.",
+     "effort": "medium",
+     "risk": "Emitting it changes state for every tape that contains away time, so it needs a new header version and regenerated hashes. Documenting it has no risk."
+    },
+    {
+     "title": "No single unlock and gating table for chapters",
+     "kind": "docs",
+     "severity": "low",
+     "evidence": "docs/MASTER-ARCHITECTURE.md:186-199 names the command that raises each header version. The real prerequisites appear nowhere in the doc: Six Minutes needs room 0 and HOME; Second Address needs Six stage 12; Ferry needs address stage ≥12; Fourth Place needs voyage ≥11; Watershed needs only Hours; Rounds need the Watershed and not aboard; Inner Life needs active rounds; Years need IL_END or 24,576 rounds; the Deep End cameras work before HOME. Searching the doc for 'unlock|requires|prerequisite' finds no such table.",
+     "verified": true,
+     "proposal": "Add a gating table and story graph (as in this map) to MASTER-ARCHITECTURE.md. Optionally have tests/lategates.c or guards assert each row against allowed().",
+     "effort": "small",
+     "risk": "Docs only."
+    }
+   ],
+   "open_questions": [
+    "What does the WASM build show for the out-of-bounds Warm Wall caption after supper? Natively it printed adjacent visits.inc strings; on wasm32 it could be different text, garbage, or an exception in text(). Not run in a browser.",
+    "Is letting the 02:14 question lapse through WAIT meant to be a third answer ('neither')? Right now it leaves no trace beyond NEVER.",
+    "Should looking at the hidden glass after HOME still add intrusion? It changes Second Cup private-time lengths and is never disclosed.",
+    "Is the Inner Life outcome split intended? BUILD-REPORT counts 4 hinge to 23 seal over the 27 answer patterns, and the outcome also depends on a trust prior that knocking can inflate.",
+    "readout 24 ('newly set bits in the current room') also picks up register writes when a turn ends in storage rooms 1-15 (for example WIRE_CLOCK in room 3 or AWAY_CLOCK in room 8 after wire walks). The browser's current consumers only test room-0 bits and the post bit, so the impact is unverified.",
+    "Are Deep End cameras, windows and circuit controls meant to be available from turn 0? The browser lens bar offers them during the first evening, and using them writes a v9 header. The README describes the bath as a post-shutter chapter."
+   ]
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Read",
+   "Grep",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]

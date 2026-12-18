@@ -4,3 +4,10 @@
 ## Findings so far
 (none yet)
 - [07:20] s1a done: cold load ~0.63s to load event, ~1.6s to ready (3 runs), JS heap ~364 MB after load; no console errors. Screens: s1a-first-screen.png
+- s1b/s1c done (fresh game, 1340x900). Notes:
+  * Guide ("At the glass") = 31 sections/1307 words, ordered newest-chapter-first (Living Engravings, Tin Mouse, A Life of Her Own...). "Your first move" is 9th; spoilers for late chapters on day 1. Controls section omits B,P,W,L.
+  * Ways forward: "The shutter 0 / 11" but only 9 checklist rows (2 hidden later rows: switch plate / way home) - minor.
+  * P on day 1 -> "Beyond the shutter / Chapter two" teaser with orange primary "Start the district post" (guarded by confirm dialog). Spoiler-ish (Eight).
+  * Cutaway lens on day 1 at Manifold exposes Deep End controls (stool/ceiling/chalk/lamp, circuit water/relay/steam, print/swap). Lens switches cost a turn + 1 game minute.
+  * Each view change / knock = 1 turn + 1 min; passage = 7 min.
+  * No console errors so far.

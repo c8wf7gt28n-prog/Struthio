@@ -8,5 +8,14 @@
   "label": "chapters",
   "phase": "Map",
   "state": "started"
+ },
+ {
+  "label": "chapters",
+  "state": "result"
+ },
+ {
+  "label": "renderer",
+  "phase": "Map",
+  "state": "started"
  }
 ]
