@@ -235,6 +235,45 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await btn(p,"Keep this tab’s story");await btn(p,"Replace the saved story");
   assert.equal(await p.evaluate(()=>conflict),false);
   await q.waitForFunction(d=>api.digest()===d,await p.evaluate(()=>api.digest()));
+
+  // Time away with two tabs open counts once, whichever tab shows it.
+  const both=[p,q],tick=ms=>Promise.all(both.map(x=>x.evaluate(ms=>{fakeTime+=ms},ms)));
+  const settle=async()=>{for(let i=0;i<3;i++)for(const x of both)await x.evaluate(()=>new Promise(f=>setTimeout(f,40)))};
+  const hide=x=>x.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+  const show=x=>x.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
+  const awayMinutes=x=>x.evaluate(()=>{const c=read(20,read(5));return c>1024&&c<=1024+44640?c-1024:0});
+  await p.click("#files");await btn(p,"New playthrough");await btn(p,"Continue");
+  await q.waitForFunction(()=>read(5)===0);await settle();
+  // Both reading the book when the machine sleeps for three hours.
+  for(const x of both){await x.evaluate(()=>$("words").click());await x.waitForFunction(()=>bookOpen())}
+  for(const x of both){await hide(x);await settle()}
+  await tick(3*3600000);
+  for(const x of both){await show(x);await settle()}
+  for(const x of both){await x.evaluate(()=>store());await settle()}
+  await tick(15000);
+  for(const x of both){await x.evaluate(()=>store());await settle()}
+  for(const x of both){await x.evaluate(()=>{if(popup.open)popup.close()});await settle()}
+  for(const x of both)await x.waitForFunction(()=>read(5)===1);
+  assert.equal(await awayMinutes(p),180,"Three hours away count once");
+  assert.equal(await p.evaluate(()=>api.digest()),await q.evaluate(()=>api.digest()));
+  // A tab left in conflict while nobody watched keeps that time for the story the player keeps.
+  for(const keepOwn of [false,true]){
+    await p.click('[data-tab="scene"]');await q.click('[data-tab="scene"]');
+    await p.evaluate(()=>api.play(534));
+    await q.locator("#choices button.route:not([disabled])").first().click();
+    await p.waitForFunction(()=>conflict);
+    const saved=await r(q,5),mine=await r(p,5);
+    await hide(q);await hide(p);await settle();
+    await tick(8*3600000);
+    await show(p);await settle();
+    if(keepOwn){await btn(p,"Keep this tab’s story");await btn(p,"Replace the saved story")}
+    else await btn(p,"Open the saved story");
+    assert.equal(await p.evaluate(()=>conflict),false);
+    assert.equal(await r(p,5),(keepOwn?mine:saved)+1);
+    assert.equal(await awayMinutes(p),480,(keepOwn?"Keep":"Open")+": eight hours away must count");
+    await show(q);await settle();
+    await q.waitForFunction(d=>api.digest()===d,await p.evaluate(()=>api.digest()));
+  }
   await q.close();
 
   // A full journal says so. A long absence keeps what still fits, and a refused turn names the cause.
@@ -267,6 +306,6 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.keyboard.press("Escape");
   await p.evaluate(()=>{api=realApi});
   assert.deepEqual(errors,[]);
-  console.log("Shell passed. Fast decode, dialog focus, guide and saves order, keyboard after actions and held keys, bell replies, rest label, word book drafts and held time, read-only History, plan list, keyboard shift stop, open desks, loader, two tabs, full journal.");
+  console.log("Shell passed. Fast decode, dialog focus, guide and saves order, keyboard after actions and held keys, bell replies, rest label, word book drafts and held time, read-only History, plan list, keyboard shift stop, open desks, loader, two tabs and their time away, full journal.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
