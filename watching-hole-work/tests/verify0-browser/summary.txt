@@ -7,3 +7,8 @@ progression exit=0 secs=3
 glass_letters exit=0 secs=5
 watch_notes exit=0 secs=2
 years exit=0 secs=22
+inner_ink exit=0 secs=5
+readings exit=0 secs=27
+backup exit=0 secs=31
+memory_map exit=0 secs=16
+gates exit=0 secs=7
