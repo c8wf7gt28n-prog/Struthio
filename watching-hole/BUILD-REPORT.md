@@ -1,8 +1,38 @@
-# The Watching Hole · 0.21.0 · Living Engravings
+# The Watching Hole · 0.22.0 · Living Engravings
 
-December 17, 2026
+December 18, 2026
 
-## A room seen twice
+## Two tabs, one story
+
+This edition keeps every rule, picture and save of 0.21.0. Both panel banks, all of their tapes and every picture hash are unchanged. It changes how your story is kept, how a new player finds their way, and two things Kas says.
+
+Two tabs of one browser share one local save. In 0.21.0 the first save one tab heard from the other, even a clock update, stopped it until the player chose a story. Now each save carries a name and a trail of the 15 saves it grew from, each with a 53-bit hash of its story: the tape, the margins, the clock setting and the deep post. A tab that hears of a save finds the newest save both stories share. If only one story moved, the other tab follows it. If both moved, only the tab that was written over asks, and its turn is still there to keep or export. tests/tabs.js plays every crossing in both orders, missed events, a 0.21.0 save and 26 real races at -6 to +6 ms.
+
+Opening the saved story really reloads it, even when the tab's own turn never reached storage. Time a tab spent hidden while the stories disagreed passes for the story the player keeps. Walks, House Key visits and bench work wait until the player chooses, and a walk from the House Key desk shows the choice behind it.
+
+## A first hour
+
+The Guide opens with Start here: the first move, Kasandra, wayfinding, away time, evidence and controls. Chapters follow, folded, in the order Kas meets them. The Kasandra entry says what the game counts: knocks add to ritual and trust, and turning to the glass itself raises intrusion and her fear. Saves lists this playthrough first, then 32 chapter starts in 14 groups in story order, each with a line from the sample table. Button labels are unchanged.
+
+The README has the same Start here and a chapter map in story order. docs/MASTER-ARCHITECTURE.md has a table of chapter gates: the condition in play, the gate function, the header and the hard limits. tests/lategates.c plays every row and fails if the table stops naming a gate.
+
+## What she says
+
+- A stage of bell work reached during her own hours is the news when you come back. In 0.21.0 the hour's line replaced it. A finished lamp job waits behind the bell, and nothing is said behind her slats or the shutter.
+- Her 02:14 question can lapse. If the hour passes four with neither answer: "At four she draws the corner of the cloth back onto the bench. 'Not tonight, then.' She turns to face the glass again." The line survives a reload.
+- The Bell page shows a knock's reply only for knocks made on it. The Warm Wall window captions match their views again. In 0.21.0 they were four places off and, after supper, read past the end of their list.
+
+## Other corrections
+
+- A held Enter no longer repeats turns on a control the game refocused. Stop watching no longer restarts a shift. The Night Rounds plan list records one turn when you press Enter or leave it, not one per arrow key, including a press past either end and a mouse press on another control.
+- Dialogs open on themselves: Space scrolls, Escape closes, and the keyboard returns to the control you used. Word book lines and drafts survive Escape, and away time that arrives while the book is open waits until it closes.
+- The event journal (1,048,576 events) and the tape (20,000 turns) warn in Saves before they fill. A long absence keeps what still fits, and a refused turn names the cause.
+- Load save file sends a .whb to the backup preview and refuses a damaged or foreign file before asking.
+- The art pack decodes natively where the browser can, which shortens start-up under load.
+- The word book's pictures are compressed at zlib level 9. The pixels are identical and the book is 51,664 bytes smaller.
+- release.py refuses to build without build/watch.wasm, and no longer drops a missing print from ZIP 02 silently.
+
+## 0.21.0 · A room seen twice
 
 Compare Last Landing at Watch 12 and Watch 331. The staircase fixes the position of the windows. Look where the light falls. Turn the room, then slide between the two visits again. The Loupe uses the recorded turns and leaves the running story in place.
 
@@ -10,7 +40,7 @@ Generated cutaways now project daylight from the room's window bays, shade conta
 
 See docs/LIVING-ENGRAVINGS.md for controls and a guided visit. The player is complete in ZIP 01. ZIP 02 contains Panel Press for reconstructing both banks. ZIP 03 contains the editable project and tests. Keep a separate backup of your own story.
 
-## Verification
+### Verification of 0.21.0
 
 - All 24 native test programs, 53 browser checks and seven Panel Press checks passed. The room survey found 8,192 distinct room and camera rasters.
 - Native and WebAssembly replay agreed across 528 states and 6,864 picture hashes. Both exported picture banks matched their native builds byte for byte.

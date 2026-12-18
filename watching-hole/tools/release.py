@@ -20,7 +20,9 @@ dest=args.output.resolve()
 if dest==root or root in dest.parents: cli.error("Use an output directory outside the project")
 archives={}
 engine=root/"build/watch.wasm"
-wasm=b64encode(engine.read_bytes()) if engine.is_file() else None
+# Without the engine there is nothing to compare the players with, so a stale page could ship.
+if not engine.is_file(): cli.error("Build build/watch.wasm first (make html)")
+wasm=b64encode(engine.read_bytes())
 
 def ship(label,sources):
     target=dest/f"WH-{version}-{label}.zip"
@@ -106,7 +108,10 @@ if args.set:
             art["panels/"+size+"/"+name]=src/name
     art["The-Watershed.whs"]=root/"build/The-Watershed.whs"
     art["Water-in-the-Post.whs"]=root/"build/Water-in-the-Post.whs"
-    for name in ("Four-Years.png","Four-Years.whs","The-Other-Chair.whs","From-This-Side.whs","The-Other-Chair.png","The-Last-Door.png","The-House-Key.whs","Before-the-Cut.whs","The-Parcel-Lift.whs","The-House-Key.png","The-Night-Rounds.whs","Four-Nights.whs","The-Cat-Came-Back.png"):
+    for name in ("Four-Years.png","Four-Years.whs","The-Other-Chair.whs","From-This-Side.whs","The-Other-Chair.png","The-Last-Door.png","The-House-Key.whs","Before-the-Cut.whs","The-Parcel-Lift.whs","The-Night-Rounds.whs","Four-Nights.whs"):
+        art[name]=root/"build"/name
+    # Optional prints. The reels that make them need ImageMagick 7 and the fonts they were drawn with.
+    for name in ("The-House-Key.png","The-Cat-Came-Back.png"):
         if (root/"build"/name).is_file():art[name]=root/"build"/name
     ship("02-Panels",art)
     ship("03-Source",code)
