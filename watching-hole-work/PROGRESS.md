@@ -184,3 +184,9 @@ Any source growth must fit, or room must be made losslessly.
     Cat Came Back prints stay optional, as in 0.21.0.
 20. `make press` and `make press-test`: all seven Panel Press checks pass on the 0.22.0 build (345 plates identical
     to source, both journals offline, Long Years 354 prints, Inner Life 256 prints, House Key both sizes).
+21. Verification run 4 (snapshot of the tree at the version bump): native, HTML (30,555,065 bytes) and parity
+    passed, and 57 of 58 browser checks passed. world_frames failed only because the snapshot had no native
+    `build/watch` (neither `make test` nor `make html` builds it). Built there, it passes: 8192 room and camera
+    rasters. `scripts/verify.sh` now builds `build/watch` before the browser checks.
+22. Clean rebuild from the three candidate ZIPs unpacked together (rc0): `make -j4 test` passed in 1m48s,
+    `make html` reproduced the shipped game HTML and the word book byte for byte, and parity passed.
