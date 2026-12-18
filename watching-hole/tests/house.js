@@ -31,6 +31,20 @@ const url=require("node:url").pathToFileURL(require("node:path").resolve("The-Wa
   assert.equal(bytes.readUInt32BE(16),416);assert.equal(bytes.readUInt32BE(20),240);
   await click("hkSize");await click("hkSite0");await click("hkHint");await widths();
   assert.deepEqual(initial,await state());
+  // Another tab saves a different story while the desk is open. A walk closes the desk, shows the choice
+  // behind it and records nothing.
+  let site=0;
+  for(;site<4;site++){await click("hkSite"+site);if(await p.locator("#hkWalk").count())break}
+  assert(site<4,"A bench to walk to");
+  await p.evaluate(()=>stale());
+  await click("hkWalk");
+  assert.equal(await p.evaluate(()=>popup.open),false,"The desk closes during a conflict");
+  await p.locator("#conflictNote").waitFor();
+  assert.deepEqual(initial,await state());
+  await btn("Open the saved story");
+  assert.equal(await p.evaluate(()=>conflict),false);
+  await click("keyDoor");await p.waitForSelector("#hkPlate");await click("hkSite0");
+  assert.deepEqual(initial,await state());
   await p.screenshot({path:"build/house-wide.png",fullPage:true});
   async function follow(limit,restore){
     let resumed=false;

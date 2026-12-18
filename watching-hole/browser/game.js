@@ -226,7 +226,7 @@ function takeOver(value){
   if(!got){stale();return}
   if(!got.same){
     // Another tab moved the story on. Show the present it saved.
-    $("saveState").textContent="Saved locally  /  "+read(5)+" turns";
+    $("saveState").textContent=keep?"Saved locally  /  "+read(5)+" turns":"Session only · Export to keep";
     resetView();
   }
   settle(got.at);
@@ -247,7 +247,9 @@ function useSaved(){
   if(!got){
     conflict=true;problem("The saved story couldn’t be opened. Export this run to keep it.");drawUI();return;
   }
-  problem("");$("saveState").textContent="Saved locally  /  "+read(5)+" turns";resetView();settle(got.at);
+  // A tab whose storage failed opens the saved story, but still cannot write.
+  problem("");$("saveState").textContent=keep?"Saved locally  /  "+read(5)+" turns":"Session only · Export to keep";
+  resetView();settle(got.at);
 }
 function keepMine(){
   modal("Keep this tab’s story?");

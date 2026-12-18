@@ -55,7 +55,9 @@ function openHouse(){
   }
   function visit(s){
     // A walk records turns, so it waits like any other action while another tab's save is in the way.
-    if(!live()||conflict)return;
+    // The choice between the two stories is behind this dialog, so close it and show the choice.
+    if(conflict){popup.close();$("conflictNote")?.scrollIntoView({block:"nearest"});return}
+    if(!live())return;
     const path=plan.path(read(0),s).slice(1);
     if(!path.length||path.length+read(5)>20000)return;
     for(const to of path){

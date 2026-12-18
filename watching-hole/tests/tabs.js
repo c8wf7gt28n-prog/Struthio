@@ -171,7 +171,17 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
     ]);
     n=await agreed("Race "+i+" at "+d+" ms",n+1);
   }
+
+  // A tab whose storage has failed asks at the other tab's next save. Opening the saved story shows it,
+  // and the label still says this tab cannot save.
+  await b.evaluate(()=>{keep=false});
+  await move(a);await settle();
+  assert.equal(await b.evaluate(()=>conflict),true,"A tab that cannot save asks");
+  await b.getByRole("button",{name:"Open the saved story",exact:true}).click();
+  assert.equal(await b.evaluate(()=>$("saveState").textContent),"Session only · Export to keep");
+  assert.equal(await b.evaluate(()=>api.digest()),await a.evaluate(()=>api.digest()),"The saved story opens");
+  assert.equal(await b.evaluate(()=>conflict),false);
   assert.deepEqual(errors,[]);
-  console.log("Tabs passed. Crossing saves in either order, both turns at once, the same turn twice, new playthroughs, missed events, a 0.21.0 save and 26 real races.");
+  console.log("Tabs passed. Crossing saves in either order, both turns at once, the same turn twice, new playthroughs, missed events, a 0.21.0 save, 26 real races and a tab that cannot save.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
