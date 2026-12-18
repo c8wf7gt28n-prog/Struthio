@@ -34,3 +34,6 @@
   * Rest to 02:14 again at 02:15 -> skips to Day 03 02:14 (+24h) unlabeled.
   * Knock in Bell tab: +1 turn/+1 min, text unchanged (verified).
   * Pluralization: duty.js:33 ("1 letters", n stops, jobs), duty.js:71 ("1 meetings" seen in s7-the-night-rounds-back-2d.png, rooms/places/doors), city.js:234/407 visits+" stops" (city.js:337 does it right).
+- s8 perf (Long way 10,724 turns): load 205ms, History tab 84ms, Earlier 131ms, Save book 0.72s (2.9MB html), Compare 456ms, knock 24ms. Fine.
+  * VERIFIED PERF: word book open decodes 3.97MB base64 bookHTML every time (decoder.decode(unpack(bookHTML)) game.js:853) = ~400ms; open->iframe load ~1.2s (under load). Cache once.
+  * VERIFIED PERF: unpack() (game.js:11 Uint8Array.from(atob(s),ch=>ch.charCodeAt(0))) on 22MB plates at startup = 2.2-2.8s under load vs 0.17-0.28s plain loop vs 0.05s Uint8Array.fromBase64; bytes identical (dbg_unpack2.js). readyAt 4.2-4.7s under load avg 14; ~1.6s unloaded.
