@@ -10,6 +10,8 @@ step native make -j4 test || { echo "STOP native failed" >> "$L/summary.txt"; ex
 step html make html || { echo "STOP html failed" >> "$L/summary.txt"; exit 1; }
 echo "html sha256 $(sha256sum The-Watching-Hole.html | cut -c1-64) bytes $(stat -c %s The-Watching-Hole.html)" >> "$L/summary.txt"
 step parity make parity
+# world_frames.js runs the native build/watch, which neither `make test` nor `make html` builds.
+step watch make build/watch || { echo "STOP native watch failed" >> "$L/summary.txt"; exit 1; }
 make -n browser-test 2>/dev/null | grep -o 'tests/[a-z_]*\.js' > "$L/browser-list.txt"
 export L
 xargs -P "$N" -I{} bash -c 't={}; n=$(basename $t .js); s=$(date +%s); timeout 1500 node "$t" > "$L/$n.log" 2>&1; rc=$?; echo "$n exit=$rc secs=$(( $(date +%s)-s ))" >> "$L/summary.txt"' < "$L/browser-list.txt"
