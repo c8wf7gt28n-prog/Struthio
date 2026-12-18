@@ -11,3 +11,5 @@
   * Cutaway lens on day 1 at Manifold exposes Deep End controls (stool/ceiling/chalk/lamp, circuit water/relay/steam, print/swap). Lens switches cost a turn + 1 game minute.
   * Each view change / knock = 1 turn + 1 min; passage = 7 min.
   * No console errors so far.
+- s1d: hint-following bot reaches False Exit in 32 actions (turn 31, 22:49); hints/goal box excellent; no errors.
+- s1e: Rest to 02:14 -> decision "Cover the glass"/"Look through the aperture"; after covering, "Rest to 02:14" still offered at 02:15 (would skip ~24h?) - check. Bell: Leave 8h -> "While you were away / 8h, Three rings" itinerary; answer -> "+2h" -> she tried a door. Strong.
