@@ -190,3 +190,10 @@ Any source growth must fit, or room must be made losslessly.
     rasters. `scripts/verify.sh` now builds `build/watch` before the browser checks.
 22. Clean rebuild from the three candidate ZIPs unpacked together (rc0): `make -j4 test` passed in 1m48s,
     `make html` reproduced the shipped game HTML and the word book byte for byte, and parity passed.
+23. Usage pause, 09:56 to 12:40 UTC: every agent stopped at the account's 5-hour limit. Nothing was lost; the last
+    save before it was 9756c56. Draft A of Notes on the glass had finished its patch and its fresh-copy checks
+    (native digests identical, all 56 browser checks passed, including its own tests/notes.js); draft B had
+    working code but no patch or test run yet.
+24. After the pause: a judge merges the two drafts on the current tree (Draft A as the base, with Draft B's
+    forecast-against-return line and wire tally weighed), then an adversarial verifier checks History, privacy,
+    globals, cost and test strength. The engine-text and chapter-gate verifiers were rerun in parallel.
