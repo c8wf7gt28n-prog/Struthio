@@ -95,6 +95,15 @@ const assert = require("node:assert/strict");
     };
     await load(buffer);assert.equal(await digest(),live);
     buffer[12]^=1;
+    // A damaged file is turned away before it asks to replace the run.
+    await hit("#files");
+    await page.locator("#upload").setInputFiles({name:"test.whs",mimeType:"application/octet-stream",buffer});
+    await page.getByText("Save rejected",{exact:true}).waitFor();
+    assert.equal(await page.getByRole("button",{name:"Continue",exact:true}).count(),0);
+    assert.equal(await digest(),live);
+    // A well-formed tape with an impossible history still replays and is refused.
+    let v=-1;for(const b of buffer.subarray(0,-4)){v^=b;for(let k=0;k<8;k++)v=(v>>>1)^((v&1)?0xedb88320:0)}
+    buffer.writeUInt32LE((~v)>>>0,buffer.length-4);
     await load(buffer);await page.getByText("Save rejected",{exact:true}).waitFor();
     assert.equal(await digest(),live);
     await hit("#dismiss");

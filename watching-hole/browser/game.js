@@ -90,9 +90,22 @@ function handAt(t){
   };
 }
 function saveBytes(){const n=api.encode();return U.slice(api.savebuf(),api.savebuf()+n);}
+let lastDecode=0;
 function accept(buf){
   if(buf.length>40016||buf.length<16)return false;
-  U.set(buf,api.savebuf());return api.decode(buf.length)===1;
+  U.set(buf,api.savebuf());lastDecode=api.decode(buf.length);return lastDecode===1;
+}
+// CRC-32 as the engine computes it at the end of every tape.
+function crc32(bytes){
+  let v=-1;
+  for(const b of bytes){v^=b;for(let k=0;k<8;k++)v=(v>>>1)^((v&1)?0xedb88320:0)}
+  return (~v)>>>0;
+}
+// The cheap checks the engine makes before replaying a tape: name, length and checksum.
+function tapeShape(b){
+  if(b.length<16||b.length>40016||b[0]!==0x57||b[1]!==0x48||b[2]!==0x39||b[3]<2||b[3]>17)return false;
+  const v=new DataView(b.buffer,b.byteOffset,b.length);
+  return (v.getUint16(4,true)*2+16===b.length)&&v.getUint32(b.length-4,true)===crc32(b.subarray(0,-4));
 }
 function stale(){
   conflict=true;problem("Another tab saved a different story. Choose which one to keep.");
@@ -312,10 +325,17 @@ $("upload").onchange=async e=>{
   const file=e.target.files[0];e.target.value="";
   if(!file)return;
   try{
+    const head=new Uint8Array(await file.slice(0,4).arrayBuffer());
+    // A full backup chosen here goes to the backup check, which previews it first.
+    if(head.length===4&&head[0]===0x57&&head[1]===0x48&&head[2]===0x42&&head[3]===0x31){backupButtons.preview(file);return}
     if(file.size>40016)throw Error();
     const incoming=new Uint8Array(await file.arrayBuffer());
+    if(!tapeShape(incoming)){
+      modal("Save rejected");body.append(make("p","","This file isn’t a complete save from this edition, or it was damaged. Your current run is intact."));return;
+    }
     confirmed("Load this playthrough?",()=>{
       if(accept(incoming))resume();
+      else if(lastDecode<0){modal("Save rejected");body.append(make("p","","The save was rejected and the current run couldn’t be rebuilt. Reload the page to reopen your last local save."))}
       else{modal("Save rejected");body.append(make("p","","Wrong version, damaged data or an impossible action. Your current run is intact."))}
     });
   }catch(err){modal("Cannot read file");body.append(make("p","","Choose a .whs save from this edition."))}
@@ -516,6 +536,8 @@ function aim(){
   return -1;
 }
 function go(cmd){
+  // Turns taken while another tab's save is in the way would be lost.
+  if(conflict){$("conflictNote")?.scrollIntoView({block:"nearest"});return}
   if(!yes(cmd))return;
   const fromBell=tab==="bell",fromLock=tab==="post"&&atLock;
   if(api.play(cmd)!==1){problem("This journal is full. Export it from Saves.");return}
@@ -527,7 +549,7 @@ function go(cmd){
   if(canvas.getBoundingClientRect().top < -20) document.querySelector(".liner").scrollIntoView();
 }
 function btn(cmd,label,style="control"){
-  const b=button(label,()=>go(cmd),style);b.dataset.cmd=cmd;b.disabled=!yes(cmd);return b;
+  const b=button(label,()=>go(cmd),style);b.dataset.cmd=cmd;b.disabled=conflict||!yes(cmd);return b;
 }
 function section(left,right=""){
   let el=make("div","section");el.append(make("span","",left),make("span","",right));side.append(el);

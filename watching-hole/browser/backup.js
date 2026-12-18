@@ -133,7 +133,7 @@ const backupButtons=(()=>{
       button("Cancel",()=>popup.close(),"quiet wide"));
     popup.scrollTop=0;
   }
-  return function backupButtons(){
+  function buttons(){
     const kit=make("section","archive-kit"),input=make("input");
     input.type="file";input.id="archiveFile";input.accept=".whb,application/octet-stream";input.hidden=true;
     input.onchange=()=>{const file=input.files[0];input.value="";preview(file)};
@@ -148,5 +148,8 @@ const backupButtons=(()=>{
       undo.id="archiveUndo";kit.append(undo);
     }
     return [kit];
-  };
+  }
+  // Load save file hands a .whb here instead of rejecting it.
+  buttons.preview=file=>preview(file);
+  return buttons;
 })();
