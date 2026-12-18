@@ -9,12 +9,12 @@ function chunk(type,data){
   return Buffer.concat([u32(data.length),block,u32(~c)]);
 }
 function png(pixels){
-  // Two inks applied to the game's exact 800-pixel rows.
+  // Two inks applied to the game's exact 800-pixel rows, compressed as tightly as zlib allows.
   const header=Buffer.concat([u32(800),u32(480),Buffer.from([1,3,0,0,0])]);
   const raw=Buffer.alloc(101*480);
   raw.forEach((_,i)=>{if(i%101!==0)raw[i]=pixels[i-Math.floor(i/101)-1]});
   return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),
-    chunk('PLTE',Buffer.from('f3eddc1f211d','hex')),chunk('IDAT',z.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]).toString("base64");
+    chunk('PLTE',Buffer.from('f3eddc1f211d','hex')),chunk('IDAT',z.deflateSync(raw,{level:9,memLevel:9})),chunk('IEND',Buffer.alloc(0))]).toString("base64");
 }
 module.exports=function illustrations(wasm,book,masters=[]){
   const game=new WebAssembly.Instance(wasm).exports, mem=new Uint8Array(game.memory.buffer);
