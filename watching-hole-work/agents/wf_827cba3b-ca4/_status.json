@@ -1,0 +1,12 @@
+[
+ {
+  "label": "renderer",
+  "phase": "Map",
+  "state": "started"
+ },
+ {
+  "label": "browser-shell",
+  "phase": "Map",
+  "state": "started"
+ }
+]
