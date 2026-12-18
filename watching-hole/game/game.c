@@ -706,6 +706,9 @@ int readout(int what,int id){
     case 15:return !!(FLAGS(w)&BELL_ANSWER);
     case 16:return work(w);
     case 17:return w->state[SURVEY_CLOCK].object_bits;
+    /* Journal room left and capacity refusals, so the page can name a full journal. */
+    case 18:return (int)(WH_HISTORY_CAP-logbook.count);
+    case 19:return logbook.rejected>0x7fffffffu?0x7fffffff:(int)logbook.rejected;
     }
     switch(what){
     case 51:return beat(w);
