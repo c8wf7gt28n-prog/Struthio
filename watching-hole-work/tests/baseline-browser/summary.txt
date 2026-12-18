@@ -49,3 +49,7 @@ words exit=0 secs=27
 night exit=0 secs=9
 threshold exit=0 secs=11
 address exit=0 secs=22
+ferry exit=0 secs=21
+table exit=0 secs=29
+prose exit=0 secs=0
+DONE
