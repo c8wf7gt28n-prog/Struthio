@@ -143,6 +143,21 @@ static void lapsed_night(void)
     see(closed - 1); CHECK(strcmp(line(), lapse));
     see(closed); CHECK(!strcmp(line(), lapse) && !strcmp(turn_text(closed), lapse));
     see(get(TOTAL));
+    /* A save this early is written as v4, and a v4 tape replays every turn
+     * under the earlier rules. The line must survive the reload anyway, or
+     * it would vanish from History the next time the page opens. */
+    {
+        static uint8_t again[SAVE_CAP];
+        int n = encode(), end = get(TOTAL);
+        uint32_t hash = digest();
+        CHECK(n == 16 + 2 * end && savebuf()[3] == 4);
+        memcpy(again, savebuf(), (size_t)n);
+        CHECK(new_game() == 1 && get(TOTAL) == 0);
+        memcpy(savebuf(), again, (size_t)n);
+        CHECK(decode(n) == 1 && get(TOTAL) == end && digest() == hash);
+        CHECK(!strcmp(turn_text(closed), lapse) && strcmp(turn_text(closed - 1), lapse));
+        CHECK(strcmp(turn_text(closed + 1), lapse));
+    }
     step(REST);
     CHECK(get(MINUTE) % 1440 == 134 && allowed(USE));
     step(USE);
