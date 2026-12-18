@@ -94,7 +94,10 @@ function saveBytes(){const n=api.encode();return U.slice(api.savebuf(),api.saveb
 let lastDecode=0;
 function accept(buf){
   if(buf.length>40016||buf.length<16)return false;
-  U.set(buf,api.savebuf());lastDecode=api.decode(buf.length);return lastDecode===1;
+  U.set(buf,api.savebuf());lastDecode=api.decode(buf.length);
+  // A load that failed and also lost the run in memory must never overwrite the local save.
+  if(lastDecode<0)keep=false;
+  return lastDecode===1;
 }
 // CRC-32 as the engine computes it at the end of every tape.
 function crc32(bytes){
@@ -216,15 +219,19 @@ function catchUp(then,now){
   if(!whole)return;
   const pos=read(4),wasPast=tab==="past";
   if(wasPast)api.recall(read(5));
-  const cmd=AWAY+Math.min(MAX_MIN,whole);
-  if(yes(cmd)&&api.play(cmd)===1){
-    clockInfo=whole>MAX_MIN?"31 days recorded. The remaining time passed quietly.":"";
+  const span=Math.min(MAX_MIN,whole),refused=read(19);
+  let kept=yes(AWAY+span)&&api.play(AWAY+span)===1?span:0;
+  // A journal too full for the whole absence keeps as much of it as still fits.
+  for(let m=span>>1;!kept&&m&&read(19)>refused;m>>=1)if(yes(AWAY+m)&&api.play(AWAY+m)===1)kept=m;
+  if(kept){
+    clockInfo=kept<span?"The journal is nearly full. "+duration(kept)+" recorded. The rest passed quietly. Export it from Saves.":
+      whole>MAX_MIN?"31 days recorded. The remaining time passed quietly.":"";
     if(popup.open)popup.close();
     if(!wasPast){tab=read(120)||(f(2048)||read(154)>0)||read(67)||(read(0)===0&&read(51))?"scene":"bell";bellLook=-1;}
     if(waypoint===read(0))waypoint=-1;
     if(!wasPast && !(f(2048)||read(154)>0) && !atFerry() && read(13)===5 && !read(15))bellSound();
   }else{
-    clockInfo=read(5)>=20000?"The journal is full. Export it from Saves.":"She waited for your answer. No time was added.";
+    clockInfo=read(5)>=20000||read(19)>refused?"The journal is full. Export it from Saves.":"She waited for your answer. No time was added.";
   }
   if(wasPast)api.recall(pos);
 }
@@ -291,7 +298,12 @@ function confirmed(title,run){
 }
 $("files").onclick=()=>{
   modal("Saves");
+  // The journal ends a run at 20,000 turns or 1,048,576 events. Say so before it closes.
+  const room=20000-read(5),near=room<=1000||read(18)<65536||read(19)>0;
   body.append(make("p","",stamp(read(3))+" · "+rooms[read(0)].name+" · "+read(5)+" turns."),
+    ...(near?[make("p","caution",room<=0?"The journal is full. Export it to keep this playthrough.":
+      room<=1000?"The journal has room for "+plural(room,"more turn")+". Export it to keep this playthrough.":
+      "The journal is nearly full. Export it to keep this playthrough.")]:[]),
     make("p","","This browser keeps one local save when storage is available. Back up everything to keep your story, notes and clock settings. A .whs file carries only the story. Both save the present."),
     button("Export save",exportTape,"primary wide"),button("Load save file",()=>$("upload").click(),"control wide"),
     ...backupButtons(),
@@ -336,7 +348,11 @@ $("upload").onchange=async e=>{
     }
     confirmed("Load this playthrough?",()=>{
       if(accept(incoming))resume();
-      else if(lastDecode<0){modal("Save rejected");body.append(make("p","","The save was rejected and the current run couldn’t be rebuilt. Reload the page to reopen your last local save."))}
+      else if(lastDecode<0){
+        $("saveState").textContent="Not saved · Reload to reopen your last save";
+        modal("Save rejected");body.append(make("p","","The save was rejected and the current run couldn’t be rebuilt. Your last local save is untouched. Reload the page to reopen it."),
+          button("Reload",()=>location.reload(),"primary wide"));
+      }
       else{modal("Save rejected");body.append(make("p","","Wrong version, damaged data or an impossible action. Your current run is intact."))}
     });
   }catch(err){modal("Cannot read file");body.append(make("p","","Choose a .whs save from this edition."))}
@@ -540,8 +556,8 @@ function go(cmd){
   // Turns taken while another tab's save is in the way would be lost.
   if(conflict){$("conflictNote")?.scrollIntoView({block:"nearest"});return}
   if(!yes(cmd))return;
-  const fromBell=tab==="bell",fromLock=tab==="post"&&atLock;
-  if(api.play(cmd)!==1){problem("This journal is full. Export it from Saves.");return}
+  const fromBell=tab==="bell",fromLock=tab==="post"&&atLock,refused=read(19);
+  if(api.play(cmd)!==1){problem(read(19)>refused?"This journal is full. Export it from Saves.":"That couldn’t be recorded. Her story is unchanged.");return}
   clockInfo="";
   if(cmd===806||cmd===807||(cmd>=814&&cmd<=817))nightLens=true;
   if(waypoint===read(0))waypoint=-1;
