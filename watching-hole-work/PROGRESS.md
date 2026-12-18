@@ -1,0 +1,36 @@
+# The Watching Hole: improvement session log
+
+This folder holds the working notes for improving The Watching Hole 0.21.0. The project itself
+is in `../watching-hole/`. It was imported unchanged from the three delivered ZIPs: 03-Source,
+plus `reference/` from 02-Panels. Build outputs stay out of git.
+
+An autosave loop commits and pushes `watching-hole/` and `watching-hole-work/` every 60 seconds.
+Finished workflow agent reports are exported to `agents/<run-id>/<label>.json`.
+
+## Reproduce the environment
+
+```sh
+# Zig 0.13.0, the compiler the edition was built with. Verify the checksum against ziglang.org/download/index.json.
+curl -O https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz
+# expected sha256 d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea
+tar xf zig-linux-x86_64-0.13.0.tar.xz
+cd watching-hole
+make && make test                        # 24 native programs
+make html ZIG=/path/to/zig-linux-x86_64-0.13.0/zig
+make parity ZIG=...                      # native vs WebAssembly
+make browser-test                        # 53 Playwright checks; Chromium from Playwright
+```
+
+## Baseline (0.21.0 as delivered)
+
+- `make` and `make test`: all 24 native programs passed. Compare digest: final state `dea56a93`.
+- `make html` with Zig 0.13.0 reproduces the shipped `The-Watching-Hole.html` **byte for byte**
+  (sha256 `c021ad96460a4cc551591d7c0a2e93cd5f897bf42882f4f7596ee854e4bebb17`, 30,565,483 bytes).
+- `make parity`: 528 matching states and 6,864 matching pixel hashes, no WebAssembly imports.
+- Browser suite: see `tests/baseline-browser/summary.txt` (still running when this was written).
+
+## Status
+
+1. Understand: workflow `understand-watching-hole` (run `wf_a190c43e-ef4`) maps engine, chapters,
+   renderer, browser shell, browser chapters, words, tooling, a live play-test and the design-vision gap.
+2. Next: choose improvements, verify adversarially, implement, rebuild, rerun every suite.
