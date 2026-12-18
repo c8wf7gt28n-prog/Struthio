@@ -14,3 +14,9 @@ gates exit=0 secs=3
 keeps exit=0 secs=4
 engravings exit=0 secs=2
 gallery exit=0 secs=4
+world_frames exit=0 secs=132
+land exit=0 secs=7
+district exit=0 secs=16
+round_voice exit=0 secs=1
+voice_history exit=0 secs=1
+rounds exit=0 secs=6
