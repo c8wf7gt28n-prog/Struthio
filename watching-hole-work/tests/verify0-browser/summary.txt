@@ -12,3 +12,11 @@ readings exit=0 secs=27
 backup exit=0 secs=31
 memory_map exit=0 secs=16
 gates exit=0 secs=7
+inner exit=0 secs=27
+engravings exit=0 secs=5
+keeps exit=0 secs=10
+house exit=0 secs=25
+gallery exit=0 secs=8
+land exit=0 secs=15
+round_voice exit=0 secs=2
+voice_history exit=0 secs=2

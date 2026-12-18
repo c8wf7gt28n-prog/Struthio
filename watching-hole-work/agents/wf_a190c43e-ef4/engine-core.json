@@ -1,0 +1,182 @@
+[
+ {
+  "type": "result",
+  "key": "v2:b2351b8a2f4d34836b1a16b7c961a9c55ef1bf8de07df5159f2459f89fef3af0",
+  "agentId": "abd0d4a790d904937",
+  "result": {
+   "area": "C simulation core and persistence: world/ journaled store, game/game.c rules, turn journal and History, .whs command tape v2..v17, away-time replay, state hash, memory budget, terminal host and WASM export surface",
+   "summary": "The core has two layers. world/ (wh_world.h, world.c, 518 lines) is a generic journaled store. A fixed 254,000-byte wh_world holds a header (magic 0x57484F4C, version 2, seed, next_sequence, minute), 2,048 wh_room_def (48 B), 6,144 edges (8 B, immutable once next_sequence leaves 1), 2,048 wh_room_state (52 B), wh_kasandra (10 B) and wh_observer (8 B). wh_history is {count, rejected, event[WH_HISTORY_CAP]} of 24-byte wh_event records: sequence, minute, room, type, field, before, after, actor, reserved and a CRC-16/CCITT. Room state is three int16 (temperature, water, pressure), eight uint8 (power, door, damage, memory, observation, safety, view, epoch), two implicit padding bytes, then nine uint32 (object_bits, tread, visited, cat_time, made, furniture, survey, patina, annual). Fields are numbered: WORLD_MINUTE 1, room 8-27, Kas 32-38, observer 48-54. lookup() maps a field to an address, width and legal range. wh_set() is the only mutator. It validates metadata and range, ignores no-op writes, refuses at count >= WH_HISTORY_CAP (rejected++, returns -3), then writes the slot and appends an event. wh_cancel_turn() undoes back to a start index using `before`. wh_apply() re-checks sequence, CRC, metadata, before value, range and minute order, so replays are verified event by event. wh_clone_layout() rebuilds a pristine world by re-defining every room and edge.\n\ngame/game.c (864 lines) is one translation unit that #includes about 30 chapter .inc files (geography, climate, visits, hours, autonomy, rounds, years, watershed, inner, house, tin, table, six, address, ferry and others). It owns three worlds: live, past (History) and memory_world (chapter reconstructions, guarded by in_memory). It also owns the logbook, Turn turns[20,001] {end, line, cmd, room}, total and cursor. current() returns memory_world, live (when cursor==total) or past. Game state lives inside world words:\n- FLAGS bits in state[0].object_bits.\n- Clocks in the object words of rooms 8 (away), 3 (wire), 15 (latch) and 2 (survey).\n- Night-post slots at 512+96d.\n- Life counters in the upper 24 bits of object words.\n- Chapter markers (NDEC, NR_COUNT, NR_START, IL_START, Y_START, TIN, HYDRO, DEEP_MARK) as world values.\nEvery derived cache is indexed by a count stored in the world, so it invalidates itself on rollback or replay. The caches are: diary/bookmarks/last_here/last_mouse, rounds/night_book/replay_end, and leaves/almanac/chapter.\n\nCommands are uint16:\n- 0-511: walk to a room.\n- Then VIEW 512, KNOCK 520, VALVE 523, and chapter blocks through 911: HOURS 712, OWN_LIFE 752, WATERSHED 802, ROUNDS 806-817, HOUSE 840-871, INNER 880-884, YEARS 890-911.\n- 1025-45664: away (1024 + minutes, at most 44,640).\n- 46080-47615: NIGHT_STEP (walk to rooms 512-2047).\n- 48000-52095: TEST_HEAD. 52096-54143: PIN_SITE.\n- 65535: the turn-0 sentinel.\n\nallowed() refuses while in_memory, while cursor != total, or at total >= 20,000. It then applies the away rules (the 02:14 question freezes time), the chapter predicates in priority order, and refuses anything >= LIMIT 818 outside the special ranges. play() runs allowed() and computes `changed` (a turn that would replay differently under pre-v15 rules). It then picks one path: yr_time, round_time, own_time + tend_room, or act() + hours_tick, followed by post effects. Any failed write wrapper sets `bad`. On `bad`, play() discards rounds past the prior count, restores last_here/last_mouse from the diary, resets indexed, calls wh_cancel_turn and returns -1. On success it sets upgraded |= changed, increments total and calls note(). Every 512 turns it stores a checkpoint (2,048 room states plus minute, sequence, Kas and observer, about 106.5 KB), then returns 1.\n\nTape (.whs), little-endian:\n- u32 magic 0xVV394857, where VV 02-11 means v2-v17.\n- u32 count word: low 16 bits N <= 20,000; high 16 bits old_prefix, only from v15 and never above N.\n- u32 final hash.\n- N u16 commands.\n- CRC-32 (0xEDB88320) over the first 12+2N bytes. The length is exactly 16+2N, at most 40,016.\n\npack() takes the header from the highest monotonic marker reached: Y_START v17 > IL_START v16 > upgraded v15 > NR_START v14 > hydro v13 > tin v12 > mind v11 > life v10 > DEEP_MARK v9 > sitting v8 > voyage v7 > adr v6 > beat v5 > v4. run() calls new_game and derives old_prefix (N below v15). It sets prior_rules for i < old_prefix and applies per-version command gates that mirror pack(). Every play() must return 1. It then checks the v15/16/17 markers and compares digest(), or the 512-room legacy hash for v2/v3. decode() validates the tape and packs the current game into backup. It returns 1 if the new tape runs, 0 if the old game and cursor are restored, and -1 otherwise.\n\nHistory: turns[t].end is the event count after turn t. recall(t) does one of four things:\n- t==total: returns to live.\n- t==cursor+1: steps forward from past.\n- Otherwise it restores checkpoint floor(t/512), or clones the layout if t < 512, then calls wh_apply() up to turns[t].end.\nHistory cannot act, and encode() always packs live. The renderers call memory_begin, round_begin and year_begin (none exported) inside their own *_frame calls, so in_memory is clear between JS calls.\n\nAway time: the browser (game.js catchUp) turns wall-clock time into one AWAY command of at most 31 days. It keeps a sub-minute carry and ignores a clock that moves backward. The engine routes the command to the active long-run simulator (Long Years, night rounds, the Life of Her Own diary of up to 32,768 entries, or the act() chapters). Each simulator ticks in fixed steps and journals every change. away_event() exposes the last turn's events.\n\nHash: FNV-1a over version, seed, next_sequence and minute, then the raw 20-byte prefix of every room (padding included). Lanes follow only when populated: tread..furniture, then survey+patina, then annual. Kas and observer come last. wh_legacy_hash covers 512 rooms.\n\nBudget: the Makefile INC sets WH_HISTORY_CAP=1,048,576, a 25,165,832-byte history; the header default of 8,192 is used by world_demo and world_test. Other large statics: 39 checkpoints (4.15 MB), 64 bookmarks (6.8 MB), 24 night_book (2.56 MB), 16 almanac (1.7 MB), diary 7.2 MB, rounds 4.03 MB. That is about 71 MB against the documented 74,055,680 bytes of linear memory. Rounds plus four years use about 574K events and a full diary adds about 440K more. So for long-lived games the binding limit is the event cap, not 20,000 turns.\n\nWASM surface: 43 export_name functions plus memory.\n- Lifecycle: new_game, allowed, play, recall, encode, decode, savebuf, digest.\n- Reads: readout(what,id) (0-17 basics, 20-29 per-turn journal, chapter ranges to 469; 18-19 unused), line, turn_text, record_text, note_at, away_event, goal, episode, forecast, street, and the bell/table/ferry/address/six/bench notes.\n- Steppers: key_try, round_step, year_step, year_path, view_place, small_place.\n- Renderers: frame, small_frame, section, window, mouse, life, round, year and inner frames, and plates_buf.\nfreestanding.c supplies memcpy and memset. host.c is the terminal player. Its script mode prints turn, events and hash, and it treats a decode() result below 0 as fatal.",
+   "key_files": [
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/world/include/wh_world.h",
+     "role": "World and journal types (wh_world, wh_room_state 52 B with implicit 2-byte gap at 14-15, wh_event 24 B, wh_history), field/actor/event enums, WH_HISTORY_CAP default 8192, public API"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/world/src/world.c",
+     "role": "wh_set (only mutator, cap check at 261), undo/wh_cancel_turn, wh_apply/wh_replay validation, CRC-16, FNV-1a state_hash with conditional lanes (476-504), wh_clone_layout (442)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/game.h",
+     "role": "Command numbering (enum + WALK_TO), TURN_CAP 20000, SAVE_CAP, AWAY_BASE/AWAY_MAX, FLAGS bits, API() export macro and all exported prototypes"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/game.c",
+     "role": "Rules hub: live/past/memory worlds, logbook, turns[], new_game (96), allowed (171), act (454), play with rollback (570-623), recall (624-644), readout (687+), tape crc/pack/run/encode/decode (808-864); #includes all chapter .inc files"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/autonomy.inc",
+     "role": "Life of Her Own diary (LIFE_CAP 32768), bookmarks every 512 entries, own_time, memory_begin, last_here/last_mouse caches rolled back by play()"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/rounds.inc",
+     "role": "Night rounds (NR_MAX 24576), night_book checkpoints per 1024, round_time, discard_rounds, round_begin"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/years.inc",
+     "role": "Long Years (yr_tick, yr_time, almanac per season with chapter[] event indices, year_begin)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/hours.inc",
+     "role": "Hours chapter; prior_rules divergences (lines 113, 164) that `changed` must cover"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/night_shift.h",
+     "role": "Night-post slot map in world words (EXCHANGE(d)=512+96d, ticket/delivered/dial bits, LOCK_BITS room 6)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/echoes.h",
+     "role": "16x3 plate inscriptions read by record_text()"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/host.c",
+     "role": "Terminal player: commands, history/live/recall/away, import/export, script mode (turn/events/hash line), take_turn messages (680), fatal decode<0 path (883)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/freestanding.c",
+     "role": "memcpy/memset for wasm32-freestanding build"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/game/render.c",
+     "role": "Frame exports; brackets memory_begin/round_begin/year_begin inside each *_frame call"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/game.js",
+     "role": "JS side of persistence: accept() wraps decode (62), restore() and storage keys (36, 104), catchUp away conversion (80-99), go() failure message (392), upload path (189-190)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/tests/years.c",
+     "role": "Long Years test; contains the WH_HISTORY_CAP=16000 mid-command rollback test (347-363) that make test never builds"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/Makefile",
+     "role": "INC defines WH_HISTORY_CAP=1048576 for native and WASM (line 10); test target list (32); WFLAGS for wasm"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/docs/MASTER-ARCHITECTURE.md",
+     "role": "The three records (176-182), header table v4..v17 (182-203), Away time (309-315), device boundary memory figure (364)"
+    }
+   ],
+   "invariants": [
+    "Determinism: the engine never reads host time or entropy. The browser and host turn wall-clock time into explicit AWAY commands (1024+minutes, at most 44,640) before play().",
+    "All mutable world state changes go through wh_set(), which journals before/after with a CRC. Room definitions and edges are frozen after layout (next_sequence==1 guard). Do not add direct struct writes.",
+    "A failed turn (bad) must leave the live world, logbook, total/cursor and every derived cache exactly as before: diary/indexed/last_here/last_mouse, rounds/rounds_built/last_stop/replay_end, leaves/almanac/chapter and bookmarks/night_book. play() returns -1 (tests/years.c:352 asserts exactly -1).",
+    "Replay parity: an accepted tape must regenerate the same events and digest in the native and WASM builds. Both must keep the same WH_HISTORY_CAP (Makefile INC 1,048,576), or tapes recorded near the cap will fail elsewhere.",
+    "Tape format: little-endian; magic 0xVV394857 with VV 02..11; count low 16 bits <= 20,000; old_prefix in the high 16 bits only for v15+ and <= count; CRC-32 over the first 12+2N bytes; exact length 16+2N <= 40,016. All 85 shipped .whs must still load and round-trip byte-identically (v2/v3 re-export as v4 with the same digest).",
+    "run() version gates must mirror pack()'s header choice. Header-selecting chapter markers are monotonic. Any rule that replays differently under prior_rules must set `changed`, and so `upgraded`, and so a v15+ header with old_prefix.",
+    "Hash stability: wh_state_hash appends the occupied/surveyed/annual lanes only when populated, so older digests stay valid. v2/v3 use the 512-room legacy hash. New state must go in a new conditional lane, never into an existing byte stream (including the 20-byte room prefix and its two padding bytes).",
+    "History is read-only: allowed() requires !in_memory and cursor==total. encode() always packs live. current() picks memory_world, live or past. memory/round/year reconstructions must leave in_memory clear when the exporting call returns.",
+    "turns[t].end is non-decreasing. turns[0] is the 65535 sentinel from new_game. checkpoints[k] holds live state after turn 512*(k+1) and is rewritten whenever that turn is replayed.",
+    "Reserved world words must not be reused: AWAY_CLOCK room 8, WIRE_CLOCK 3, LATCH_CLOCK 15, SURVEY_CLOCK 2, FLAGS in state[0].object_bits, night post 512+96d, LOCK_BITS room 6, DEEP_MARK in room 11, life counters in the upper 24 bits of object words.",
+    "Command numbers are part of the save format. Never renumber. New commands need unused ranges, a new header version and run() gates.",
+    "Arithmetic limits: TURN_CAP 20,000 x AWAY_MAX 44,640 minutes stays below INT32_MAX. Diary 32,768, rounds 24,576 and Long Years 4x1461 days bound the cache arrays."
+   ],
+   "opportunities": [
+    {
+     "title": "Event-journal exhaustion freezes a story below 20,000 turns with wrong or no explanation",
+     "kind": "robustness",
+     "severity": "medium",
+     "evidence": "world/src/world.c:261-263 `if (h->count >= WH_HISTORY_CAP || ...) { if (h->rejected < UINT32_MAX) ++h->rejected; return -3; }`. game.c only ever resets `rejected` (game.c:99) and allowed() checks only `total>=TURN_CAP` (game.c:172). Native repro: I took extras/panel-bank/The-Tin-Mouse.whs, added 46 x `away 44640` (diary full at 32,768 entries, 439,942 events, turn 257), then 802/806 rounds and 890 years with about 65 month-long absences, reaching 1,018,878 events at turn 328 with Long Years complete. After 19 more month-long absences (1,047,772 events, turn 344), the next `away 44640` prints \"The game could not record that turn.\" Saved tape /tmp/claude-0/s/708282960787/scratchpad/agents/core-persistence/full2.whs (502 turns, 1,048,569 events): `away 1` is accepted (1,048,575 events), then `534` passes allowed() (host.c:679) but fails play() (host.c:680). Every later command (513, 520, 543, 753, 896, away 1) behaves the same while the menu still lists them. Browser: game.js:96 shows `read(5)>=20000?\"The journal is full…\":\"She waited for your answer. No time was added.\"` (the wrong branch below 20,000 turns), and game.js:392 says \"This journal is full\" for any failure. README.md:214 promises only \"up to 20,000 accepted commands\". readout(18) and (19) have no case and nothing reads them.",
+     "verified": true,
+     "proposal": "(1) Report capacity: readout(18) = WH_HISTORY_CAP - logbook.count and readout(19) = logbook.rejected; both slots are unused. (2) Have play() return a distinct code (e.g. -2) when logbook.rejected grew during the turn. Callers that test !==1 are unaffected; update tests/years.c:352. (3) Branch on it in host.c and game.js: say the journal is full, and warn ahead of time when fewer than about 60K events remain. (4) Optionally, in catchUp, retry a refused absence with a shorter span (halve the minutes) so time still passes. Each accepted command is on the tape, so replay is unchanged. (5) Document the 1,048,576-event limit in the README and Saves help. Do not make allowed() depend on capacity heuristics.",
+     "effort": "medium",
+     "risk": "No tape or hash change if only reporting and return codes change. Raising the cap or changing per-turn event volume changes memory or hashes and needs a new header version. Native and WASM must keep the same cap. tests/years.c:352 asserts play()==-1 and must be updated with any new code."
+    },
+    {
+     "title": "The only full-journal rollback test is never run by make test (and cannot be added by appending -D)",
+     "kind": "test",
+     "severity": "medium",
+     "evidence": "tests/years.c:2-3: \"Building this same test with WH_HISTORY_CAP=16000 forces a full event log partway through a long absence\"; tests/years.c:363 `if(WH_HISTORY_CAP==16000){rollback();return 0;}`. Makefile:10 `INC := ... -DWH_HISTORY_CAP=1048576` and Makefile:70-71 build years_test only with $(INC); no target builds the 16000 variant. Appending `-DWH_HISTORY_CAP=16000` after INC fails under -Werror: `<command-line>: error: \"WH_HISTORY_CAP\" redefined [-Werror]` (reproduced). Built by hand into scratch (`cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=16000 world/src/world.c game/game.c tests/years.c`) and run from the project root, it prints \"Years: partial absence rolled back and retried.\" in 0.24 s. Run from another directory it fails at L41 (relative fopen of extras/panel-bank/The-Other-Chair.whs).",
+     "verified": true,
+     "proposal": "Split INC into BASEINC (include paths) plus the cap define. Add $(OUT)/years_cap_test built with $(BASEINC) -DWH_HISTORY_CAP=16000 and run it in `test` from the project root. Consider small-cap variants that hit the cap during round_time (discard_rounds) and own_time (last_here/last_mouse restore). Each should assert that encode/decode after the failed turn reproduces the digest, as rollback() already does at line 357.",
+     "effort": "small",
+     "risk": "Test-only; adds well under a second to make test. A failed rollback here would otherwise surface only as a player's own export failing the final hash check (\"Save rejected\")."
+    },
+    {
+     "title": "Browser says 'Your current run is intact' even when decode() could not restore it (-1)",
+     "kind": "robustness",
+     "severity": "low",
+     "evidence": "game.c:860-862 `pack(backup); if(run(bytes))return 1; if(!run(backup)||!recall(pos))return -1;`. browser/game.js:62 `return api.decode(buf.length)===1;` treats 0 and -1 alike. game.js:189-190 on failure shows \"Wrong version, damaged data or an impossible action. Your current run is intact.\" and leaves `keep` true, so the next store() (game.js:67-69) would autosave a half-replayed game over the good local save. The terminal host treats <0 as fatal (host.c:883 \"Cannot restore the session after a failed import.\"). restore() is safe because it sets keep=false. -1 is reachable only if the current session cannot replay its own tape, i.e. a parity defect; none was found across 85 sample round-trips.",
+     "verified": true,
+     "proposal": "Return the raw code from accept(). On -1 set keep=false, skip store(), and show a problem telling the player to export and reload, mirroring the host's fatal path. Keep the existing 'Save rejected' modal for 0 (tests/offline.js:98 expects it).",
+     "effort": "small",
+     "risk": "UI only; no engine, tape or hash change."
+    },
+    {
+     "title": "Backward History steps replay every event since the last 512-turn checkpoint",
+     "kind": "perf",
+     "severity": "low",
+     "evidence": "game.c:632 reuses `past` only when `turn==cursor+1`. Otherwise game.c:633-640 restores checkpoints[base-1] (stored only when `!(total%INTERVAL)`, game.c:621) or calls wh_clone_layout, then replays to turns[turn].end (game.c:641-642). Native measurements: full2.whs (502 turns, 1,048,569 events) loads in 5.9-6.5 s and each backward recall costs about 0.23 s (10 steps in about 2.3 s). Four-Years.whs (315 turns, 174,473 events, the largest shipped tape) takes about 30 ms per backward step. catchUp calls recall(read(5)) and then recall(pos) whenever the player is in History (game.js:87, 98), and Compare pulls two frames. WASM is likely slower (not measured).",
+     "verified": true,
+     "proposal": "Add a world-level inverse of wh_apply: check slot==after and the CRC, write `before`, and decrement next_sequence. recall() can then walk back from the current reconstruction (or from live) when fewer events must be undone than replayed. Alternatively or additionally, store extra checkpoints keyed by event count (e.g. every 65,536 events) with a small turn index.",
+     "effort": "medium",
+     "risk": "View-only, so no tape or hash impact. The reconstruction must be bit-identical: add a test comparing wh_state_hash(past) from undo against forward replay for every turn of the sample tapes. Each extra checkpoint costs about 106.5 KB of WASM memory."
+    },
+    {
+     "title": "wh_clone_layout re-validates the atlas with an O(n^2) duplicate-code scan on every from-scratch reconstruction",
+     "kind": "perf",
+     "severity": "low",
+     "evidence": "world.c:442-454 calls wh_room_define for each active room. Each call scans all rooms (world.c:69-70 `for (uint16_t i = 0; i < WH_MAX_ROOMS; ++i) { if (world->room[i].active && same_text(code, ...)) return -3; }`), about 2M comparisons per clone. Measured about 3 ms per clone natively (400 alternating recalls on The-House-Key.whs took 0.61 s). It is used by recall() for turns below 512 (game.c:640) and by page-0 memory/round reconstructions.",
+     "verified": true,
+     "proposal": "Build the post-layout pristine world once and copy it (or copy room/edge arrays from the source and re-apply the wh_init/wh_room_define initial values). Add a test that memcmp's the new clone against the current wh_clone_layout output.",
+     "effort": "small",
+     "risk": "The clone must keep the initial values (memory=1 and safety=64 per active room, kasandra.room=NONE, active_version=9, continuity=128, observer.reliability=128, next_sequence=1). Otherwise every replay and hash breaks. A static pristine copy costs 254 KB of WASM memory."
+    },
+    {
+     "title": "State hash covers two implicit padding bytes and native byte order",
+     "kind": "robustness",
+     "severity": "low",
+     "evidence": "world.c:486-490 `const size_t prefix=offsetof(wh_room_state,tread); ... hash=hash_bytes(hash,r,prefix);` hashes 20 raw bytes per room. A sizeof/offsetof probe gives epoch at 13, object_bits at 16 and sizeof 52, so bytes 14-15 are padding (wh_world.h:106-107). Every neighbouring record declares explicit reserved bytes (wh_world.h:92, 117, 129, 140, 152); wh_room_state does not. The bytes are zero today because wh_init zeroes the world (world.c:50 bytes_zero) and writes use typed slot stores, but C11 6.2.6.1p6 leaves padding unspecified after stores. Multi-byte fields are hashed in host order. A divergence would make run() reject every v4+ tape on that build.",
+     "verified": true,
+     "proposal": "Declare the gap explicitly (`uint8_t reserved[2]`, always zero). Add _Static_asserts: offsetof(object_bits)==16, offsetof(tread)==20, sizeof(wh_room_state)==52, sizeof(wh_kasandra)==10, sizeof(wh_observer)==8, plus a little-endian assertion. Current hashes do not change.",
+     "effort": "small",
+     "risk": "Must not change any hashed byte. Verify all 85 sample tapes still load and round-trip with identical digests, and run make test."
+    },
+    {
+     "title": "Persistence comments and docs lag the code (v17 header, v16 slot, event limit, checkpoint bound)",
+     "kind": "docs",
+     "severity": "low",
+     "evidence": "game.c:808 \"v7 adds The Night Ferry. v6 adds the Second Address...\" stops at v7, but pack() writes up to 0x11394857 (game.c:819). MASTER-ARCHITECTURE.md:313 \"use the appropriate header through v16\" (v17 exists). MASTER-ARCHITECTURE.md:311 lists old slots \"v15, v14 ... v3 or v2\", but game.js:104 reads wh.tape.v16.0 first. MASTER-ARCHITECTURE.md:179 \"A checkpoint every 512 turns bounds the reconstruction work\" is a turn bound, not an event bound (one away turn can add 10K-55K events). README.md:214 mentions only \"up to 20,000 accepted commands\", not the 1,048,576-event journal.",
+     "verified": true,
+     "proposal": "Point the game.c comment at the header table (or summarize v4-v17). Fix MASTER-ARCHITECTURE lines 311 and 313. State the event limit and its practical reach in the README and the architecture doc.",
+     "effort": "small",
+     "risk": "None (documentation only)."
+    }
+   ],
+   "open_questions": [
+    "WASM timings were not measured (no watch.wasm in the working copy). The native costs above (6 s to load a full journal, about 0.23 s per backward recall) probably understate browser costs, especially on mobile.",
+    "Does any device or e-paper port build with a smaller WH_HISTORY_CAP (header default 8,192)? The tape carries no cap field, so such a build would reject tapes whose replay needs more events, with only a generic 'Save rejected'.",
+    "Is a big-endian target in scope? Tape I/O is explicitly little-endian, but the state hash reads native byte order.",
+    "Should the long-run simulators (diary fill about 8-10K events per month away, rounds about 55K per month) be made cheaper in a future header version, or the cap raised (24 B per event, 25.2 MB per million)? Either changes memory or digests.",
+    "Is the documented 74,055,680-byte linear memory current? Summing the static buffers gives about 71 MB, which was not checked against a built module.",
+    "Is decode() returning -1 reachable in practice? It needs the live session to fail to replay its own tape. No such case appeared in the 85 sample round-trips or the cap experiments."
+   ]
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Read",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]

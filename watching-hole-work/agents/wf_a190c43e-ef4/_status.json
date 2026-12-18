@@ -17,5 +17,39 @@
   "label": "renderer",
   "phase": "Map",
   "state": "started"
+ },
+ {
+  "label": "engine-core",
+  "state": "result"
+ },
+ {
+  "label": "browser-shell",
+  "phase": "Map",
+  "state": "started"
+ },
+ {
+  "label": "a8d222fd7c754e278",
+  "phase": null,
+  "state": "started"
+ },
+ {
+  "label": "a232c49bc3c9d9516",
+  "phase": null,
+  "state": "started"
+ },
+ {
+  "label": "a9177c165f63408eb",
+  "phase": null,
+  "state": "started"
+ },
+ {
+  "label": "a52ff1746ed15937d",
+  "phase": null,
+  "state": "started"
+ },
+ {
+  "label": "a0dbb55e0d893c5b5",
+  "phase": null,
+  "state": "started"
  }
 ]
