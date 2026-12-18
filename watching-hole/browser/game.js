@@ -151,9 +151,18 @@ function adoptSave(value){
   }
   carry=Number.isInteger(record.carry)&&record.carry>=0&&record.carry<60000?record.carry:0;
   model=value;heldAway=0;
-  // Time spent in the other tab was not time away.
-  if(parked!==null&&Number.isSafeInteger(record.at)&&record.at>0)parked=Math.max(parked,record.at);
-  return {same};
+  // The saved story has lived up to the moment it was saved. The gap since then is time away for
+  // whichever tab shows it next: a hidden tab counts it on its return, a tab reading the book holds
+  // it, and a visible tab lets it pass at once (settle). Time a tab spent in view was never away.
+  const now=Date.now(),at=Number.isSafeInteger(record.at)&&record.at>0&&record.at<=now?record.at:now;
+  if(parked!==null)parked=at;
+  else if(bookOpen())heldAway=now-at;
+  return {same,at:parked===null&&!bookOpen()&&now-at>=60000?at:0};
+}
+// Let pass the time the adopted story hasn't lived yet.
+function settle(at){
+  if(!at)return;
+  catchUp(at,Date.now());store();drawUI();
 }
 function resetView(){
   nightLens=true;nightCamera=0;hourBearing=-1;stopWatch();seaTarget=0;housePlanner=null;point=false;waypoint=-1;clockInfo="";
@@ -163,10 +172,12 @@ function resetView(){
 function takeOver(value){
   const got=adoptSave(value);
   if(!got){stale();return}
-  if(got.same)return;
-  // Another tab moved the story on. Show the present it saved.
-  $("saveState").textContent="Saved locally  /  "+read(5)+" turns";
-  resetView();
+  if(!got.same){
+    // Another tab moved the story on. Show the present it saved.
+    $("saveState").textContent="Saved locally  /  "+read(5)+" turns";
+    resetView();
+  }
+  settle(got.at);
 }
 function conflictNote(){
   const box=make("div","goal conflict");box.id="conflictNote";
@@ -180,10 +191,11 @@ function conflictNote(){
 function useSaved(){
   let value=null;try{value=localStorage.getItem(storageKey)}catch(e){}
   conflict=false;
-  if(value===null||!adoptSave(value)){
+  const got=value===null?null:adoptSave(value);
+  if(!got){
     conflict=true;problem("The saved story couldn’t be opened. Export this run to keep it.");drawUI();return;
   }
-  problem("");$("saveState").textContent="Saved locally  /  "+read(5)+" turns";resetView();
+  problem("");$("saveState").textContent="Saved locally  /  "+read(5)+" turns";resetView();settle(got.at);
 }
 function keepMine(){
   modal("Keep this tab’s story?");
@@ -191,7 +203,10 @@ function keepMine(){
     button("Replace the saved story",()=>{
       popup.close();
       try{model=localStorage.getItem(storageKey)}catch(e){}
-      conflict=false;problem("");store();drawUI();
+      conflict=false;problem("");store();
+      // Time away that came while the choice was open passes now.
+      if(heldAway&&!bookOpen()){const now=Date.now(),then=now-heldAway;heldAway=0;catchUp(then,now);store(now)}
+      drawUI();
     },"primary wide"),
     button("Cancel",()=>popup.close(),"quiet wide"));
 }
@@ -259,8 +274,8 @@ function restore(){
   store(now);
 }
 function park(){
-  if(!api||parked!==null||conflict)return;
-  parked=Date.now();store(parked);
+  if(!api||parked!==null)return;
+  parked=Date.now();if(!conflict)store(parked);
 }
 function wake(){
   if(!api||parked===null||document.hidden)return;
@@ -270,11 +285,13 @@ function wake(){
     const stored=localStorage.getItem(storageKey);
     if(stored!==model){
       if(stored!==null&&clean())takeOver(stored);
-      else{parked=null;return stale()}
+      // A story that can't follow the save keeps the time away for whichever story the player keeps.
+      else{heldAway+=Math.max(0,now-parked);parked=null;return stale()}
     }
   }catch(e){keep=false}
   const then=parked;parked=null;
-  if(bookOpen()){heldAway+=Math.max(0,now-then);store(now);return}
+  // With the book open, or a choice of story pending, the time waits until it can pass.
+  if(bookOpen()||conflict){heldAway+=Math.max(0,now-then);if(conflict)drawUI();else store(now);return}
   catchUp(then,now);store(now);drawUI();
 }
 window.addEventListener("storage",e=>{
@@ -1077,7 +1094,7 @@ function openBook(wanted,writing=false){
 popup.addEventListener("close",()=>{
   if(!popup.classList.contains("reading"))return;
   body.replaceChildren();
-  if(heldAway){
+  if(heldAway&&!conflict){
     const now=Date.now(),then=now-heldAway;heldAway=0;
     catchUp(then,now);store(now);drawUI();
   }

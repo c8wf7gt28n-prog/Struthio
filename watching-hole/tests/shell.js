@@ -206,6 +206,8 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.keyboard.press("Escape");
 
   // Two tabs: a second tab no longer locks the first, and each follows the other.
+  // Tabs share one clock: a page opened now starts at the first page's time.
+  await ctx.addInitScript(t=>{window.fakeTime=t},await p.evaluate(()=>fakeTime));
   const q=await open();
   assert.equal(await p.evaluate(()=>conflict),false);
   assert.equal(await q.evaluate(()=>conflict),false);
