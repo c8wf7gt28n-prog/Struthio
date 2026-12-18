@@ -12,5 +12,9 @@
  {
   "label": "words",
   "state": "result"
+ },
+ {
+  "label": "browser-chapters",
+  "state": "result"
  }
 ]

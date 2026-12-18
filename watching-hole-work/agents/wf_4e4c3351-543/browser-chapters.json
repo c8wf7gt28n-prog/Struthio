@@ -1,0 +1,226 @@
+[
+ {
+  "type": "result",
+  "key": "v2:3e24d739bc565f0f0a57fac4b987db664c0f251a7247c67b6487b26781e54ac8",
+  "agentId": "a7d1fa260ef79e061",
+  "result": {
+   "area": "browser/ per-chapter modules other than game.js (43 JS files + chapter CSS), and how they plug into game.js, shell.html and tools/bundle.js",
+   "summary": "BUILD WIRING. The chapter files are not ES modules. tools/bundle.js:100 does string replacement on placeholders in browser/game.js:352-357 (/* POST */ /* SIX */ /* ADDRESS */ /* FERRY */ /* TABLE */ /* ALBUM */). As a result game.js and every chapter share one \"use strict\" classic-script scope. /* POST */ expands, in this order, to: night, compact, layers, strata, visits, weather, hours, life_lines, life, mind, footsteps, chimes, thread, fork, tin, letters, mouse, sky, cuts, place_voice, city, paths, land, round_voice, district, rounds, duty, key_plan, house, gates, keeps, memory_map, inner, backup, year_cards, watch_notes, years. The order matters for top-level const/let (TDZ); function declarations hoist. bundle.js:24 concatenates the CSS in a fixed order, and chapter rules are scoped by #popup.<class> or by chapter-prefixed classes. I audited the selectors and found no leaks. wordbook.js and association.js are outside the game scope: they run in the word-book iframe (bookHTML srcdoc) and reach the host only through window.frameElement.hand and frame.wordPlate(n) (game.js:846). An eslint-scope pass over the rebuilt bundle found no duplicate top-level names and no implicit globals.\n\nREGISTRATION. There is no registry. Each module declares top-level functions, and game.js calls them by name. drawUI (game.js:858-939) clears the side panel (game.js:875 side.replaceChildren()) and rebuilds it per tab by calling chapter panels: lensBar/layerScene (layers), hoursBar/fieldBook/treeBook (hours), cup keepsakes (visits), lifeReaders/#lifeChoices (life), tin desk (tin), ilDoor (inner), yrDoor (years), worldBar (land), postalPane/walkHere (night), compact deep post, casePanel/surfacePanel, tablePane, ferryPane/cabins, addressPane, sixPane, and nightView/Night Rounds (duty). game.js keydown (940-957) maps L to openLoupe, W to the word book, and digits to chapter commands. Other hooks: canvas.onclick=touchChart, $(\"album\").onclick=openAlbum. Several modules are pure, deterministic text generators with no state on the tape: life_lines (lifeTitle/lifeLine), letters (mouseLetter, tinPages), place_voice (placeName/placeVoice), round_voice (roundLine/roomLife), watch_notes (watchNotes), year_cards (yrCards), key_plan (buildKeyPlan) and memory_map (ilMap). Node tests run them through vm (tests/watch_notes.js, place_voice.js, letters.js, key_plan.js, year_cards.js).\n\nUI FAMILIES. (1) Side-panel desks, rebuilt from scratch on every drawUI. They include several <details> desks that hold action buttons (#lifeChoices, #tinDesk, .fieldBook, #treeBook, #cupKeepsakes) and the #nightPref select. (2) Modal readers inside the one shared <dialog id=\"popup\"> (shell.html:59). modal(title) (game.js:28) sets #dtitle, empties #dialogbody and calls showModal; the reader then sets popup.className to pick its CSS skin. Readers: strata, weather, footsteps, mind, chimes, thread, fork, mouse, sky, cuts (seventeenth light), city, paths, land (openPlace), district, rounds, gates, keeps, inner, years, album, house, and the Loupe (layers). They link to one another with the idiom popup.addEventListener(\"close\",()=>openX(..),{once:true});popup.close(). This works because the close event is queued asynchronously. (3) Sample starters: confirmed(title,run) (game.js:142), then accept(unpack(tape)), optional direct api.play setup commands, resume(), and a chained open on close.\n\nENGINE CONTRACT. Modules read state through read(k,i)=api.readout and chapter accessors: api.episode, life_frame, mouse_frame, round_step/round_frame, year_step/year_frame/year_path, inner_frame, view_place, street, forecast, section_frame, window_frame, the small_* frames, the *_note texts, turn_text, away_event, record_text and key_try. Readout bands: 40-50 post, 51-57 six/address, 57-87 ferry/table, 99-111 lens, 120-174 hours, 180-198 life, 201-227 tin/cuts, 230-269 watershed, 280-294 rounds, 340-354 house, 360-420 inner, 430-442 years. Turns are recorded through go(cmd) (game.js:389-399: yes(), api.play, sounds, store, then select(\"scene\"/\"bell\") or drawUI on the map). Exceptions: sample setup, and multi-step walks (night.js:47, house.js:61), which call api.play in a loop and then store(). Command bands: 544-569 post, 570-607 six/address, 608-661 ferry/table, 662-711 layers, 712-751 hours, 752-760 life, 761-801 tin/cuts, 802-805 watershed, 806-817 rounds, 840-871 house, 880-884 inner, 890-911 years, 1024+ absence, 48000+ tank/pins. A reader that looks at the past calls api.recall(t) temporarily and must restore with finally{api.recall(end);api.frame(activeMode)}. Frame buffers are shared, so a reader copies the pixels before the next frame call. fork.js runs a second, import-free WASM instance for each open dialog (it copies 345*48000 plate bytes and disposes the instance on close).\n\nREADER CONVENTIONS. Entry guard: if(!api||popup.open||f(2048)||read(154))return (shutter or private time). Actions are gated by live=read(4)===read(5)&&tab!==\"past\". A validity closure (valid/ok/intact/alive) checks popup.open, root.isConnected and the cursor again before acting, so stale handlers do nothing. Module-level mutable state exists only in night (atLock), compact (deepPost), hours (hourBearing, watch timer), duty (nightLens, nightCamera), house (housePlanner), address (bridgeMap), ferry (waterMap, seaTarget) and table (palm gesture). select() and resume() reset the transient values. Album, keeps and strata enter History directly (tab=\"past\";seek()), bypassing select(); game.js:628 does the same for the bell. That leaves only tab-scoped flags stale, so nothing visible goes wrong. Dialog cleanup comes in three generations: (a) unguarded {once:true} close handlers (album, strata, inner, years, weather, thread, sky, paths, layers, fork); (b) guarded named cleanups (city.js:530, district.js:583); (c) release() paired with removing visibilitychange (footsteps, mouse, rounds, chimes). Document-level listeners exist only at module level: hours.js:61-63 stops the watch on any click or key, and table.js:152-185 handles the palm gesture. I found no listener leaks.\n\nCHECKS RUN. All read-only, using Playwright on the shipped HTML with no page errors. Performance on a 10,724-turn tape: recall 0.3-8 ms, drawUI 8.8 ms, strata index 260 ms, album 34 ms, keeps 43 ms, History tab 108 ms, so readers have no performance problem. Confirmed defects, each with a reproduction: the Night Rounds select records a turn per arrow key; the seventeenth-light cut can be acted on from History; side-panel details collapse after each action; focus is lost when a dialog re-renders; acting in a Map dialog switches the tab to Room; the shared dialog has no accessible name; a still-queued close event strips the listeners of a newly opened reader.",
+   "key_files": [
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/game.js",
+     "role": "Host: helpers (read, yes, btn, modal, go, select, drawUI, resume, confirmed), placeholders 352-357 where chapters are inlined, drawUI 858-939 composes chapter panels, keydown 940-957"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/tools/bundle.js",
+     "role": "Inlines chapter JS into game.js placeholders (line 100, POST order) and concatenates CSS (line 24); wordbook/association go into the iframe srcdoc"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/shell.html",
+     "role": "Static shell: #choices side panel, nav data-tab buttons, single <dialog id=popup> (line 59, no aria-labelledby)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/duty.js",
+     "role": "Night Rounds side panel; #nightPref select records a turn on change (line 62); nightLens/nightCamera state"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/cuts.js",
+     "role": "Seventeenth light reader (#tinKey, .dieOption); History check missing at line 7"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/life.js",
+     "role": "A Life of Her Own side desk #lifeChoices (details with cmds 753-760)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/tin.js",
+     "role": "Tin mouse side desk #tinDesk (cmds 761-765)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/hours.js",
+     "role": "Hours chapter: hoursBar, fieldBook, #treeBook, the watch timer and module-level stop listeners (61-63)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/land.js",
+     "role": "Watershed place reader openPlace; apply() 116-121 calls go() then rebuilds the whole dialog"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/inner.js",
+     "role": "The Inner Life reader; show() re-renders nav and host (343); unguarded close cleanup (359)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/years.js",
+     "role": "The Long Years reader; show() re-renders (188); stop on close (197)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/album.js",
+     "role": "Our story album; keydown plus an unguarded {once:true} close cleanup (290-294); direct History entry (269)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/city.js",
+     "role": "Watershed atlas; the reference guarded cleanup and its comment on the queued close race (528-535)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/footsteps.js",
+     "role": "Footsteps reader; robust release() pattern also used by mouse, rounds and chimes"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/fork.js",
+     "role": "Fork-the-day reader; disposable second WASM instance (130-135), duplicated paint loop (186-191)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/strata.js",
+     "role": "Strata reader; remembers ledger open state via rows; direct History entry (112); unguarded close cleanup (368)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/ferry.js",
+     "role": "Ferry side panel and charts; cabins aria-label hides the tried state (103-104)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/layers.js",
+     "role": "Lens bar, layerScene, Loupe dialog (L key)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/browser/wordbook.js",
+     "role": "Runs inside the word-book iframe; separate global scope; drafts in memory only"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/wh0/Watching-Hole-0.21.0/tests",
+     "role": "62 Playwright/Node suites; they query chapter element IDs (#nightPref, #tinKey, .dieOption, #treeBook, #tinDesk, #wellTick803, #ilWire, #yrTab1, #albumIndex, ...)"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/agents/browser-chapters",
+     "role": "My read-only probes (probe1-8.js Playwright, analyze.js eslint-scope, css_audit.js, canvases.js) and progress.md"
+    }
+   ],
+   "invariants": [
+    "Recorded command numbers and semantics must not change. Tapes (.whs header v2..v17) replay deterministically on both native and WASM, and PNG/frame hashes depend on that. UI fixes may change when go() is called, never which command is recorded.",
+    "History is read-only. No go() or api.play while tab===\"past\" or read(4)!==read(5). Readers that call api.recall(t) must restore with finally{api.recall(end);api.frame(activeMode)}.",
+    "Shutter and private time (f(2048)||read(154)>0) must never be revealed. Keep the entry guards and the validity closures that re-check cursor, isConnected and the shutter before acting.",
+    "Everything shares one classic-script scope. New top-level identifiers must not collide across the 43 inlined modules and game.js. Bundle order (tools/bundle.js:100) matters for const/let TDZ. wordbook.js and association.js live in the iframe scope.",
+    "Element IDs and classes are effectively an API for the 62 tests/*.js suites (e.g. tests/duty.js:44 #nightPref, tests/cuts.js:21-38 #tinKey/.dieOption/#tinDesk, tests/hours.js:52-94 .fieldBook/#treeBook, tests/land.js:33-42 #wellTick803/#wellTick804).",
+    "The dialog-chaining idiom depends on the close event firing asynchronously: register the close listener and call popup.close() in the same task. Readers opened inside a close dispatch must not be affected by it.",
+    "Engine frame buffers are shared, so copy the pixels before the next frame call. fork.js's twin instance must stay import-free and disposable. Plates are 345 x 48,000 bytes (game.h:91 INK_SIZE; assets/ink.pak is 16,560,000 bytes; fork.js:135).",
+    "Size budget: tools/release.py:13 enforces 14,000,000 bytes per shipped ZIP, and 03-Source is 13,978,164 bytes (21,836 bytes of headroom per the work PROGRESS.md), so browser source growth must stay tiny.",
+    "Chapter CSS stays scoped (#popup.<class>, chapter-prefixed classes) so skins do not leak between readers."
+   ],
+   "opportunities": [
+    {
+     "title": "Night Rounds preference select records a journal turn on every arrow key and loses focus",
+     "kind": "a11y",
+     "severity": "medium",
+     "evidence": "duty.js:62 `pref.onchange=()=>{if(+pref.value>=0)go(808+Number(pref.value))};`. game.js:875 `side.replaceChildren();` then destroys the select. Repro (Playwright, shipped HTML): Saves > 'The Night Rounds' > Continue, focus #nightPref, press ArrowDown: read(5) goes 212->213 (turn 'Explore' recorded), read(293)=1, document.activeElement=BODY. A second ArrowDown does nothing. This is the only select in the chapters whose change commits a turn.",
+     "verified": true,
+     "proposal": "Make the select a chooser only, and commit with an adjacent button (\"Ask her\") or on Enter. After drawUI, restore focus to #nightPref. Commands 808-812 stay identical.",
+     "effort": "small",
+     "risk": "tests/duty.js:44 (`selectOption(\"#nightPref\",\"2\");assert.equal(await get(293),2)`) expects an immediate commit and must also click the new control. No engine, save or hash impact."
+    },
+    {
+     "title": "Seventeenth-light cut reader can be acted on from History (missing tab check)",
+     "kind": "bug",
+     "severity": "medium",
+     "evidence": "cuts.js:7 `const fixed=read(4)!==read(5);` has no tab check. Its peers use `live=turn===read(5)&&tab!==\"past\"` (gates.js:91, land.js:46, plus house/inner/years). Repro: sample 'A sky indoors' (211 turns), History tab (cursor 211/211), #tinKey: 16/16 .dieOption are enabled and there is no 'Return to Live' note. Clicking a district records turn 212, and go()->select(\"scene\") silently leaves History.",
+     "verified": true,
+     "proposal": "`const fixed=read(4)!==read(5)||tab===\"past\";` and show the read-only note other readers use. Add a History assertion to tests/cuts.js like tests/land.js:41-42.",
+     "effort": "small",
+     "risk": "UI only. tests/cuts.js opens #tinKey from Live (lines 26, 33, 38), so it is unaffected. Keeps History read-only."
+    },
+    {
+     "title": "Side-panel <details> desks collapse after every action",
+     "kind": "ux",
+     "severity": "medium",
+     "evidence": "game.js:875 `side.replaceChildren();` on every drawUI rebuilds desks that contain action buttons: life.js:72 `make(\"details\",\"fieldBook\");desk.id=\"lifeChoices\"`, tin.js:46 `settings.id=\"tinDesk\"`, hours.js:162 fieldBook, hours.js:318-319 #treeBook, visits.js:79 #cupKeepsakes. Repro: 'A Life of Her Own' sample, open #lifeChoices, click 'Shelter' (cmd 755): turn 210->211, read(185)=1, and #lifeChoices comes back closed. strata.js already remembers its ledger state through `rows`.",
+     "verified": true,
+     "proposal": "Keep a module-level Set of open desk ids. Update it on the toggle event and set details.open from it when building. Clear it in resume().",
+     "effort": "small",
+     "risk": "UI only. tests/cuts.js:24 and tests/hours.js:83 click summaries once from the closed state, so they still pass. tests/hours.js:52 counts .fieldBook elements, which is unchanged."
+    },
+    {
+     "title": "In-dialog re-render drops keyboard focus to <body>",
+     "kind": "a11y",
+     "severity": "medium",
+     "evidence": "inner.js:343 `nav.replaceChildren();host.replaceChildren();band.replaceChildren();`. years.js:188 `nav.replaceChildren();host.replaceChildren();`. land.js:49 `address=(i,a=angle)=>openPlace(i,a)` rebuilds the whole dialog after each action. house.js:80 `grid.replaceChildren(frame,panel)`, and only the canvas path restores focus (house.js:92 `$(\"hkItem\"+i)?.focus()`). Repro: The Inner Life sample, focus #ilWire, Enter: activeElement=BODY, and the next Tab lands on #ilTable at the start of the dialog. The Long Years: focus #yrTab1, Enter: BODY.",
+     "verified": true,
+     "proposal": "Add a small helper keepFocus(render): record document.activeElement.id if it is inside #popup, render, then $(id)?.focus() with a fallback to the matching tab. The IDs are already stable.",
+     "effort": "small",
+     "risk": "UI only. Tests query these IDs, which stay unchanged."
+    },
+    {
+     "title": "Shared chapter dialog has no accessible name",
+     "kind": "a11y",
+     "severity": "medium",
+     "evidence": "shell.html:59 `<dialog id=\"popup\"><div class=\"dialogbar\"><strong id=\"dtitle\"></strong>...` has no aria-labelledby. modal() (game.js:28-30) only sets the #dtitle text. Repro: open 'The Inner Life'. The Chrome AX tree reports the dialog's name as \"\", and getByRole('dialog',{name:'The Inner Life'}) matches 0 elements. Every chapter reader opens unnamed.",
+     "verified": true,
+     "proposal": "Add aria-labelledby=\"dtitle\" to the dialog in shell.html. One attribute fixes every reader.",
+     "effort": "small",
+     "risk": "About 22 bytes of bundle growth. Tests using getByRole('dialog') still match."
+    },
+    {
+     "title": "A still-queued close event strips the listeners of a newly opened reader",
+     "kind": "robustness",
+     "severity": "low",
+     "evidence": "city.js:528-529 already describe this race: `A different dialog's close event may still be queued when opening via keyboard in rapid succession`. city.js:530 and district.js:583 guard with `if(popup.open&&layout.isConnected)return;`. Other readers use unguarded {once:true} cleanups: album.js:291-294 (removes the keydown handler), strata.js:368, inner.js:359, years.js:197, weather.js:397, thread.js:125, sky.js:419, paths.js:358 (ResizeObserver), fork.js:91. Repro: 'A Life of Her Own', focus #album, Enter, then press Escape and Enter concurrently. The album reopens, but ArrowLeft no longer turns pages (selectedIndex 39->39) in 8 of 8 trials. With awaited sequential keys it works (39->38). Synthetic `popup.close();openAlbum()` gives the same result.",
+     "verified": true,
+     "proposal": "Add one shared onDialogClose(root,fn) that ignores close events while popup.open&&root.isConnected and removes itself only when it runs (the city.js pattern), or a generation counter bumped in modal(). Migrate the gen-1 readers to it.",
+     "effort": "small",
+     "risk": "Must keep the close-then-open chaining semantics. The footsteps/mouse/rounds/chimes release() pattern already proves the approach works. Test flows that use Escape then reopen should stay green."
+    },
+    {
+     "title": "Acting inside a reader dialog switches the underlying tab to Room",
+     "kind": "ux",
+     "severity": "low",
+     "evidence": "game.js:397 `if(fromLock||(tab===\"map\"&&(cmd<512||cmd>=NSTEP)))drawUI();else select(...\"scene\")`. land.js:116-121 apply() calls go(cmd) and then rebuilds the dialog. Repro: The Watershed sample, Map tab, #worldPlace, #wellTick803 (+15 min): turn 211->212, and `tab` becomes 'scene' while the dialog stays open. After closing, the user is on Room, not Map.",
+     "verified": true,
+     "proposal": "Give go() an option (or a popup.open check) that redraws in place without select(), used by dialog actions (land apply, years, inner, house). The recorded command stays identical.",
+     "effort": "small",
+     "risk": "go() is shared by every chapter, so limit the change to calls made from dialogs. Re-run tests/land.js, years.js, inner.js and house.js. Replay is unaffected."
+    },
+    {
+     "title": "State that is visible on screen but hidden from assistive tech (cabins, sliders, canvases)",
+     "kind": "a11y",
+     "severity": "low",
+     "evidence": "ferry.js:103-104: the visible label is `\"× \"+i` for tried cabins, but `b.setAttribute(\"aria-label\",\"Cabin \"+i)` overrides it. These sliders have no aria-valuetext while their peers set it: inner.js:290 #ilScrub, thread.js:17 #thTime, years.js:109 #yrSeek, land.js:81, six.js:94. These canvases have an aria-label but no role=\"img\", unlike strata/years/inner/footsteps/fork/house/cuts/rounds/sky: land.js:66, land.js:136, six.js:91, thread.js:22, weather.js:87.",
+     "verified": true,
+     "proposal": "Label tried cabins as 'Cabin i, already tried'. Set aria-valuetext to the stamp or caption on each move. Add role=img to the five canvases.",
+     "effort": "small",
+     "risk": "UI only, a few bytes."
+    },
+    {
+     "title": "Duplicated per-reader helper kits and bypassed select() make changes error-prone",
+     "kind": "robustness",
+     "severity": "low",
+     "evidence": "About 20 readers each re-declare id/group/label/key/valid closures (e.g. sky.js:11-12 `intact`/`name`). History is entered directly in album.js:269 `popup.close();mapPast=pastBell=false;tab=\"past\";seek(target);`, keeps.js:318, strata.js:112 and game.js:628. thread.js:106 has a local `function go(n)` that shadows the global go(cmd). Three cleanup generations coexist (see the race item).",
+     "verified": true,
+     "proposal": "Introduce a small shared reader kit in game.js (openHistoryAt(turn), onDialogClose, isLive(turn), keepFocus) and migrate readers incrementally. Rename thread.js's local go to step.",
+     "effort": "medium",
+     "risk": "Single scope: new names must not collide (rerun the eslint-scope check). Keep every element ID. 03-Source has about 21.8 KB of ZIP headroom, so net size must not grow."
+    },
+    {
+     "title": "Redundant second drawUI after select()",
+     "kind": "perf",
+     "severity": "low",
+     "evidence": "night.js:60 `select(\"post\");atLock=lock;drawUI();`, address.js:37 `select(\"map\");waterMap=0;bridgeMap=true;drawUI();`, ferry.js:40-41 `if(tab!==\"map\")select(\"map\");bridgeMap=false;waterMap=which;survey=false;drawUI();`. select() already calls drawUI, and drawUI measured 8.8 ms on a 10,724-turn tape.",
+     "verified": true,
+     "proposal": "Let select(next,overrides) apply post-reset state before its single drawUI.",
+     "effort": "small",
+     "risk": "select() resets atLock/waterMap/bridgeMap, which is why callers set them again; the overrides must be applied after the reset. UI only."
+    }
+   ],
+   "open_questions": [
+    "Are the hours.js:61-63 document capture listeners meant to stop the watch on any click or key, including clicks that only open a reader?",
+    "The world readers (openPlace, openCity, openRoute, openDistrict, openRounds) have no shutter guard of their own; only their entry points guard. 400 +15-minute ticks in The Watershed sample never closed the shutter, so I could not reproduce a leak. Should the guard be added anyway as defence in depth?",
+    "Is switching to Room after acting inside a dialog (go() -> select(\"scene\")) deliberate, or accidental?",
+    "Should the table palm gesture's 420-940 ms 'Hold…' window be a silent no-op (table.js:177)? Keys 1 and 3 remain a keyboard alternative.",
+    "I could not check screen-reader behaviour of the title-only tin lamps and district pins (no assistive tech here); only the AX tree was inspected.",
+    "Not read in full: sky.js (except the animation and exit paths), year_cards.js, letters.js, life_lines.js, place_voice.js, round_voice.js and association.js text generators, and most CSS bodies. I only audited their selectors."
+   ]
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Read",
+   "Grep",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]
