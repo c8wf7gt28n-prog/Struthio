@@ -20,3 +20,15 @@ district exit=0 secs=16
 round_voice exit=0 secs=1
 voice_history exit=0 secs=1
 rounds exit=0 secs=6
+duty exit=0 secs=9
+city exit=0 secs=7
+paths exit=0 secs=4
+place_voice exit=0 secs=0
+tapes exit=0 secs=3
+tin_ink exit=0 secs=6
+mouse exit=0 secs=7
+sky exit=0 secs=7
+letters exit=0 secs=1
+cuts exit=0 secs=5
+life exit=0 secs=7
+chime exit=0 secs=2
