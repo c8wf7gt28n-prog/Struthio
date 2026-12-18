@@ -211,7 +211,7 @@ The alternate routes, sample saves and the gallery in 02-Panels reveal later sce
 
 ## Keep your story
 
-The browser attempts one local autosave. File storage varies with the browser, settings and file path. Use **Saves → Export save** before switching computers or opening a different sample. Each playthrough holds up to 20,000 accepted commands. A portable save starts the away clock at import.
+The browser attempts one local autosave. File storage varies with the browser, settings and file path. Use **Saves → Export save** before switching computers or opening a different sample. Each playthrough holds up to 20,000 accepted commands and 1,048,576 recorded events. Saves warns when the journal is nearly full. A portable save starts the away clock at import.
 
 These sample saves in extras/panel-bank can be imported from Saves.
 

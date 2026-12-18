@@ -2,6 +2,10 @@
 
 _Static_assert(sizeof(wh_event) == 24, "Review the event record format");
 _Static_assert(WH_HISTORY_CAP > 0 && WH_HISTORY_CAP < UINT32_MAX, "Invalid history size");
+/* The state hash reads each room's first 20 bytes and both actors whole. Keep them free of padding. */
+_Static_assert(offsetof(wh_room_state, object_bits) == 16 && offsetof(wh_room_state, tread) == 20 &&
+               sizeof(wh_room_state) == 52, "Review the room record the hash reads");
+_Static_assert(sizeof(wh_kasandra) == 10 && sizeof(wh_observer) == 8, "Review the actor records the hash reads");
 
 static void bytes_zero(void *ptr, size_t count)
 {

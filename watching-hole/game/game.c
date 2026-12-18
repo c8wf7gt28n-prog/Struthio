@@ -809,7 +809,7 @@ int away_event(int turn,int index,int what){
     return -1;
 }
 /* Fixed little-endian command tape. v7 adds The Night Ferry. v6 adds the Second Address. v5 adds commands for the chair. v4 adds the night commands and hashes
- * the expanded world. v2 and v3 replays are checked against the old 512 rooms. */
+ * the expanded world. v2 and v3 replays are checked against the old 512 rooms. docs/MASTER-ARCHITECTURE.md lists v8 through v17. */
 static uint32_t crc(const uint8_t *p,int n){
     uint32_t v=UINT32_MAX;
     while(n--){ v^=*p++; for(int j=0;j<8;j++) v=(v>>1)^(0xedb88320u & (0u-(v&1))); }

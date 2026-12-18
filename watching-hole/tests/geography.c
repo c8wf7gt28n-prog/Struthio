@@ -1,5 +1,7 @@
 /* Independent graph and drainage checks for the fixed survey. Compile with
- * world/src/world.c, -Iworld/include -Igame -Ibuild and the expanded atlas. */
+ * world/src/world.c, -Iworld/include -Igame -Ibuild and the expanded atlas.
+ * The checks build the atlas themselves, so they stay on even under NDEBUG. */
+#undef NDEBUG
 #include <assert.h>
 #include <stdio.h>
 #include "atlas.h"

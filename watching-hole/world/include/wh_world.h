@@ -104,6 +104,7 @@ typedef struct wh_room_state {
     uint8_t safety;
     uint8_t view;
     uint8_t epoch;
+    uint8_t reserved[2];
     uint32_t object_bits;
     uint32_t tread,visited,cat_time,made,furniture,survey,patina,annual;
 } wh_room_state;
