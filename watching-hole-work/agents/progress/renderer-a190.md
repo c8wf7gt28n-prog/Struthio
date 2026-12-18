@@ -14,3 +14,7 @@ scratchpad/agents/renderer/notes.txt; this one keeps its scratch in scratchpad/a
   Pinning: compare.c (13 modes live+reverse recall; parity.js native vs wasm); shipped panels/{256,512}/frames.json sha256
   per raster (release.py requires Panel-Press.html to embed index sha) -> ANY pixel change in bank tour needs bank regen.
   world_frames.js: 8192 distinct view_place rasters, also distinct below row 95; ink.js distinct counts 51/992/4608, 5651.
+- [07:27 real] Built probe harness: scratch obj archive (agents/renderer/a190/obj/libwh.a, compiled from wh copy, no make) +
+  probe1.c (sentinel-prefill detection of undrawn/partially drawn frames over modes 0-61 on all sample tapes). Running.
+  Lens 13 (hours plate) paths: 712 requires r<512, mind_allowed requires room<512, hours_tick guarded -> deep&&!mapped stale path
+  appears guarded; probe will confirm.

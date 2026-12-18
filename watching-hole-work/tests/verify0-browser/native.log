@@ -14,3 +14,17 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -
 cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/rounds.c -o build/rounds_test
 cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/fabric.c -o build/fabric_test
 cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/watershed.c -o build/watershed_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c tests/geography.c -o build/geography_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/tin.c -o build/tin_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/autonomy.c -o build/autonomy_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/visits.c -o build/visits_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/hours.c -o build/hours_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/compact.c -o build/compact_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/layers.c -o build/layers_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/shift.c -o build/shift_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/absence.c -o build/absence_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/six.c -o build/six_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/address.c -o build/address_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/ferry.c -o build/ferry_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c tests/table.c -o build/table_test
+cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576 world/src/world.c game/game.c game/section.c game/fixtures.c game/table.c game/berths.c game/tidechart.c game/bridges.c game/folio.c game/rooms.c game/district.c game/render.c game/wire.c game/night.c game/lock.c legacy-core/core/draw.c legacy-core/core/font.c tests/compare.c -o build/compare
