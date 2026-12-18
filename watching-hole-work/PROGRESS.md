@@ -164,3 +164,9 @@ Any source growth must fit, or room must be made losslessly.
 15. Release inputs: Four-Years.png regenerates byte-identical. `tools/inner_reel.js` needs ImageMagick 7
     (`magick`), and its canvas text depends on local fonts (Georgia), so its PNGs cannot match here; the frames are
     unchanged, so The-Other-Chair.png and The-Last-Door.png ship as the 0.21.0 originals.
+16. Storage verifier (`wf_238d6015-eda`): all five storage findings confirmed against the reviewed diff, and the
+    current tree's fixes confirmed (crossing saves, held time with books open in two tabs, hidden time across a
+    conflict, the walk lock, "Open the saved story" really reloading). Two residuals fixed, each with a test:
+    a House Key walk during a conflict now closes the desk and shows the choice behind it (it did nothing,
+    silently); and a tab whose storage failed keeps saying "Session only · Export to keep" after it opens the
+    saved story (it claimed "Saved locally").

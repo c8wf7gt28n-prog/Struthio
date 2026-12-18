@@ -43,7 +43,7 @@ const url=require("node:url").pathToFileURL(require("node:path").resolve("The-Wa
   assert.deepEqual(initial,await state());
   await btn("Open the saved story");
   assert.equal(await p.evaluate(()=>conflict),false);
-  await click("keyDoor");await p.waitForSelector("#hkPlate");await click("hkSite0");
+  await click("keyDoor");await p.waitForSelector("#hkPlate");await click("hkSite0");await click("hkHint");
   assert.deepEqual(initial,await state());
   await p.screenshot({path:"build/house-wide.png",fullPage:true});
   async function follow(limit,restore){
