@@ -35,5 +35,14 @@
   "label": "verify:focus",
   "phase": "Verify",
   "state": "started"
+ },
+ {
+  "label": "verify:focus",
+  "state": "result"
+ },
+ {
+  "label": "verify:storage",
+  "phase": "Verify",
+  "state": "started"
  }
 ]
