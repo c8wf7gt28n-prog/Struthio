@@ -1,0 +1,297 @@
+# sample.txt - a tiny bank for the chip prototype (story/proto). 30-odd cards in the card format of
+# story_engine_writing.md section 6.1, cut down (pack.py lists the words it knows).
+# Every card is a public frame. She is dressed in all of them. Nothing here is canon until the lead and
+# the owner confirm it; the lines only show how the engine chooses and fills.
+# Her voice: short, working, counts; never guesses what the owner feels; no word for the object.
+# The building's voice: labels, stamps, times; no "I", no "you".
+
+# ---- Her day, the Cold Works, afternoon, at work (one deck: general cards, then sharper ones) ----------------
+
+CARD     cw.work.1   Grease on the wheel
+KIND     routine
+DECK     cw-afternoon-work
+WHEN     region: cold works
+  and    day part: afternoon
+  and    doing: work
+SHE SAYS [Valve fourteen. Still furred.|Fourteen's furred again.|Same valve. Same fur.]
+
+CARD     cw.work.2   The gauge
+KIND     routine
+DECK     cw-afternoon-work
+WHEN     region: cold works
+  and    day part: afternoon
+  and    doing: work
+SHE WRITES
+         {time:clock}. Gauge 3 off the stop. Bled it a hand's width.
+         Wrote the stamp on my wrist so I don't lose it.
+
+CARD     cw.work.3   Counting caps
+KIND     routine
+DECK     cw-afternoon-work
+WHEN     region: cold works
+  and    day part: afternoon
+  and    doing: work
+SHE SAYS Thirteen caps. [Fourteen stations.|Fourteen bolts on the plate.] Somebody can't count.
+
+CARD     cw.work.cold   Cold hands, with the lamp
+KIND     routine
+DECK     cw-afternoon-work
+WHEN     region: cold works
+  and    day part: afternoon
+  and    doing: work
+  and    warmth 3 or less [w2]
+  and    she has: lamp
+TAGS     COLD_HANDS
+SHE SAYS Hands over the lamp. Two minutes, then the wheel.
+OR       Lamp first. Wheel after.
+
+CARD     cw.work.thaw   The frost line, on a thaw day
+KIND     routine
+DECK     cw-afternoon-work
+WHEN     region: cold works
+  and    day part: afternoon
+  and    doing: work
+  and    fact: THAW_RUNNING [w3]
+SHE WRITES
+         Thaw, day {visit day:digits}. Frost line down past the second gauge.
+         The pipes tick when it moves. Like a clock with no hands.
+
+# ---- Her day, the Cold Works, evening, at camp ---------------------------------------------------------------
+
+CARD     cw.camp.broth   Broth
+KIND     routine
+DECK     cw-evening-camp
+WHEN     region: cold works
+  and    day part: evening
+  and    doing: camp
+TAGS     BROTH
+SHE SAYS Broth.
+OR       Broth. Again.
+
+CARD     cw.camp.tins   Stock
+KIND     routine
+DECK     cw-evening-camp
+WHEN     region: cold works
+  and    day part: evening
+  and    doing: camp
+SHE WRITES
+         Stock: 12 tins, 6 broth, lamp oil a third.
+         Tins counted twice: 12. Then 13.
+
+CARD     cw.camp.peaches   Peaches, once in a while
+KIND     routine
+DECK     cw-evening-camp
+WHEN     region: cold works
+  and    day part: evening
+  and    doing: camp
+  and    she is haunted or later
+TAGS     PEACHES
+SHE SAYS Half the peaches on the desk. Don't make a thing of it.
+
+CARD     cw.camp.plain   The camp, no words
+KIND     routine
+HABIT
+WHEN     region: cold works
+  and    day part: evening
+  and    doing: camp
+STENCIL  WATER  /  02-04 GLASSES TO THE WALL
+
+# ---- The building's small doings (texture), and the fragments it is built from -------------------------------
+
+CARD     cw.texture.1   Noise in the gallery
+KIND     texture
+DECK     cw-texture
+WHEN     region: cold works
+BUILDING TYPES
+         COLD WORKS. #1#.
+
+CARD     noise.1  .
+KIND     frag
+DECK     noise
+FRAGPOOL 1
+STENCIL  [PIPES KNOCK TWICE|PIPES KNOCK, THEN NOTHING]
+
+CARD     noise.2  .
+KIND     frag
+DECK     noise
+FRAGPOOL 1
+STENCIL  FROST TICKS ON THE LAMP GLASS
+
+CARD     noise.3  .
+KIND     frag
+DECK     noise
+FRAGPOOL 1
+STENCIL  A DRAUGHT FROM THE ROUND
+
+CARD     noise.4  .
+KIND     frag
+DECK     noise
+FRAGPOOL 1
+STENCIL  THE DRUM TURNS ONCE AT {time:clock}
+
+# ---- Replies to what the owner just did ------------------------------------------------------------------------
+
+CARD     rep.return.short   Back after a day or two
+KIND     reply
+DECK     returns
+WHEN     trigger: return
+  and    away 1 days or more
+SHE WRITES
+         Pipes knocked at four. I was out.
+         Brine Gallery and back. Valve 14 still furred.
+
+CARD     rep.return.long   Back after a long time
+KIND     reply
+DECK     returns
+WHEN     trigger: return
+  and    away 7 days or more [w2]
+SHE SAYS {days away:words} days. The rod went grey and came back.
+OR       {days away:words} days of rod and broth. Still here.
+
+CARD     rep.knock.alone   A knock, before she knows
+KIND     reply
+DECK     knocks
+WHEN     trigger: knock
+  and    she is alone
+SHE SAYS Pipes. It's only pipes.
+
+CARD     rep.knock.haunted   A knock, haunted
+KIND     reply
+DECK     knocks
+WHEN     trigger: knock
+  and    she is haunted
+SHE SAYS All right, watcher. I heard you.
+
+CARD     rep.answer.counts   An answer, once she knows
+KIND     reply
+DECK     answers
+WHEN     trigger: answer
+  and    she is knows
+  and    answers 3 or more
+SHE SAYS Noted. I'll check it before I set it.
+
+# ---- The Witching Hour: the building's night after a breach, and the morning after -------------------------------
+# Structure only (ruling 27): turned up between 02:00 and 04:00, the glass shows the building's night, her asleep
+# and dressed, wide; the wall has tonight's mark already made. Next morning she notices, by awareness.
+
+CARD     wh.night.cw   The building's night, Cold Works
+KIND     clock
+DECK     wh-night
+WHEN     clock: breach night
+  and    region: cold works
+BUILDING TYPES
+         {time:clock}. COLD WORKS. CAMP IN SHADOW. K-09 ASLEEP.
+         WALL: {marks on the wall:two}.
+THEN     add wall marks 1
+
+CARD     wh.morning.alone   A mark she did not make
+KIND     reply
+DECK     wh-morning
+WHEN     trigger: morning after breach
+  and    she is alone
+SHE SAYS There's a mark on the wall. Not mine.
+OR       New mark on the wall. I didn't make it.
+
+CARD     wh.morning.haunted   The ghost that counts
+KIND     reply
+DECK     wh-morning
+WHEN     trigger: morning after breach
+  and    she is haunted
+SHE SAYS Another mark. Somebody counts my nights.
+
+CARD     wh.morning.knows   The facts
+KIND     reply
+DECK     wh-morning
+WHEN     trigger: morning after breach
+  and    she is knows
+  and    breaches in 7 nights: 2 or more [w2]
+SHE SAYS That's {breaches in 7 nights:words} this week. The wall says so.
+THEN     remember breach
+
+# ---- A beat: the keepers' card (the Witching Hour is asked for from here on) --------------------------------------
+
+CARD     beat.card   The keepers' card
+KIND     beat
+ONCE
+WHEN     milestone: 3
+  and    she has: lamp
+STENCIL  1 ATTEND  2 YES  3 NO  /  02-04 GLASSES TO THE WALL
+SHE SAYS Keepers had rules for everything. Even the dark.
+THEN     give keepers card · set CARD_FOUND
+
+# ---- A thread in one room --------------------------------------------------------------------------------------
+
+CARD     th.b208.open   The ledger in Stores
+KIND     thread
+ONCE
+WHEN     room: B2-08
+  and    not fact: B208_LEDGER
+SHE WRITES
+         Stores, {room:stamp}. Racks bare. One ledger on the shelf.
+         Last line: STOCK 14, struck once. A small 08 above it.
+THEN     set B208_LEDGER
+
+CARD     th.b208.again   The ledger, second visit
+KIND     thread
+ONCE
+WHEN     room: B2-08
+  and    fact: B208_LEDGER
+SHE SAYS Fourteen, struck. Eight above it. Somebody fixed their sums.
+
+# ---- Her one unprompted line a visit (the line band) ---------------------------------------------------------------
+
+CARD     line.cw.alone   An idle line, alone
+KIND     line
+DECK     cw-lines
+WHEN     region: cold works
+  and    she is alone
+SHE SAYS Frost on the inside of the door. That's new.
+
+CARD     line.cw.uneasy   An idle line, uneasy
+KIND     line
+DECK     cw-lines
+WHEN     region: cold works
+  and    she is uneasy
+SHE SAYS Lights pick right. Every time.
+
+CARD     line.cw.knows.count   A count, once she knows
+KIND     line
+ONCE
+WHEN     region: cold works
+  and    she is knows
+  and    looks in 11 nights: 3 or more [w3]
+SHE SAYS {looks in 11 nights:words} of the last eleven.
+
+# ---- A document page and a notebook page, to show what a full screen of print and of her hand holds -------------
+
+CARD     doc.b209.stores   Stores ledger, B2-09, page 1
+KIND     thread
+ONCE
+WHEN     room: B2-09
+BUILDING TYPES
+         STORES LEDGER  B2-09  SHEET 41
+         0600 OPENED. STOCK 14 TINS. 6 BROTH. LAMP OIL 3 MEASURES. HAND V.H.
+         0610 ISSUED 2 TINS TO BERTH 04. SIGNED.
+         0640 ISSUED 1 MEASURE OIL TO THE ROUND. SIGNED.
+         0900 COUNT AGREES. 12 TINS. 6 BROTH. 2 MEASURES.
+         1210 VALVE 14 FURRED. REPORTED. NO ANSWER.
+         1500 ISSUED 2 BROTH TO BERTH 09. NOT SIGNED.
+         1530 PIPES KNOCK TWICE. NOTED.
+         1800 COUNT DOES NOT AGREE. 12 TINS COUNTED TWICE. 13 ON THE SHELF.
+         1810 ONE TIN NOT ISSUED BY THIS HAND. RETURNED TO STOCK.
+         2100 GLASSES TO THE WALL AT 0200. KEEPERS ONLY.
+         2105 STRIKE ONCE. WRITE ABOVE.
+         CLOSED. V.H.
+
+CARD     nb.day11   Her notebook, day 11
+KIND     thread
+ONCE
+WHEN     room: B2-10
+SHE WRITES
+         Day {visit day:digits}. Stock: 12 tins, 6 broth, lamp oil a third.
+         The Tag Wall again. Thirteen discs RELEASED. One HELD: mine.
+         Brine Gallery: fourteen stations, thirteen capped. 09 still hums.
+         Tins counted twice: 12. Then 13.
+         Pipes knocked at four. I was out.
+         Back at the bench by six. Broth, cold.
+         K.

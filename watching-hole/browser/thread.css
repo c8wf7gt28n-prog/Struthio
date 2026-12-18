@@ -1,0 +1,17 @@
+#popup.thread{width:min(1120px,97vw);padding:0 clamp(10px,2vw,25px) 20px;background:#191b17}
+.thread .dialogbar{margin:0;min-height:52px}
+.thLayout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(295px,1fr);gap:20px}
+.thLayout>*{min-width:0}
+.thLayout .control,.thLayout .quiet,.thLayout .primary{min-height:38px;font-size:15px;min-width:0;padding:4px 8px}
+.thLayout canvas{width:100%;height:auto;display:block;border:0}
+#thChart{cursor:crosshair}
+.thControls,.thLabels,.thSeek{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 7px}
+.thSeek{margin:0}.thSeek input{flex:1 1 auto;min-width:30px}
+.thSeek button{width:auto}
+.thControls span,.thLabels,.thLegend,.thInk{font:13px/1.45 Mono,monospace;color:var(--dull)}
+.thLabels{margin:10px 0}.thLabels span:last-child,.thInk{color:var(--rust)}
+.thLegend{margin:9px 0;white-space:pre-wrap}
+.thDetail h3{font:36px/1.1 Head,sans-serif;text-transform:uppercase;margin:10px 0}
+.thDetail p:not(.thInk){font:19px/1.45 Georgia,serif}
+.thInk{white-space:pre-line}.thDetail summary{color:var(--rust);padding:12px 0;cursor:pointer}
+@media(max-width:780px){.thLayout{display:block}.thDetail{margin-top:12px}.thControls span,.thLegend{font-size:11px}.thLayout .control{font-size:13px}}

@@ -1,0 +1,16 @@
+parity exit=0 secs=29
+progression exit=0 secs=2
+key_plan exit=0 secs=0
+years exit=0 secs=9
+readings exit=0 secs=12
+glass_letters exit=0 secs=3
+watch_notes exit=0 secs=1
+backup exit=0 secs=16
+inner_ink exit=0 secs=2
+inner exit=0 secs=11
+memory_map exit=0 secs=7
+house exit=0 secs=10
+gates exit=0 secs=3
+keeps exit=0 secs=4
+engravings exit=0 secs=2
+gallery exit=0 secs=4

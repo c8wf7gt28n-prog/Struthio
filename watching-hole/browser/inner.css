@@ -1,0 +1,51 @@
+#ilDoor{margin:0 0 8px;border-color:#9a6b45}
+#popup.inner{width:min(1180px,98vw);max-width:98vw;max-height:96dvh;padding:0 clamp(10px,1.7vw,24px) 22px;background:#141915;overscroll-behavior:contain;color:#f3eedb}
+.inner .dialogbar{position:sticky;top:0;z-index:9;background:#141915;border-bottom:1px solid #41463c;padding:9px 0;margin-bottom:12px}
+.inner #dtitle{letter-spacing:.038em}
+.ilNav,.ilClock,.ilPhotos,.ilGrid{display:grid;gap:6px}
+.ilNav{grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid #515646;padding-bottom:12px}
+.ilNav button,.ilCameras button,.ilClock button,.ilFoot button,.ilRhythm button,.ilAside button{padding:7px;min-width:0;line-height:1.18;font-size:16px}
+.inner .ilNav button,.ilCameras button{font-weight:bold}
+.ilNav [aria-pressed=true],.ilCameras [aria-pressed=true]{color:#111b15;background:#eee5c9}
+.ilTop,.ilFoot,.ilCameras,.ilPair,.ilRule,.ilRhythm{display:flex;gap:6px;align-items:center}
+.ilTop,.ilFoot,.ilPair{justify-content:space-between}
+.ilTop,.ilFoot,.ilCameras{flex-wrap:wrap}
+.ilTop{margin:12px 0 18px}
+.ilGrid{grid-template-columns:minmax(0,2.22fr) minmax(315px,1fr);gap:clamp(16px,2vw,28px)}
+.ilMain,.ilAside,.ilCard,.ilArt,.ilStrip,.ilNav{min-width:0}
+.ilArt{display:block;width:100%;height:auto;border:1px solid #847764;background:#090b0a}
+.ilCameras{margin:10px 0}.ilCameras button{flex:1 1 88px;font-size:15px}
+.ilLabel,.ilPair,.ilStrip small{font:13px/1.45 Mono,monospace;letter-spacing:.03em}
+.ilLabel{color:#f3ac77;text-transform:uppercase}
+.ilTop>*+*{color:#d1d3c1}.ilFoot>.ilLabel{flex:1;color:#bbc3b3;font-size:12px}
+.ilQuote,.ilNote,.ilLabel,.ilStrip,.ilPair,.ilTitle{overflow-wrap:anywhere}
+.ilTitle{font:clamp(34px,3.3vw,48px)/1 Poster,sans-serif;text-transform:uppercase;margin:10px 0 15px}
+#dialogbody .ilQuote{font:clamp(19px,1.68vw,24px)/1.38 Georgia,serif;color:#f3eed9;margin:16px 0 18px}
+#dialogbody .ilNote{font:16px/1.44 Sans,sans-serif;color:#c1c6b3;margin:8px 0 13px}
+.ilRule span{height:4px;flex:1;background:#454b41}.ilRule .set{background:#ef975d}
+.ilNow,.ilDispatch{border-top:1px solid #535448;padding:14px 0 0;margin:14px 0 18px}
+.ilNow strong{display:block;font:23px/1.22 Georgia,serif;margin-top:5px}
+.ilNow button{color:#9cdbbe;justify-content:flex-start;padding-left:0}
+.ilClock{grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 2px}
+.ilClock button{padding-inline:3px;font-size:15px;min-height:43px}
+.ilPair{margin:11px 0 5px;color:#c6cabe;letter-spacing:0}
+.ilPair b{text-align:right}.ilBar{height:5px;background:#464c40}.ilBar span{height:100%;display:block;background:#9fd4bc}.ilBar .top{background:#f3a468}
+.ilPhotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:24px 0 16px}
+.ilCard{display:block;text-align:left;background:#ede5cf;color:#141915;padding:8px 8px 18px;border:2px solid #ede5cf;border-radius:1px;align-self:stretch}
+.ilCard:not(:disabled):hover{color:#111b15;border-color:#ef975d;background:#e8b18a}.ilCard:disabled{opacity:.9}
+.ilCard strong,.ilCard span{display:block;padding:0 3px}
+.ilCard strong{font:14px Mono,monospace;margin:14px 0 5px}
+.ilCard span{font:19px/1.18 Georgia,serif;overflow-wrap:anywhere}
+.ilRhythm{justify-content:space-between;border-top:1px solid #545548;padding:8px 0}
+.ilRhythm b{letter-spacing:8px;font-size:19px}
+.ilStrip{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;border:1px solid #42463a;margin-bottom:5px;text-align:left;background:#1e261f}
+.ilStrip[aria-pressed=true]{background:#343d30;border-color:#efa065}.ilStrip small{color:#b9ccb8}.ilList{max-height:355px;overflow-y:auto;position:relative;padding:4px}
+.inner .ilAside .scrub{width:100%}
+@media(max-width:850px){.ilGrid{grid-template-columns:minmax(0,1fr)}.ilPhotos{margin:12px 0}.ilNav{gap:4px}.ilNav button{font-size:14px;padding:5px}.ilNow,.ilDispatch{margin:10px 0}.inner #dialogbody .ilQuote{margin:9px 0 12px}}
+@media(max-width:520px){.ilNav{grid-template-columns:repeat(6,minmax(0,1fr))}.ilNav button{grid-column:span 2}.ilNav button:nth-child(-n+2){grid-column:span 3}.ilTop{margin:7px 0 12px}.ilLabel{font-size:12px}.ilPhotos{grid-template-columns:1fr;gap:8px}.ilCard{display:grid;grid-template-columns:minmax(0,40%) 1fr;gap:3px 7px;padding:6px}.ilCard .ilArt{grid-row:1/3}.ilCard strong{margin:0;font-size:13px;align-self:end}.ilCard span{align-self:start;font-size:17px}.ilClock button{font-size:14px}.ilCameras button{font-size:14px}.ilPair{font-size:12px}.inner .dialogbar{margin-bottom:6px}.ilNav{padding-bottom:6px}}
+#ilBody .ilPaper{padding:clamp(18px,3.4vw,50px);color:#24281e;background:linear-gradient(to right,#d7cfb8 0,#eee5cc 3%,#e9dfc6 47%,#e3d8bd 50%,#f1e7cc 51%,#ece2cc 100%);font:clamp(18px,1.65vw,22px)/1.45 Georgia,serif}
+#ilBody .ilPaper h2{font:clamp(30px,3vw,44px)/1.1 Poster,sans-serif;letter-spacing:.02em;margin:0 0 8px}
+#ilBody .ilPaper p{color:inherit;margin:1em 0}
+#ilBody .ilPaper small{display:block;font:13px/1.45 Mono,monospace;color:#663718}
+#ilBody .ilPaper p:last-child{font-style:italic;font-size:1.5em;margin-bottom:0}
+#ilLetterPrint,#ilSeal,#ilSaveLetter{margin-bottom:15px}

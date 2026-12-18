@@ -1,0 +1,17 @@
+id	origin	what	index	test	value	art
+e00	Back at the Warm Wall	30	0	min	2	0
+e01	The first stitch	13	0	min	1	1
+e02	The Night Bell	13	0	min	5	1
+e03	Three knocks returned	15	0	min	1	6
+e04	The glass turned away	2	0	mask	16384	1
+e05	The uncovered glass	2	0	mask	8192	3
+e06	Water in the shelter	2	0	mask	1	2
+e07	The mark on the cuff	2	0	mask	2	2
+e08	The drain cleared	2	0	mask	4	0
+e09	A signal at the door	2	0	mask	32	6
+e10	The ninth record	2	0	mask	128	8
+e11	The borrowed voice	2	0	mask	32768	9
+e12	The switches at the exit	2	0	mask	512	10
+e13	After the shutter	2	0	mask	4096	12
+e14	The first copper plate	11	0	min	1	13
+e15	Rain on the roof	2	0	mask	262144	12

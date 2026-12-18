@@ -1,0 +1,103 @@
+/* The print, and a strip of marks for visits and changes in this room. */
+#popup.strata{width:min(1190px,97vw);padding:0 clamp(12px,1.8vw,23px) 18px;max-height:96dvh;max-width:100vw;background:#191b17;overscroll-behavior:contain}
+#popup.strata .dialogbar{margin:0;padding:7px 0 8px;gap:12px}
+#popup.strata .dialogbar::before{content:"";height:24px;width:17px;background:repeating-linear-gradient(-28deg,var(--rust) 0 2px,transparent 2px 6px);clip-path:polygon(0 30%,100% 0,100% 70%,0 100%)}
+#popup.strata #dismiss{margin-left:auto}
+#popup.strata [hidden]{display:none}
+.strata .control,.strata .quiet,.strata .primary{min-height:40px;min-width:0;font-size:15px;padding:5px 9px}
+.strata select:focus-visible,.stLedger summary:focus-visible{outline:2px solid var(--rust);outline-offset:2px}
+.stLayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(274px,29%,324px);gap:clamp(14px,2vw,28px)}
+.stLayout>*{min-width:0}
+.stPicture,.stNotes{display:flex;flex-direction:column;align-items:stretch}
+.stPicture{justify-content:center;align-self:start}
+.stHead,.stDates,.stTools,.stTime,.stSteps,.stStops,.stGuide,.stKey{display:flex;align-items:center;gap:7px}
+#strataRoom{flex:1;font-weight:bold;font-size:16px}
+#strataLens{flex:0 0 103px}
+.stDates,.stTime,.stHeader{font:12px/1.35 Mono,monospace;letter-spacing:.06em;text-transform:uppercase}
+.stDates,.stTime{justify-content:space-between;color:var(--dull)}
+.stDates{min-height:31px}
+#strataOld,#strataCount{color:var(--rust)}
+.stPlate{position:relative;overflow:hidden;background:#080907;box-shadow:0 0 0 1px #67695c,0 5px 22px #0004}
+#strataFrame{cursor:default}
+.stSplit #strataFrame{cursor:ew-resize;touch-action:pan-y}
+.stBlade{position:absolute;inset:0 auto 0 50%;width:2px;transform:translateX(-50%);background:var(--rust);pointer-events:none;box-shadow:0 0 0 1px #02030288}
+.stBlade::after{content:"↔";display:grid;place-content:center;transform:translate(-50%,-50%);position:absolute;left:50%;top:50%;font:700 21px/1 system-ui,sans-serif;color:#171812;background:var(--rust);border:1px solid #02030280;width:32px;height:26px;border-radius:14px}
+.stTools{justify-content:flex-start;margin-top:12px}
+#strataL,#strataR{width:44px;padding:0;font:24px/1 system-ui,sans-serif}
+#strataAngle{font:13px/1.2 Mono,monospace;min-width:50px;text-align:center}
+#strataMode{margin-left:auto;min-width:120px}
+.stGuide{min-height:36px;color:var(--dull);font-size:14px}
+.stKey{flex-wrap:wrap;gap:4px 15px}
+.stAdded{color:var(--rust)}
+.stLost{color:#70dce2}
+.stKey span:not(:last-child)::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;background:currentColor}
+#strataWipe,#strataTime{margin:0;cursor:pointer;height:30px}
+#strataTime:disabled{cursor:default}
+.stNotes{border-top:1px solid #777665;padding-top:12px;align-self:stretch}
+.stTime{letter-spacing:.01em}
+#strataMarks{margin:18px 8px 0;width:calc(100% - 16px);height:15px;cursor:help;aspect-ratio:auto}
+.stSteps{margin:5px 0 8px}
+.stSteps>*{flex:1}
+#strataFilter{flex:0 0 107px}
+#strataIndex{flex:1}
+.stCaption{padding:14px 0;line-height:1.35;color:var(--dull);min-height:80px}
+.stCaption b{display:block;color:var(--paper);font-size:17px}
+.stCaption div{margin-top:3px;font-size:15px}
+.stLedger{font-size:15px}
+.stRow{display:grid;grid-template-columns:1.08fr 1fr 1fr;gap:7px;align-items:center;min-height:29px;border-top:1px solid var(--line)}
+.stRow span+span{text-align:right}
+.stRow.stHeader{min-height:34px;border-top-color:#797867;color:var(--dull);letter-spacing:.025em}
+.stChanged span:last-child{color:var(--rust)}
+.stLedger details{color:var(--dull);border-top:1px solid var(--line)}
+.stLedger summary{font-size:14px;line-height:39px;cursor:pointer}
+.stLedger summary:hover{color:var(--paper)}
+#strataSeek{width:100%;margin-top:12px}
+@media(min-width:751px){
+ .stNotes{contain:size;padding-inline:5px 10px;max-height:calc(96dvh - 80px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#706f62 transparent}
+ .stPicture{width:min(100%,max(400px,calc((96dvh - 245px) * 1.66667)));justify-self:center}
+}
+@media(max-height:630px) and (min-width:751px){
+ #popup.strata{max-height:100dvh;width:min(1050px,100vw);padding:0 12px 7px}
+ #popup.strata .dialogbar{padding:1px 0 3px}
+ .stPicture{width:min(100%,max(350px,calc((100dvh - 195px) * 1.66667)))}
+ .stTools{margin-top:7px}
+ .stDates{min-height:25px}
+ .stGuide{min-height:30px}
+ .stNotes{max-height:calc(100dvh - 54px);padding-top:7px}
+ #strataMarks{margin-top:8px}
+ .stCaption{padding:8px 0;min-height:66px}
+ .stRow{min-height:25px}
+ #strataSeek{margin-top:6px}
+}
+@media(max-width:750px){
+ #popup.strata{width:min(610px,100vw);padding:0 13px 14px;border-radius:0;max-height:100dvh}
+ #popup.strata .dialogbar{padding:2px 0 6px}
+ #popup.strata #dtitle{font-size:28px}
+ .stLayout{grid-template-columns:minmax(0,1fr);gap:9px}
+ .stDates,.stTime{font-size:11px}
+ .stDates{min-height:27px}
+ .stTools{margin-top:8px}
+ #strataMode{min-width:99px}
+ #strataAngle{font-size:12px}
+ .stGuide{font-size:13px;padding:3px 0}
+ .stKey{gap:4px 10px}
+ .stNotes{padding-top:10px}
+ #strataMarks{margin-top:9px}
+ .stCaption{min-height:71px;padding:10px 0}
+ .stLedger{font-size:16px}
+ .stRow{min-height:33px}
+}
+@media(max-width:365px){
+ #popup.strata{padding-inline:9px}
+ .strata .control,.strata .quiet,.strata .primary{font-size:14px;padding-inline:6px}
+ #strataRoom{font-size:14px}
+ #strataL,#strataR{width:39px}
+ .stKey{font-size:12px;gap:4px 7px}
+}
+.stCaption small{display:block;line-height:1.45;margin-top:5px;font-size:14px}
+.stLegend{display:flex;gap:4px 15px;padding:0 0 6px;color:var(--dull);font-size:12px}
+.stLegend span::before{display:inline-block;content:"";height:9px;width:3px;background:var(--paper);margin-right:6px}
+.stLegend span:nth-child(2)::before{background:#70dce2}
+.stLegend span:last-child::before{background:var(--rust)}
+.stNotes>*{flex-shrink:0}
+@media(min-width:751px) and (max-height:630px){.stGuide{font-size:13px}}

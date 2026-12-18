@@ -1,0 +1,57 @@
+#popup.city{width:min(1200px,98vw);max-width:98vw;max-height:97dvh;padding:0 clamp(9px,1.65vw,22px) 16px;background:#151714}
+.city .dialogbar{margin:0;min-height:51px}
+.city .dialogbar strong{font-size:clamp(21px,3vw,31px)}
+.ctLayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,32vw,410px);align-items:start;gap:clamp(12px,1.6vw,22px)}
+.ctLayout>*{min-width:0}
+.ctLayout :is(.control,.primary,.quiet){padding:5px 9px;min-height:38px;font-size:15px;min-width:0;margin:0}
+.ctBoard{display:grid;justify-items:stretch;gap:8px;margin:auto;width:min(100%,max(460px,calc(97dvh - 168px)))}
+.ctFrame{position:relative;border:1px solid #67634e;outline:1px solid #36392f;outline-offset:2px;overflow:hidden}
+#cityCanvas{aspect-ratio:1;touch-action:none;cursor:crosshair}
+#cityCanvas:active{cursor:grabbing}
+#cityCanvas:focus-visible{outline:2px solid var(--rust);outline-offset:-3px}
+.ctOverlay{position:absolute;pointer-events:none;color:#f7ebcf;background:#0c1618ed;padding:6px 9px;font:13px/1.35 Mono,monospace;border:1px solid #a59a73;max-width:95%}
+.ctRow{display:flex;gap:7px;align-items:center}
+.ctRow>*{flex:1}
+.ctRow select{width:0;flex:1}
+#cityDistrict{flex:1.4}
+.ctRow #cityOut,.ctRow #cityIn{font-size:22px;max-width:44px;line-height:1}
+.ctSide{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.ctSide select{width:100%}
+.ctFile{color:#2c251b;padding:15px clamp(12px,1.5vw,20px);background:repeating-linear-gradient(135deg,#f4e9ce33 1px,transparent 4px),#e6dcc1;box-shadow:0 3px 6px #0003}
+.ctFile strong{font:clamp(28px,2.7vw,39px)/1.1 Poster,sans-serif;letter-spacing:.025em;display:block;margin:.2em 0}
+.ctRule{font:12px/1.4 Mono,monospace;text-transform:uppercase;letter-spacing:.045em;color:#883d20;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.ctFile .ctRule:last-child{margin-top:8px;border-top:1px dashed #897754;padding-top:7px}
+.ctFile .ctNumbers{font:14px/1.5 Mono,monospace;display:grid;grid-template-columns:auto auto auto;gap:3px;border-top:1px solid #847655;margin-top:10px;padding-top:7px}
+.ctFile small{display:block;font:12px/1.3 Sans,sans-serif}
+.ctFile .ctNumbers span:last-child{text-align:right}
+.ctFile .ctNumbers span:nth-child(2){text-align:center}
+.ctWords{font:14px/1.4 Sans,sans-serif}
+.ctCap,.ctHelp,.ctLegend{font:13px/1.4 Mono,monospace;color:var(--dull)}
+.ctHelp{font-family:Sans,sans-serif;font-size:14px}
+.ctCap{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #3f443c;padding-top:8px;margin-top:1px}
+.ctLegend{display:flex;flex-wrap:wrap;gap:3px 14px;font:13px/1.4 Sans,sans-serif}
+.ctLegend span{white-space:nowrap;display:flex;align-items:center;gap:7px}
+.ctLegend i{display:block;width:10px;height:10px;border-radius:50%}
+.ctLegend .ctLift{background:transparent;border:2px solid #f9c07f;border-radius:0;transform:rotate(45deg)}
+.ctLegend .ctClosed{width:16px;height:0;border-radius:0;border-top:2px dashed #ed9579}
+.ctExitBox{display:grid;gap:4px;grid-template-columns:minmax(0,1fr);max-height:clamp(130px,24dvh,260px);overflow:auto}
+.ctExitBox .quiet{display:grid;grid-template-columns:55px 1fr auto;justify-content:start;gap:5px;text-align:left;font-size:14px;color:var(--paper)}
+.ctExitBox span{font:12px/1.4 Mono,monospace;color:var(--dull)}
+.ctExitBox .ctVert{color:#ffc187}
+#cityContour[aria-pressed=true]{color:#ffb072;border-color:#956745}
+@media(max-width:830px){
+  .ctLayout{grid-template-columns:minmax(0,1fr);max-width:660px;margin:auto}
+  .ctBoard{width:100%;gap:6px}
+  .ctSide{gap:8px}.ctHelp{font-size:13px}.ctRow{gap:5px}
+  .ctLayout :is(.control,.primary,.quiet){font-size:14px;padding:5px 7px}
+  .ctFile{padding:12px}
+}
+@media(max-width:420px){
+  .city .dialogbar{min-height:43px}
+  .ctLayout :is(.control,.primary,.quiet){font-size:13px;padding:4px 5px}
+  .ctRow #cityOut,.ctRow #cityIn{max-width:36px}
+  .ctExitBox .quiet{grid-template-columns:49px 1fr auto}
+  .ctExitBox span,.ctRule{font-size:11px}.ctFile .ctNumbers{font-size:13px}
+}
+.ctExitBox .ctInflow{border-left:3px solid #79c8ff}
+.ctExitBox .ctOutflow{border-left:3px solid #fac17b}

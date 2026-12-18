@@ -1,0 +1,7 @@
+# Build outputs (make, make html, make press, make bank)
+/build/
+/The-Watching-Hole.html
+/Panel-Press.html
+/The-Fourth-Place.pdf
+/assets/ink.pak.bak
+node_modules/

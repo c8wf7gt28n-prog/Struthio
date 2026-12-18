@@ -1,0 +1,56 @@
+#lenses:not([hidden]){display:flex;gap:5px;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
+.lens{flex:1;color:var(--dull);background:var(--tile);font-size:15px}
+.lens[aria-pressed=true]:disabled{opacity:1;background:var(--paper);color:var(--bg)}
+.lens.compare{background:none;color:var(--rust);border:1px solid var(--line)}
+.apparatus{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:6px 0}
+.apparatus.circuit{grid-template-columns:repeat(3,1fr)}
+.apparatus button.little{display:flex;flex-direction:column;line-height:1.2;gap:4px;min-height:58px;padding:7px}
+.little span{color:var(--dull);font:11px Mono,monospace;letter-spacing:.07em;text-transform:uppercase}
+.little strong{color:var(--paper);font-size:16px;font-weight:400}
+.layerHint{font-size:15px;margin:9px 0 12px;color:var(--dull);line-height:1.4}
+.row.cameraRow{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;align-items:stretch}
+.row.cameraRow button.camera{padding:4px 2px;font-size:14px;line-height:1.17;min-height:44px}
+.row.cameraRow .camera:disabled{opacity:1;background:var(--tag);color:var(--rust);border-color:var(--rust)}
+.printPair button{padding:6px;font-size:15px}
+@media(max-width:520px){.lens{font-size:14px}.row.cameraRow button.camera{font-size:13px}}
+
+/* Source pixels stay untouched. Magnification and the wipe hairline are
+   presentation only, and never become part of the saved game. */
+#popup.loupe{width:min(97vw,1100px,max(510px,calc((100dvh - 290px)*1.66)));max-height:96dvh;padding:13px;overflow:auto}
+#popup.loupe .dialogbar{margin:0 0 9px}
+#popup.loupe #dtitle{color:var(--paper);font-size:30px}
+#popup.loupe #dialogbody{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.loupe .lpHead,.lpTools,.lpCompare:not([hidden]),.lpGroup{display:flex;align-items:stretch;gap:6px}
+.loupe .lpHead select,.lpTools .lpGroup,.lpCompare input{flex:1;min-width:0}
+.loupe .lpHead select{border-color:#59594c;max-width:none;text-overflow:ellipsis}
+#lpSave{color:var(--rust)}
+.lpStage{position:relative;width:100%;overflow:hidden;background:#040504;outline:1px solid var(--line);user-select:none;touch-action:pan-y}
+.lpStage:focus-visible{outline:2px solid var(--rust)}
+#lpPlate{position:absolute;inset:0;transform-origin:0 0;width:100%;height:100%;aspect-ratio:auto;cursor:zoom-in}
+.lpStage.lpWipe:after{position:absolute;content:'';left:var(--lpEdge);top:0;bottom:0;width:1px;box-shadow:0 0 0 1px #20180766;background:var(--rust);pointer-events:none}
+.lpStage.lpZoom{touch-action:none}
+.lpStage.lpZoom #lpPlate{image-rendering:pixelated;cursor:grab}
+.lpStage.lpZoom:active #lpPlate{cursor:grabbing}
+.lpGroup{gap:3px}.lpGroup button{flex:1;min-width:0}
+.loupe .lpTools button,.loupe .lpCompare button{padding:5px;min-height:42px;font-size:14px}
+.loupe .lpCompare button{font:12px Mono,monospace;border:0;background:none;color:var(--dull)}
+.loupe .lpCompare button[aria-pressed=true]{color:var(--rust)}
+.loupe .lpGroup button[aria-pressed=true]{color:#181914;background:var(--paper)}
+.lpCompare input{accent-color:var(--rust);margin:0;cursor:ew-resize}
+#lpSize{width:104px}.lpCue{font-size:14px;color:var(--dull)}
+@media(max-width:365px){
+  #lenses:not([hidden]):has(#lpOpen):has([data-lens="696"]):has([data-lens="729"]),
+  #lenses:not([hidden]):has(#lpOpen):has([data-lens="696"]):has([data-lens="712"]){display:grid;grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:610px){
+  #popup.loupe{padding:10px}
+  .lpTools{display:grid;grid-template-columns:minmax(0,1fr) 100px}
+  #lpSize{width:auto}
+  .lpTools .lpGroup:first-child{grid-column:1 / -1}
+  .loupe .lpCompare button{max-width:107px;line-height:1.5}
+  .loupe .lpHead select{padding:6px}
+}
+@media(max-width:440px){
+  #popup.large .row:has(#enlargeLoupe){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #popup.large .row:has(#enlargeLoupe)>:first-child{grid-column:1/-1}
+}

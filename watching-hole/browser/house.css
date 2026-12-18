@@ -1,0 +1,28 @@
+.bookDoors,.hkSites,.hkTools,.hkFoot,.hkHead{display:flex;align-items:center;gap:6px}
+.bookDoors{margin:0 0 12px}.bookDoors button,.hkTools button{flex:1;font:15px Sans,sans-serif;min-width:0;padding:5px;min-height:38px}
+#popup.house{width:min(97vw,1310px);max-width:97vw;padding:0 clamp(10px,2vw,23px) 23px;background:#171913}
+.house .dialogbar{position:sticky;top:0;background:#171913;z-index:4;border-bottom:1px solid var(--line);padding:7px 0}
+.hkGrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(354px,1fr);gap:clamp(12px,2vw,30px)}
+.hkLeft,.hkRight{min-width:0}.hkHead,.hkFoot{color:#e9a378;font:13px/1.4 Mono,monospace;justify-content:space-between;flex-wrap:wrap}
+.hkHead{margin:7px 0 10px;text-transform:uppercase;letter-spacing:.045em}
+.hkHead span+span{color:#b4b5a6}.hkPlate{display:block;width:100%;height:auto;border:1px solid #776347;cursor:pointer}
+.hkFoot{margin:7px 0}.hkFoot span{flex:1;color:#bfc3ae}.hkFoot button{font-size:14px;min-height:35px;padding:3px 9px}
+#dialogbody .hkLine{font:clamp(18px,1.53vw,24px)/1.36 Georgia,serif;color:#f6efd9}
+.hkSites{display:grid;grid-template-columns:1fr 1fr;margin-bottom:16px}
+.hkSites button{min-height:40px;padding:4px;font-size:16px}.hkSites [aria-pressed=true]{background:#eee4c9;color:#1a201e}
+.hkSites .hkHere:before{content:"";width:7px;height:7px;border-radius:50%;background:#d75e31}
+.hkTray,.hkJobs,.hkLandings{display:grid;gap:5px;margin-bottom:17px}
+.hkSlot,.hkRide{display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;border:1px solid #424039;text-align:left;background:#20221d;padding:7px 11px}
+.hkSlot b{grid-area:1/2/3/3;font-size:14px}#dialogbody .hkSlot b,.hkReady{color:#9cd6cd}
+.hkSlot small,.hkRide small{font:13px Mono,monospace;color:#c5bfa9}
+.hkSlot:disabled,.hkJobs button:disabled,.hkRide.hkOn:disabled{opacity:.86;cursor:default;background:#181913}
+.hkSelected{border-color:#b08b6f}.hkJobs button{display:grid;width:100%;text-align:center;gap:4px}
+.hkJobs small{font-size:13px}.hkJobs .primary .hkReady{color:#26221b}.hkJobs button:disabled{color:#c5bfa9}
+#dialogbody .hkSoft{color:var(--dull);font:15px/1.45 Sans,sans-serif}
+.hkBest{outline:2px solid #e79958;outline-offset:0}
+.hkClue{border-left:2px solid #e79958;margin:12px 0;padding:11px 14px;background:#302d22}
+.hkClue small{display:block;color:#d6cbb3;margin-top:4px}
+.hkRight h2{font-size:36px}.hkRide{grid-template-columns:28px 1fr auto;align-items:center}
+.hkRide.hkOn{border-color:#6d8076}.hkRide.hkOn small{color:#9bd3cb}.hkRide.hkRidden span:after{content:"  ✓";color:#fca071}
+@media(max-width:840px){.hkGrid{display:block}.hkLeft{margin-bottom:18px}.hkHead{font-size:12px}.hkRight h2{font-size:32px}}
+@media(max-width:430px){.hkTools button,.bookDoors button{font-size:13px}.hkFoot{font-size:11px}.hkRide{font-size:14px}.hkRide small{font-size:11px}.hkHead{letter-spacing:0}}

@@ -1,0 +1,61 @@
+/* The keys hang above a punched paper roll. Keep a full hit area even
+   when the instrument is narrower than its engraving. */
+#popup.chimes{width:min(820px,97vw,max(560px,calc(197dvh - 685px)));max-width:100vw;max-height:97dvh;padding:0 clamp(10px,2.1vw,25px) 18px;background:#191a16;overscroll-behavior:contain}
+.chimes .dialogbar{padding:10px 0 8px;margin:0;border-bottom:1px solid #535548;gap:12px}
+.chimes .dialogbar::before{content:"";width:19px;height:25px;background:repeating-linear-gradient(-58deg,var(--rust) 0 2px,transparent 2px 6px)}
+.chimes #dismiss{margin-left:auto}
+.kcDesk{display:flex;flex-direction:column;min-width:0}
+.kcDesk .control,.kcDesk .quiet,.kcDesk .primary{font-size:15px;min-height:42px;line-height:1.16;padding:7px;gap:6px}
+.kcHeader,.kcCaption,.kcBrowse{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kcHeader{padding:8px 0}
+.kcVenue,#kcWhen{font:12px/1.35 Mono,monospace;color:var(--rust);text-transform:uppercase;letter-spacing:.055em}
+.kcBrowse{gap:4px}
+.kcBrowse button,.kcControls>button:first-child,.kcControls>button:nth-child(3){width:38px;font:22px/1 Sans,sans-serif}
+#kcDay{padding:5px 8px}
+.kcStage{position:relative;border:1px solid #535548;isolation:isolate}
+.kcStage>svg{display:block;width:100%;height:auto;aspect-ratio:640/326;color:#e9e2ce;stroke:currentColor}
+.kcBrass{fill:url(#kcCut)}
+.kcSwing.kcLit{color:var(--rust);stroke:currentColor}
+.kcSwing.kcLit .kcBrass{fill:currentColor}
+.kcSwing:not(.kcLit) .kcGlint{display:none}
+.kcStage .kcKey{position:absolute;top:0;bottom:0;align-items:flex-end;text-align:center;color:#d1cebe;font:14px/1.5 Mono,monospace;letter-spacing:.08em;width:25%;border-radius:0;padding-bottom:1.05%;z-index:1}
+.kcStage .kcKey[data-key="0"]{left:0}
+.kcStage .kcKey[data-key="1"]{left:25%}
+.kcStage .kcKey[data-key="2"]{left:50%}
+.kcStage .kcKey[data-key="3"]{left:75%}
+.kcKey:focus-visible{outline-offset:-4px}
+.kcStage .kcKey.kcLit{color:var(--rust)}
+@media(hover:hover){.kcStage .kcKey:not(:disabled):hover{background:#e4d7ac0b;color:var(--rust)}}
+.kcStrip{position:relative;margin:8px 0 10px;border:1px solid #55564a}
+#kcStrip{aspect-ratio:1200/108;width:100%;min-height:38px;cursor:crosshair}
+#kcTime{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.kcStrip:focus-within{outline:2px solid var(--rust);outline-offset:2px}
+.kcControls{display:grid;grid-template-columns:auto minmax(100px,1fr) auto minmax(110px,.69fr) minmax(88px,.6fr);gap:6px}
+.kcCaption{margin:15px 0 0;padding-top:14px;border-top:1px solid #535548}
+.kcInfo{display:flex;flex-direction:column;min-width:0;gap:3px}
+#kcWhen{letter-spacing:0;white-space:pre-wrap}
+#kcRoom{font:normal 29px/1.1 Poster,Impact,sans-serif;letter-spacing:.025em;overflow-wrap:anywhere}
+#kcAction{font:18px/1.3 Georgia,serif;color:#e5ddca}
+#kcJump{color:var(--paper);flex-shrink:0;padding-inline:11px}
+#kcJump svg{width:14px;color:var(--rust)}
+.kcNote{font:14px/1.5 Sans,sans-serif;color:var(--dull);margin:14px 0 0}
+@media(max-width:590px){
+  .kcHeader{flex-direction:column;align-items:stretch;gap:3px}
+  .kcVenue,#kcWhen{font-size:11px}
+  #kcDay{flex:1;text-align:center}
+  .kcStage .kcKey{padding:0;font-size:12px;line-height:1.3}
+  .kcDesk .control,.kcDesk .primary,.kcDesk .quiet{font-size:14px;padding:6px 3px}
+  .kcControls{grid-template-columns:44px 1fr 1fr 44px;gap:6px}
+  .kcControls>button:first-child,.kcControls>button:nth-child(3){width:100%}
+  #kcPlay{grid-column:span 2}
+  #kcSound{grid-column:span 2}
+  #kcSave{grid-column:span 2}
+  #kcJump{padding:6px 8px;gap:3px}
+  #kcJump svg{width:12px}
+  #kcRoom{font-size:24px}
+  #kcAction{font-size:16px}
+  .kcCaption{margin-top:11px;padding-top:10px}
+  .kcNote{margin-top:8px;font-size:13px}
+}
+@media(max-width:365px){.kcCaption{display:block}#kcJump{width:100%;margin-top:10px}.kcStage .kcKey{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.kcDesk button{transition:none}}

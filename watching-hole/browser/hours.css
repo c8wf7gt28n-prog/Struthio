@@ -1,0 +1,28 @@
+#hoursBar:not([hidden]){display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:5px}
+.hourWeather,.hourDial{display:flex;gap:10px;align-items:center;font-size:15px}
+.hourDial{color:var(--rust);min-width:108px}.hourDial svg{width:14px}
+.hourGauge{height:20px;display:flex;gap:2px;align-items:end}
+.hourGauge i{display:block;background:#ada994;width:3px;border-radius:1px}
+.hourGauge i.hot{background:var(--rust);box-shadow:0 0 6px #fd895166}
+.hourStats,.fieldLeaves b{font:12px/1.55 Mono,monospace;color:var(--dull)}
+.fieldBook{border-block:1px solid var(--line);margin:12px 0;padding:6px 0}
+.fieldBook summary{padding:10px 0;cursor:pointer;color:var(--rust)}
+.fieldBook select{width:100%;padding:.5rem;background:var(--tile);color:var(--paper)}
+.fieldLeaves{padding:12px 0}.fieldLeaves p{font:18px/1.4 Georgia,serif;margin:3px 0 13px}
+.hourWork{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.hourWork button.control,.row.hourSteps button.control{font-size:15px;padding:5px}
+.row.hourSteps{gap:5px}
+.growth{display:flex;gap:3px;margin:10px 0 14px}
+.growth i{height:10px;background:var(--line);flex:1}
+.growth i:nth-child(3),.growth i:nth-child(10),.growth i:nth-child(24){margin-right:5px}
+.growth i.sprouted{background:var(--rust)}
+@media(max-width:520px){.hourDial,.hourWeather{font-size:13px;gap:5px}.hourGauge i{width:2px}#lenses:has([data-lens="729"]) .lens,#lenses:has([data-lens="712"]) .lens{font-size:13px;gap:0;min-width:0}.hourDial{min-width:0}#lenses:not([hidden]){gap:3px}}
+@media(max-width:355px){#lenses:has([data-lens="729"]) .lens,#lenses:has([data-lens="712"]) .lens{font-size:12px}.row.hourSteps button.control{font-size:13px}}
+.hourCamera{display:flex;gap:4px;align-items:center;justify-content:space-between;margin:7px 0 16px;border-block:1px solid var(--line)}
+.hourCamera .lens{font-size:14px;padding:6px 4px;min-height:40px;flex:1}
+.hourCamera .lens[aria-pressed=true]{color:var(--rust);box-shadow:inset 0 -2px var(--rust)}
+.returnLetter{border-left:2px solid #ac6445;margin:8px 0 18px;padding-left:10px}
+.returnLetter button.quiet{display:grid;grid-template-columns:1fr auto;gap:2px 7px;padding:8px 3px;text-align:left;border:0;border-bottom:1px solid var(--line);font-size:15px;white-space:normal}
+.returnLetter strong{color:var(--rust);font-weight:400}
+.returnLetter button span{grid-column:1;font:16px/1.35 Georgia,serif}
+.returnLetter button svg{grid-area:1/2/3/3;width:13px}

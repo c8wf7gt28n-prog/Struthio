@@ -1,0 +1,16 @@
+.nightBox{border-block:1px solid #544638;padding:10px 0;margin-bottom:10px}
+.nightBox>.worldBar{margin:5px 0;grid-template-columns:1fr 1.28fr 1fr}
+.nightLine,.nightAim{display:flex;justify-content:space-between;align-items:center;gap:7px}
+.nightLine{font:13px/1.3 Mono,monospace;color:#e49a70;margin:0 1px 10px}
+.nightLine span+span{text-align:right;color:var(--dull)}
+.nightAim>*{flex:1;min-width:0}.nightAim small{color:var(--dull);text-align:center}
+.roundTimes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.roundTimes button,.nightAim button{padding:5px 1px;font:15px Sans,sans-serif}
+.roundTimes button{background:#39372b}
+.nightAim select{background:#141611;color:var(--paper);border:1px solid #675b47;border-radius:3px;min-height:40px;font:16px Sans,sans-serif;padding:4px}
+.nightNote{font:14px/1.55 Sans,sans-serif;color:var(--dull);margin:10px 0}
+#dialogbody .nightSaying{font:17px/1.4 Georgia,serif;margin:12px 0;color:#e9dfca}
+.nightLog{margin:9px 0 13px}.nightLog summary{font:15px/1.4 Sans,sans-serif;color:#efb18c;cursor:pointer;padding:8px 0}
+.nightLog .wellStats span{min-width:0;overflow-wrap:anywhere}.nightLog .wellStats strong{font-size:14px}
+@media(max-width:390px){.roundTimes button,.nightLine{font-size:12px}}
+.nightBed{color:#9ed9d2;width:100%;font:16px/1.35 Georgia,serif;font-style:italic;border-block:1px solid var(--line);margin:7px 0 10px}.nightBed:hover{color:var(--paper);background:var(--tag)}

@@ -1,0 +1,5 @@
+/* A thumb tab marks the line at the current chute. */
+.sliprow.chute{background:#e3d3b4;box-shadow:inset 3px 0 #994021;padding-inline:8px}
+.sliprow.chute .coder{font-weight:700;color:#652609}
+.sliprow.sent .holes{color:#1a503b}
+@media(max-width:365px){.sliprow{gap:7px}.sliprow .coder{letter-spacing:.02em}}

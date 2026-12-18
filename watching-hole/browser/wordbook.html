@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171915">
+<title>Kasandra’s Word Book • The Watching Hole</title>
+<style>@@CSS@@</style>
+</head>
+<body data-access="" data-start="">
+<div class="shell">
+<header>
+<div class="mast">
+<svg viewBox="0 0 70 50" width="65" aria-hidden="true"><path d="M3 25Q35-10 67 25Q35 60 3 25Z" stroke-width="2.5"/><ellipse cx="35" cy="25" rx="13" ry="17"/><path d="M35 1v12m0 24v12M11 6l6 8m36 22l6 8M11 44l6-8M53 14l6-8"/><ellipse cx="35" cy="25" rx="7" ry="10" fill="currentColor"/></svg>
+<div><div class="label">The Watching Hole</div><h1>Kasandra’s Word Book</h1></div>
+</div>
+<nav aria-label="Sections">
+<button data-mode="word">Dictionary</button><button data-mode="paper">Found papers</button><button data-mode="read">Second readings</button><button data-mode="build">Build a line</button>
+</nav>
+</header>
+<main>
+<aside>
+<div class="filter">
+<label class="search"><svg viewBox="0 0 24 24" width="18" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="search" placeholder="Search words &amp; notes" aria-label="Search this section" autocomplete="off"></label>
+<select aria-label="Filter by area" id="area"></select>
+</div>
+<div class="meta label"><span id="total"></span><button id="nightTab" hidden>Night post</button><button id="order">A–Z ↓</button></div>
+<div id="list" aria-label="Index"></div>
+<select id="jump" aria-label="Go to an entry"></select>
+</aside>
+<section id="page">
+<div class="top"><div id="place" class="label"></div><div class="pager"><button id="prev" aria-label="Previous entry">←</button><span id="position"></span><button id="next" aria-label="Next entry">→</button></div></div>
+<article id="detail" aria-live="polite"></article>
+</section>
+</main>
+<footer><span id="scope"></span><span>09-K &nbsp; / &nbsp; 0.21.0</span></footer>
+<noscript>This book needs JavaScript. The same entries are in Kasandras-Word-Book.txt.</noscript>
+</div>
+<script>@@DATA@@</script>
+<script>@@READER@@</script>
+</body>
+</html>

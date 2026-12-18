@@ -1,0 +1,39 @@
+#yrDoor{margin-bottom:9px;background:#323d30;color:#f2ebd8;border-color:#98ad86}
+#popup.years{background:#141b18;--rust:#e7aa78}
+.years .dialogbar{background:#141b18}
+.yrNav,.yrHome,.yrTwin,.yrClock,.yrLedger,.yrRange{display:grid;gap:10px;align-items:start}
+.yrNav,.yrClock{grid-template-columns:repeat(4,minmax(0,1fr))}
+.yrNav{margin:8px 0 16px;border-bottom:1px solid #525d4f;padding-bottom:12px}
+.yrNav button,.yrClock button{width:100%;height:100%;font-size:16px;line-height:1.2;padding:9px 5px;min-width:0;font-weight:bold}
+.yrHome{grid-template-columns:minmax(0,1.85fr) minmax(320px,1fr);gap:22px}
+.yrTwin{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}
+.yrAside,.yrArt,.yrHost,.yrWalks,.yrCell{min-width:0;overflow-wrap:anywhere}
+.yrFrame{width:100%;height:auto;background:#0a100d;display:block;margin-bottom:10px;image-rendering:pixelated}
+.yrAside{padding-top:4px}.yrLabel,.yrRoute,.yrCell span{font:13px/1.5 Mono,monospace;color:#c3d2b6}
+.yrLabel{text-transform:uppercase;letter-spacing:.056em;margin:4px 0 8px}
+.yrRoute{color:#c5bdad}.yrLedger{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:14px;border-top:1px solid #556051;padding-top:12px}
+.yrCell strong{font:32px/1.3 Poster,Sans,sans-serif;display:block;color:#f0b484}
+.yrTitle{font:clamp(28px,4vw,47px)/1.08 Poster,Sans,sans-serif;color:#f0dec3;margin:12px 0}
+.yrHost .yrQuote{font:italic 21px/1.4 Georgia,serif;margin:14px 0 20px;color:#f8ebd9}
+.yrText{font:17px/1.45 Sans,sans-serif;margin:12px 0;color:#d0d3c5}
+.yrClock{gap:6px;margin-top:13px}.yrAside .yrClock{grid-template-columns:repeat(2,minmax(0,1fr))}
+.yrFoot,.yrChoices{display:flex;gap:7px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:8px 0}
+.yrChoices{justify-content:flex-start;margin:0 0 14px}.yrChoices button{font-size:15px;padding:8px}
+.yrRange{grid-template-columns:42px minmax(0,1fr) 42px 80px;align-items:center;margin:0 0 12px}
+.yrTrack{display:block;accent-color:#eeb585;width:100%;min-width:0;height:40px;margin:0;cursor:pointer}
+.yrRange button{min-width:0;padding:8px;font-size:18px}.yrAside .quiet,.yrFoot .quiet{min-height:38px}
+@media(max-width:850px){
+ .yrHome{grid-template-columns:minmax(0,1fr);gap:0}
+ .yrLedger{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .yrAside .yrClock{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .yrNav{gap:5px}.yrFoot button{padding:8px;font-size:15px}
+}
+@media(max-width:600px){
+ .yrTwin{grid-template-columns:minmax(0,1fr);gap:18px}
+ .yrNav button,.yrClock button{font-size:14px;padding:7px 3px;min-height:42px}
+ .yrNav{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px}
+ .yrCell span{font-size:12px}.yrRange{gap:5px;grid-template-columns:38px minmax(0,1fr) 38px 55px}
+ .yrHost .yrQuote{font-size:18px;margin:9px 0}.yrLabel{font-size:12px}
+ .yrCell strong{font-size:24px}.yrText{font-size:16px}
+}
+@media(max-width:390px){.yrClock,.yrAside .yrClock{grid-template-columns:repeat(2,minmax(0,1fr))}}

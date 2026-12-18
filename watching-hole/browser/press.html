@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Press · The Watching Hole</title>
+<style>
+@font-face{font-family:Head;src:url(data:font/ttf;base64,@@display@@)}
+@font-face{font-family:Mono;src:url(data:font/ttf;base64,@@mono@@)}
+@font-face{font-family:Text;src:url(data:font/ttf;base64,@@body@@)}
+*{box-sizing:border-box}
+body{background:#151713;color:#ece6d6;font:16px/1.5 Text,sans-serif;margin:0;color-scheme:dark}
+main,header,footer{width:min(94vw,1210px);margin:auto}
+header,footer,.bar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+header{margin:4vh auto;border-bottom:1px solid #49493e;padding-bottom:16px}
+footer{margin:26px auto;padding:18px 0;border-top:1px solid #49493e}
+main{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(300px,1fr);gap:4%}
+h1,h2{font:normal 46px/1 Head,sans-serif;letter-spacing:.025em;margin:6px 0 12px}
+h2{font-size:34px}
+button,input,select{font:16px Text,sans-serif;color:inherit;background:#262822;min-width:0;max-width:100%;border:1px solid #58584d;border-radius:3px;min-height:45px;padding:10px 12px}
+button{cursor:pointer}button:hover{border-color:#f9996c}button:disabled{opacity:.5}
+span,label,#count,footer{font:12px/1.5 Mono,monospace;letter-spacing:.06em;text-transform:uppercase;color:#c4c0ac}
+.accent{color:#ffa274}
+#paper{width:100%;aspect-ratio:5/3;display:grid;place-items:center;outline:1px solid #565946;outline-offset:4px;margin:14px auto;background:#090a08}
+canvas{width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated}
+#paper[hidden],#cutPanel[hidden]{display:none}
+@media(max-width:1100px){#paper.cutaway canvas{image-rendering:auto}}
+@media(max-width:490px){
+ :is(#cutPanel:not([hidden]),#cutPanel.journal)+.bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+ :is(#cutPanel:not([hidden]),#cutPanel.journal)+.bar>*{grid-column:span 2;width:100%}
+ :is(#cutPanel:not([hidden]),#cutPanel.journal)+.bar button:nth-last-child(-n+2){grid-column:span 3}
+}
+#cutPanel{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 auto 12px}
+#cutPanel button{font:15px Mono,monospace}
+#cutPanel button[aria-pressed=true]{background:#fc9668;color:#191b16;border-color:#fc9668}
+#innerNav,#yearNav{margin-top:12px}
+#yearViews{display:grid;grid-template-columns:repeat(auto-fit,minmax(114px,1fr));gap:6px}
+#yearViews button{padding:8px 3px}
+#yearHelp{border-top:1px solid #49493e;padding:14px 0}
+#yearGrid{display:grid;grid-template-columns:16px repeat(4,minmax(0,1fr));align-items:center;gap:6px;margin:14px 0}
+#yearGrid span{letter-spacing:0;text-align:center;font-size:11px}
+#yearGrid button{position:relative;border-width:2px;padding:2px;background:#141610}
+#yearGrid canvas{display:block;image-rendering:auto;opacity:.83}
+#yearGrid button[aria-pressed=true]{outline:1px solid #fc9668;outline-offset:1px}
+#yearGrid button[aria-pressed=true] canvas,#yearGrid button:hover canvas{opacity:1}
+#yearGrid button[aria-pressed=true],#yearViews button[aria-pressed=true]{background:#fc9668;border-color:#fc9668;color:#151713}
+#yearTitle{font:normal 32px/1.1 Head,sans-serif;margin:18px 0 6px}
+#yearLetter{border-left:2px solid #fc9668;color:#f1e4ce;padding:1px 16px;margin-top:10px;max-width:66ch}
+#yearLetter p{margin:7px 0}
+#innerViews{display:grid;grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:6px}
+#innerViews button{padding:8px 4px}
+#innerViews button[aria-pressed=true]{background:#fc9668;border-color:#fc9668;color:#151713}
+#innerTurn{min-width:30px;flex:1;padding:0;accent-color:#fc9668}
+#innerMeta{margin:10px auto}
+#innerHelp{border-top:1px solid #49493e;padding:14px 0}
+#innerStage{margin:12px 0 16px;font-size:31px}
+#innerBelief{border-block:1px solid #49493e;padding:12px 0;margin:10px 0 16px}
+#innerBelief>div{display:grid;grid-template-columns:80px minmax(26px,1fr) 67px;gap:6px;align-items:center;margin:6px 0}
+#innerBelief b{font:15px Text,sans-serif}
+#innerBelief span{font-size:12px;text-align:right;letter-spacing:0}
+#innerBelief i{height:5px;background:linear-gradient(to right,#b3b49c var(--weight),#3f4236 var(--weight))}
+#innerBelief .fav i{background:linear-gradient(to right,#ffa274 var(--weight),#3f4236 var(--weight))}
+#innerBelief .fav :is(span,b){color:#ffa274}
+#innerHelp p{color:#d3cebc}
+#innerStep{font:15px/1.5 Mono,monospace;color:#ffa274}
+#roundNav,#clockRow{display:flex;align-items:center;gap:6px}
+#roundNav{margin:14px auto 0;flex-wrap:wrap}
+#roundNav[hidden],#clockRow[hidden]{display:none}
+#roundNav button[aria-pressed=true]{border-color:#fc9668;color:#fc9668}
+#clockRow{flex:1 1 260px;min-width:0}
+#stop{flex:1;min-width:40px;padding:0;accent-color:#fc9668}
+#diary{border-left:2px solid #fc9668;color:#f1e4ce;padding:2px 14px}
+#cutHelp{padding:15px 0 0;border-top:1px solid #49493e}
+#cutHelp p{color:#d3cebc}
+#pos{width:102px}
+#export,#index,#find,#entry,#sample{width:100%;margin:6px 0}
+#export{background:#fc9668;color:#191b16;font-weight:bold}
+#report{color:#ffac83;overflow-wrap:anywhere}
+#find{margin-bottom:12px}
+progress{width:100%;accent-color:#fc9668}
+p{margin:12px 0}
+small{display:block;color:#bfbda9;font-size:14px}
+@media(max-width:820px){main{display:block}header{margin:16px auto}aside{margin-top:28px}.bar{gap:6px}button{padding:9px}h1{font-size:39px}#pos{width:80px}}
+</style>
+<header>
+<div><span class="accent">The Watching Hole &nbsp; / &nbsp; 09-K</span><h1>Panel Press</h1></div>
+<div class="bar">
+<select id="edition" aria-label="Frame set"><option value="512">512 MB · Full</option><option value="art" selected>345 originals</option><option value="cutaways">Cutaways · 512 rooms</option><option value="watershed">Watershed · 2,048 rooms</option><option value="256">256 MB · Compact</option></select>
+<select id="size" aria-label="Resolution"><option value="full">800 × 480</option><option value="small">416 × 240</option></select>
+</div>
+</header>
+<main>
+<section>
+<div class="bar"><span id="address" class="accent"></span><span id="position"></span></div>
+<div id="paper"><canvas width="800" height="480" aria-label="Selected one-bit scene"></canvas></div>
+<div id="cutPanel" role="group" aria-label="Camera direction" hidden></div>
+<div class="bar"><button id="prev">← Prev</button><input aria-label="Record number, starting at zero" id="pos" type="number" min="0" value="0"><button id="next">Next →</button><button id="png">Save PNG</button><button id="pbm">Save PBM</button></div>
+<div id="yearNav" hidden>
+<div id="yearViews" role="group" aria-label="View this season"></div>
+<h2 id="yearTitle"></h2>
+<div id="yearLetter"></div>
+</div>
+<div id="innerNav" hidden>
+<div id="innerViews" role="group" aria-label="Study the same turn"></div>
+<div class="bar" id="innerMeta"><label for="innerTurn" id="innerDay"></label>
+<input id="innerTurn" type="range" min="0" value="0" aria-label="Full journal">
+<span id="innerHour"></span></div></div>
+<div id="roundNav" hidden>
+<button id="showKas" aria-pressed="false">Kas</button><button id="showCat" aria-pressed="false">Cat</button>
+<div id="clockRow" hidden>
+<button id="earlier" aria-label="Previous quarter hour">−15 min</button>
+<input id="stop" aria-label="Stop on the round" type="range" min="1" value="1">
+<button id="later" aria-label="Next quarter hour">+15 min</button>
+</div></div>
+<p id="details"></p>
+<p id="diary" hidden></p>
+<p id="reading" hidden></p>
+<div id="count"></div>
+</section>
+<aside>
+<h2>Find a frame</h2>
+<label for="find">Name, address or state</label>
+<input type="search" id="find" placeholder="Try N01-01 or visitor">
+<select id="entry" aria-label="Matching images"></select>
+<p><span id="found"></span></p>
+<div id="cutHelp" hidden><h2>One room, four corners</h2>
+<p id="cutIntro"></p>
+<small id="cutHint"></small>
+<p>Choose a compass button to turn the room. Save the selected view as a PNG or PBM at either size.</p></div>
+<div id="yearHelp" hidden>
+<h2>The Long Years</h2>
+<span class="accent">One card each season</span>
+<div id="yearGrid" role="group" aria-label="Seasons by year"></div>
+<p>Read across for a year of her life. Read down to see what survives one winter after another.</p>
+<small>Choose a picture to open its letter. Follow Kas or the cat into a room and turn the camera. Try searching the letters for a word you remember.</small>
+</div>
+<div id="innerHelp" hidden><span id="innerStep"></span><h2 id="innerStage"></h2>
+<div id="innerBelief" aria-label="Kas’s working theories">
+<span>What could be answering?</span>
+</div>
+<p>Slide through the journal to see what appeared on the table. Switch views to look at Kas at the same moment.</p>
+<small>The address follows Kas. The miniature stays on the worktable. Search her words or a room name. Prev and Next follow the matching turns.</small></div>
+<div id="keyHelp" hidden><h2>The parcel lift</h2>
+<p>Follow Kas from the first glimpse of the latch to the turn of the key. Each step replays one turn.</p>
+<small>Between benches the picture stays at the last bench. The address follows Kas. Search for a tool, a room or a line she remembers.</small></div>
+<div id="exportPanel"><h2>Export both sizes</h2>
+<div id="description"></div>
+<button id="export">Build and save frames.bin</button>
+<button id="index">Save frames.json</button>
+<progress id="progress" max="100" value="0" hidden></progress><div id="report" role="status"></div>
+<small>Use a desktop browser for full export. Keep this tab open until the checksum passes. Save the matching index beside the binary file. Each edition needs a separate folder.</small></div>
+</aside>
+</main>
+<footer><div>Offline · One-bit · MSB first</div><div>0.21.0 &nbsp; / &nbsp; Living Engravings</div></footer>
+<script>
+"use strict";
+const bundle=@@DATA@@;
+const $=id=>document.getElementById(id);
+const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d");
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const game=new WebAssembly.Instance(new WebAssembly.Module(bytes(bundle.binary))).exports;
+const ram=new Uint8Array(game.memory.buffer);ram.set(bytes(bundle.plates),game.plates_buf());
+let data,pack,records,tapes,state=null,turn=0,idx=0,match=[];
+const format=n=>n.toLocaleString("en-US");
+const art={source:{bytes:bundle.masters.length*48000,full:[800,480],small:[416,240],
+  records:bundle.masters.map((name,id)=>({id,view:0,mode:200+id,code:"P"+String(id).padStart(3,"0"),state:"original",name,full:{length:48000},small:{length:12480}}))},
+  tapes:{},labels:bundle.masters};
+bundle.editions.art=art;
+// These cuts replay different journals. Neither has offsets in a bank.
+const full=bundle.editions["512"],atlas=bundle.atlas;
+function cutEdition(tape,body,labels){
+  return {source:{full:[800,480],small:[416,240],records:[]},
+    tape,tapes:{[tape]:body},labels};
+}
+const cuts=bundle.editions.cutaways=cutEdition("tour.whs",full.tapes["tour.whs"],full.labels.slice(0,512));
+const watershed=bundle.editions.watershed=cutEdition("The-Watershed.whs",atlas.tape,atlas.places);
+for(const [key,book] of Object.entries(bundle.journals)){
+  const edition=bundle.editions[key]=cutEdition(book.file,book.tape,atlas.places);
+  edition.book=book;
+  $("edition").add(new Option(book.diary?"Four Nights · "+book.diary.length+" stops":"Night Rounds · First shift",key));
+}
+if(bundle.house){
+  bundle.editions.key=cutEdition("The-Parcel-Lift.whs",bundle.house,full.labels);
+  $("edition").add(new Option("House Key · The parcel lift","key"));
+}
+if(bundle.years){
+  bundle.editions.years=cutEdition("Four-Years.whs",bundle.years.tape,atlas.places);
+  $("edition").add(new Option("The Long Years · 16 seasons","years"));
+}
+function isYears(){return data===bundle.editions.years}
+if(bundle.inner){
+  bundle.editions.inner=cutEdition("The-Other-Chair.whs",bundle.inner,atlas.places);
+  $("edition").add(new Option("Inner Life · The model","inner"));
+}
+function isInner(){return data===bundle.editions.inner}
+function isKey(){return data===bundle.editions.key}
+function isCut(){return !!data.tape}
+function isStory(){return !!data.book?.diary}
+function isCity(){return data===watershed||!!data.book&&!isStory()}
+const poses=["Walking","Sleeping","Sheltering","Playing","Following"];
+const clock=minute=>String(Math.floor(minute/60)%24).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
+function jumpTo(target){
+  if(!match.includes(target)){$("find").value="";search()}
+  inspect(target);
+}
+function focus(who,offset=0){
+  const r=records[idx];
+  if(!r||!data.book)return;
+  const block=isStory()?(r.stop+offset)*2+who:game.readout(who?283:0,0);
+  jumpTo(block*4+r.view);
+}
+$("showKas").onclick=()=>focus(0);
+$("showCat").onclick=()=>focus(1);
+$("earlier").onclick=()=>focus(records[idx].who,-1);
+$("later").onclick=()=>focus(records[idx].who,1);
+$("stop").oninput=()=>focus(records[idx].who,+$("stop").value-1-records[idx].stop);
+const bearings=["NE","SE","SW","NW"],corners=["North-east","South-east","South-west","North-west"];
+for(const [angle,text] of bearings.entries()){
+  const b=document.createElement("button");
+  b.textContent=text;b.title=corners[angle];b.dataset.angle=angle;
+  b.setAttribute("aria-label","View from the "+corners[angle].toLowerCase());
+  b.onclick=()=>{
+    if(isYears()){yearAngle=angle;inspect(idx);return}
+    const target=idx-records[idx].view+angle;
+    if(!match.includes(target)){$("find").value=records[idx].code;search()}
+    inspect(target);
+  };
+  $("cutPanel").append(b);
+}
+function storyCuts(){
+  const n=game.readout(281,0);
+  if(!n||n!==data.book.diary.length)throw Error("The diary and journal differ.");
+  $("stop").max=n;
+  $("cutIntro").textContent="Follow Kas and the cat through "+n+" quarter hours. Switch between them at the same moment, or drag the slider to change the time.";
+  $("cutHint").textContent="Search for “Kas lantern”, “cat sleeping” or “together”. Prev and Next cycle through matches. The time controls follow the whole story.";
+  for(let stop=0;stop<n;stop++)for(let who=0;who<2;who++){
+    const at=k=>game.round_step(stop,k);
+    const id=at(who?4:2),code=atlas.codes[id],district=atlas.districts[game.readout(231,id)];
+    const actor=who?"Cat":"Kas",activity=who?poses[at(18)]:data.book.jobs[at(6)];
+    const stamp=clock(at(0)),together=at(2)===at(4),water=at(who?25:10);
+    const terms=[code,data.labels[id],full.labels[id],district,actor,activity,stamp,
+      !who&&(at(16)&16)?"finished":""].join(" ").toLowerCase();
+    for(let view=0;view<4;view++)records.push({
+      id,code,view,stop,who,actor,activity,stamp,together,water,district,name:corners[view],
+      words:terms+" "+corners[view].toLowerCase(),full:{length:48000},small:{length:12480}
+    });
+  }
+}
+const innerTitles=["Clear the table","A piece of ground","The watercourses","The first streets",
+  "A city indoors","The aperture","The other chair"];
+const innerAngles=["The model","The aperture","The last door","At work","Listening","At the glass"];
+const innerBeliefs=["Echo","Clock","Visitor","Witness"].map(name=>{
+  const row=document.createElement("div"),title=document.createElement("b"),ink=document.createElement("i"),score=document.createElement("span");
+  title.textContent=name;
+  row.append(title,ink,score);$("innerBelief").append(row);
+  return {row,ink,score};
+});
+let innerMode=52;
+function innerAvailable(r,m){
+  return m===53?r.stage===6:m===54?!!r.verdict:m===52||m>=55&&m<=57;
+}
+for(const [i,name] of innerAngles.entries()){
+  const b=document.createElement("button");
+  b.textContent=name;b.dataset.mode=i+52;
+  b.onclick=()=>{if(isInner()&&match.length&&innerAvailable(records[idx],i+52)){innerMode=i+52;inspect(idx)}};
+  $("innerViews").append(b);
+}
+$("innerTurn").oninput=()=>jumpTo(+$("innerTurn").value);
+function innerCuts(){
+  const read=k=>game.readout(k,0),first=read(361),decoder=new TextDecoder();
+  if(first<1||first>turn)throw Error("Missing Inner Life opening turn");
+  innerMode=52;
+  for(let t=first;t<=turn;t++){
+    if(!game.recall(t))throw Error("Missing Inner Life turn "+t);
+    if(read(360)!==1)continue; // Private turns have no prints.
+    const id=read(0),code=atlas.codes[id],stage=read(362),studio=read(363),verdict=read(372);
+    const minute=read(3),stamp=clock(minute),day=Math.floor(minute/1440)+1;
+    const name=innerTitles[stage],start=game.line();
+    const caption=decoder.decode(ram.subarray(start,ram.indexOf(0,start))).trim();
+    const question=read(366),right=read(368),wrong=read(369),silent=read(370);
+    const outcome=verdict===1?"Door kept":verdict===2?"Door sealed":"";
+    const activity=question?"Question "+question:outcome||name;
+    const words=[t,code,data.labels[id],full.labels[id],name,"stage "+stage,"day "+day,stamp,
+      atlas.codes[studio],data.labels[studio],activity,caption].join(" ").toLowerCase();
+    records.push({id,code,turn:t,studio,stage,name,verdict,question,right,wrong,silent,outcome,
+      stamp,day,activity,caption,words,full:{length:48000},small:{length:12480}});
+  }
+  if(!records.length)throw Error("No visible turns in the model journal.");
+  $("innerTurn").max=records.length-1;
+}
+function innerDetails(r,size){
+  for(const b of $("innerViews").children){
+    const m=+b.dataset.mode;
+    b.hidden=!innerAvailable(r,m);
+    b.setAttribute("aria-pressed",String(m===innerMode));
+  }
+  const pick=game.readout(371,0);
+  innerBeliefs.forEach(({row,ink,score},i)=>{
+    const value=(game.readout(373,i)/100).toFixed(2)+"%";
+    score.textContent=value;ink.style.setProperty("--weight",value);
+    row.classList.toggle("fav",i===pick);
+  });
+  $("innerTurn").value=idx;
+  $("innerDay").textContent="Day "+r.day;
+  $("innerHour").textContent=r.stamp;
+  $("innerStep").textContent="The model  /  "+r.stage+" of 6";
+  $("innerStage").textContent=r.name;
+  $("position").textContent="Turn "+r.turn+" · "+(idx+1)+" / "+records.length;
+  $("details").textContent=innerAngles[innerMode-52]+"  /  "+r.name+"  /  "+pack[size].join(" × ");
+  $("diary").textContent=r.caption;
+  $("diary").hidden=!r.caption;
+  const notes=["Worktable · "+atlas.codes[r.studio]+" / "+data.labels[r.studio]];
+  if(r.question)notes.push("Question "+r.question+" waiting");
+  if(r.right+r.wrong+r.silent)notes.push(r.right+" right · "+r.wrong+" wrong · "+r.silent+" unanswered");
+  if(r.outcome)notes.push(r.outcome);
+  $("reading").textContent=notes.join("   /   ");
+  $("count").textContent=format(r[size].length)+" bytes · Record "+idx;
+}
+function keyCuts(){
+  const first=game.readout(347,0),decoder=new TextDecoder();
+  if(first<1||first>turn)throw Error("Missing House Key opening turn");
+  const sites=["Warm Wall","Kitchen","Theater","Service Hatch","Parcel lift"];
+  const actions=["Find the latch","Take wax","Take brass","Take file","Take blue glass",
+    "Leave wax","Leave brass","Leave file","Leave blue glass","Soften wax",
+    "Press the impression","Smoke the brass","Trace the wards","File the teeth","Fit the key"];
+  let bench=0;
+  for(let t=first;t<=turn;t++){
+    if(!game.recall(t)||!game.readout(340,0))throw Error("Missing House Key turn "+t);
+    const station=game.readout(343,0),stage=game.readout(341,0),id=game.readout(0,0);
+    if(station>=0)bench=station;
+    const mode=stage===8?51:47+bench,code=atlas.codes[id],place=data.labels[id];
+    const view=(station<0?"Last bench · ":"")+sites[mode-47];
+    const activity=actions[game.readout(20,t)-840]||"Walk to "+place;
+    const start=game.line(),caption=decoder.decode(ram.subarray(start,ram.indexOf(0,start)));
+    const tools=[["hard wax","soft wax","wax impression"][stage>=6?2:stage%3],
+       stage===8?"fitted key":stage===7?"cut key":stage===6?"traced brass":stage>=3?"smoked brass":"brass blank","file","blue glass"];
+    const roll=tools.filter((name,i)=>game.readout(342,i)===4).join(", ")||"empty";
+    const words=[t,place,code,activity,roll,caption].join(" ").toLowerCase();
+    records.push({id,code,turn:t,mode,view,activity,roll,caption,words,full:{length:48000},small:{length:12480}});
+  }
+}
+// Cards point into the decoded watch archive. Neither switching rooms nor
+// changing size replays a turn, and all thumbnails belong to this same tape.
+let yearView=0,yearAngle=0;
+const yearViews=["Windowsill","Still life","Writing","Anniversary","Kas’s room","Cat’s room"];
+const yearJobs=["Walking","Exploring","Repairing","Drying","With the cat","Resting","Tending the sill","Remembering"];
+function yearCamera(){return yearView<4?[2,yearView]:[yearView-4,yearAngle]}
+for(const [view,text] of yearViews.entries()){
+  const b=document.createElement("button");
+  b.textContent=text;b.dataset.view=view;
+  b.onclick=()=>{if(isYears()&&match.length&&!b.hidden){yearView=view;inspect(idx)}};
+  $("yearViews").append(b);
+}
+function yearCuts(){
+  if(game.readout(430,0)!==1||game.readout(433,0)!==16)throw Error("Missing seasons in "+data.tape);
+  yearView=yearAngle=0;
+  const grid=$("yearGrid");
+  grid.replaceChildren();
+  function label(text){
+    const el=document.createElement("span");el.textContent=text;grid.append(el);
+  }
+  label("");
+  for(const card of bundle.years.cards.slice(0,4))label(card.season);
+  for(const [q,card] of bundle.years.cards.entries()){
+    const i=game.readout(435,q),v=k=>game.year_step(i,k);
+    if(i<0||v(15)!==q)throw Error("Invalid card "+q);
+    const year=1+Math.floor(q/4),stamp=card.season+" · Year "+year;
+    const id=v(2),cat=v(4),code=atlas.codes[id],activity=yearJobs[v(6)];
+    const words=[stamp,card.title,...card.lines,code,data.labels[id],atlas.codes[cat],data.labels[cat],
+      activity,cat===id?"together":""].join(" ").toLowerCase();
+    const r={...card,id,cat,code,activity,words,i,q,year,stamp,turn:v(17),time:clock(v(0)),water:v(7),
+      doors:v(10),places:v(12),marks:0,full:{length:48000},small:{length:12480}};
+    for(let j=0;j<q;j++)if(v(16)&(1<<j))r.marks++;
+    records.push(r);
+    if(q%4===0)label(String(year));
+    const b=document.createElement("button"),thumbnail=document.createElement("canvas");
+    b.dataset.q=q;b.title=stamp+" · "+r.title;b.setAttribute("aria-label",b.title);
+    b.onclick=()=>jumpTo(q);
+    paint(thumbnail,render(r,"small"),pack.small);
+    b.append(thumbnail);grid.append(b);
+  }
+}
+function yearDetails(r,size){
+  const [who,angle]=yearCamera(),room=who===1?r.cat:r.id;
+  $("yearViews").children[3].hidden=r.q!==15;
+  for(const b of $("yearViews").children)b.setAttribute("aria-pressed",String(+b.dataset.view===yearView));
+  for(const b of $("yearGrid").querySelectorAll("button"))b.setAttribute("aria-pressed",String(+b.dataset.q===r.q));
+  $("cutPanel").hidden=who===2;
+  for(const b of $("cutPanel").children)b.setAttribute("aria-pressed",String(+b.dataset.angle===angle));
+  $("address").textContent=who===2?r.stamp+" / "+yearViews[yearView]:atlas.codes[room]+" / "+data.labels[room]+" / "+bearings[angle];
+  $("position").textContent="Card "+(r.q+1)+" / 16 · Watch "+format(r.i+1);
+  $("yearTitle").textContent=r.title;
+  $("yearLetter").replaceChildren(...r.lines.map(line=>{
+    const p=document.createElement("p");p.textContent=line;return p;
+  }));
+  $("details").textContent=r.stamp+" · Day "+format(1+Math.floor(r.i/4))+" · "+r.time+" · "+r.activity+
+    " · "+format(r.places)+" rooms visited · "+r.marks+(r.marks===1?" earlier mark":" earlier marks");
+  $("reading").textContent="Kas · "+data.labels[r.id]+" · "+r.water+" mm of water · "+r.doors+
+    (r.doors===1?" door crossed":" doors crossed")+"   /   Cat · "+(r.id===r.cat?"Together":data.labels[r.cat]);
+  $("count").textContent=pack[size].join(" × ")+" · "+format(r[size].length)+" bytes · Turn "+format(r.turn);
+}
+function loadCuts(){
+  const tape=tapes[data.tape],survey=isCity();
+  ram.set(new Uint8Array(tape.buffer),game.savebuf());
+  if(game.decode(tape.byteLength)!==1)throw Error("Could not replay "+data.tape);
+  if(survey&&game.readout(230,0)!==1)throw Error("The survey is closed.");
+  turn=game.readout(5,0);
+  if(data.book&&game.readout(280,0)!==1)throw Error("The rounds are closed.");
+  records.length=0;
+  if(isYears())return yearCuts();
+  if(isInner())return innerCuts();
+  if(isKey())return keyCuts();
+  if(isStory())return storyCuts();
+  $("cutIntro").textContent=data.book
+    ?"The shift is about to begin. Use Kas and Cat to visit their starting rooms, or search all 2,048 addresses."
+    :survey
+    ?"Explore all 2,048 addresses at one moment in The Watershed, including rooms Kas hasn’t visited."
+    :"The street tour covers 512 rooms. These views show the final turn.";
+  $("cutHint").textContent=data.book
+    ?"Try “cat” to see the sleeper or “Kas” to find her first room. You can also search by district, name, code or bearing."
+    :survey
+    ?"Search by district, name, code or bearing. Try “Copper Night Bath” or “N01-65 SE”."
+    :"Search a name, code or bearing. Try “Warm Wall” or “R16-31 SW”.";
+  for(const [id,label] of data.labels.entries()){
+    const code=atlas.codes[id];
+    if(!code||(!survey&&game.readout(30,id)<=0))throw Error("Room missing from "+data.tape+" at "+id);
+    const district=survey?atlas.districts[game.readout(231,id)]:"";
+    const resident=data.book?(id===game.readout(0,0)?"Kas":id===game.readout(283,0)?"Cat":""):"";
+    const terms=[code,label,full.labels[id],district,"cutaway",resident].join(" ").toLowerCase();
+    for(let view=0;view<4;view++){
+      records.push({id,code,view,name:corners[view],state:"cutaway",turn,district,actor:resident,
+        words:terms+" "+corners[view].toLowerCase(),full:{length:48000},small:{length:12480}});
+    }
+  }
+}
+function bank(){return data!==art&&!isCut()}
+function init(){
+  data=bundle.editions[$("edition").value];pack=data.source;records=pack.records;
+  state=null;turn=0;
+  $("exportPanel").hidden=$("export").disabled=$("index").disabled=!bank();
+  $("cutPanel").hidden=$("cutHelp").hidden=!isCut();
+  $("paper").classList.toggle("cutaway",isCut());
+  $("cutHelp").hidden=!isCut()||isKey()||isInner()||isYears();
+  $("keyHelp").hidden=!isKey();
+  $("cutPanel").classList.toggle("journal",isInner()||isKey()||isYears());
+  $("find").placeholder=isYears()?"Try winter, year 2 or a place":isInner()?"Try stage 2 or question":isKey()?"Try blue glass or fit the key":isStory()?"Try cat sleeping or Kas lantern":data.book?"Try cat or N01-72":data===watershed?"Try N01-65 SE or Copper Night Bath":data===cuts?"Try R16-31 or Warm Wall":data===art?"Try P103 or clapper":"Try N01-01 or visitor";
+  if(data===art)game.new_game();
+  tapes=Object.fromEntries(Object.entries(data.tapes).map(([k,v])=>[k,new DataView(bytes(v).buffer)]));
+  if(isCut())loadCuts();
+  $("pos").max=records.length-1;
+  $("description").textContent=isCut()?"":data===art?"345 one-bit illustrations · Search by title or number. Try The Tin Mouse or Salt Orchard. In a recorded edition, search for hours.":format(pack.bytes)+" bytes for "+format(records.length)+" recorded states. "+($("edition").value==="512"?"All 5,651 viewpoints.":"One principal view per night room plus the original scenes.");
+  $("report").textContent="";$("find").value="";$("progress").hidden=true;
+  search();
+}
+function seek(r){
+  if(!bank())return;
+  const key=r.save||"tour.whs";
+  if(state!==key||turn>r.turn){
+    if(!game.new_game())throw Error("Could not load the world.");
+    state=key;turn=0;
+  }
+  const tape=tapes[state];
+  while(turn<r.turn){
+    if(game.play(tape.getUint16(12+turn*2,true))!==1)throw Error("Invalid turn "+turn);
+    turn++;
+  }
+  const remote=r.mode>=39&&r.mode<=42;
+  const actor=game.readout(remote?202:0,0),view=remote?r.mode-39:game.readout(1,0);
+  if(actor!==r.id||view!==r.view)throw Error("The recording and its index differ.");
+}
+function render(r,size){
+  if(isYears()){
+    if(yearView===3&&r.q!==15)yearView=0;
+    const [who,angle]=yearCamera();
+    const p=size==="full"?game.year_frame(r.i,who,angle):game.small_year_frame(r.i,who,angle);
+    if(!p)throw Error("Missing Long Years watch "+r.i);
+    return ram.subarray(p,p+r[size].length);
+  }
+  if(isInner()){
+    if(!game.recall(r.turn)||game.readout(360,0)!==1)throw Error("Cannot recall Inner Life turn "+r.turn);
+    if(!innerAvailable(r,innerMode))innerMode=52;
+    const p=size==="full"?game.frame(innerMode):game.small_frame(innerMode);
+    if(!p)throw Error("Missing view "+innerMode);
+    return ram.subarray(p,p+r[size].length);
+  }
+  if(isKey()&&!game.recall(r.turn))throw Error("Cannot recall House Key turn "+r.turn);
+  if(isStory()){
+    const addr=size==="small"?game.small_round_frame(r.stop,r.who,r.view):game.round_frame(r.stop,r.who,r.view);
+    if(!addr)throw Error("Missing stop "+(r.stop+1));
+    return ram.subarray(addr,addr+r[size].length);
+  }
+  const addr=isCity()
+    ?(size==="full"?game.view_place(r.id,r.view):game.small_place(r.id,r.view))
+    :data===cuts
+    ?(size==="full"?game.section_frame(r.id,r.view):game.small_section_frame(r.id,r.view))
+    :(size==="full"?game.frame(r.mode):game.small_frame(r.mode));
+  if(!addr)throw Error("No frame for "+r.code);
+  return ram.subarray(addr,addr+r[size].length);
+}
+function paint(canvas,raster,dimensions){
+  const ctx=canvas.getContext("2d");
+  [canvas.width,canvas.height]=dimensions;
+  const bitmap=ctx.createImageData(canvas.width,canvas.height);
+  for(let i=0;i<raster.length*8;i++){
+    const j=i*4,ink=raster[i>>3]&(128>>(i&7));
+    bitmap.data[j]=ink?4:244;bitmap.data[j+1]=ink?6:240;bitmap.data[j+2]=ink?6:227;bitmap.data[j+3]=255;
+  }
+  ctx.putImageData(bitmap,0,0);
+}
+function inspect(n){
+  idx=Math.max(0,Math.min(records.length-1,n|0));$("pos").value=idx;
+  const r=records[idx],size=$("size").value;
+  $("entry").value=idx;seek(r);
+  const raster=render(r,size);
+  paint(canvas,raster,pack[size]);
+  $("address").textContent=r.code+" / "+data.labels[r.id];
+  if(isYears())return yearDetails(r,size);
+  if(isInner())return innerDetails(r,size);
+  if(isKey()){
+    $("position").textContent="Turn "+r.turn+" · "+(idx+1)+" / "+records.length;
+    $("details").textContent=r.activity+"  /  "+r.view+"  /  "+pack[size].join(" × ");
+    $("diary").textContent="Kas · “"+r.caption+"”";
+    $("reading").textContent="Tool roll · "+r.roll;
+    $("count").textContent=format(r[size].length)+" bytes · Record "+idx;
+    return;
+  }
+  if(isCut()){
+    for(const b of $("cutPanel").children)b.setAttribute("aria-pressed",String(+b.dataset.angle===r.view));
+    $("position").textContent=bearings[r.view]+" · "+format(idx+1)+" / "+format(records.length);
+    if(data.book){
+      for(const [i,id] of ["showKas","showCat"].entries()){
+        const active=isStory()?r.who===i:r.id===game.readout(i?283:0,0);
+        $(id).setAttribute("aria-pressed",String(active));
+      }
+    }
+    if(isStory()){
+      const step=r.stop+1;
+      $("stop").value=step;
+      $("earlier").disabled=step===1;
+      $("later").disabled=step===data.book.diary.length;
+      $("position").textContent="Stop "+step+" / "+data.book.diary.length+" · "+r.stamp+" · "+bearings[r.view];
+      $("details").textContent=r.actor+" · "+r.activity+(r.together?" · Together":"")+" · "+pack[size].join(" × ");
+      $("diary").textContent="Kas · “"+data.book.diary[r.stop]+"”";
+      $("reading").textContent=r.district+" · Water "+r.water+" mm · "+r.name;
+    }else{
+      const story=data.book?"Night Rounds":data===watershed?"Watershed":"Tour";
+      $("details").textContent=r.name+"  /  "+story+" turn "+format(r.turn)+"  /  "+pack[size].join(" × ");
+    }
+    if(isCity()){
+      const read=k=>game.readout(k,r.id);
+      $("reading").textContent=r.district+" · "+(read(232)?"Level −"+read(232):"Street")+
+        " · Water "+read(241)+" mm · High mark "+read(242)+" mm · Air "+(read(244)/10).toFixed(1)+" °C";
+    }
+    $("count").textContent=format(r[size].length)+" bytes · Record "+idx;
+    return;
+  }
+  if(data===art){
+    $("position").textContent=format(idx+1)+" / "+records.length;
+    $("details").textContent="Original ink · "+pack[size].join(" × ");
+    $("count").textContent=format(r[size].length)+" bytes";
+    return;
+  }
+  $("position").textContent="Record "+format(idx)+" · Turn "+format(r.turn);
+  $("details").textContent=r.state.replaceAll("_"," ")+"  /  "+(r.mode?"panel "+r.mode:r.name.replaceAll("_"," "))+"  /  "+(r.save||"tour.whs");
+  $("count").textContent="Offset "+format(r[size].offset)+" · "+format(r[size].length)+" bytes";
+}
+function search(){
+  const q=$("find").value.trim().toLowerCase().replaceAll(" ","_");
+  match=[];const batch=document.createDocumentFragment();
+  const terms=(isYears()?q.replace(/\byear_+(\d+)/g,"year:$1"):isInner()?q.replace(/\b(stage|day|question)_+(\d+)\b/g,"$1:$2"):q).split(/_+/);
+  records.forEach((r,i)=>{
+    if(isYears()){
+      if(terms.every(w=>{
+        if(/^year:\d+$/.test(w))return r.year===+w.slice(5);
+        if(["spring","summer","autumn","winter"].includes(w))return r.season.toLowerCase()===w;
+        return r.words.includes(w);
+      })){
+        match.push(i);batch.append(new Option(r.stamp+" · "+r.title,i));
+      }
+      return;
+    }
+    if(isKey()||isInner()){
+      if(terms.every(w=>{
+        if(isInner()&&/^(stage|day|question):\d+$/.test(w)){
+          const [field,n]=w.split(":");
+          return r[field]===+n;
+        }
+        return r.words.includes(w);
+      })){
+        const tag=isInner()?"Stage "+r.stage+" · "+r.stamp:r.activity;
+        match.push(i);batch.append(new Option(r.turn+" · "+tag+" · "+r.code,i));
+      }
+      return;
+    }
+    if(isCut()){
+      const words=r.words;
+      if(!terms.every(word=>{
+        if(data.book&&(word==="cat"||word==="kas"))return r.actor.toLowerCase()===word;
+        if(isStory()&&word==="together")return r.together;
+        return bearings.includes(word.toUpperCase())?bearings[r.view]===word.toUpperCase():words.includes(word);
+      }))return;
+      const prefix=isStory()?(r.stop+1)+" · "+r.stamp+" · "+r.actor+" · ":"";
+      match.push(i);batch.append(new Option(prefix+r.code+" · "+data.labels[r.id]+" · "+bearings[r.view],i));
+      return;
+    }
+    if(![r.code,r.name,r.state,data.labels[r.id]].some(t=>t.toLowerCase().replaceAll(" ","_").includes(q)))return;
+    match.push(i);batch.append(new Option(data===art?r.code+" · "+r.name:i+" · "+r.code+" · "+r.state.replaceAll("_"," ")+" / "+r.view,i));
+  });
+  $("entry").replaceChildren(batch);$("found").textContent=format(match.length)+(match.length===1?" match":" matches");
+  $("paper").hidden=!match.length;
+  $("cutPanel").hidden=!isCut()||isKey()||isInner()||!match.length;
+  $("yearNav").hidden=$("yearHelp").hidden=!isYears()||!match.length;
+  $("innerNav").hidden=$("innerHelp").hidden=!isInner()||!match.length;
+  $("reading").hidden=!(isYears()||isInner()||isKey()||data===watershed||data.book)||!match.length;
+  $("roundNav").hidden=!data.book||!match.length;
+  $("clockRow").hidden=!isStory()||!match.length;
+  $("diary").hidden=!(isInner()||isStory()||isKey())||!match.length;
+  for(const id of ["next","prev","pbm","png","entry"])$(id).disabled=!match.length;
+  if(match.length)inspect(match[0]);
+  else{$("address").textContent="No matches";$("details").textContent=$("position").textContent=$("count").textContent="";ctx.clearRect(0,0,canvas.width,canvas.height)}
+}
+function save(name,parts){
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(parts,{type:name.endsWith(".png")?"image/png":"application/octet-stream"}));a.download=name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+async function build(){
+  if(!bank())return;
+  const controls=[...document.querySelectorAll("input,select,button")];
+  const was=controls.map(e=>e.disabled);controls.forEach(e=>e.disabled=true);
+  const report=$("report"),bar=$("progress");bar.hidden=false;bar.max=records.length;bar.value=0;
+  try{
+    if(!crypto.subtle)throw Error("This browser does not provide local SHA-256. Open the extracted page in Chromium.");
+    const buffer=new Uint8Array(pack.bytes);
+    const written=new Set();
+    for(let i=0;i<records.length;i++){
+      const r=records[i];seek(r);
+      for(const size of ["full","small"]){
+        const o=r[size].offset;
+        if(!written.has(o)){buffer.set(render(r,size),o);written.add(o)}
+      }
+      if(i%36===0){
+        bar.value=i;report.textContent="Rendering "+format(i)+" / "+format(records.length);
+        await new Promise(resolve=>setTimeout(resolve,1));
+      }
+    }
+    bar.value=bar.max;report.textContent="Checking every byte…";
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buffer)),x=>x.toString(16).padStart(2,"0")).join("");
+    if(hash!==pack.sha256)throw Error("Checksum mismatch. No file written.");
+    save("frames.bin",[buffer]);report.textContent="Verified · "+format(buffer.length)+" bytes. Save the index too.";
+    report.dataset.hash=hash;
+  }catch(e){report.textContent=e.message;report.dataset.error="true"}
+  finally{controls.forEach((e,i)=>e.disabled=was[i]);if(match.length)inspect(idx)}
+}
+$("export").onclick=build;
+$("index").onclick=()=>bank()&&save("frames.json",[JSON.stringify(pack,null,2)+"\n"]);
+function fileStem(){
+  const r=records[idx];
+  if(!isCut())return r.code+"-"+idx;
+  if(isYears()){
+    const view=yearView<4?["sill","still-life","writing","anniversary"][yearView]
+      :(yearView===4?"kas-":"cat-")+atlas.codes[yearView===4?r.id:r.cat]+"-"+bearings[yearAngle];
+    return "long-years-"+String(r.q+1).padStart(2,"0")+"-"+view+"-"+pack[$("size").value].join("x");
+  }
+  if(isInner())return r.code+"-inner-life-"+r.turn+"-"+innerMode+"-"+pack[$("size").value].join("x");
+  if(isKey())return r.code+"-house-key-"+r.turn+"-"+pack[$("size").value].join("x");
+  const suffix=isStory()?"-four-nights-"+String(r.stop+1).padStart(3,"0")+"-"+r.actor.toLowerCase()
+    :data.book?"-night-rounds":data===watershed?"-watershed":"";
+  return r.code+"-"+bearings[r.view]+"-"+pack[$("size").value].join("x")+suffix;
+}
+$("png").onclick=()=>{const key=fileStem();canvas.toBlob(b=>save(key+".png",[b]))};
+$("pbm").onclick=()=>{const r=records[idx],s=$("size").value;seek(r);save(fileStem()+".pbm",["P4\n"+pack[s].join(" ")+"\n",render(r,s)])};
+$("edition").onchange=init;$("find").oninput=search;$("entry").onchange=()=>inspect(+$("entry").value);
+$("size").onchange=()=>{if(match.length)inspect(idx)};
+$("pos").onchange=()=>{const i=+$("pos").value;if(!match.includes(i)){$("find").value="";search()}inspect(i)};
+function step(dir){if(match.length)inspect(match[(match.indexOf(idx)+dir+match.length)%match.length])}
+$("next").onclick=()=>step(1);$("prev").onclick=()=>step(-1);
+init();
+</script>
+</html>

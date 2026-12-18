@@ -1,0 +1,61 @@
+#popup.sectionBook{width:min(1310px,98vw);max-width:98vw;max-height:97dvh;background:#141713;padding:0 clamp(9px,1.45vw,21px) 17px}
+.sectionBook .dialogbar{margin:0;min-height:52px}
+.sectionBook .dialogbar strong{font-size:clamp(21px,2.8vw,32px)}
+.axLayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(336px,32vw,425px);align-items:start;gap:clamp(14px,1.9vw,26px)}
+.axLayout>*{min-width:0}
+.axLayout :is(.control,.quiet,.primary){min-height:38px;min-width:0;padding:4px 8px;font-size:15px}
+.axLayout select{margin:0;width:100%;max-width:100%}
+.axBoard{display:grid;gap:9px;margin:auto;width:min(100%,max(454px,calc(97dvh - 163px)))}
+.axMount{position:relative;outline:1px solid #726849;overflow:hidden;background:#111b1c}
+#sectionPlate{width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair}
+#sectionPlate:active{cursor:grabbing}
+#sectionPlate:focus-visible{outline:2px solid var(--rust);outline-offset:-3px}
+.axTip{position:absolute;pointer-events:none;font:13px/1.5 Mono,monospace;padding:5px 8px;border:1px solid #afa581;color:#fff1cb;background:#081619f2;max-width:96%}
+.axRow,.axTop,.axBar{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.axRow>*{flex:1 1 0}
+.axRow select{width:0}
+#sectionMinus,#sectionPlus{font-size:22px;max-width:44px}
+.axSide{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.axTicket{background:repeating-linear-gradient(30deg,#f7efce22 1px,transparent 3px),#e7ddc2;padding:13px clamp(12px,1.35vw,19px);color:#191f19;box-shadow:0 3px 7px #07070735}
+.axTicket .axTop{font:12px/1.35 Mono,monospace;color:#893a1d;letter-spacing:.05em;text-transform:uppercase}
+.axTicket strong{display:block;font:clamp(28px,2.8vw,38px)/1.06 Poster,sans-serif;letter-spacing:.02em;margin:6px 0 4px}
+.axLine{font:14px/1.36 Sans,sans-serif}
+.axGrid{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:start;margin:10px 0;padding:8px 0;border-block:1px dashed #998764;gap:7px;font:15px/1.25 Mono,monospace}
+.axGrid small{display:block;font:12px/1.3 Sans,sans-serif;color:#65553e}
+.axGrid span:nth-child(3n){text-align:right}
+.axGrid span:nth-child(3n+2){text-align:center}
+.axGuide,.axLegend{font:14px/1.4 Sans,sans-serif;color:#c2c0ae}
+.axGuide{font-size:13px}
+.axLegend{display:flex;flex-wrap:wrap;column-gap:15px;row-gap:4px}
+.axLegend span{display:inline-flex;gap:6px;align-items:center}
+.axLegend i{display:block;width:10px;height:10px;border-radius:50%}
+.axLegend i.axGradient{width:46px;height:7px;border-radius:0}
+.axBar{font:13px/1.45 Mono,monospace;color:var(--dull)}
+.axBar span:first-child{color:#f1af75}
+.axPassages{display:grid;gap:4px;max-height:clamp(130px,20dvh,200px);overflow:auto}
+.axPassages .quiet{display:grid;grid-template-columns:55px 1fr auto;gap:6px;font-size:14px;text-align:left;color:var(--paper)}
+.axPassages span{font:12px/1.2 Mono,monospace;color:var(--dull)}
+.axPassages .axStair{color:#ffc77b}
+#sectionKas{border-left:3px solid #ff8349}
+#sectionCat{border-left:3px solid #78e1db}
+#sectionView[aria-pressed=true]{border-color:#ae754c;color:#ffbd8b}
+@media(max-width:849px){
+  .axLayout{grid-template-columns:minmax(0,1fr);max-width:680px;margin:auto}
+  .axBoard{width:100%;gap:7px}.axSide{gap:7px}
+  .axLayout :is(.control,.quiet,.primary){font-size:14px;padding:5px}
+}
+@media(max-width:430px){
+  .sectionBook .dialogbar{min-height:44px}
+  .axLayout :is(.control,.quiet,.primary){font-size:13px;padding:4px}
+  .axRow{gap:4px}
+  #sectionMinus,#sectionPlus{max-width:35px}
+  .axLine,.axLegend{font-size:13px}.axBar{font-size:12px}
+  .axTicket .axTop,.axPassages span{font-size:11px}
+  .axPassages .quiet{grid-template-columns:48px 1fr auto}
+}
+#sectionKas,#sectionCat{display:grid;justify-content:start;text-align:left;line-height:1.25;gap:2px;padding:7px 10px}
+#sectionKas small,#sectionCat small{font:12px/1.3 Sans,sans-serif;color:#c1c0b0}
+#sectionStair,#sectionLandmark{font-size:13px}
+.axTicket .axTop span:last-child{text-transform:none}
+.axLegend span:nth-child(3) i{background:none!important;border:1px solid #f6e8c7}
+.axLegend span:nth-child(4) i{background:none!important;border:1px solid #e9ac6a;border-radius:0;transform:rotate(45deg)}

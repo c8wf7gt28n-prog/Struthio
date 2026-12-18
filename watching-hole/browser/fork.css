@@ -1,0 +1,49 @@
+#popup.forkDay{width:min(1090px,97vw);max-width:100vw;max-height:97dvh;overscroll-behavior:contain;background:#171915;padding:0 clamp(10px,2vw,24px) 16px}
+.forkDay [hidden]{display:none!important}
+.forkDay .dialogbar{gap:14px;padding:6px 0;border-bottom:1px solid #515347;margin-bottom:12px}
+.forkDay .dialogbar::before{content:"";width:24px;height:24px;background:linear-gradient(45deg,transparent 44%,var(--rust) 45% 51%,transparent 52%),linear-gradient(-45deg,transparent 44%,var(--rust) 45% 51%,transparent 52%)}
+.forkDay #dismiss{margin-left:auto}
+.forkDay .control,.forkDay .quiet,.forkDay .primary{min-height:40px;min-width:0;padding:6px 10px;font-size:15px;line-height:1.2}
+.fkChoices,.fkPair,.fkTransport,.fkAngles,.fkStats{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.fkChoices label,.fkPanel{display:grid;align-content:start;gap:5px;min-width:0}
+.fkChoices select{width:100%;min-width:0}
+.fkChoices span,.fkPanel span,.fkCaptions{font:12px/1.25 Mono,monospace;text-transform:uppercase;letter-spacing:.055em;color:var(--dull)}
+.fkChoices label:last-child span,.fkPanel+.fkPanel strong,.fkCaptions span+span{color:var(--rust)}
+.fkNote,.fkSave{font-size:15px;color:var(--dull);line-height:1.35}
+.fkNote{padding:10px 0 14px}
+.fkLoading{display:grid;min-height:160px;place-content:center;padding:10px;font:20px Georgia,serif;color:var(--paper)}
+.fkPanel strong{font:clamp(23px,2.5vw,32px) Poster,Impact,sans-serif;line-height:1.1;letter-spacing:.04em}
+.fkPanel canvas{border:1px solid #68685c;background:#080805;cursor:default;min-width:0}
+.fkPanel+.fkPanel canvas{border-color:#bc6d41}
+.fkCaptions,.fkSave,.fkStat{display:flex;align-items:center;gap:9px}
+.fkCaptions,.fkSave{justify-content:space-between}
+.fkCaptions{margin:15px 0 5px}
+#fkStrip{aspect-ratio:1600/48;cursor:default;height:21px}
+#fkTime{accent-color:var(--rust);width:100%;display:block;cursor:pointer;margin:0 0 6px;height:29px}
+.fkTransport{grid-template-columns:46px 1fr 46px 1fr minmax(0,2fr);gap:6px}
+.fkAngles{grid-template-columns:repeat(4,1fr) 1.35fr;gap:5px}
+.fkAngles button[aria-pressed=true]{background:var(--paper);border-color:var(--paper);color:var(--bg)}
+.fkStats{grid-template-columns:repeat(3,1fr);margin:14px 0 8px;padding:12px 0;border-block:1px solid #55564a;font-size:15px;color:var(--dull)}
+#dialogbody .fkStat strong{font:31px/1 Poster,Impact,sans-serif;color:var(--paper)}
+#fkExport{flex:none}
+@media(max-width:760px){
+  .fkTransport{grid-template-columns:44px 1fr 44px 1fr}
+  .fkAngles{grid-column:1/-1}
+  .fkStats{gap:6px;font-size:13px;line-height:1.22}
+  .fkStat{align-items:start;flex-direction:column;gap:4px}
+  .fkSave,.fkNote{font-size:14px}
+  .fkCaptions,.fkChoices span,.fkPanel span{font-size:11px;letter-spacing:0}
+  .fkPair,.fkChoices{gap:7px}
+  .fkPanel strong{font-size:21px}
+}
+@media(max-width:550px){
+  .forkDay .control,.forkDay .quiet,.forkDay .primary{font-size:14px;padding:4px}
+  .fkChoices{grid-template-columns:1fr}
+  .fkPanel strong{line-height:1.06;font-size:18px;letter-spacing:.01em;min-height:2.12em}
+  .fkSave{flex-direction:column;align-items:stretch}
+  .fkCaptions{letter-spacing:0;margin-top:9px;font-size:10px}
+  .fkCaptions span+span{text-align:right}
+  .fkNote{padding:8px 0}
+  .fkTransport{grid-template-columns:36px 1fr 36px 1.07fr;gap:4px}
+  .fkStats{margin-top:8px;padding:8px 0}
+}

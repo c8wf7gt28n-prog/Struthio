@@ -1,0 +1,17 @@
+id,code,name,sector,views,systems
+0,B5-02,Warm Wall,8,5,H3|DRAIN|EYE
+1,B5-11,Manifold,8,4,H3
+2,B5-03,Drain Gallery,8,3,DRAIN
+3,D1-04,Listening Door,14,3,EYE
+4,B6-04,Lower Reservoir,9,3,DRAIN
+5,C3-19,Moving Archive,12,5,POWER9
+6,A4-09,Observation Theater,3,3,POWER9|EYE
+7,D2-32,False Exit,15,3,POWER9
+8,B5-01,Brass Landing,8,2,
+9,B5-09,Fuse Loft,8,3,POWER9
+10,B6-07,Sluice,9,3,
+11,C3-01,Paper Lift,12,3,POWER9
+12,C2-06,Borrowed Kitchen,11,3,
+13,A4-01,Lens Workshop,3,3,POWER9|EYE
+14,D2-01,Last Landing,15,2,POWER9
+15,B4-17,Service Hatch,7,3,POWER9

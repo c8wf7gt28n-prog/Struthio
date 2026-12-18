@@ -1,0 +1,6 @@
+.archive-kit{border-block:1px solid var(--line);margin:14px 0;padding:18px 0 14px}
+#dialogbody .archive-kit p{margin:6px 0 12px}
+.archive-kit .wide{margin:4px 0}
+.archive-slip{background:var(--bg);border-left:3px solid var(--rust);padding:14px 16px;overflow-wrap:anywhere}
+.archive-slip strong{display:block;font:400 29px/1.15 Poster,Impact,sans-serif;letter-spacing:.035em;margin:8px 0 5px}
+.archive-slip .muted{margin-top:5px}

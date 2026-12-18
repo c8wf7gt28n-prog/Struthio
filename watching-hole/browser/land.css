@@ -1,0 +1,31 @@
+.worldBar{display:grid;grid-template-columns:1fr 1.23fr .87fr;gap:6px;margin:0 0 14px}.worldBar button{font:15px Sans,sans-serif;padding:5px 3px}
+#popup.well{background:#151713;width:min(97vw,1300px);max-width:97vw;padding:0 clamp(10px,2vw,24px) 21px}
+.well .dialogbar{position:sticky;top:0;z-index:3;padding:6px 0;background:#151713;border-bottom:1px solid var(--line);margin-bottom:14px}
+.well .dialogbar strong{font-size:clamp(21px,3vw,32px)}
+.wellLayout{display:grid;grid-template-columns:minmax(0,1.93fr) minmax(340px,1fr);gap:clamp(10px,2vw,30px)}
+.wellLayout [hidden]{display:none}
+.wellLayout>*{min-width:0}.wellRow,.wellTop{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.wellRow{margin:8px 0}.wellRow button{flex:1;min-width:0;font-size:15px;min-height:38px;padding:4px}
+.wellRow button[aria-pressed=true]{color:#151713;background:#f1e7ce}
+.wellTop,.wellTag{color:#e49a70;font:14px/1.4 Mono,monospace;letter-spacing:.02em}.wellTag{margin:13px 0 6px}
+.wellTop span:last-child{text-align:right;color:#bdb8a3}.wellPicture h2{font:clamp(32px,3.5vw,49px)/1.05 Poster,sans-serif;margin:6px 0 14px}
+.wellGlass{border:1px solid #5d5f52;padding:5px;background:#090b09}
+.wellLayout canvas{width:100%;display:block;height:auto}
+#dialogbody .wellVoice{font:clamp(16px,1.46vw,22px)/1.46 Georgia,serif;color:#eae2ce;max-width:62ch}
+.wellStats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:#383e35;border:1px solid #383e35;margin-bottom:12px}
+.wellStats span{display:grid;gap:2px;background:#1f241e;padding:8px 5px 7px 9px}
+.wellStats strong{color:#bee2cf;font:clamp(17px,1.75vw,25px)/1.25 Poster,sans-serif;letter-spacing:.04em}
+.wellStats small,.wellHint{color:#bebdb1;font:14px/1.42 Sans,sans-serif}
+.wellHint{display:block;margin:6px 0}.wellCompare{background:#22251e;padding:10px 13px;margin:12px 0}
+.wellCompare input{min-width:40px;flex:1.8}.wellCompare button{max-width:113px}
+#wellChart{margin-top:5px;cursor:crosshair;touch-action:pan-y}
+.wellTank{background:#202e29;padding:10px 13px 3px;margin:13px 0}.wellTank .wellTop{color:#99d6ce}
+.wellDoor{display:grid;grid-template-columns:32px 1fr auto;text-align:left;width:100%;font:15px/1.3 Sans;border-top:1px solid var(--line);padding:6px 0;min-height:42px}
+.wellDoor i,.wellDoor span:last-child{font:14px Mono;color:#b1c9b8}
+.wellDrain .control{width:100%;margin:6px 0;justify-content:start;text-align:left;min-height:39px;font:15px/1.3 Sans}
+.wellDoors .help{white-space:normal;text-align:left}
+@media(max-width:880px){.wellLayout{display:contents}.well #dialogbody{display:flex;flex-direction:column}.wellPicture{display:contents}.wellDoors{order:3}.wellPanel{order:2}.wellTop,.wellTag{font-size:13px}.wellLayout .wellRow button{font-size:14px}.wellStats span{padding:7px 4px}.wellStats small{font-size:13px}.wellPicture h2{font-size:34px}.wellPicture .wellRow button{font-size:13px;padding:3px 1px}.wellPicture #wellListen{flex:1.65}}
+
+#wellChart{aspect-ratio:860/158}
+#wellInk{cursor:pointer}
+@media(max-width:350px){.wellTop span{overflow-wrap:anywhere}.wellStats strong{font-size:16px}}

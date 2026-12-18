@@ -1,0 +1,40 @@
+"use strict";
+const {chromium}=require("playwright"),assert=require("node:assert/strict"),path=require("node:path");
+const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html")).href;
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined});
+ try{
+  const page=await browser.newPage({offline:true,viewport:{width:390,height:844}}),errors=[];
+  page.setDefaultTimeout(10000);
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("request",r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
+  const act=n=>page.locator('#choices [data-cmd="'+n+'"]').first().click();
+  const current=()=>page.evaluate(()=>[read(0),read(99),read(104),read(109,read(0)),api.digest(),$("screen").toDataURL()]);
+  const click=name=>page.getByRole("button",{name,exact:true}).click();
+  const run=async(...cmds)=>{for(const c of cmds)await act(c)};
+  await page.goto(url); await page.click('#files');await click("Start The Deep End");await click("Continue");
+  const full=await current();assert.deepEqual(full.slice(0,4),[4,5,0,-1]);
+  const first=await page.evaluate(()=>read(4));
+  await run(699,700,670,701);await click("Windows");
+  const dry=await current();assert.deepEqual(dry.slice(0,4),[4,5,2,-1]);assert.notEqual(full[5],dry[5]);
+  await click("Compare");await page.waitForSelector("#strataFrame");
+  await page.selectOption("#strataLens","window");
+  await page.evaluate(i=>{$("strataTime").value=i;$("strataTime").dispatchEvent(new Event("input"));},first);
+  assert.equal(await page.inputValue("#strataTime"),String(first));
+  await page.click("#dismiss");assert.deepEqual(await current(),dry);
+  await run(662,667,668,702,662,666,669,703,705,707);
+  assert.equal((await current())[0],6);
+  await run(707,704);
+  const end=await current();assert.deepEqual(end.slice(0,4),[4,12,6,-1]);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.reload();await page.waitForSelector('#choices [data-cmd="705"]');
+  assert.deepEqual(await current(),end);
+  await run(705);assert(await page.evaluate(()=>wordAccess().ids.has("b06")));
+  await page.click('[data-tab="past"]');await click("Compare a room over time");await page.waitForSelector("#strataFrame");
+  await page.click('#dismiss');await page.click('[data-tab="scene"]');
+  await click("Cutaway");await run(671,671);
+  await page.evaluate(()=>{api.recall(0);if(wordAccess().ids.has("b06"))throw Error("Future swim");api.recall(read(5))});
+  assert.deepEqual(errors,[]);
+  console.log("The Deep End passed at phone width. Windows, cutaway, two-way passage, both choices, History, saved print and reload.");
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

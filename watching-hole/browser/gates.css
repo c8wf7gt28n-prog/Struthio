@@ -1,0 +1,43 @@
+#popup.ways{width:min(96vw,930px);max-width:98vw;max-height:96dvh;padding:0 clamp(12px,2vw,22px) 18px;background:#171a16;overscroll-behavior:contain;--water:#97d6c2;--copper:#ffab78}
+.ways .dialogbar{position:sticky;top:0;z-index:1;min-height:53px;margin:0;background:#171a16;border-bottom:1px solid #4d554a}
+.wayStamp,.wayOver,.wayCap,.wayBox small{font:12px/1.45 Mono,monospace}
+.wayStamp,.wayOver,.wayCap{text-transform:uppercase;letter-spacing:.07em}
+.wayStamp{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;color:var(--dull);padding:11px 0 14px}
+.wayStamp span:first-child,.wayNow .wayCap,.wayHint summary{color:var(--copper)}
+.wayBox{display:grid;grid-template-columns:clamp(240px,32%,288px) minmax(0,1fr);gap:clamp(14px,3vw,30px)}
+.wayMenu,.wayDetail{min-width:0}
+.wayPick{width:100%;display:grid;grid-template-columns:14px 1fr auto;gap:5px;text-align:left;padding:10px 9px;min-height:47px;border-bottom:1px solid #373e34;border-radius:0}
+.wayPick i{font:16px Sans,sans-serif;color:var(--water)}
+.wayPick small,.wayRow small,.wayLinks small{color:#c5c6bb}
+.wayPick:hover{background:#292e28}
+.wayPick[aria-pressed=true]{background:#393429;box-shadow:inset 2px 0 var(--copper);color:#ffbc92}
+.wayOver{float:right;color:var(--water);margin-top:8px}
+.wayDetail h2{font-size:clamp(32px,4vw,44px);margin:1px 0 13px;letter-spacing:.02em}
+.wayDetail p{text-wrap:pretty;font-size:16px}
+.wayText,.waySwitch,.wayRows,#wayDistrict,.wayHint{margin-bottom:11px}
+.wayRow{display:grid;grid-template-columns:17px minmax(0,1fr) minmax(20%,auto);align-items:center;gap:6px;min-height:36px;padding:5px 1px;border-bottom:1px solid #3a4037;font-size:15px}
+.wayRow small{text-align:right;max-width:16em}
+.wayDot{color:var(--copper)}
+.wayRow.complete .wayDot,.wayRow.complete small{color:var(--water)}
+.wayRow.complete div{color:#bbbfb5}
+.wayHint{border:1px dashed #665741;border-radius:3px;background:#24241c}
+.wayHint summary{cursor:pointer;padding:10px 12px;font-size:15px}
+.wayHint p{padding:2px 12px 12px;color:#f4e5c4}
+.waySwitch{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
+.waySwitch input{flex:none;width:18px;height:18px;accent-color:var(--rust)}
+.ways select.control{width:100%;min-width:0;min-height:43px;font-size:16px;text-overflow:ellipsis;padding:5px 8px}
+.wayNow{clear:both;padding:12px 15px;margin-top:15px;background:#202922;border-left:2px solid var(--water)}
+.wayNow p{margin-top:4px}
+.wayLinks{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:12px}
+.wayLinks button{font-size:15px;padding:5px 10px;min-height:40px;min-width:0}
+.wayLinks small{flex:1 1 110px}
+#waySection{display:none}
+@media(max-width:760px){
+  .wayMenu{display:none}
+  .wayBox{display:block}
+  #waySection{display:block;margin-bottom:17px}
+  .wayNow{padding:11px}
+  .wayRow small{max-width:10em}
+  .wayRow{font-size:14px}
+  .wayStamp{font-size:11px}
+}

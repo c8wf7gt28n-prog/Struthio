@@ -1,0 +1,114 @@
+/* An engraved scale and a book of weights. Everything is local to the reader. */
+#popup.mind{width:min(1050px,97vw);max-width:100vw;max-height:97dvh;overscroll-behavior:contain;background:#181915;padding:0 clamp(12px,2.2vw,26px) 18px;--md-rule:#515347}
+.mind .dialogbar{border-bottom:1px solid var(--md-rule);margin:0;gap:12px;min-height:56px}
+.mind .dialogbar::before{content:"";display:block;width:22px;height:22px;border:1px solid var(--rust);background:radial-gradient(circle,var(--rust) 0 2.5px,transparent 3px 7px,var(--rust) 7px 8px,transparent 8px),linear-gradient(90deg,transparent 46%,var(--rust) 47% 53%,transparent 54%);transform:rotate(45deg)}
+.mind #dismiss{margin-left:auto}
+.mind button.control,.mind button.primary,.mind button.quiet{min-height:40px;padding:7px 12px;font-size:15px;line-height:1.18}
+.mind .mdTools,.mind .mdDesk,.mind .mdChoices,.mind .mdTabs,.mind .mdEvidence,.mind .mdTrialKeys,.mind .mdTerms,.mind .mdTerm{display:grid}
+.mind .mdDetails,.mind .mdTraceInfo,.mind .mdHeading{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.mind .mdDetails,.mind .mdOption small,.mind .mdVerdict,.mind .mdTraceInfo,.mind .mdFormula,.mind .mdTrial,.mind .mdTerms,.mind .mdNumber,.mind .mdPct{font:12px/1.35 Mono,monospace;letter-spacing:.02em;color:var(--dull)}
+.mind .mdDetails,.mind .mdVerdict,.mind .mdTrial,.mind .mdOption small,.mind .mdTerms{text-transform:uppercase;letter-spacing:.055em}
+.mind .mdTools{grid-template-columns:42px minmax(174px,1fr) 42px 135px 118px;gap:8px;align-items:center;padding:12px 0 14px}
+.mind .mdTools button:first-child,.mind .mdTools button:nth-child(3){font:23px/1 Sans,sans-serif}
+.mind #mdCount,.mind .mdMoved label,.mind .mdMoved .mdPct,.mind .mdTrial.mdMoved{color:var(--rust)}
+.mind .mdWhen{min-width:0;padding:0 9px}
+.mind .mdDesk{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:start;gap:clamp(16px,2.8vw,34px)}
+.mind .mdPlate,.mind .mdLedger{min-width:0}
+.mind .mdBalance{background:#e4d8bd;color:#28261e;box-shadow:inset 0 0 0 4px #e4d8bd,inset 0 0 0 5px #ab9e80;position:relative;padding:14px 0 13px;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px)}
+.mind .mdBalance::before,.mind .mdBalance::after{position:absolute;content:"";border-radius:50%;width:8px;height:8px;top:14px;border:1px solid #897a5e;background:linear-gradient(-45deg,#d1c4a9 41%,#7d6c4e 45% 55%,#d1c4a9 58%)}
+.mind .mdBalance::before{left:13px}
+.mind .mdBalance::after{right:13px;transform:rotate(-23deg)}
+.mind .mdChoices{grid-template-columns:1fr 1fr;text-align:center}
+.mind .mdOption{display:grid;grid-template-rows:auto auto 1fr;gap:3px;padding:0 6px}
+.mind .mdOption small{color:#61543e;font-size:11px}
+.mind .mdOption h2{font-size:clamp(33px,3.2vw,39px)}
+.mind .mdOption span{font-size:15px;line-height:1.26}
+.mind .mdOption.mdLead h2{color:#a43c16}
+.mind .mdOption+.mdOption{border-left:1px dotted #8d8065}
+.mind canvas{cursor:default}
+.mind #mdScale{aspect-ratio:540/156;margin:3px 0 2px}
+.mind .mdVerdict{color:#28261e;text-align:center;font-size:13px}
+.mind .mdReport{padding:13px 1px 15px}
+.mind .mdLine{font:19px/1.35 Georgia,serif;color:var(--paper);text-wrap:pretty}
+.mind .mdReason,.mind .mdHelp,.mind .mdIntro,.mind .mdTraceTitle span:last-child,.mind .mdExplain{font-size:15px;line-height:1.37;color:var(--dull)}
+.mind .mdReason{margin-top:6px}
+.mind .mdTabs,.mind .mdTrialKeys{grid-template-columns:1fr 1fr;gap:6px}
+.mind .mdTabs button[aria-pressed=true]{border-color:var(--paper);color:var(--bg);background:var(--paper)}
+.mind .mdEvidence{grid-template-columns:auto minmax(0,1fr);gap:13px;padding:12px 0 8px;align-items:center}
+.mind #mdChance{font:40px/1 Poster,Impact,sans-serif;color:var(--rust)}
+.mind .mdTraceTitle span{display:block}
+.mind #mdTrace{aspect-ratio:960/124}
+.mind .mdTraceInfo{margin:4px 0 7px}
+.mind #mdEarlier{font-size:13px;min-height:36px;padding:6px 10px}
+.mind .mdFormula{border-top:1px solid var(--md-rule);padding-top:8px;display:grid;gap:5px;font-size:12px;letter-spacing:0}
+.mind .mdFormula strong{font-weight:400;color:var(--paper);font-size:14px}
+.mind .mdHeading h2{font-size:clamp(29px,3vw,36px)}
+.mind .mdIntro{font-size:16px;color:var(--paper);margin:8px 0 12px;text-wrap:pretty}
+.mind .mdTerms,.mind .mdTerm{grid-template-columns:88px minmax(58px,1fr) 50px 66px 66px;gap:3px;align-items:center;text-align:right;letter-spacing:0}
+.mind .mdTerm,.mind .mdSum{border-top:1px solid var(--line);min-height:43px}
+.mind .mdTerms{padding-bottom:6px}
+.mind .mdTerms span:first-child{grid-column:1/4;text-align:left}
+.mind .mdTerms:not(.mdSum) span:first-child{grid-column:2/4;text-align:right}
+.mind .mdTerm label{text-align:left;font-size:15px}
+.mind .mdNumber{font-size:15px;color:var(--paper)}
+.mind .mdNumber.mdZero{color:var(--faint)}
+.mind .mdPct{letter-spacing:0}
+.mind .mdSum{border-color:#797866;font-size:14px}
+.mind .mdSum strong{font-weight:400;font-size:17px;color:var(--paper)}
+.mind .mdTrialKeys{grid-template-columns:1.6fr 1fr}
+.mind .mdHelp{font-size:14px;margin:9px 0 12px}
+.mind .mdExplain{border-top:1px solid var(--line);color:var(--dull)}
+.mind .mdExplain summary{cursor:pointer;padding:10px 0;color:var(--rust)}
+.mind .mdExplain>div>*{margin:7px 0}
+.mind .mdExplain summary:focus-visible{outline:1px solid var(--rust)}
+.mind .mdTrack{position:relative}
+.mind .mdTrack::before{content:"";position:absolute;top:10px;bottom:10px;left:50%;border-left:1px solid #968e78;pointer-events:none}
+.mind input[type=range]{display:block;position:relative;margin:0;padding:0;width:100%;min-width:0;cursor:pointer;accent-color:var(--rust)}
+.mind #mdTime{height:24px}
+.mind .mdTrack input{height:41px;appearance:none;background:none}
+.mind .mdTrack input::-webkit-slider-runnable-track{background:#646458;height:3px;border-radius:2px}
+.mind .mdTrack input::-moz-range-track{background:#646458;height:3px;border-radius:2px}
+.mind .mdTrack input::-webkit-slider-thumb{appearance:none;background:var(--paper);height:18px;width:11px;border:1px solid #c9bda4;border-radius:2px;margin-top:-7.5px}
+.mind .mdTrack input::-moz-range-thumb{background:var(--paper);height:18px;width:11px;border:1px solid #c9bda4;border-radius:2px}
+.mind .mdMoved .mdTrack input::-webkit-slider-thumb{background:var(--rust);border-color:var(--rust)}
+.mind .mdMoved .mdTrack input::-moz-range-thumb{background:var(--rust);border-color:var(--rust)}
+.mind input:disabled{opacity:.45;cursor:default}
+@media(max-width:930px){
+  .mind .mdTerm,.mind .mdTerms{grid-template-columns:82px minmax(56px,1fr) 40px 56px 56px}
+  .mind .mdDetails,.mind .mdOption small,.mind .mdTrial{font-size:11px;letter-spacing:0}
+  .mind .mdNumber,.mind .mdSum strong{font-size:14px}
+}
+@media(max-width:795px){
+  #popup.mind{width:min(98vw,610px)}
+  .mind .mdDesk{grid-template-columns:minmax(0,1fr);gap:0}
+  .mind .mdTools{grid-template-columns:42px minmax(0,1fr) 42px;padding:8px 0;gap:7px}
+  .mind #mdClosest,.mind #mdBack{grid-row:2;grid-column:1/-1;width:calc(50% - 4px)}
+  .mind #mdBack{justify-self:end}
+  .mind .mdPlate{display:contents}
+  .mind .mdForecast{grid-row:4;padding-top:10px;border-top:1px solid var(--md-rule)}
+  .mind .mdLedger{grid-row:3;border-top:1px solid var(--md-rule);padding:14px 0}
+  .mind .mdHeading{flex-wrap:wrap}
+  .mind .mdWhen{padding:0}
+  .mind .mdLine{font-size:18px}
+  .mind .mdIntro{font-size:15px}
+  .mind .mdNumber,.mind .mdSum strong{font-size:15px}
+  .mind .mdTerms,.mind .mdTerm{grid-template-columns:80px minmax(48px,1fr) 39px 56px 56px}
+}
+@media(max-width:420px){
+  .mind .mdDetails{display:grid;gap:0;justify-items:center;justify-content:center}
+  .mind .mdTerms,.mind .mdTerm{grid-template-columns:70px minmax(40px,1fr) 35px 48px 48px}
+  .mind .mdTerm label,.mind .mdNumber,.mind .mdSum strong{font-size:13px}
+  .mind .mdPct{font-size:11px}
+  .mind .mdOption small{font-size:10px}
+  .mind .mdVerdict,.mind .mdFormula strong{font-size:12px}
+  .mind .mdBalance::before,.mind .mdBalance::after{width:5px;height:5px}
+  .mind .mdOption span,.mind .mdReason,.mind .mdHelp,.mind .mdIntro{font-size:14px}
+  .mind .mdTrial{font-size:10px}
+}
+.mind .mdPocket{display:none}
+@media(max-width:795px){
+ .mind .dialogbar{position:sticky;z-index:3;top:0;min-height:46px;background:#181915}
+ .mind .mdPocket{position:sticky;top:46px;z-index:2;background:#201f1a;border-top:1px solid var(--md-rule);display:flex;align-items:center;justify-content:space-between;font:15px Mono,monospace;margin-bottom:7px;gap:4px;padding-left:6px;color:var(--rust)}
+ .mind .mdPocket button.quiet{font:13px Sans,sans-serif}
+ .mind .mdTerm{scroll-margin-top:94px}
+}
