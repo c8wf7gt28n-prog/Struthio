@@ -20,3 +20,4 @@ gallery exit=0 secs=8
 land exit=0 secs=15
 round_voice exit=0 secs=2
 voice_history exit=0 secs=2
+district exit=0 secs=22
