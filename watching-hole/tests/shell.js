@@ -219,8 +219,13 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.locator("#choices button.route:not([disabled])").first().click();
   await q.waitForFunction(n=>read(5)===n+2,n);
   assert.equal(await p.evaluate(()=>api.digest()),await q.evaluate(()=>api.digest()));
-  // A real race: the first tab holds a turn it hasn't saved when the second saves.
-  await p.evaluate(()=>{const c=[...document.querySelectorAll("#choices [data-cmd]")].map(b=>+b.dataset.cmd).find(c=>yes(c));api.play(c)});
+  // A real race: the first tab holds a turn it hasn't saved when the second saves a different one.
+  // Had both tabs taken the same turn, their stories would match and nothing would need choosing.
+  const unsaved=async()=>{
+    const theirs=await q.evaluate(()=>+document.querySelector("#choices button.route:not([disabled])").dataset.cmd);
+    await p.evaluate(t=>{const c=[...document.querySelectorAll("#choices [data-cmd]")].map(b=>+b.dataset.cmd).find(c=>c!==t&&yes(c));api.play(c)},theirs);
+  };
+  await unsaved();
   await q.locator("#choices button.route:not([disabled])").first().click();
   await p.waitForFunction(()=>conflict);
   await p.locator("#conflictNote").waitFor();
@@ -229,7 +234,7 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   assert.equal(await p.evaluate(()=>conflict),false);
   assert.equal(await p.evaluate(()=>api.digest()),await q.evaluate(()=>api.digest()));
   // Keeping this tab's story replaces the saved one, and the other tab follows.
-  await p.evaluate(()=>{const c=[...document.querySelectorAll("#choices [data-cmd]")].map(b=>+b.dataset.cmd).find(c=>yes(c));api.play(c)});
+  await unsaved();
   await q.locator("#choices button.route:not([disabled])").first().click();
   await p.waitForFunction(()=>conflict);
   await btn(p,"Keep this tab’s story");await btn(p,"Replace the saved story");
