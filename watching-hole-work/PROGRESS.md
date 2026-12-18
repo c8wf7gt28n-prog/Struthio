@@ -146,3 +146,21 @@ Any source growth must fit, or room must be made losslessly.
     headroom under 14 MB before our changes.
 13. `PROPOSAL-v18.md`: design for step 4 (the RETURNED signal and "her own dark"), written for the user to decide.
     Nothing in it is built.
+14. Narrative pass, first two patches integrated (`wf_df7f601c-101` drafts; their verifiers are still queued):
+    - Docs: README "Start here" and a chapter map in story order (anchors checked), three missing sample rows
+      (45 rows, matching "45 example saves"); MASTER-ARCHITECTURE "Chapter gates" (one row per chapter: the
+      condition in play, gate function, header, hard limits); the design essay gets an appendix mapping each idea
+      to code. `tests/lategates.c` plays every gate and fails if the doc stops naming a gate, command or header
+      (27 of 28 mutations caught; the miss is equivalent).
+    - Engine text (game/game.c, text only): a bell stage reached during her own hours is the news when you come
+      back (a finished lamp job waits behind it; unsaid behind her slats or the shutter); and the 02:14 question
+      can lapse: "At four she draws the corner of the cloth back onto the bench. 'Not tonight, then.' She turns
+      to face the glass again." (tests: absence.c life_bell, lamp_bell, private_bell; story.c lapsed_night).
+    - I had planned to hide the lapse line under the earlier rules. That would be wrong: a save this early is
+      written as v4, and v4 replays every turn under the earlier rules, so the line would vanish from History on
+      every reload. Added a reload check to `lapsed_night`; a mutant with that gate fails it.
+    - Full `make test` passes. Both panel banks rebuilt: indexes and all 15 tapes byte-identical to 0.21.0.
+    - Screenshots of each step are in `screenshots/update-1` and `update-2`.
+15. Release inputs: Four-Years.png regenerates byte-identical. `tools/inner_reel.js` needs ImageMagick 7
+    (`magick`), and its canvas text depends on local fonts (Georgia), so its PNGs cannot match here; the frames are
+    unchanged, so The-Other-Chair.png and The-Last-Door.png ship as the 0.21.0 originals.
