@@ -45,6 +45,13 @@ Any source growth must fit, or room must be made losslessly.
 
 ## Status
 
-1. Understand: workflow `understand-watching-hole` (run `wf_a190c43e-ef4`) maps engine, chapters,
-   renderer, browser shell, browser chapters, words, tooling, a live play-test and the design-vision gap.
-2. Next: choose improvements, verify adversarially, implement, rebuild, rerun every suite.
+1. Baseline complete: native suite, parity and all 53 browser tests pass on 0.21.0 (9.6 minutes for the browser suite;
+   `world_frames.js` alone takes 132 s). Results in `tests/baseline-browser/`.
+2. Understand: nine area readers. Reports land in `agents/<run-id>/<label>.json` as they finish.
+   - `wf_a190c43e-ef4`: engine-core, chapters (the original run; stopped after these two to avoid duplicates)
+   - `wf_827cba3b-ca4`: renderer, browser-shell
+   - `wf_4e4c3351-543`: browser-chapters, words
+   - `wf_ba610492-f73`: tooling, vision-gap
+   - `wf_aa18d7ac-bcb`: play-test (Playwright against the shipped HTML)
+   The script for the last four is `workflows/map-readers.workflow.js`-style (copied under `scripts/`).
+3. Next: synthesize, choose improvements, verify adversarially, implement, rebuild, rerun every suite.
