@@ -556,7 +556,7 @@ static const char *act(int cmd){
             focus(1);
             /* The hour ran past four and nobody answered her question. */
             if(pending&&!night_question())
-                return "At four she stops glancing up at the glass. 'Not tonight, then.' She unpicks the seam to the last good stitch and starts again.";
+                return "At four she draws the corner of the cloth back onto the bench. 'Not tonight, then.' She turns to face the glass again.";
             return "She unpicks the seam as far as the last good stitch, turns the cloth inside out and starts again.";
         }
         return "An hour goes by. The ticks in the cooling pipes get farther and farther apart.";

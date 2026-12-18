@@ -126,7 +126,7 @@ static void pending_night(void)
 
 /* Wait out her question. The hour that runs past four closes it with
  * neither answer and a line of its own. The next night asks again. */
-static const char lapse[] = "At four she stops glancing up at the glass. 'Not tonight, then.' She unpicks the seam to the last good stitch and starts again.";
+static const char lapse[] = "At four she draws the corner of the cloth back onto the bench. 'Not tonight, then.' She turns to face the glass again.";
 static void lapsed_night(void)
 {
     begin();
