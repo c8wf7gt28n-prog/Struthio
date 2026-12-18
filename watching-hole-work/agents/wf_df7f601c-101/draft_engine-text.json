@@ -1,0 +1,93 @@
+[
+ {
+  "type": "result",
+  "key": "v2:ae34d4c136c79875bd2730cacb1c82feea596ad153fef9edd7e8e32bfabb631c",
+  "agentId": "ae407b7dba3bf1e9d",
+  "result": {
+   "patch_path": "/tmp/claude-0/s/708282960787/scratchpad/narrative/engine-text/patch.diff",
+   "applies_cleanly": true,
+   "summary": "Both narrative bugs reproduced, fixed (text only) and verified. No state write, command, allowed() rule or hash changed.\n\nReproduced first with build/watch --script and a small C harness, then confirmed with the same scripts on orig/build/watch vs tree/build/watch. Hashes match in every case.\n\nThe fix is in game/game.c only. game/autonomy.inc is untouched.\n\n(1) Bell stages reached in A Life of Her Own now get their own line.\n- New static helper bell_news(stage, message) at game.c:439. If an absence moved the Night Bell to a new stage, it returns bell_note() for the new stage. Otherwise it returns the original message.\n- It returns the original message when any of these hold: CLOSED, drawn_shutter, or Kas at the Warm Wall with the Second Cup in REQUEST. In that last case the slats can come down during hours_tick, which runs after act().\n- Own path in play() (game.c:612-616): the stage is read before own_time(), and message = bell_news(rung, message) after tend_room().\n- Ordinary away path in act() (game.c:479-484): when away_base already said the bell note, a lamp line from tend_room no longer replaces it. With no new bell stage, the lamp line speaks as before.\n\n(2) Waiting out the 02:14 question now gets a closing line.\n- In WAIT at room 0 (game.c:555-561): if the question was open at the start of the command (`pending`) and is closed after it, WAIT returns the new line.\n- The new line is \"At four she draws the corner of the cloth back onto the bench. 'Not tonight, then.' She turns to face the glass again.\"\n- Only the WAIT that ends the window says it. It comes back on a later night if that night is also waited out.\n\nNew native assertions:\n- tests/absence.c gets life_bell, lamp_bell and private_bell. They cover the repro, stage 1 on the same tape, knock 3 giving note 6, recall and reload keeping the same words, the lamp before and after, and the two private routes staying silent.\n- tests/story.c gets lapsed_night. It checks the line at 04:14 only, history at the closing turn, the next night asking again, and no lapse line on an answered night.\n- Both new tests fail against the old engine. No existing test asserted the old text, so none needed updating.\n\nSave compatibility:\n- Final make test output is identical to the baseline apart from timing. Unchanged values: story digest 45d5f229, shift bf82ebf9, compare final state dea56a93 and all 13 pixel hashes. Parity: 528 matching states, 6864 matching pixel hashes.\n- Differential fuzz over 64 random legal command streams (fresh starts, all 8 sample saves, Life prefixes): every state and digest identical. Text changed in 2252 places (bell notes) and 8 places (the new 02:14 line), all on the intended turns. 0 unexplained differences, and 0 stage rises on away turns without a note.\n- A turn-by-turn dump of every sample save is identical between the old and new builds.\n\nBrowser (Playwright probe at /tmp/claude-0/s/708282960787/scratchpad/narrative/engine-text/probe/browser_probe.js, run on the final HTML):\n- The 02:14 line shows in the Room scene and in History.\n- After the Life absence, the Bell tab rings and shows \"Three rings\" with bell note 5. History shows it at that turn, and knocking 3 gives note 6.\n- The lamp hour shows bell note 2.\n- No page errors.\n\nDelivery: the patch has a/ b/ paths and covers only my 3 files. It was produced from a snapshot taken right after copying, because the live tree has unrelated newer browser edits by the other session.\n- At about 09:13 `patch -p1 --dry-run` on /home/user/Struthio/watching-hole passed.\n- At 09:20:38 another process applied it to the live tree. I only ran dry-runs there. Those 3 live files now match my copy byte for byte, so a forward dry-run now says \"previously applied\" and `patch -R --dry-run` passes.\n- It also applies cleanly to pristine copies, and the result is identical to my copy.",
+   "files_changed": [
+    "game/game.c",
+    "tests/absence.c",
+    "tests/story.c"
+   ],
+   "tests_run": [
+    {
+     "name": "Repros on orig vs final build (watch --script and C harness)",
+     "passed": true,
+     "note": "Life away 600: old line was the diary sentence, new is bell note 5, hash aa00783c both. 535,534,534: old seam line, new 02:14 line, hash 293dc72f both. Lamp hour 8,1,662,669,708 then away 60: old lamp line, new bell note 2, hash 0a74bfe7 both."
+    },
+    {
+     "name": "make test (full native suite, final code, all 23 engine test binaries rebuilt)",
+     "passed": true,
+     "note": "Exit 0, 3m24s. Output identical to the baseline once 'N ms' timing is masked."
+    },
+    {
+     "name": "New native assertions against the old engine",
+     "passed": true,
+     "note": "Fail as intended: absence.c:156 (stage 1 bell note) and story.c:140 (lapse line)."
+    },
+    {
+     "name": "Differential fuzz, old vs new engine, 64 random legal command streams",
+     "passed": true,
+     "note": "All digests identical. Text changes: 2252 bell notes and 8 new 02:14 lines, all explained. 0 unexplained differences; 0 stage rises on away turns without a note."
+    },
+    {
+     "name": "Turn-by-turn text and digest dump of all sample saves (extras/panel-bank and build/*.whs)",
+     "passed": true,
+     "note": "0 differences between the old and new builds."
+    },
+    {
+     "name": "make html",
+     "passed": true,
+     "note": "Offline game rebuilt from the final code (watch.wasm and The-Watching-Hole.html)."
+    },
+    {
+     "name": "Playwright probe (probe/browser_probe.js) on the final HTML",
+     "passed": true,
+     "note": "02:14 line shown in scene and History. Life away 600 and the Life panel 'Leave for 8 hours' button both make the Bell tab ring with bell note 5, also in History. Knocking 3 gives note 6. Lamp hour shows note 2. No page errors."
+    },
+    {
+     "name": "Bell and life browser tests on the final HTML",
+     "passed": true,
+     "note": "All pass: away, life, mind, progression, shell, words, world_frames, gates, hours, voice_history, footsteps, fork, renderlife, prose, layers, parity."
+    },
+    {
+     "name": "Full make -n browser-test list (54 tests) on the HTML built before the last privacy-guard change",
+     "passed": true,
+     "note": "53 of 54 passed. world_frames failed only because build/watch was missing in my copy (make test does not build it, make browser-test does). After make build/watch it passed on the final build."
+    },
+    {
+     "name": "patch -p1 --dry-run",
+     "passed": true,
+     "note": "Passed on the live tree at about 09:13, before another process applied the patch there at 09:20:38. Now passes on pristine copies, and passes reversed on the live tree."
+    }
+   ],
+   "digests_unchanged": true,
+   "risks": [
+    "Life view main scene: for away turns that record a decision, the main Life scene keeps the browser's own diary line (lifeLine), not api.line(). The bell note shows on the Bell tab, which rings, and in History, not in the main Life copy. A browser follow-up could show it there when !read(154). I left the browser alone because the task is engine text only and the other session is editing browser/game.js and hours.js.",
+    "Lamp before bell: when a lamp job finishes in the same absence that reaches a bell stage, that turn shows the bell note and not the lamp line. The lamp result is still in state, and the next lamp job without a new stage speaks as before.",
+    "Own-path absences that reach a stage replace her diary or arrival line with the bell note, which the task allows ('instead of').",
+    "Not changed, already in the old engine: away_base can return a bell note when an ordinary absence ends with the Second Cup slats down (REQUEST to PRIVATE, no lamp job). bell_news only makes sure the new code never adds a note in CLOSED, drawn_shutter or REQUEST-at-the-Warm-Wall time. This old case may be worth a separate look.",
+    "The 02:14 line only appears when WAIT closes the window. If another time-passing command crosses 04:00, its own line stands. The line comes back on any later night that is waited out, since the question recurs nightly until KEPT, SAW or HOME.",
+    "The live tree already holds this exact patch: another process applied it at 09:20:38, and the 3 files now match my copy byte for byte. Do not apply it again; a forward patch now reports 'previously applied'."
+   ],
+   "sample_lines": [
+    "Life of Her Own, After-the-shutter.whs then 712, 752, away 600 (bell reaches 5/5). Old: 'You can feel the keys turn in the draught before you hear them.' New: 'Three rings. She cups the whole thing to her ear, screw and all.'",
+    "Fresh game, 535, 534, 534 (04:14, question unanswered). Old: 'She unpicks the seam as far as the last good stitch, turns the cloth inside out and starts again.' New: 'At four she draws the corner of the cloth back onto the bench. 'Not tonight, then.' She turns to face the glass again.'",
+    "Fresh game, 8, 1, 662, 669, 708, away 60 (lamp job and bell stage 2 in the same hour). Old: 'I put the light in the middle. When the wick went out I drew round the last bit I could see.' New: 'The brass spool sticks halfway round. She feeds it a bead of grease on the point of her needle.'"
+   ]
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Read",
+   "Grep",
+   "Write",
+   "Edit",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]

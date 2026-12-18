@@ -62,5 +62,9 @@
   "label": "verify:tests",
   "phase": "Verify",
   "state": "started"
+ },
+ {
+  "label": "verify:storage",
+  "state": "result"
  }
 ]

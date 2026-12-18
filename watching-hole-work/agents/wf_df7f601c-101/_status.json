@@ -17,5 +17,14 @@
   "label": "draft:notes-a",
   "phase": "Draft",
   "state": "started"
+ },
+ {
+  "label": "draft:engine-text",
+  "state": "result"
+ },
+ {
+  "label": "draft:notes-b",
+  "phase": "Draft",
+  "state": "started"
  }
 ]
