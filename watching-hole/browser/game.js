@@ -32,9 +32,31 @@ function problem(s){
   $("error").hidden=!s;$("error").textContent=s;
   if(s)$("saveState").textContent=s;
 }
+// Panels and readers are rebuilt from scratch. Note which control had the
+// keyboard so the rebuilt one can take it back.
+function focusKey(el){
+  if(!el||el===document.body||!el.tagName)return null;
+  return {id:el.id,cmd:el.dataset&&el.dataset.cmd,tag:el.tagName,name:el.getAttribute("aria-label")||el.textContent.trim()};
+}
+function refocus(root,key){
+  if(!key)return false;
+  let el=key.id?root.querySelector("#"+CSS.escape(key.id)):null;
+  if(!el&&key.cmd)el=root.querySelector('[data-cmd="'+key.cmd+'"]');
+  if(!el)el=[...root.querySelectorAll(key.tag)].find(x=>(x.getAttribute("aria-label")||x.textContent.trim())===key.name);
+  if(!el)return false;
+  el.focus({preventScroll:true});
+  return document.activeElement===el;
+}
 function modal(title,large=false){
+  const again=popup.open,held=again&&body.contains(document.activeElement)?focusKey(document.activeElement):null;
   $("dtitle").textContent=title;body.replaceChildren();popup.className=large?"large":"";
-  if(!popup.open)popup.showModal();
+  if(!again){
+    // Start on the dialog itself, not its Close button, so Space and the
+    // arrow keys scroll a long reader instead of dismissing it.
+    popup.showModal();popup.focus({preventScroll:true});
+  }else if(held)queueMicrotask(()=>{
+    if(popup.open&&!popup.contains(document.activeElement)&&!refocus(body,held))popup.focus({preventScroll:true});
+  });
 }
 $("dismiss").onclick=()=>popup.close();
 popup.onclick=e=>{if(e.target===popup){
@@ -42,6 +64,10 @@ popup.onclick=e=>{if(e.target===popup){
 }};
 const storageKey="wh.tape.v17.0",oldKey="wh.tape.v2.0",AWAY=1024,MAX_MIN=31*1440;
 let keep=true,conflict=false,model=null,realTime=true,carry=0,parked=null,clockInfo="",pastBell=false,bellLook=-1;
+// Away time that arrived while the word book was open. It is applied when the
+// book closes, so a return never throws away a page or a draft.
+let held=0;
+const reading=()=>popup.open&&popup.classList.contains("reading");
 const isAway=cmd=>cmd>AWAY && cmd<=AWAY+MAX_MIN;
 const duration=n=>[Math.floor(n/1440)?Math.floor(n/1440)+"d":"",Math.floor(n%1440/60)?Math.floor(n%1440/60)+"h":"",n%60?n%60+"m":""].filter(Boolean).join(" ")||"0m";
 // Notes live next to the clock, outside the portable deterministic tape.
