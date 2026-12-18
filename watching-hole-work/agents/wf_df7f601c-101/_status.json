@@ -26,5 +26,15 @@
   "label": "draft:notes-b",
   "phase": "Draft",
   "state": "started"
+ },
+ {
+  "label": "verify:docs",
+  "phase": "Verify",
+  "state": "started"
+ },
+ {
+  "label": "verify:engine-text",
+  "phase": "Verify",
+  "state": "started"
  }
 ]
