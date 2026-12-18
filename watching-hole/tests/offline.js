@@ -101,6 +101,7 @@ const assert = require("node:assert/strict");
     await page.getByText("Save rejected",{exact:true}).waitFor();
     assert.equal(await page.getByRole("button",{name:"Continue",exact:true}).count(),0);
     assert.equal(await digest(),live);
+    await hit("#dismiss");
     // A well-formed tape with an impossible history still replays and is refused.
     let v=-1;for(const b of buffer.subarray(0,-4)){v^=b;for(let k=0;k<8;k++)v=(v>>>1)^((v&1)?0xedb88320:0)}
     buffer.writeUInt32LE((~v)>>>0,buffer.length-4);

@@ -987,7 +987,7 @@ function wordAccess(){
 $("words").onclick=()=>openBook();
 // The book's kept lines and drafts belong to this visit, not to one opening
 // of the book. Closing it by accident, or a return from away, keeps them.
-const bookDesk={lines:new Set(),drafts:new Map(),pick:[0,0,0]};
+const bookDesk={lines:new Set(),drafts:new Map(),last:null};
 let bookDoc=null;
 function openBook(wanted,writing=false){
   if(!api||(f(2048)||read(154)>0)||popup.open)return;
