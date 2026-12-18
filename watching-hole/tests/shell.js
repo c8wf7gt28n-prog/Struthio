@@ -89,6 +89,12 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.keyboard.press("2");
   assert.equal(await r(p,5),4);
   assert.ok(await p.evaluate(()=>$("copy").textContent===text(api.line()).replace(/(^|[\s(])'/g,"$1‘").replaceAll("'","’")));
+  // A knock made in the Room leaves the Bell page its own note.
+  await p.click('[data-tab="scene"]');await p.keyboard.press("1");
+  assert.equal(await r(p,5),5);
+  await p.click('[data-tab="bell"]');
+  assert.ok(await p.evaluate(()=>$("copy").textContent!==text(api.line()).replace(/(^|[\s(])'/g,"$1‘").replaceAll("'","’")),
+    "The Bell page answers only the knocks made on it");
 
   // Past 02:14 the rest button says it runs to the next night.
   await p.click('[data-tab="scene"]');
@@ -174,6 +180,14 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.waitForFunction(t=>read(5)===t+1,t3);
   assert.equal(String(await r(p,293)),up);
   assert.notEqual(await p.evaluate(()=>document.activeElement.tagName),"BODY");
+  // A real mouse press on another control after browsing: the plan is set, then that control acts.
+  await p.focus("#nightPref");await p.keyboard.press("ArrowDown");
+  const down=await p.inputValue("#nightPref"),t4=await r(p,5);
+  const plus=await p.locator('#choices [data-cmd="814"], [data-cmd="814"]').first().boundingBox();
+  await p.mouse.move(plus.x+plus.width/2,plus.y+plus.height/2);
+  await p.mouse.down();await p.waitForTimeout(80);await p.mouse.up();
+  await p.waitForFunction(t=>read(5)===t+2,t4);
+  assert.deepEqual([await r(p,20,t4+1),await r(p,20,t4+2)],[808+Number(down),814],"The plan, then the press");
 
   // Stop watching stops a shift from the keyboard as well as by click.
   await sample(p,"Hours · Salt Orchard");
@@ -185,6 +199,16 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   assert.equal(await p.evaluate(()=>watchLeft),0);
   const tw=await r(p,5);await p.waitForTimeout(2500);
   assert.equal(await r(p,5),tw,"A stopped shift must not record more turns");
+  // A held Enter that starts a shift doesn't stop it. Space held across a tick stops it on the press.
+  await p.locator("#watchShift").focus();
+  await p.keyboard.down("Enter");await p.keyboard.down("Enter");await p.keyboard.up("Enter");
+  await p.waitForFunction(()=>watchLeft>0&&watchLeft<24);
+  await p.locator("#watchShift").focus();
+  await p.keyboard.down(" ");
+  assert.equal(await p.evaluate(()=>watchLeft),0);
+  await p.waitForTimeout(1900);await p.keyboard.up(" ");
+  const ts=await r(p,5);await p.waitForTimeout(2000);
+  assert.equal(await p.evaluate(()=>watchLeft),0);assert.equal(await r(p,5),ts,"Space must not start another shift");
 
   // A desk opened by the player stays open after an action inside it.
   await sample(p,"The Tin Mouse");
