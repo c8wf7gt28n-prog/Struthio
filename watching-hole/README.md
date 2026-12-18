@@ -1,4 +1,4 @@
-# The Watching Hole · Living Engravings · 0.21.0
+# The Watching Hole · Living Engravings · 0.22.0
 
 **Extract 01-Game and open The-Watching-Hole.html in a desktop browser.** All the code, sounds, illustrations and words needed to play are inside that file. No installation or internet connection is needed. Use a browser with WebAssembly enabled. A phone's file preview may only show a still page.
 

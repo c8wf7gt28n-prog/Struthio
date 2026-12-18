@@ -1,4 +1,4 @@
-# How Aethelgard keeps its history · 0.21.0
+# How Aethelgard keeps its history · 0.22.0
 
 ## Living Engravings
 

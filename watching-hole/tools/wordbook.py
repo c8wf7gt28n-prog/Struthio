@@ -256,7 +256,7 @@ with (OUT/"Kasandras-Dictionary.tsv").open("w",encoding="ascii",newline="") as o
 
 def wrap(s):
     return textwrap.fill(s,width=70,break_long_words=False,break_on_hyphens=False)
-ms=["THE WATCHING HOLE", "Kasandra's Word Book     /     Living Engravings     /     0.21.0",
+ms=["THE WATCHING HOLE", "Kasandra's Word Book     /     Living Engravings     /     0.22.0",
     "",wrap("A blanket turns up on a bench with one corner folded back. Kasandra knows which way she left it. Someone is still doing a job the building stopped paying for."),"",
     wrap("The first part pairs her words with papers found in the same rooms. The second follows her out into the districts. The third gathers words she learns by living through something. It includes both choices at the glass. Read the game first to keep the discoveries a surprise."),"",
     wrap("Kas adds notes in the margins of words she knows. The small heading on each note tells you what happened before she wrote it."),"",

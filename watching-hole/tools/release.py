@@ -8,7 +8,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import argparse
 
 root=Path(__file__).resolve().parents[1]
-version="0.21.0"
+version="0.22.0"
 folder=f"Watching-Hole-{version}"
 limit=14_000_000
 cli=argparse.ArgumentParser(description=__doc__)
@@ -43,7 +43,7 @@ def ship(label,sources):
     blob=BytesIO()
     with ZipFile(blob,"w") as archive:
         for name,data in sorted(contents.items()):
-            info=ZipInfo(f"{folder}/{name}",date_time=(2026,12,17,0,0,0))
+            info=ZipInfo(f"{folder}/{name}",date_time=(2026,12,18,0,0,0))
             info.create_system=3
             info.external_attr=0o100644 << 16
             archive.writestr(info,data,compress_type=ZIP_DEFLATED,compresslevel=9)

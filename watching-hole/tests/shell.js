@@ -38,9 +38,15 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   const loop=await open(()=>{delete Uint8Array.fromBase64});
   assert.equal(await loop.evaluate(()=>typeof Uint8Array.fromBase64),"undefined");
   const inkLoop=await ink(loop);await loop.close();
-  const p=await open();
-  assert.equal(await p.evaluate(()=>typeof Uint8Array.fromBase64),"function","The normal page decodes natively");
-  assert.equal(await ink(p),inkLoop);
+  // The normal page counts its native decodes, so the comparison is known to cover both paths.
+  const p=await open(()=>{
+    const real=Uint8Array.fromBase64;
+    if(real)Uint8Array.fromBase64=function(...a){window.nativeDecodes=(window.nativeDecodes||0)+1;return real.apply(this,a)};
+  });
+  if(await p.evaluate(()=>typeof Uint8Array.fromBase64)==="function"){
+    assert.ok(await p.evaluate(()=>window.nativeDecodes>0),"The normal page decodes natively");
+    assert.equal(await ink(p),inkLoop);
+  }else console.log("This browser has no Uint8Array.fromBase64. Both pages decoded with the loop.");
 
   // A dialog opens on itself: Space scrolls a long reader and Escape closes it.
   await p.click("#help");
@@ -347,6 +353,12 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.evaluate(()=>{room=500000;const play=api.readout;api={...api,readout:(k,i)=>k===5?19400:play(k,i)}});
   await p.click("#files");
   await p.getByText("The journal has room for 600 more turns. Export it to keep this playthrough.",{exact:true}).waitFor();
+  await p.keyboard.press("Escape");
+  // And about a refused event alone, with the real journal room and turn count.
+  await p.evaluate(()=>{api={...realApi,readout:(k,i)=>k===19?1:realApi.readout(k,i)}});
+  assert.ok(await r(p,18)>=65536&&await r(p,5)<19000);
+  await p.click("#files");
+  await p.getByText("The journal is nearly full. Export it to keep this playthrough.",{exact:true}).waitFor();
   await p.keyboard.press("Escape");
   await p.evaluate(()=>{api=realApi});
   assert.deepEqual(errors,[]);

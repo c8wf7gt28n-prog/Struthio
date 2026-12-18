@@ -1,4 +1,4 @@
-# Living Engravings · 0.21.0
+# Living Engravings · 0.22.0
 
 The first time you move the stool, look down. There is a pale rectangle in the dirt. At its corners are four dark sockets. You can tell where the stool stood before you got here.
 

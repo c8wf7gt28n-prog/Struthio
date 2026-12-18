@@ -66,5 +66,9 @@
  {
   "label": "verify:storage",
   "state": "result"
+ },
+ {
+  "label": "verify:tests",
+  "state": "result"
  }
 ]

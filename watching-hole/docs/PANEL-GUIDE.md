@@ -1,4 +1,4 @@
-# Panel Press · Living Engravings · 0.21.0
+# Panel Press · Living Engravings · 0.22.0
 
 Extract **02-Panels** and open **Panel-Press.html** in a desktop browser. It works offline.
 

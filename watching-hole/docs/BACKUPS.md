@@ -11,7 +11,7 @@ Both exports capture the present, even while you’re reading an earlier turn. A
 
 ## Coming from an older edition
 
-Players 0.19.0 through 0.21.0 share the version 17 tape slot and the WHB1 backup format. Download a backup in the old player and restore it in the new player, even if both seem to see the same story. The Loupe does not add any data to a tape. The new renderer draws your earlier turns using the same room history.
+Players 0.19.0 through 0.22.0 share the version 17 tape slot and the WHB1 backup format. Download a backup in the old player and restore it in the new player, even if both seem to see the same story. The Loupe does not add any data to a tape. The new renderer draws your earlier turns using the same room history.
 
 If 0.19.0 can see the previous edition’s local save and has no save of its own yet, it copies that story and its margins into a separate slot. The earlier record stays in place. Browsers can give each HTML file its own storage. Before moving files, open your old player. If you’re in History, choose **Live** so the book includes your latest turns. Use **Saves → Export save** for a `.whs` tape and **Our story → Save book** for a readable copy of your writing. A `.whs` restores game history alone. The illustrated book is for reading.
 
