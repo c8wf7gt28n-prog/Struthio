@@ -356,7 +356,7 @@ $("help").onclick=()=>{
     ["Wayfinding","Choose a passage to move. The arrows beneath the picture change your viewpoint. Show route suggests the next passage. Map shows rooms she remembers and the next doors."],
     ["Words","Open the little book or press W. Every room or district adds two words. What she does can add others. Read found papers, try writing lines, or open History to see her book at an earlier turn."],
     ["Evidence","Coat keeps her finds. History lets you review recorded turns, including earlier maps, without changing the present. Select Live to return."],
-    ["Controls","Left and right change views. Press 1, 2 or 3 to knock. M opens the map, C the coat, H history and Escape the room. Sound is optional."],
+    ["Controls","Left and right change views. Press 1, 2 or 3 to knock. M opens the map, C the coat, B the bell, P the post, H history and Escape the room. W opens the word book and L the Loupe. Sound is optional."],
     ["The Fourth Place","After either ferry ending, take the invitation home. Pick an object and tap its place on the picture or use the four numbered buttons. A wrong guess earns a clue. After supper, try two knocks at the Warm Wall."],
     ["Our story","The picture icon opens your illustrated journey. In Words, choose Build a line and add your own sentence to a turn. Save book includes your lines. The .whs save contains only play. In History the book stops at the turn you selected."],
     ["The Night Ferry","Open Eight’s letter at the Warm Wall, or choose a Night Ferry start in Saves. Tap a landing on the tide chart to plot a course. Change views at the three marked landings and listen. Back at Terminal Nine, choose a cabin by tapping its door or pressing 1 through 8. Every clue is also written down."],
@@ -637,7 +637,9 @@ function choose(r){
   if(yes(520)&&r===3)knocks();
   passages(r);
   if(yes(520)&&r!==3&&!(r===0&&read(51)===4&&read(1)===0)&&!(onBridge()&&read(57)===5))knocks();
-  row(...[yes(535)&&btn(535,"Rest to 02:14","quiet"),yes(534)&&btn(534,"Wait 1 hour","quiet")].filter(Boolean)).style.marginTop="10px";
+  // Past 02:14 the rest runs to the next night. Say how long.
+  const rest=(1440+134-read(3)%1440)%1440;
+  row(...[yes(535)&&btn(535,rest>720?"Rest to 02:14 · "+duration(rest):"Rest to 02:14","quiet"),yes(534)&&btn(534,"Wait 1 hour","quiet")].filter(Boolean)).style.marginTop="10px";
   if(r<512||waypoint>=0)objective(r);
 }
 function passages(r){
@@ -759,8 +761,10 @@ function bell(){
   }
   let last=pos;while(last>0&&!isAway(read(20,last)))last--;
   const away=last?read(20,last)-AWAY:0;
-  let line=last&&last===pos||answered&&read(20,pos)===522?text(api.line()):text(api.bell_note(answered?6:stage));
-  describe(last?"While you were away  /  "+duration(away):"Kasandra  /  B5-02",
+  // A knock from this page gets her answer here, not the bell's progress note.
+  const knocked=pos===read(5)&&read(20,pos)>=520&&read(20,pos)<=522&&!(answered&&read(20,pos)===522);
+  let line=last&&last===pos||knocked||answered&&read(20,pos)===522?text(api.line()):text(api.bell_note(answered?6:stage));
+  describe(last&&!knocked?"While you were away  /  "+duration(away):"Kasandra  /  B5-02",
     pending?"Three rings":answered?"A line between us":"The Night Bell",line);
   if(pending){
     const answer=btn(522,"Knock three times","primary");
@@ -1025,7 +1029,19 @@ popup.addEventListener("close",()=>{
     catchUp(then,now);store(now);drawUI();
   }
 });
+// Desks are rebuilt after every action. Keep the ones the player opened open,
+// and give the keyboard back to the control it was on, or to the room title.
+const detailsKey=d=>d.id||d.className+"|"+(d.querySelector("summary")?.textContent||"").replace(/\d+/g,"#");
 function drawUI(){
+  const active=document.activeElement,zone=[side,$("lenses"),$("hoursBar")].find(z=>z.contains(active));
+  const was=zone?focusKey(active):null,open=new Set(Array.from(side.querySelectorAll("details[open]"),detailsKey));
+  drawPanel();
+  if(conflict)side.prepend(conflictNote());
+  if(open.size)for(const d of side.querySelectorAll("details:not([open])"))if(open.has(detailsKey(d)))d.open=true;
+  if(zone&&!zone.contains(document.activeElement)&&!refocus(zone,was)&&
+     (document.activeElement===document.body||!document.activeElement))$("title").focus({preventScroll:true});
+}
+function drawPanel(){
   const r=read(0),room=rooms[r],v=read(1),count=room.views.length;
   const closed=(f(2048)||read(154)>0);
   $("words").disabled=closed;$("album").disabled=closed;
