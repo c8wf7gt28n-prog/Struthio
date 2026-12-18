@@ -13,3 +13,6 @@
   * No console errors so far.
 - s1d: hint-following bot reaches False Exit in 32 actions (turn 31, 22:49); hints/goal box excellent; no errors.
 - s1e: Rest to 02:14 -> decision "Cover the glass"/"Look through the aperture"; after covering, "Rest to 02:14" still offered at 02:15 (would skip ~24h?) - check. Bell: Leave 8h -> "While you were away / 8h, Three rings" itinerary; answer -> "+2h" -> she tried a door. Strong.
+- s2 (Saves): 37 buttons in one flat list (bodyH 2220px in 828px dialog), newest chapter first, no per-sample description (README has a table of starting points). Loads: First spring 408ms, Night Rounds 212, Long Years 338, Four years 1162, Four nights 337, Long way (10,723 turns) 103ms(!), Month apart 120, Inner Life 254. Reload persists. No errors.
+  * BUG (low): duty.js:33 "Day 91 · 1 letters" (no singular); same line n+" stops", read(291)+" jobs".
+  * UX: header clock "DAY 101" vs Long Years "Day 91" on same screen (two calendars).
