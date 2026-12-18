@@ -18,3 +18,5 @@
   * UX: header clock "DAY 101" vs Long Years "Day 91" on same screen (two calendars).
 - s2b: README Living Engravings walk-through works (First spring -> L -> D2-01 under The Long Years -> Watch 12 vs Watch 331 slider). Loupe list ~70+ options per journal in one select. Closing Loupe leaves turn unchanged (247). No errors.
 - NEXT: s3 phone 390x844, s4 keyboard, s5 away time.
+- s3 phone 390x844: no horizontal overflow in any tab/dialog; header icon buttons 32x40, expand 32x32 (below 44 but above 24); bell checkbox 19x19 (label clickable). Words count badge hidden on phone. Dialogs fit (word book full-screen iframe ok).
+- s3b: after tapping a passage low on page, go() scrolls .liner into view; title+copy visible. OK. BUT focus falls to BODY after every action (choices re-rendered) -> check keyboard cost in s4.

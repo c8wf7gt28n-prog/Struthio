@@ -1,0 +1,143 @@
+{
+ "out": [
+  {
+   "label": "start",
+   "scrollY": 0,
+   "canvas": [
+    99,
+    309
+   ],
+   "title": [
+    513,
+    551
+   ],
+   "copy": [
+    561,
+    638
+   ],
+   "firstChoice": [
+    654,
+    692
+   ],
+   "lastChoice": [
+    1120,
+    1155
+   ],
+   "focus": "BODY:The Watching Hole\nGL",
+   "title_t": "Warm Wall",
+   "vh": 844
+  },
+  {
+   "label": "before-tap-0",
+   "scrollY": 378,
+   "canvas": [
+    -279,
+    -69
+   ],
+   "title": [
+    135,
+    173
+   ],
+   "copy": [
+    183,
+    260
+   ],
+   "firstChoice": [
+    276,
+    314
+   ],
+   "lastChoice": [
+    772,
+    807
+   ],
+   "focus": "BODY:The Watching Hole\nGL",
+   "title_t": "Warm Wall",
+   "vh": 844
+  },
+  {
+   "label": "after-tap-0",
+   "scrollY": 72,
+   "canvas": [
+    27,
+    237
+   ],
+   "title": [
+    441,
+    479
+   ],
+   "copy": [
+    489,
+    540
+   ],
+   "firstChoice": [
+    556,
+    594
+   ],
+   "lastChoice": [
+    1052,
+    1087
+   ],
+   "focus": "BODY:The Watching Hole\nGL",
+   "title_t": "Brass Landing",
+   "vh": 844
+  },
+  {
+   "label": "before-tap-1",
+   "scrollY": 72,
+   "canvas": [
+    27,
+    237
+   ],
+   "title": [
+    441,
+    479
+   ],
+   "copy": [
+    489,
+    540
+   ],
+   "firstChoice": [
+    556,
+    594
+   ],
+   "lastChoice": [
+    1052,
+    1087
+   ],
+   "focus": "BODY:The Watching Hole\nGL",
+   "title_t": "Brass Landing",
+   "vh": 844
+  },
+  {
+   "label": "after-tap-1",
+   "scrollY": 72,
+   "canvas": [
+    27,
+    237
+   ],
+   "title": [
+    441,
+    479
+   ],
+   "copy": [
+    489,
+    566
+   ],
+   "firstChoice": [
+    582,
+    620
+   ],
+   "lastChoice": [
+    1135,
+    1170
+   ],
+   "focus": "BODY:The Watching Hole\nGL",
+   "title_t": "Manifold",
+   "vh": 844
+  },
+  {
+   "err": "locator.scrollIntoViewIfNeeded: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#choices button.route').filter({ hasText: 'Route' }).first()\u001b[22m\n\n    at /tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3b_phone_flow.js:18:15"
+  }
+ ],
+ "log": []
+}

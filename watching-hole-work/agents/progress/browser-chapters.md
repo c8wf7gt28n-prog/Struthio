@@ -24,3 +24,8 @@ Area: per-chapter browser modules in browser/ other than game.js
   * openPlace/openCity/openRoute/openDistrict/openRounds lack shutter guard (f(2048)||read(154)) unlike other readers; entry points guard. land apply() re-opens after go() even if shutter closed -> stats/voice shown w/ "Shutter closed" picture. verify if reachable.
   * whole-dialog re-render on each click (inner show(), years show(), land address()) destroys focused button -> keyboard focus lost (a11y). verify.
   * openBridges/postTab double drawUI.
+- [07:5x] PLAYWRIGHT VERIFIED (probe1.js, shipped HTML, read-only):
+  A) #lifeChoices <details> open -> click Shelter (cmd 755) -> turn 210->211 and details re-created CLOSED. CONFIRMED.
+  B) Night Rounds sample: focus #nightPref, ArrowDown -> turn 212->213 recorded "Explore", activeElement=BODY (focus lost); 2nd ArrowDown no-op. CONFIRMED.
+  Read also: footsteps(fork-safe release pattern), fork(2nd wasm instance, hardcoded 345*48000 plates), mind/chimes/thread/tin/mouse heads, house, cuts, gates openGates.
+  New candidate: cuts.js:7 fixed=read(4)!==read(5) lacks tab!=="past" (others use live=tab!=="past"&&read(4)===read(5)) -> in History at latest turn, Seventeenth-light cut buttons enabled; go() records + leaves History. verify (probe E).

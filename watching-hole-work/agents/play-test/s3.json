@@ -1,0 +1,1720 @@
+{
+ "out": [
+  {
+   "label": "start",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 15,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Windows",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Cutaway",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 71,
+     "h": 40,
+     "text": "Compare",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpOpen",
+     "w": 71,
+     "h": 40,
+     "text": "Loupe",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "gates",
+     "w": 359,
+     "h": 38,
+     "text": "Ways forward",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 78,
+     "h": 35,
+     "text": "Show route",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-start.png"
+  },
+  {
+   "label": "guide",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 1,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "dismiss",
+     "w": 40,
+     "h": 40,
+     "text": "Close",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "popup": {
+    "x": 19,
+    "y": 34,
+    "w": 352,
+    "h": 776,
+    "title": "At the glass"
+   },
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-guide.png"
+  },
+  {
+   "label": "saves",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 1,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "dismiss",
+     "w": 40,
+     "h": 40,
+     "text": "Close",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "popup": {
+    "x": 19,
+    "y": 34,
+    "w": 352,
+    "h": 776,
+    "title": "Saves"
+   },
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-saves.png"
+  },
+  {
+   "label": "words",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 1,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "dismiss",
+     "w": 40,
+     "h": 40,
+     "text": "Close",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "popup": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Live / Turn 0 / Day 01 / 20:12"
+   },
+   "iframe": {
+    "w": 390,
+    "h": 798,
+    "innerScrollW": 390,
+    "innerW": 390
+   },
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-words.png"
+  },
+  {
+   "label": "album",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 3,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "dismiss",
+     "w": 40,
+     "h": 40,
+     "text": "Close",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "albumPrev",
+     "w": 40,
+     "h": 44,
+     "text": "‹",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "albumNext",
+     "w": 40,
+     "h": 44,
+     "text": "›",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "popup": {
+    "x": 0,
+    "y": 88,
+    "w": 390,
+    "h": 669,
+    "title": "Our story"
+   },
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-album.png"
+  },
+  {
+   "label": "expand",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 1,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "dismiss",
+     "w": 40,
+     "h": 40,
+     "text": "Close",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "popup": {
+    "x": 19,
+    "y": 208,
+    "w": 352,
+    "h": 429,
+    "title": "Warm Wall · 800 × 480"
+   },
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-expand.png"
+  },
+  {
+   "label": "loupe",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 9,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "dismiss",
+     "w": 40,
+     "h": 40,
+     "text": "Close",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpNE",
+     "w": 80,
+     "h": 42,
+     "text": "NE",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpSE",
+     "w": 80,
+     "h": 42,
+     "text": "SE",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpSW",
+     "w": 80,
+     "h": 42,
+     "text": "SW",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpNW",
+     "w": 80,
+     "h": 42,
+     "text": "NW",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpZoom1",
+     "w": 73,
+     "h": 42,
+     "text": "Fit",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpZoom2",
+     "w": 73,
+     "h": 42,
+     "text": "2×",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpZoom4",
+     "w": 73,
+     "h": 42,
+     "text": "4×",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpSize",
+     "w": 100,
+     "h": 42,
+     "text": "416 × 240",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "popup": {
+    "x": 19,
+    "y": 198,
+    "w": 352,
+    "h": 447,
+    "title": "Living Engravings"
+   },
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-loupe.png"
+  },
+  {
+   "label": "ways",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 6,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "dismiss",
+     "w": 40,
+     "h": 40,
+     "text": "Close",
+     "under24": false
+    },
+    {
+     "tag": "SELECT",
+     "id": "waySection",
+     "w": 348,
+     "h": 43,
+     "text": "The shutter · 0 / 11 Night Bel",
+     "under24": false
+    },
+    {
+     "tag": "SUMMARY",
+     "id": "",
+     "w": 346,
+     "h": 42,
+     "text": "Show a shortest route to the n",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "wayStep",
+     "w": 122,
+     "h": 40,
+     "text": "Step to B5-01",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "wayRoom",
+     "w": 62,
+     "h": 40,
+     "text": "Room",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 97,
+     "h": 40,
+     "text": "Belongings",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "popup": {
+    "x": 8,
+    "y": 17,
+    "w": 374,
+    "h": 810,
+    "title": "Ways forward"
+   },
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-ways.png"
+  },
+  {
+   "label": "compare",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 14,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "dismiss",
+     "w": 40,
+     "h": 40,
+     "text": "Close",
+     "under24": false
+    },
+    {
+     "tag": "SELECT",
+     "id": "strataRoom",
+     "w": 252,
+     "h": 40,
+     "text": "B5-02 · Warm Wall",
+     "under24": false
+    },
+    {
+     "tag": "SELECT",
+     "id": "strataLens",
+     "w": 103,
+     "h": 40,
+     "text": "Cutaway Window",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "strataL",
+     "w": 44,
+     "h": 40,
+     "text": "↶",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "strataR",
+     "w": 44,
+     "h": 40,
+     "text": "↷",
+     "under24": false
+    },
+    {
+     "tag": "SELECT",
+     "id": "strataMode",
+     "w": 101,
+     "h": 40,
+     "text": "Still Split Changes",
+     "under24": false
+    },
+    {
+     "tag": "INPUT",
+     "id": "strataTime",
+     "w": 362,
+     "h": 30,
+     "text": "Select a turn",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "strataPrev",
+     "w": 116,
+     "h": 40,
+     "text": "Previous",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "strataPlay",
+     "w": 116,
+     "h": 40,
+     "text": "Play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "strataNext",
+     "w": 116,
+     "h": 40,
+     "text": "Next",
+     "under24": false
+    },
+    {
+     "tag": "SELECT",
+     "id": "strataFilter",
+     "w": 107,
+     "h": 40,
+     "text": "All marks Visits Changes While",
+     "under24": false
+    },
+    {
+     "tag": "SELECT",
+     "id": "strataIndex",
+     "w": 248,
+     "h": 40,
+     "text": "1 marks 000 · First visit",
+     "under24": false
+    },
+    {
+     "tag": "SUMMARY",
+     "id": "",
+     "w": 362,
+     "h": 39,
+     "text": "Room details",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "strataSeek",
+     "w": 362,
+     "h": 40,
+     "text": "View turn 000 in History",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "popup": {
+    "x": 0,
+    "y": 16,
+    "w": 390,
+    "h": 811,
+    "title": "Room history"
+   },
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-compare.png"
+  },
+  {
+   "label": "tab-map",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1169,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 10,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "gates",
+     "w": 359,
+     "h": 38,
+     "text": "Ways forward",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 78,
+     "h": 35,
+     "text": "Show route",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 573,
+   "navTop": 364,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-tab-map.png"
+  },
+  {
+   "label": "tab-coat",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 844,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 8,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 573,
+   "navTop": 364,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-tab-coat.png"
+  },
+  {
+   "label": "tab-bell",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 944,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 9,
+   "under24": [
+    {
+     "tag": "INPUT",
+     "id": "",
+     "w": 19,
+     "h": 19,
+     "text": "on",
+     "under24": true
+    }
+   ],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    },
+    {
+     "tag": "INPUT",
+     "id": "",
+     "w": 19,
+     "h": 19,
+     "text": "on",
+     "under24": true
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 599,
+   "navTop": 364,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-tab-bell.png"
+  },
+  {
+   "label": "tab-post",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 946,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 8,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 599,
+   "navTop": 364,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-tab-post.png"
+  },
+  {
+   "label": "tab-past",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1110,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 12,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "gates",
+     "w": 176,
+     "h": 38,
+     "text": "Ways forward",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "pastKeeps",
+     "w": 176,
+     "h": 38,
+     "text": "Objects",
+     "under24": false
+    },
+    {
+     "tag": "INPUT",
+     "id": "",
+     "w": 359,
+     "h": 28,
+     "text": "Select turn",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 359,
+     "h": 40,
+     "text": "000 First sight B5-02",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 599,
+   "navTop": 364,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-tab-past.png"
+  },
+  {
+   "label": "tab-scene",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1222,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 15,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Windows",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Cutaway",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 71,
+     "h": 40,
+     "text": "Compare",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpOpen",
+     "w": 71,
+     "h": 40,
+     "text": "Loupe",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "gates",
+     "w": 359,
+     "h": 38,
+     "text": "Ways forward",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 78,
+     "h": 35,
+     "text": "Show route",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 654,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-tab-scene.png"
+  },
+  {
+   "label": "cutaway",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1447,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 14,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Windows",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Cutaway",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 71,
+     "h": 40,
+     "text": "Compare",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpOpen",
+     "w": 71,
+     "h": 40,
+     "text": "Loupe",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "gates",
+     "w": 359,
+     "h": 38,
+     "text": "Ways forward",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 628,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-cutaway.png"
+  },
+  {
+   "label": "windows",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1080,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 14,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Windows",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Cutaway",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 71,
+     "h": 40,
+     "text": "Compare",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpOpen",
+     "w": 71,
+     "h": 40,
+     "text": "Loupe",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "gates",
+     "w": 359,
+     "h": 38,
+     "text": "Ways forward",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 628,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-windows.png"
+  },
+  {
+   "label": "story",
+   "scrollW": 390,
+   "vw": 390,
+   "scrollH": 1171,
+   "overflowCount": 0,
+   "overflow": [],
+   "smallCount": 15,
+   "under24": [],
+   "small": [
+    {
+     "tag": "BUTTON",
+     "id": "audio",
+     "w": 32,
+     "h": 40,
+     "text": "Enable sound",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "album",
+     "w": 32,
+     "h": 40,
+     "text": "Our story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "words",
+     "w": 33,
+     "h": 40,
+     "text": "Word book",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "help",
+     "w": 32,
+     "h": 40,
+     "text": "How to play",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "files",
+     "w": 32,
+     "h": 40,
+     "text": "Saves",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "expand",
+     "w": 32,
+     "h": 32,
+     "text": "Enlarge picture",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "prev",
+     "w": 42,
+     "h": 40,
+     "text": "Previous view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "nextView",
+     "w": 42,
+     "h": 40,
+     "text": "Next view",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Story",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Windows",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 69,
+     "h": 40,
+     "text": "Cutaway",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 71,
+     "h": 40,
+     "text": "Compare",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "lpOpen",
+     "w": 71,
+     "h": 40,
+     "text": "Loupe",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "gates",
+     "w": 359,
+     "h": 38,
+     "text": "Ways forward",
+     "under24": false
+    },
+    {
+     "tag": "BUTTON",
+     "id": "",
+     "w": 78,
+     "h": 35,
+     "text": "Show route",
+     "under24": false
+    }
+   ],
+   "clipped": [],
+   "canvas": {
+    "w": 351,
+    "h": 210,
+    "top": 99
+   },
+   "choicesTop": 603,
+   "navTop": 419,
+   "err": null,
+   "shot": "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s3-story.png"
+  }
+ ],
+ "log": []
+}
