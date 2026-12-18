@@ -59,7 +59,10 @@ function wrap(tape,meta){
     await p.reload();await p.waitForSelector("#choices button");
     assert.deepEqual(await state(),original);
     assert.equal(await p.evaluate(()=>localStorage.getItem("wh.tape.v16.0")),prior);
-    assert.equal(await disk(),prior);
+    // The migrated record carries the same story and clock under a new name of its own.
+    const story=v=>{const {id,trail,...rest}=JSON.parse(v);return rest};
+    assert.deepEqual(story(await disk()),story(prior));
+    assert.notEqual(JSON.parse(await disk()).id,JSON.parse(prior).id);
   }
   await p.evaluate(()=>{tab="past";seek(0)});
   const history=await state();
