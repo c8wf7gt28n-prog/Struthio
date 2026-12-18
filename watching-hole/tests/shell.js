@@ -46,6 +46,31 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   await p.keyboard.press("Escape");
   assert.equal(await p.evaluate(()=>popup.open),false);
 
+  // The guide starts with the basics. Chapters wait, folded, in the order Kas meets them.
+  await p.click("#help");
+  const guide=await p.evaluate(()=>({
+    heads:[...document.querySelectorAll("#dialogbody h3")].map(h=>h.textContent),
+    first:document.querySelector("#dialogbody b").textContent,
+    folded:[...document.querySelectorAll("#dialogbody details")].filter(d=>!d.open).length,
+    chapters:[...document.querySelectorAll("#dialogbody details summary")].map(s=>s.textContent)}));
+  assert.deepEqual(guide.heads,["Start here","Chapters","Reading her story","Keeping your story"]);
+  assert.equal(guide.first,"Your first move");
+  assert.equal(guide.folded,23);
+  assert.deepEqual(guide.chapters.slice(0,3),["The Night Bell","Night Post","Six Minutes"]);
+  assert.equal(guide.chapters[16],"The Long Years");
+  await p.keyboard.press("Escape");
+
+  // Saves puts this playthrough first, then each chapter's starts in story order, each described.
+  await p.click("#files");
+  const saves=await p.evaluate(()=>{
+    const groups=[...document.querySelectorAll("#dialogbody .savegroup")],starts=[...document.querySelectorAll("#dialogbody .savegroup button")];
+    return {groups:groups.length,starts:starts.length,first:starts[0].textContent,last:groups.at(-1).querySelector("button").textContent,
+      described:starts.every(b=>(document.getElementById(b.getAttribute("aria-describedby"))?.textContent||"").length>8),
+      exportFirst:document.querySelector("#dialogbody button").textContent};
+  });
+  assert.deepEqual(saves,{groups:14,starts:32,first:"Start at the Night Post",last:"The Long Years",described:true,exportFirst:"Export save"});
+  await p.keyboard.press("Escape");
+
   // After an action the keyboard stays on the control that took it.
   await p.locator('[data-cmd="520"]').focus();await p.keyboard.press("Enter");
   assert.equal(await r(p,5),1);
@@ -181,7 +206,37 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   assert.equal(await p.evaluate(()=>conflict),false);
   await q.waitForFunction(d=>api.digest()===d,await p.evaluate(()=>api.digest()));
   await q.close();
+
+  // A full journal says so. A long absence keeps what still fits, and a refused turn names the cause.
+  await p.click("#files");await btn(p,"New playthrough");await btn(p,"Continue");
+  await p.evaluate(()=>{
+    window.realApi=api;window.refused=0;window.room=500000;
+    api={...realApi,readout:(k,i)=>k===19?refused:k===18?room:realApi.readout(k,i),
+      play:c=>{
+        if(window.fail)return -1;
+        if(window.jam||(c>1024+60&&c<=1024+44640)){refused++;return -1}
+        return realApi.play(c);
+      }};
+  });
+  const t1=await r(p,5);
+  assert.equal(await p.evaluate(()=>{catchUp(Date.now()-3*3600000,Date.now());return clockInfo}),
+    "The journal is nearly full. 45m recorded. The rest passed quietly. Export it from Saves.");
+  assert.equal(await r(p,5),t1+1);
+  assert.equal(await p.evaluate(()=>{jam=true;catchUp(Date.now()-3*3600000,Date.now());return clockInfo}),"The journal is full. Export it from Saves.");
+  assert.equal(await r(p,5),t1+1);
+  await p.click('[data-tab="scene"]');
+  await p.locator("#choices [data-cmd]:not([disabled])").first().click();
+  assert.equal(await p.textContent("#error"),"This journal is full. Export it from Saves.");
+  await p.evaluate(()=>{jam=false;fail=true});
+  await p.locator("#choices [data-cmd]:not([disabled])").first().click();
+  assert.equal(await p.textContent("#error"),"That couldn’t be recorded. Her story is unchanged.");
+  assert.equal(await r(p,5),t1+1);
+  await p.evaluate(()=>{fail=false;room=1000});
+  await p.click("#files");
+  await p.getByText("The journal is nearly full. Export it to keep this playthrough.",{exact:true}).waitFor();
+  await p.keyboard.press("Escape");
+  await p.evaluate(()=>{api=realApi});
   assert.deepEqual(errors,[]);
-  console.log("Shell passed. Fast decode, dialog focus, keyboard after actions, bell replies, rest label, word book drafts and held time, read-only History, plan list, open desks, loader, two tabs.");
+  console.log("Shell passed. Fast decode, dialog focus, guide and saves order, keyboard after actions, bell replies, rest label, word book drafts and held time, read-only History, plan list, open desks, loader, two tabs, full journal.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
