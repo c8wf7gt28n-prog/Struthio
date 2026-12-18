@@ -1,0 +1,12 @@
+[
+ {
+  "label": "verify:engine-text",
+  "phase": "Verify",
+  "state": "started"
+ },
+ {
+  "label": "verify:docs",
+  "phase": "Verify",
+  "state": "started"
+ }
+]

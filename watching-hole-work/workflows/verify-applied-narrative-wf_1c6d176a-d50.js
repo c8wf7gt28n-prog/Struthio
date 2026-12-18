@@ -64,7 +64,7 @@ ${task}
 
 AUTHOR'S RESULT: read the JSON file ${res} first (its summary, tests, risks and sample lines; its patch_path is for reference only, the change is already in ${ROOT}).
 
-Work only in ${SP}/verify-${label}/.`,
+Work only in ${SP}/verify-${label}/. An earlier verifier on this same task was cut off by a usage limit before it concluded; its partial logs and harness (no verdict) are in ${SP}/verify-${label}.paused/. You may reuse its harness, but check everything yourself.`,
   { label: `verify:${label}`, phase: 'Verify', schema: VERDICT_SCHEMA })
 
 const [engine, docs] = await parallel([
