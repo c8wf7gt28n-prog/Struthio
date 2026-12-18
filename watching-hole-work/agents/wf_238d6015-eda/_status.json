@@ -17,5 +17,14 @@
   "label": "review:chapters",
   "phase": "Review",
   "state": "started"
+ },
+ {
+  "label": "review:storage",
+  "state": "result"
+ },
+ {
+  "label": "review:tests",
+  "phase": "Review",
+  "state": "started"
  }
 ]

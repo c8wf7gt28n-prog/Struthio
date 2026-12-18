@@ -1,0 +1,78 @@
+[
+ {
+  "type": "result",
+  "key": "v2:bab86a8763294b60da581224fff32f98958812700cb47a887761dd199cf2441a",
+  "agentId": "af2cc2cbbd5d79f3d",
+  "result": {
+   "findings": [
+    {
+     "title": "A race between two tabs' saves now loses a turn silently: the tab holding the newer turn adopts the other tab's older copy",
+     "file": "browser/game.js",
+     "line": 272,
+     "severity": "medium",
+     "scenario": "Tabs A and B are open on one save in separate renderer processes (two visible windows, or B is a newly opened tab). A records a turn: go() → store() writes story n+1. Within about 2 ms, B writes the save too. This can be B's 30 s heartbeat, or the store(now) at the end of B's restore() when B is a tab that is just opening. B's renderer has not yet applied A's write to its own localStorage cache. So B's check at 195-196 (getItem() !== model) passes against stale data, and B writes story n with a fresh clock. B's write lands after A's. A then receives B's storage event. A is clean (memory equals its own model n+1), so line 272 calls takeOver(e.newValue): adoptSave replays story n and resetView redraws, and A's turn disappears from screen and memory. B adopts A's n+1 from A's event, but storage holds n, so on B's next store() (heartbeat) B takes over n again. Result: storage and both tabs end on story n. The turn is gone with no conflict note and no error. The same applies to any write: a margin line, a multi-passage walk, a sample start or a backup restore can be undone this way. Before the patch the listener called stale() unconditionally, so the same race showed the conflict in both tabs and A still held the turn in memory and could export it. In this race the new conflict prompt never appears: 0 conflicts in all runs.",
+     "evidence": "Old listener: `window.addEventListener(\"storage\",e=>{if(e.key===storageKey||e.key===null)stale()})`. New listener (269-273): `if(!api||conflict||e.newValue===model)return; if(e.newValue!==null&&clean())takeOver(e.newValue); else stale();`. store() 195-207: `const stored=localStorage.getItem(storageKey); if(stored!==model){...} ... localStorage.setItem(storageKey,next)`. This check-then-set reads the renderer's own cache, so it is not a compare-and-set across tabs.\n\nReal two-page timing with natural timers, no busy-waiting (s5_timer.js): 6 of 110 attempts ended in silent loss, all with A acting 0.2 to 1.6 ms before B's heartbeat. Instrumented log (s5b.out):\n A: {\"mem\":1,\"stored\":1,\"log\":[\"write 2\",\"event newValue=1 (stored now 1)\"]}\n B: {\"mem\":2,\"stored\":1,\"log\":[\"write 1\",\"event newValue=2 (stored now 1)\"]}\n after the next heartbeats A: {\"mem\":1,\"stored\":1} B: {\"mem\":1,\"stored\":1} => SILENT LOSS: turn 2 is gone from storage and from both tabs, no conflict shown\n\nSecond tab opening (s6_open_second_tab.js): A records a turn while B's restore() runs. Patched: \"A had 19000 turns and recorded turn 19001 while B was restoring ... after heartbeats A: {conflict:false, mem:19000, stored:19000} B: {conflict:false, mem:19000, stored:19000} SILENT LOSS of turn 19001\". This happened 3 of 3 times at 19000 turns, and also with 3- and 300-turn tapes. Pristine 0.21.0 build, same flow: \"A: { conflict: true, mem: 19001, stored: 19000 }\", so the conflict was shown and the turn stayed in memory.",
+     "reproduced": true,
+     "fix": "Don't treat \"clean\" as \"safe to adopt\". The incoming value can be older than this tab's own latest save. Add a revision to each record: store() writes rev = (JSON.parse(model).rev||0)+1, and old saves without it count as 0, so saves stay compatible. A receiver adopts only a record with rev > its model's rev. If an incoming record has rev <= its own and differs from the model, it was written from a stale view. In that case, if one tape's command list extends the other, keep the longer one: re-save it, or take it over. Otherwise call stale(). Minimum mitigation: in the listener and in takeOver, if the incoming tape's commands are a strict prefix of this tab's saved tape, re-save this tab's save or call stale() instead of adopting. Another option: write clock-only updates (heartbeat, park, a wake or restore that adds no turn) to a separate key, so they can never overwrite the tape."
+    },
+    {
+     "title": "Away time held while the word book is open is lost when two visible tabs both have the book open",
+     "file": "browser/game.js",
+     "line": 146,
+     "severity": "low",
+     "scenario": "Two visible windows, A and B, are on one save, and each has the word book open. The machine sleeps for 3 h (both pages hidden), then both return. A wakes first, sets heldAway to 180 min and stores at = now-180m. B adopts (same story) and wakes: B also sets heldAway to 180 min and stores at = now-180m. The string is identical, so A ignores the event. A's heartbeat writes at = now-180m+15s, and B adopts it as the same story: adoptSave line 146 sets heldAway=0 in B. B's next heartbeat then writes at = now, because B's heldAway is 0. A adopts that as the same story, and line 146 sets A's heldAway=0 too. When both books are closed, nothing is applied: the 3 hours are lost. Without the heartbeats the 180-minute away turn is recorded once.",
+     "evidence": "adoptSave: `model=value;heldAway=0;` (146) runs for a same-story adopt too. store() writes `at:now-heldAway` (206). s1.out (heartbeats fired by hand, alternating A/B, 15 s apart):\nafter B wake  A: held 180m  B: held 180m\nafter A beat  A: held 180m  B: held 0m\nafter B beat  A: held 0m, storedAt 0m ago\nfinal: away minutes recorded after the return: [] → BUG: 3h away time lost\nControl run without heartbeats: \"away minutes recorded after the return: [ 180 ] OK: away time applied once\".",
+     "reproduced": true,
+     "fix": "On a same-story adopt, don't zero heldAway while the book is open. Keep it, or set heldAway = max(heldAway, now - record.at); the record's `at` already carries the writer's held time. Reset heldAway only when a different story is adopted (that path closes the book via resetView anyway)."
+    },
+    {
+     "title": "Resolving a conflict in the tab drops the time the tab spent hidden; the old remedy (reload) counted it",
+     "file": "browser/game.js",
+     "line": 251,
+     "severity": "low",
+     "scenario": "Tab A is in conflict. The other tab saved and was then closed (its pagehide stores its clock). The player leaves for 8 h, so A is hidden. park() returns early because `conflict` is set (251), so `parked` stays null and wake() returns at 255 without counting anything. On return the player picks either new button. \"Open the saved story\" (useSaved 173-180) adopts the save with no catch-up; the next heartbeat writes at = now, so the 8 h are gone. \"Keep this tab's story\" (keepMine 184-188) stores at = now, so the 8 h are gone as well. Reloading the page, the only remedy before the patch, records the 480-minute absence from the saved clock.",
+     "evidence": "park(): `if(!api||parked!==null||conflict)return;`. useSaved and keepMine never call catchUp. s3.out:\n=== use ===  use: turns 1 (B saved 1) last command away minutes: 0 stored clock lag (min): 0  BUG: 8 hours away not applied\n=== keep === keep: ... away minutes: 0 ... BUG: 8 hours away not applied\n=== reload === reload: turns 2 (B saved 1) last command away minutes: 480 ... away time applied",
+     "reproduced": true,
+     "fix": "Track hidden time even while in conflict: let park() set `parked` without storing, and let wake() add the time to heldAway when in conflict. When the player chooses, apply it to the story kept: in useSaved, catchUp(max(record.at, start of the hidden time), now); in keepMine, catchUp(now-heldAway, now) before storing."
+    },
+    {
+     "title": "The new conflict lock is incomplete: walk buttons (walkHere) and House Key bench visits still record turns",
+     "file": "browser/game.js",
+     "line": 541,
+     "severity": "low",
+     "scenario": "In conflict, go() returns early (541) and btn() buttons are disabled (553). walkButton() (night.js 53-57) builds its buttons with button(), not btn(), so they stay enabled. walkHere() (night.js 40-52) calls api.play() directly with no conflict check, and house.js visit() does the same. This affects the Night Post, the ferry, the table, Hours, A Life of Her Own and the Second Address. Each click records several turns that cannot be saved. Choosing \"Open the saved story\" then discards them, even though everything else on the page told the player that actions are blocked.",
+     "evidence": "s4.out, Night Post sample, A in conflict: `A in conflict: { turns: 137, btn: 0, walks: [ 'Walk to N01-06 · 7 passages' ] }` → click → `{ turns: 144, conflict: true, stored: 388 (unchanged), error: 'Another tab saved a different story. Choose which one to keep.' }` → \"BUG: walk recorded 7 turn(s) while the conflict lock is on (unsaved)\".",
+     "reproduced": true,
+     "fix": "Add `if(conflict)return` (with the scrollIntoView hint) to walkHere() and house.js visit(), and disable .walkall buttons while conflict is set, as btn() now does."
+    },
+    {
+     "title": "\"Open the saved story\" can keep the unsaved turn: the \"same story\" shortcut compares the save with the last saved model, not with memory",
+     "file": "browser/game.js",
+     "line": 176,
+     "severity": "low",
+     "scenario": "useSaved() is only offered when memory differs from the model, but it calls adoptSave(). adoptSave() skips the replay when the stored record equals the last saved `model` (lines 137-139). That happens when the other tab's write only refreshed the clock (a heartbeat, park or wake whose event hadn't reached this tab when the player acted), or in a session-only tab (keep=false). Then nothing is reloaded: the unsaved turn stays in memory, conflict is cleared, and the label reads \"Saved locally / n+1 turns\" while storage holds n turns. The next heartbeat writes the turn the player chose to discard.",
+     "evidence": "s2.out (the other tab's clock-only write is simulated with a same-document setItem, so this tab gets no storage event, like an undelivered event): after the turn {conflict:true, mem:1} → Open the saved story → {conflict:false, mem:1, saveState:'Saved locally  /  1 turns', stored:0} → after the next heartbeat {mem:1, stored:1}.",
+     "reproduced": true,
+     "fix": "In useSaved, always reload from storage (force accept() of the stored tape, readNotes, deepPost/realTime) instead of using adoptSave's `same` shortcut. Alternatively, compute `same` against the in-memory state (clean()) rather than against `model`."
+    }
+   ],
+   "untested": [
+    "The back-forward cache path in wake() (persisted pagehide/pageshow missing storage events). Chromium headless with file:// gives no reliable way to exercise it; reasoned only.",
+    "Real OS-level visibility changes and sleep. Simulated by dispatching pagehide/pageshow and moving a per-page fake clock.",
+    "Storage-event timing in Firefox and Safari. All races were measured in Chromium with the tabs in separate renderer processes.",
+    "backup.js install() with an older edition's .whb whose tape re-encodes differently. clean() would be false until the next store(), so another tab's save in that window would give a false conflict. Reasoned, not run.",
+    "Session-only tabs (keep=false, e.g. after a quota error). clean() is always false, so every save by another tab, including its 30 s heartbeat, puts play behind the conflict note again. Before the patch, play continued. Reasoned, not run.",
+    "The later edits in the live tree (settle(), parked=at, heldAway=now-at when the book is open, park() and wake() in conflict, conflict guards in walkHere and visit()). They were not built or tested; the build matches the diff."
+   ],
+   "notes": "Reviewed: the diff, rebuilt as /tmp/claude-0/s/708282960787/scratchpad/review/storage/patched/browser/game.js (patch's browser/ hunks applied to a pristine copy; it matches the built The-Watching-Hole.html). All line numbers above refer to that file. Tests ran against a copy of the built HTML (snap/built.html). For the before/after comparison I loaded a copy of the pristine 0.21.0 release HTML (snap/pristine.html). Scratch files and outputs are in /tmp/claude-0/s/708282960787/scratchpad/review/storage/ (lib.js is the harness: fake clock per page, 30 s heartbeat captured and fired by hand; s1/s2/s3/s4/s5_timer/s6/s7 *.js with *.out). Nothing in either tree was modified.\n\nWhat held up: takeOver/resetView raised no exceptions in 10 states (Guide, word book, History plus book, History, Saves, Loupe, Album, Bell, Map, hidden then woken). stopWatch, housePlanner and seaTarget are all initialized before any event can fire. Every page logged errors []. There is no store→takeOver→store loop (drawUI never stores). History is left read-only. Away time was counted once in every hide/wake/restore order tried, including a new tab opened while another holds book time. Clock-going-back is handled. A single tab's heldAway is right and survives a kill via at=now-heldAway. Replay cost for adoption is small (accept() of 19000 view turns took 14 ms).\n\nThe medium finding is the important one. In true cross-process races, the patched code always resolved silently to the older copy; the new conflict prompt never appeared. Before the patch, the same races showed a conflict in both tabs.\n\nThe live tree has moved on since the diff (game.js about 08:20). It reworks adoptSave/park/wake/keepMine/useSaved and adds conflict guards to walkHere and visit(), which appears to address the held-time, hidden-time and walk findings. The store() check-then-set, the storage listener's takeOver(e.newValue) and useSaved's `same` shortcut are unchanged there, so the race and the last finding still apply."
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Read",
+   "Write",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]
