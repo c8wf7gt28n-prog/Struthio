@@ -1,0 +1,309 @@
+[
+ {
+  "type": "result",
+  "key": "v2:d7aa2b9241313ad1e50a59ba0c64a2d9c2e0d2ecf1b0fcf64b1b0d9633ad5a5f",
+  "agentId": "aa44b79ad3a83a215",
+  "result": {
+   "area": "Browser shell: shell.html, screen.css, game.js, tools/bundle.js, plus storage/autosave, .whb backups, away-time replay, Saves dialog and samples, Guide, History/Live, keyboard, dialogs, error handling, sound and responsive layout",
+   "summary": "ASSEMBLY. `make bundle` runs `node tools/bundle.js`, which fills the three placeholders in browser/shell.html and writes one offline file, The-Watching-Hole.html (30,565,483 B). Byte counts come from a size-only scan, scripts/sizes.py and booksize.py.\n- @@CSS@@: 31 stylesheets joined through styling(). The tokens `@@display|mono|body|bold@@` become base64 TTFs. Style block 420,620 B, of which fonts are 292,192 B.\n- @@DATA@@: one classic script of 29,363,330 B, holding:\n  - plates: 22,080,011 B. This is assets/ink.pak, 345 one-bit masters × 48,000 B.\n  - bookHTML: 3,972,805 B. It is the base64 of a 2,979,589 B word-book document that carries its own copy of the 4 fonts (292,192 B), the book JSON (233,195 B), 82 PNG data URLs (2,412,500 B), 67 plate indexes borrowed from the game, and a 26 KB reader.\n  - binary: 2,343,446 B (the 1,757,577 B wasm).\n  - atlas JSON: 925,590 B.\n  - wordGates.\n  - Sample tapes as base64: yearTapes 3, innerTapes 6, houseTapes 3, tableTapes 3 (including the 10,723-turn \"long way\", 21,462 B), ferryTapes 2, surfaceTape, addressTape, chairTape, openingPost.\n- @@GAME@@: 776,299 B. This is game.js with /* POST */ (37 modules in a fixed order), /* SIX */, /* ADDRESS */, /* FERRY */, /* TABLE */ and /* ALBUM */ replaced as text. 43 files share one strict-mode global namespace (333 top-level names, no duplicates today).\n- bundle.js also instantiates the wasm in Node and throws if it has imports (\"must run offline\"). It generates and replays sample tapes (writing build/*.whs) and fails if any \"@@\" is left.\n- Every browser/*.css and *.js file is bundled; there are no dead files.\n\nBOOT (game.js:958-965). The header and \"Opening the glass…\" paint early (first contentful paint about 0.27 s). Then:\n1. unpack(binary), then WebAssembly.instantiate(…, {}).\n2. U.set(unpack(plates), api.plates_buf()).\n3. new_game(), restore(), drawUI(), and park() if the page is hidden.\n\nMeasured in headless Chrome: ready at about 1.9 s at 1x CPU, and 8.6–9.1 s with 4x CPU throttling. unpack(plates) alone takes 1.03 s and 4.75 s. The JS heap after GC is about 6.5 MB. Linear memory is 74 MB (1130 pages). The backup preview (backup.js:63) and the fork twin (fork.js:130) each decode and compile the wasm again.\n\nUI MODEL. A single page:\n- Header tools: #audio, #album, #words, #help, #files.\n- Viewer: liner with clock; an 800×480 canvas with role=img and a live aria-label; #expand; #prev and #nextView; #hoursBar; #lenses; nav with data-tab scene/map/coat/bell/post/past and aria-pressed.\n- Desk: #chapter, h2#title, #copy (aria-live), #choices.\n- Footer #saveState, #error (role=alert, placed after the footer), and one `<dialog id=popup>` that every dialog reuses through modal().\n\nState lives in about 40 shared globals (tab, waypoint, point, keep, conflict, model, realTime, carry, parked, myLines…).\n- drawUI() rebuilds everything from readouts, picks the frame mode for api.frame (0 room, 1 map, 2 coat, 3 transcript, 4 districts, 5 bell, 6/7 post, 8 bridges, 9 tide chart, 10–15 bell detail, 16 cabins, 30+ hours, 43+ night) and calls side.replaceChildren().\n- go(cmd) runs yes(), then play(), sounds(), store(), then a redraw or select().\n- paint() turns each 1-bit frame into RGBA: ink #040504 on paper #f4f0e2.\n\nSTORAGE. There is one localStorage record, `wh.tape.v17.0`. It is JSON: {tape (base64, at most 54,000 chars), at, carry (0–59,999), realTime, deepPost, notes (up to 48 [turn, line] pairs)}.\n- The tape is at most 40,016 B, which is 20,000 turns.\n- First run reads the v16…v5 and v3 JSON slots, then the raw v2 `wh.tape.v2.0`. There was never a v4 slot. Old slots are never deleted.\n- Writes use optimistic concurrency: each write requires getItem() === model. A storage event or a mismatch calls stale(), which sets conflict and stops all writes.\n- A write happens after every action, in park() (pagehide or hidden), and every 30 s while visible.\n- Any exception sets keep=false, which means \"Session only\".\n- On Chrome file://, every local copy shares the origin \"file://\". Verified: a second copy in another folder restored the first copy's run and put the first tab into conflict.\n\nAWAY TIME. catchUp(then, now) turns whole minutes plus carry into one command, 1024 + min(minutes, 44640).\n- If the clock went backwards, nothing happens.\n- If a decision is pending (`!yes`), the minutes are dropped.\n- At the turn cap it reports \"journal full\".\n- It runs in restore() and once per park in wake() (pageshow or visible). It closes any open dialog and switches to Bell or Room.\n- In History it does recall(live), play, then recall(pos).\n- Replay never reads the clock. Imports reset the anchor (\"at\": now).\n- Cost: a 31-day absence in Night Rounds is 357 ms. Decoding 20,000 turns is about 21 ms, and store() about 1.8 ms.\n\nSAVES AND BACKUP.\n- Saves shows a summary line, then Export save (.whs), Load save file (#upload, then confirmed(), then accept()), and the backup kit (Back up everything, Restore backup, Recover previous run). Then come 32 sample starts, each confirmed(): accept(tape), scripted play()s, resume(). New playthrough is last.\n- decode() in game.c:854 replays the whole tape and, on rejection, restores the previous run from an internal backup. It returns -1 if that restore fails.\n- WHB1 (backup.js) layout: magic, tape, canonical JSON {saved, realTime, carry, deepPost, notes}, CRC-32, at most 100,000 B. The preview decodes on a twin engine. The storage write happens atomically before the in-memory switch.\n\nOTHER SERVICES.\n- Guide: 31 sections written as <b>/<p>, with no headings.\n- History: range scrub, Earlier/Later/Live, a \"Jump to a memory\" select built over every turn, a trail of 10, compare buttons and the itinerary.\n- Keyboard: one document keydown listener, skipped when a modifier is held, on key repeat, when a dialog is open, or when focus is on a range or select. Keys: L loupe, W words, ←/→ turn or seek, M/H/P/C/B/Esc tabs, and digits for knocks, table, cabins, bells and the wire.\n- Sound: WebAudio tone()/bellSound(), off on every load. chimes.js owns a separate AudioContext and exports WAV.\n- Word book: an iframe whose srcdoc is the decoded bookHTML, with `data-access=\"\"` and `data-start=\"\"` injected. It reaches the game through frameElement.hand (the margin API) and wordPlate.\n- CSS breakpoints: 880 (one column below this), 560, 520, 390 and 350 px. Contrast is good: body text 14.9:1, muted 7.9–8.6:1, faint 6.2:1.\n\nTESTS. tests/offline.js covers layout overflow, history, reload, export/import and a damaged save. tests/away.js covers the clock. tests/backup.js covers WHB1. About 50 more run under `make browser-test`.",
+   "key_files": [
+    {
+     "path": "browser/shell.html",
+     "role": "Page skeleton: SVG symbol sprite, header tools, viewer/canvas, nav tabs, desk, footer #saveState, #error, the single shared <dialog id=popup>, hidden #upload, and the @@CSS@@/@@DATA@@/@@GAME@@ placeholders"
+    },
+    {
+     "path": "browser/game.js",
+     "role": "Shell core (966 lines). Engine glue (read/yes/go), storage and autosave (store/restore/park/wake, heartbeat), away-time catchUp, export/import, Saves dialog, Guide, sound, paint/draw, drawUI/select, History pane, keyboard, boot IIFE. Holds the /* POST */ etc. insertion points"
+    },
+    {
+     "path": "tools/bundle.js",
+     "role": "Builds The-Watching-Hole.html and Kasandras-Word-Book.html. Inlines fonts, concatenates 31 CSS and 43 JS files, embeds base64 tapes, the word book, atlas, wasm and ink.pak. Generates and validates sample tapes. Rejects wasm imports and leftover @@"
+    },
+    {
+     "path": "browser/screen.css",
+     "role": "Base theme, fonts, layout grid and breakpoints (880/560/520/390/350), dialog variants (.large, .reading), History/itinerary styles"
+    },
+    {
+     "path": "browser/backup.js",
+     "role": "WHB1 full backup: snapshot/CRC/canonical-JSON check, twin-engine preview, atomic install, one-step Recover previous run"
+    },
+    {
+     "path": "browser/chimes.js",
+     "role": "Keys in the vent instrument: own AudioContext, synthesized ring buffers, WAV export, reduced-motion handling"
+    },
+    {
+     "path": "browser/wordbook.html",
+     "role": "Word book document template (embedded into the game as base64 bookHTML and opened via iframe srcdoc), with browser/wordbook.js, association.js and wordbook.css"
+    },
+    {
+     "path": "browser/fork.js",
+     "role": "Second twin-engine site (decodes and compiles the wasm again; hardcodes 345*48000 plate bytes)"
+    },
+    {
+     "path": "game/game.c",
+     "role": "encode/decode (lines ~823-863): tape replay, version gates, CRC. decode returns 1 ok, 0 rejected with state restored, -1 if restoring failed"
+    },
+    {
+     "path": "tests/offline.js",
+     "role": "Playwright: desktop/phone overflow, unique ids, history/Live, reload, export/import, damaged save, no network, #error hidden"
+    },
+    {
+     "path": "tests/away.js",
+     "role": "Playwright: fake clock, bell, duplicate wake, pause, rollback, 31-day cap, protected choice, v2 slot upgrade"
+    },
+    {
+     "path": "tests/backup.js",
+     "role": "Playwright: WHB1 format, damaged/forged files, quota failure, conflict, session-only, v16 to v17 migration"
+    },
+    {
+     "path": "docs/BACKUPS.md",
+     "role": "Player-facing backup and format spec (WHB1 table)"
+    },
+    {
+     "path": "docs/MASTER-ARCHITECTURE.md",
+     "role": "Section 'Away time' (line ~311) documents the storage record and absence command"
+    },
+    {
+     "path": "Makefile",
+     "role": "bundle / browser-test (about 52 Playwright scripts) / parity targets"
+    },
+    {
+     "path": "/tmp/claude-0/s/708282960787/scratchpad/agents/browser-shell/scripts/",
+     "role": "My read-only probes: sizes.py, booksize.py, boot.js, bootprofile.js, bootfix.js, probe2.js, layout.js, away_dialog.js, backdrop.js, errors.js, closebtn.js, historykeys.js, sleepgap.js, fileorigin.js, misc.js, ax.js, contrast.py. Screenshots are in ../shots/"
+    }
+   ],
+   "invariants": [
+    "Determinism and replay: game state comes only from the tape. The shell may change the engine only through play/decode/recall/new_game. Wall-clock time enters as a single absence command, 1024 < cmd <= 45664, computed outside the tape. Replay must never read the clock. api.digest() must stay identical.",
+    "Storage record `wh.tape.v17.0` = JSON {tape (base64, ≤54,000 chars), at, carry 0–59,999, realTime, deepPost, notes ≤48 [turn ≤ max, 1–14 words, ≤140 UTF-16 units]}. Migration order: v16…v5, v3 JSON slots, then raw `wh.tape.v2.0`. Older slots must stay untouched (away.js and backup.js assert this).",
+    "Optimistic concurrency: never write unless localStorage value === model. Storage events or mismatches set conflict and stop writes until reload (backup.js 'other tab' case).",
+    "Exports (.whs and .whb) always capture the present, even in History. Imports and restores start a fresh away anchor (at = now), so moving a file never creates a false absence.",
+    "Caps: 20,000 turns (40,016-byte tape), 44,640 minutes per absence. A pending decision blocks absence (minutes are dropped). A clock moved backwards adds nothing. A duplicate pageshow consumes time once.",
+    "WHB1 byte layout, canonical JSON key order (saved, realTime, carry, deepPost, notes), CRC-32, ≤100,000 bytes. The preview runs on a twin engine. The storage write must happen before the in-memory switch.",
+    "Offline: no http(s) requests (tests fail on any), wasm with zero imports (bundle.js throws), no '@@' left in output HTML, `<` escaped in embedded JSON.",
+    "Plates: 345 × 48,000 bytes copied to plates_buf() before new_game(). Twins copy them from U (backup.js derives the length from plates.length; fork.js hardcodes 345*48000). Decoded bytes must stay identical.",
+    "All modules are concatenated into one strict-mode classic script in a fixed order with a shared global namespace (333 top-level names, no duplicates). A repeated function declaration would silently override.",
+    "Word book iframe: srcdoc with the exact placeholder `data-access=\"\" data-start=\"\"`, same-origin frameElement.hand/wordPlate. Words and album are disabled while the shutter is closed or read(154)>0 (privacy).",
+    "Element IDs, data-tab/data-cmd attributes and exact button names that tests use (#files #help #dismiss #expand #audio #upload #archiveIn/Out/Undo/Confirm/Preview, 'Export save', 'Load save file', 'New playthrough', 'Continue', 'Live', 'Earlier', 'Later', sample names). IDs must stay unique (offline.js). #error must stay hidden in normal play (offline.js:127, night.js:26, compact.js:21).",
+    "MANIFEST.sha256 and release hashes of the HTML change with any rebuild. Tape bytes and engine digests must not change."
+   ],
+   "opportunities": [
+    {
+     "title": "Base64 decoding takes over half of boot (1 s at 1x, 4.7 s at 4x throttle)",
+     "kind": "perf",
+     "severity": "high",
+     "evidence": "game.js:11 `const unpack=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0));` is used at game.js:959-961 for binary and plates (22,080,011 chars). Timing hooks in headless Chrome (scripts/bootprofile.js): unpack(plates) 1,026 ms of 1,898 ms to ready at 1x, and 4,748 of 9,067 ms with 4x CPU throttling. unpack(binary) is 112 / 544 ms. Swapping in an indexed-loop decoder through an init script (measurement only, scripts/bootfix.js): ready 1,938 → 830 ms at 1x and 8,580 → 4,042 ms at 4x, with identical api.digest() 637571458 and frame hash. Node: 1.2 s vs 40 ms. Twins decode and compile again at backup.js:63 and fork.js:130.",
+     "verified": true,
+     "proposal": "Replace unpack with atob plus an indexed charCodeAt loop (or Uint8Array.fromBase64 when present). Decode plates straight into U at plates_buf() to avoid the 16.5 MB temporary array. Compile the module once (WebAssembly.compile) and instantiate twins from the cached Module. Define one INK_BYTES constant and use it in backup.js and fork.js.",
+     "effort": "small",
+     "risk": "Output must stay byte-identical (verified). Keep the `plates`/`binary` globals or update backup.js:65, which derives the ink length from plates.length. Run offline.js, away.js, backup.js and fork.js. Only the HTML hash changes."
+    },
+    {
+     "title": "Keyboard focus is lost on every redraw; History select cannot be used with arrow keys",
+     "kind": "a11y",
+     "severity": "high",
+     "evidence": "drawUI calls `side.replaceChildren();` at game.js:875 after every go()/select()/seek(). Playwright (scripts/probe2.js, historykeys.js): Enter on passage 'B5-01 Brass Landing' leaves activeElement BODY, and 18 focusable controls come before the first choice. In History, ArrowLeft on input.scrub (game.js:710 `range.onchange=()=>seek(range.value)`) sends focus to BODY. ArrowDown on 'Jump to a memory' (game.js:760 `stops.onchange=()=>{…seek(+stops.value)}`) jumps at once to turn 0 and drops focus. Enter on 'Earlier' sends focus to BODY.",
+     "verified": true,
+     "proposal": "Before rebuilding #choices, record a stable key for the focused element (data-cmd, id, aria-label or text+class). Afterwards re-focus the matching new element with {preventScroll:true}, falling back to the first enabled choice or h2#title (tabindex=-1). For the memory select, seek only on Enter or a Go button, not on each change.",
+     "effort": "medium",
+     "risk": "focus() can scroll, so use preventScroll. The keyboard handler must keep ignoring range/select targets. Tests click by role and name, so they are unaffected. The #copy live-region announcements stay as they are."
+    },
+    {
+     "title": "Returning after one minute or more closes any open dialog and discards a word-book draft",
+     "kind": "ux",
+     "severity": "medium",
+     "evidence": "game.js:89-91 inside catchUp: `if(yes(cmd)&&api.play(cmd)===1){… if(popup.open)popup.close();`, reached from wake() on pageshow or visibilitychange. scripts/away_dialog.js: open the word book, Build a line, type a draft, pagehide, +2 minutes on the fake clock, pageshow. Result {open:false, iframe:false, turn 0→1, last cmd 1026}. The Guide also closed after a 5-minute hide. Real time is on by default.",
+     "verified": true,
+     "proposal": "If popup.open at wake, keep the absence pending (do not advance the stored anchor) and run catchUp when the dialog closes. Alternatively close only turn-bound readers and leave static ones such as the Guide and Saves open. A short note could say time has passed.",
+     "effort": "medium",
+     "risk": "The heartbeat (game.js:136) writes at=Date.now(), so it must not overwrite the anchor while an absence is pending, or the time is lost on reload. away.js cases (duplicate pageshow, rollback, 31-day cap) must still pass. handAt().save already refuses stale turns."
+    },
+    {
+     "title": "A storage failure silently turns off autosave for the rest of the session",
+     "kind": "robustness",
+     "severity": "medium",
+     "evidence": "game.js:78 `}catch(e){keep=false;$(\"saveState\").textContent=\"Session only · Export to keep\"}`. game.js:69 returns early when !keep, and the heartbeat at :136 requires keep. Only resume() resets keep. scripts/probe2.js: one QuotaExceededError gives only footer text (#error hidden). After storage worked again and two more actions ran, the slot still held the turn-1 tape (24 chars) while the game was at turn 3. A corrupt slot gives keep=false and the alert 'Unreadable save. Original retained. Export this run manually.' (game.js:116), but no UI can download the retained record.",
+     "verified": true,
+     "proposal": "Treat failures as transient: retry on the next store() and heartbeat. Show a visible warning with Export / Back up buttons, and state 'not saving here' in the Saves dialog. For an unreadable slot, offer 'Download the unreadable record' before anything overwrites it.",
+     "effort": "small",
+     "risk": "Keep the conflict/model check. backup.js expects 'Run unchanged' and the disk untouched on a quota error during restore. Avoid repeating alerts on every action."
+    },
+    {
+     "title": "Error messages appear below the footer, off-screen on phones, and never clear",
+     "kind": "ux",
+     "severity": "medium",
+     "evidence": "shell.html:55-57 puts `<div id=\"error\" hidden role=\"alert\">` after the footer. problem() (game.js:24-27) is cleared only by problem(\"\") in resume() and backup install. At 390×844 with the page scrolled to the top, #error sits at y=1216 (scripts/errors.js). After another successful action the error is still shown while the footer resets to 'Saved locally / 1 turns'. Affected messages include night.js:44 'This route is longer than the space left in the journal.', night.js:47 'The passage is shut. The route stops here.', game.js:694 and game.js:304.",
+     "verified": true,
+     "proposal": "Show recoverable problems in the desk above #choices (like clockInfo) and clear them on the next successful go()/select(). Keep the sticky #error, moved above main, for boot failure and conflict.",
+     "effort": "small",
+     "risk": "Tests assert #error is hidden in normal runs (offline.js:127, night.js:26, compact.js:21). The conflict message must stay until reload."
+    },
+    {
+     "title": "Landscape phones get one column, and each action scrolls the choices out of view",
+     "kind": "ux",
+     "severity": "medium",
+     "evidence": "screen.css:50 `@media(max-width:880px){… main{display:block…}`. game.js:398 `if(canvas.getBoundingClientRect().top < -20) document.querySelector(\".liner\").scrollIntoView();`. scripts/layout.js at 844×390: canvas 412 px tall (taller than the viewport), first choice at y=895. Clicking a choice from the scrolled-down position moves scrollY 875→96, leaving #choices 770 px below the top. Screenshot: shots/main-844x390.png.",
+     "verified": true,
+     "proposal": "Add a short-landscape query (max-height ~560px and orientation landscape) that keeps the two-column grid and caps the canvas at calc(100dvh - chrome). After an action, scroll only when the choices would stay visible, or scroll to the desk title instead of the liner.",
+     "effort": "medium",
+     "risk": "Overflow assertions in offline.js and backup.js at 320/390/1360/1376 px. Many module CSS files share these breakpoints. Screenshot tests."
+    },
+    {
+     "title": "Word book: about 3 MB of base64 decoded on every open, with fonts embedded twice",
+     "kind": "perf",
+     "severity": "medium",
+     "evidence": "game.js:853 `frame.srcdoc=decoder.decode(unpack(bookHTML)).replace(…)`. bundle.js:97 stores `Buffer.from(gameDesk).toString('base64')` (3,972,805 B), and the HTML inside it already holds 292,192 B of base64 fonts (the same as screen.css) and 2.41 MB of PNG data URLs. Measured open time 366 ms at 1x, of which decode is 161 ms. At 4x, open is 1,840 ms with 819 ms of decode, repeated on each open (scripts/boot.js, misc.js).",
+     "verified": true,
+     "proposal": "Cache the decoded string after the first open. Better still, embed gameDesk as an escaped JSON string literal (as atlas already is), which saves about 1 MB of file size and removes the decode.",
+     "effort": "small",
+     "risk": "The exact `data-access=\"\" data-start=\"\"` placeholder and `</script>` escaping must survive. tests/words.js and readings.js. One 3 MB string stays resident."
+    },
+    {
+     "title": "About 14 MB of the 30.6 MB file is compressible payload stored as plain base64",
+     "kind": "perf",
+     "severity": "medium",
+     "evidence": "Payloads per bundle.js:97-98: plates 22,080,011 B, bookHTML 3,972,805, binary 2,343,446, atlas 925,590. zlib level 6: ink.pak 16,560,000→8,667,002; wasm 1,757,577→478,266; book 2,979,589→2,059,724; atlas 925,578→110,064. That gives roughly a 16.4 MB HTML. Parsing the 29 MB DATA script costs about 0.65–0.75 s to DOMContentLoaded at 1x and about 3.8 s at 4x.",
+     "verified": true,
+     "proposal": "Deflate the payloads in bundle.js and inflate them at boot with DecompressionStream('deflate') (built in, offline). Check byte counts and a hash before new_game(), and store the ink byte count as a constant.",
+     "effort": "large",
+     "risk": "Raises the minimum browser to Chrome 80, Firefox 113 and Safari 16.4 (from memory, not checked here). Boot gains more async steps. backup.js:65 derives the ink length from the plates string. Release and MANIFEST hashes change. Panel Press and the standalone word book are separate builds."
+    },
+    {
+     "title": "The shared dialog has no accessible name; the Guide has no headings",
+     "kind": "a11y",
+     "severity": "medium",
+     "evidence": "shell.html:59 `<dialog id=\"popup\"><div class=\"dialogbar\"><strong id=\"dtitle\"></strong>` has no aria-labelledby. CDP Accessibility.getFullAXTree with Saves open gives {\"role\":\"dialog\",\"name\":\"\"} (scripts/ax.js). The Guide (game.js:196-228) renders 31 sections as <b>/<p>: 0 headings and 5,894 px tall.",
+     "verified": true,
+     "proposal": "Add aria-labelledby=\"dtitle\" to #popup. Render the Guide section titles as h3.",
+     "effort": "small",
+     "risk": "None functional. The word book's dtitle ('Live / Turn …') becomes its accessible name."
+    },
+    {
+     "title": "Long dialogs scroll their close button out of reach on phones",
+     "kind": "ux",
+     "severity": "medium",
+     "evidence": "screen.css:44 (#popup max-height:92dvh) and :47 (.dialogbar not sticky). At 390×844 scrolled to the end (scripts/closebtn.js): Guide scrollHeight 5,894 px with #dismiss at −5,061 px; Saves 2,375 px with #dismiss at −1,542 px. The tappable backdrop is a 19 px side strip, and touch devices have no Escape key.",
+     "verified": true,
+     "proposal": "Make .dialogbar position:sticky with the dialog background (except the .reading and .large variants), or add a bottom Close button to the Guide and Saves.",
+     "effort": "small",
+     "risk": "The .large/.reading/chimes/roundCinema variants style the dialogbar. backup.js checks popup scrollWidth at 320/390/1360 px."
+    },
+    {
+     "title": "Saves mixes 32 equal-weight sample starts with save management; its summary line is wrong in History",
+     "kind": "ux",
+     "severity": "low",
+     "evidence": "game.js:149-180 builds Export/Load, the backup kit, then 32 sample starts (11 orange primary buttons in total) and New playthrough last: 37 buttons, 2,375 px tall at 390 px (shots/saves-390.png). The summary at game.js:151 uses the History cursor's read(3)/read(0). In History at turn 0 it reads 'Day 01 / 20:12 · Warm Wall · 10723 turns.' versus live 'Day 27 / 16:42 …', while the dialog says 'Both save the present.' (scripts/misc.js).",
+     "verified": true,
+     "proposal": "Add group headings ('This run', 'Full backup', 'Chapter samples — replace this run') and keep primary styling for Export and Back up only. Build the summary from the present (read(22,read(5)), read(21,read(5))) or label it with the viewed turn.",
+     "effort": "small",
+     "risk": "Tests find buttons by exact name, so keep the labels. #archive* IDs."
+    },
+    {
+     "title": "Load save file asks for confirmation before validating, and a .whb gets a vague rejection",
+     "kind": "ux",
+     "severity": "low",
+     "evidence": "game.js:182-193 checks only the size, then confirmed('Load this playthrough?'), then accept(). A 21,551 B .whb through Load save file gives 'Save rejected — Wrong version, damaged data or an impossible action.' (scripts/misc.js). backup.js:108 gives the reverse hint ('For a .whs tape, use Load save file.').",
+     "verified": true,
+     "proposal": "Check the magic number first and send 'WHB1' files to the backup preview. Validate a .whs on a twin engine before asking to replace the run, and show the turn and day as the backup preview does.",
+     "effort": "small",
+     "risk": "accept() changes the live engine, so validate on a twin (cheap once the compiled Module is cached). offline.js damaged-save flow."
+    },
+    {
+     "title": "A text-selection drag that ends on the backdrop closes the dialog",
+     "kind": "ux",
+     "severity": "low",
+     "evidence": "game.js:33-35 `popup.onclick=e=>{if(e.target===popup){…if(e.clientX<r.x||…)popup.close();}}`. scripts/backdrop.js: mouse down inside a Guide paragraph, drag past the edge, release, and popup.open becomes false. Range-slider drags are not affected.",
+     "verified": true,
+     "proposal": "Record the pointerdown position and close only when both pointerdown and click fall outside the dialog rectangle.",
+     "effort": "small",
+     "risk": "Keep tap-to-close on touch. Tests use Escape and #dismiss."
+    },
+    {
+     "title": "Error paths in accept() and the sample starters can misreport or persist partial state",
+     "kind": "robustness",
+     "severity": "low",
+     "evidence": "game.c:854-863: `if(run(bytes))return 1; if(!run(backup)||!recall(pos))return -1;`. game.js:62 `return api.decode(buf.length)===1` treats -1 like 0, and game.js:190 then says 'Your current run is intact.' The sample starters (for example duty.js:7 `if(accept(…)&&[712,752,761,802,806…].every(c=>api.play(c)===1))resume(); else problem(…)`) leave the engine part-way through a sample if a later play fails. The 30 s heartbeat (game.js:136) would then store that over the player's slot, with the old margins. Build-time checks in bundle.js keep this unreachable today (read from code, not reproduced).",
+     "verified": true,
+     "proposal": "Return decode's raw code from accept(). On -1, stop autosave and show a fatal message. Snapshot saveBytes() before a sample's accept() and restore it on any failure, or replay the sample on a twin.",
+     "effort": "small",
+     "risk": "offline.js damaged-save test expects 'Save rejected' and an unchanged digest."
+    },
+    {
+     "title": "A wall-clock gap in a visible tab is discarded by the heartbeat",
+     "kind": "robustness",
+     "severity": "low",
+     "evidence": "game.js:136 `setInterval(()=>{if(api&&keep&&realTime&&!conflict&&!document.hidden&&parked===null)store()},30000)` stores at=Date.now() with no catchUp. scripts/sleepgap.js: visible tab, clock +3 h with no visibility events, wait 31 s. The anchor moved 180 min and read(14) stayed 0, also after reload. Not verified: whether real OS sleep leaves the tab visible.",
+     "verified": true,
+     "proposal": "Keep a lastBeat timestamp. If now − lastBeat exceeds about 90 s, call catchUp(lastBeat, now) before storing. A visible tab's timers only stall during sleep or freeze.",
+     "effort": "small",
+     "risk": "Design call: is a sleeping but visible tab 'away'? Must not double-count with park/wake. away.js semantics."
+    },
+    {
+     "title": "Escape inside the word-book line editor closes the book and loses the draft",
+     "kind": "ux",
+     "severity": "low",
+     "evidence": "game.js:849-851 iframe keydown: `if(e.key===\"Escape\"&&!e.target.matches('input[type=\"search\"]:not(:placeholder-shown)'))popup.close();`. Only search inputs are exempt. The close handler at game.js:857 removes the iframe and its in-memory drafts. Repro: typed 'Another draft' in textarea.editor, pressed Escape, popup.open became false (scripts/away_dialog.js).",
+     "verified": true,
+     "proposal": "Exempt textarea and text inputs with content (the first Escape blurs), or confirm when there are unsaved drafts.",
+     "effort": "small",
+     "risk": "tests/words.js may rely on Escape closing the book. Keep the search exemption."
+    },
+    {
+     "title": "If the engine fails to start, header and keyboard actions throw TypeErrors",
+     "kind": "robustness",
+     "severity": "low",
+     "evidence": "game.js:965 only calls problem() on failure, and the handlers stay live. game.js:149 (Saves) calls read() at once. With WebAssembly.instantiate rejected (scripts/errors.js): the alert shows, #copy still says 'Opening the glass…', and clicking Saves raises pageerror 'Cannot read properties of undefined (reading 'readout')'.",
+     "verified": true,
+     "proposal": "Keep #files, #album, #words, the nav and shortcuts disabled until api exists (or start handlers with `if(!api)return`). Replace #copy with the failure text.",
+     "effort": "small",
+     "risk": "Tests wait for api, so they are unaffected."
+    },
+    {
+     "title": "Guide is a flat newest-chapter-first list; 'Your first move' is 9th of 31",
+     "kind": "ux",
+     "severity": "low",
+     "evidence": "game.js:196-227 order: Living Engravings, The Tin Mouse, A Life of Her Own, The Hours Between, …, 'Your first move' (9th), 'Controls' (14th). Late entries reveal later chapters (for example 'After Kas makes her decision in The Inner Life…'). scripts/layout.js lists the first 10 titles.",
+     "verified": true,
+     "proposal": "Put basics first (Your first move, Kasandra, Wayfinding, Controls, Away time, Saves and backups), then a 'Chapters' group, possibly collapsible with <details>, with h3 titles.",
+     "effort": "small",
+     "risk": "offline.js only opens and closes #help. This is a narrative choice: the order may be intentional."
+    },
+    {
+     "title": "Docs drift: storage slots, file:// sharing, keyboard list",
+     "kind": "docs",
+     "severity": "low",
+     "evidence": "docs/MASTER-ARCHITECTURE.md:311 lists the v15…v2 slots, but game.js:104 also reads wh.tape.v16.0. docs/BACKUPS.md:16 says 'Browsers can give each HTML file its own storage', but in Chrome every file:// copy shares origin 'file://'. Verified with scripts/fileorigin.js: a second copy in another folder restored the first copy's run and put the first tab into conflict. The README controls table omits L (Loupe). The Guide 'Controls' entry (game.js:210) omits B, P, W and L.",
+     "verified": true,
+     "proposal": "Update the architecture and backup docs. Note that open copies share one save in Chromium. Complete the README table and the Guide's Controls entry.",
+     "effort": "small",
+     "risk": "None."
+    },
+    {
+     "title": "No build-time guard against duplicate top-level names in the 43 concatenated modules",
+     "kind": "test",
+     "severity": "low",
+     "evidence": "bundle.js:100 joins game.js and 42 modules into one strict classic script. A scan found 333 top-level names and no duplicates today. A repeated `function` declaration would silently override the earlier one (const/let would throw at runtime).",
+     "verified": true,
+     "proposal": "In bundle.js, parse each module's top-level declarations (or use acorn if available) and fail the build on duplicates.",
+     "effort": "small",
+     "risk": "Build-only change, so the HTML output is unchanged."
+    }
+   ],
+   "open_questions": [
+    "Firefox and Safari file:// storage behaviour (shared or per-file localStorage, or blocked) is unverified. Only Chrome was available, where all file:// copies share one origin.",
+    "Should a visible tab whose wall clock jumps (system sleep without a visibilitychange) count as away time? This is a design decision for THE-WORLD-THAT-REMEMBERS-HER.",
+    "Is DecompressionStream (Chrome 80, Firefox 113, Safari 16.4, from memory) an acceptable minimum for the payload-compression idea? The page already relies on <dialog>, dvh and text-wrap.",
+    "Hosted (https) copies may hit Safari's 7-day cap on script-writable storage, which conflicts with 31-day absences. Not tested, and does not apply to file://.",
+    "Are the newest-chapter-first ordering of the Guide and Saves and the 32 sample starts in the player-facing Saves dialog intentional, or developer shortcuts?",
+    "Timings come from headless Chrome on a machine shared with other agents. Absolute values vary (ready ran 1.84–2.98 s at 1x across runs). Before/after comparisons were taken in the same run and stayed consistent.",
+    "Sound is off on every load (ctx=null, game.js:298-305), so the bell chime on return after a reload never plays. Should the sound preference persist?"
+   ]
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Read",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]

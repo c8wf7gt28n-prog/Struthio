@@ -8,5 +8,9 @@
   "label": "browser-shell",
   "phase": "Map",
   "state": "started"
+ },
+ {
+  "label": "browser-shell",
+  "state": "result"
  }
 ]

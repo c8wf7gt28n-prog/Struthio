@@ -1,0 +1,42 @@
+{
+ "states": [
+  {
+   "api": false,
+   "copy": "Opening the glass…"
+  },
+  {
+   "api": true,
+   "copy": "A needle, a screw and the turned-up hem "
+  }
+ ],
+ "final": {
+  "chapter": "KASANDRA / B5-02",
+  "title": "The Night Bell",
+  "copy": "A needle, a screw and the turned-up hem of her coat. She rolls the screw under one finger, listening.",
+  "clock": "DAY 01 / 20:12",
+  "status": "GLASS 09-K / B5-02",
+  "viewText": "THE SEWING KIT",
+  "saveState": "SAVED LOCALLY / 0 TURNS",
+  "error": null,
+  "canvasLabel": "The Night Bell. The sewing kit",
+  "tab": "bell",
+  "turn": [
+   0,
+   0
+  ],
+  "room": 0,
+  "buttons": [
+   "Leave for 8 hours",
+   "+ 15m",
+   "+ 1h",
+   "+ 3h",
+   "Count real time away",
+   "on"
+  ],
+  "dialogOpen": false,
+  "dialogTitle": null
+ },
+ "log": [
+  "click-files: page.click: Timeout 2000ms exceeded."
+ ]
+}

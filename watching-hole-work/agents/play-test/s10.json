@@ -1,0 +1,190 @@
+[
+ {
+  "label": "windows-1",
+  "title": "Warm Wall",
+  "chapter": "B5-02 / GLASS",
+  "copy": "The wool’s gone heavy. Give me a hand with this end.",
+  "turn": [
+   1,
+   1
+  ],
+  "clock": "DAY 01 / 20:13",
+  "view": "01 / 04\nGLASS",
+  "buttons": [
+   "Ways forward",
+   "[x] Glass",
+   "Bench",
+   "Door",
+   "Floor",
+   "Back to story",
+   "B5-01 Brass Landing",
+   "B5-03 Drain Gallery",
+   "B4-17 Service Hatch"
+  ]
+ },
+ {
+  "label": "windows-2",
+  "title": "Warm Wall",
+  "chapter": "B5-02 / BENCH",
+  "copy": "You could see the water coming before I could.",
+  "turn": [
+   2,
+   2
+  ],
+  "clock": "DAY 01 / 20:14",
+  "view": "02 / 04\nBENCH",
+  "buttons": [
+   "Ways forward",
+   "Glass",
+   "[x] Bench",
+   "Door",
+   "Floor",
+   "Back to story",
+   "B5-01 Brass Landing",
+   "B5-03 Drain Gallery",
+   "B4-17 Service Hatch"
+  ]
+ },
+ {
+  "label": "windows-3",
+  "title": "Warm Wall",
+  "chapter": "B5-02 / DOOR",
+  "copy": "I’ve stood on the same dry board for twenty minutes.",
+  "turn": [
+   3,
+   3
+  ],
+  "clock": "DAY 01 / 20:15",
+  "view": "03 / 04\nDOOR",
+  "buttons": [
+   "Ways forward",
+   "Glass",
+   "Bench",
+   "[x] Door",
+   "Floor",
+   "Back to story",
+   "B5-01 Brass Landing",
+   "B5-03 Drain Gallery",
+   "B4-17 Service Hatch"
+  ]
+ },
+ {
+  "label": "windows-4",
+  "title": "Warm Wall",
+  "chapter": "B5-02 / FLOOR",
+  "copy": "I can feel the current coming through the floor.",
+  "turn": [
+   4,
+   4
+  ],
+  "clock": "DAY 01 / 20:16",
+  "view": "04 / 04\nFLOOR",
+  "buttons": [
+   "Ways forward",
+   "Glass",
+   "Bench",
+   "Door",
+   "[x] Floor",
+   "Back to story",
+   "B5-01 Brass Landing",
+   "B5-03 Drain Gallery",
+   "B4-17 Service Hatch"
+  ]
+ },
+ {
+  "label": "cutaway",
+  "title": "Warm Wall",
+  "chapter": "B5-02 / CUTAWAY · NE",
+  "copy": "There used to be a hook for each of us. I hang my coat over all the holes.",
+  "turn": [
+   5,
+   5
+  ],
+  "clock": "DAY 01 / 20:17",
+  "view": "01 / 04\nCUTAWAY · NE",
+  "buttons": [
+   "Ways forward",
+   "[x] NE",
+   "SE",
+   "SW",
+   "NW",
+   "STOOL Near",
+   "CEILING Auto",
+   "CHALK Bare",
+   "TIN LAMP Carried",
+   "WATER Shut",
+   "RELAY On",
+   "STEAM Cold",
+   "Take a print",
+   "[x] Swap settings",
+   "Back to story",
+   "B5-01 Brass Landing",
+   "B5-03 Drain Gallery",
+   "B4-17 Service Hatch"
+  ]
+ },
+ {
+  "label": "relay-clicked",
+  "title": "Warm Wall",
+  "chapter": "B5-02 / CUTAWAY · NE",
+  "copy": "The relay falls open. In the sudden quiet a cage comes down.",
+  "turn": [
+   6,
+   6
+  ],
+  "clock": "DAY 01 / 20:18",
+  "view": "01 / 04\nCUTAWAY · NE",
+  "buttons": [
+   "Ways forward",
+   "[x] NE",
+   "SE",
+   "SW",
+   "NW",
+   "STOOL Near",
+   "CEILING Auto",
+   "CHALK Bare",
+   "TIN LAMP Carried",
+   "WATER Shut",
+   "RELAY Off",
+   "STEAM Cold",
+   "Take a print",
+   "[x] Swap settings",
+   "Back to story",
+   "B5-01 Brass Landing",
+   "B5-03 Drain Gallery",
+   "B4-17 Service Hatch"
+  ]
+ },
+ {
+  "label": "water-clicked",
+  "title": "Warm Wall",
+  "chapter": "B5-02 / CUTAWAY · NE",
+  "copy": "Water beads at every joint along the line.",
+  "turn": [
+   7,
+   7
+  ],
+  "clock": "DAY 01 / 20:19",
+  "view": "01 / 04\nCUTAWAY · NE",
+  "buttons": [
+   "Ways forward",
+   "[x] NE",
+   "SE",
+   "SW",
+   "NW",
+   "STOOL Near",
+   "CEILING Auto",
+   "CHALK Bare",
+   "TIN LAMP Carried",
+   "WATER Low",
+   "RELAY Off",
+   "STEAM Cold",
+   "Take a print",
+   "[x] Swap settings",
+   "Back to story",
+   "B5-01 Brass Landing",
+   "B5-03 Drain Gallery",
+   "B4-17 Service Hatch"
+  ]
+ }
+]

@@ -1,0 +1,24 @@
+[
+ {
+  "rate": 1,
+  "readyAt": 3788,
+  "perf": {
+   "dcl": 1451,
+   "load": 1464,
+   "copy": "I leave my blanket open so the pipe can warm the inside. Someone’s folded it. They’ve put the burnt corner up by my mouth."
+  },
+  "shots": []
+ },
+ {
+  "rate": 4,
+  "readyAt": 15040,
+  "perf": {
+   "dcl": 5715,
+   "load": 5730,
+   "copy": "I leave my blanket open so the pipe can warm the inside. Someone’s folded it. They’ve put the burnt corner up by my mouth."
+  },
+  "shots": [
+   "/tmp/claude-0/s/708282960787/scratchpad/agents/play-test/s11-loading-x4.png"
+  ]
+ }
+]

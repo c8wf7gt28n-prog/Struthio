@@ -54,3 +54,5 @@ world_frames exit=0 secs=348
 address exit=0 secs=58
 prose exit=0 secs=0
 ferry exit=0 secs=56
+table exit=0 secs=51
+DONE 56/56 passed

@@ -37,3 +37,6 @@
 - s8 perf (Long way 10,724 turns): load 205ms, History tab 84ms, Earlier 131ms, Save book 0.72s (2.9MB html), Compare 456ms, knock 24ms. Fine.
   * VERIFIED PERF: word book open decodes 3.97MB base64 bookHTML every time (decoder.decode(unpack(bookHTML)) game.js:853) = ~400ms; open->iframe load ~1.2s (under load). Cache once.
   * VERIFIED PERF: unpack() (game.js:11 Uint8Array.from(atob(s),ch=>ch.charCodeAt(0))) on 22MB plates at startup = 2.2-2.8s under load vs 0.17-0.28s plain loop vs 0.05s Uint8Array.fromBase64; bytes identical (dbg_unpack2.js). readyAt 4.2-4.7s under load avg 14; ~1.6s unloaded.
+- s9 contrast: no WCAG failures on Room/Bell/History/Map (non-disabled text).
+- s10: Windows lens at turn 1 day 1 shows lines that presume the flood/meal ("You could see the water coming before I could", "The same four windows remember the flood and the meal"). Cutaway relay usable day 1: "The relay falls open... a cage comes down" (room goes DARK). Deep End systems exposed from turn 0.
+- s11: cold start 390x844: unthrottled readyAt 3.8s (machine load ~16), 4x CPU throttle readyAt 15s, DCL 5.7s; loading state = black canvas + "Opening the glass…" (no progress). s11b: early clicks are just queued (main thread blocked) - no errors.
