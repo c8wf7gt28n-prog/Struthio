@@ -1,4 +1,5 @@
 #include "game.h"
+#include "window_captions.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,6 +12,16 @@ static void start(void){
     CHECK(decode(n)&&R(0,0)==0);
 }
 static uint32_t hashes[TURN_CAP+1];
+/* Each window shows the plate readout 108 names, and Kas speaks that plate's line. */
+static void windows(int room,int base){
+    CHECK(R(0,0)==room&&R(108,room)==base);
+    for(int i=0;i<4;i++){
+        go(696+i);
+        const char *want=window_caption(base+i);
+        if(!want||strcmp(line(),want))fprintf(stderr,"Plate %d said: %s\n",base+i,line());
+        CHECK(want&&!strcmp(line(),want));
+    }
+}
 int main(void){
     CHECK(new_game());CHECK(!allowed(700)&&!allowed(711)&&!allowed(998));
     CHECK(R(108,-1)==-1&&R(94,512)==-1&&R(91,4)==2);
@@ -44,6 +55,11 @@ int main(void){
     CHECK(!allowed(701)&&!play(701)&&recall(t+1)&&R(104,0)==2);
     CHECK(recall(end)&&digest()==h&&decode(n)&&digest()==h);
     savebuf()[n-1]^=1;CHECK(!decode(n)&&digest()==h);
+    /* Warm Wall: a dry evening reads, a flooded one hauls the wool. */
+    CHECK(new_game());windows(0,301);
+    go(8);go(1);go(526);go(8);go(0);windows(0,305);
+    /* The bath before and after the drain. */
+    start();go(2);go(4);windows(4,289);go(700);go(670);go(701);windows(4,293);
     CHECK(new_game());
     hashes[0]=digest();
     for(int i=1;i<=1300;i++){go(662+i%4);hashes[i]=digest();}

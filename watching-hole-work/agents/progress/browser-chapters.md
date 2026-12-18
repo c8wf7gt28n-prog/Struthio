@@ -44,3 +44,9 @@ Area: per-chapter browser modules in browser/ other than game.js
   tests/cuts.js:24 clicks '#tinDesk summary' once; tests/hours.js:83 '#treeBook summary' once -> persisting <details> open state is test-compatible.
   PROBE4 CONFIRMED: shared #popup dialog (shell.html:59) has empty accessible name (AX name ""), no aria-labelledby -> every chapter reader opens unnamed. Fix: aria-labelledby="dtitle".
   sky.js: RAF loop guarded by intact() + stop on close; robust.
+- [08:4x] PROBE5/6/7 CONFIRMED queued-close race (city.js:528 comment): album opened while previous dialog's close event still queued -> album's {once:true} close handler (album.js:291) runs immediately, removes keydown -> ArrowLeft dead.
+  probe5 synthetic popup.close();openAlbum(): 39->39 (control 39->38). probe6 real keys Escape+Enter concurrently on #album: 8/8 reopened albums keyboard-dead. probe7 awaited keys: works (39->38).
+  Same exposure: strata.js:368 (keydown+pause), inner.js:359, years.js:197 (stop), weather.js:397, thread.js:125, sky.js:419, paths.js:358 (ResizeObserver), layers.js:153 (guarded, benign), fork.js:91 dispose.
+  Robust pattern exists: city.js:530/district.js:583 `if(popup.open&&layout.isConnected)return;` and footsteps/mouse/rounds/chimes release().
+  Sliders without aria-valuetext: inner.js:290 #ilScrub, land.js:81, six.js:94, thread.js:17 #thTime, years.js:109 #yrSeek (others set it).
+  thread.js:106 local function go(n) shadows global go(cmd) (maintainability).

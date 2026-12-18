@@ -2,6 +2,7 @@
  * for parity.js, only after native recall has reproduced every sample. */
 #include "game.h"
 #include "kas.h"
+#include "window_captions.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -103,6 +104,12 @@ int main(int argc, char **argv)
     CHECK(new_game() == 1);
     for (turn = 0; turn < COUNT; ++turn) {
         if (turn) CHECK(allowed(tour[turn]) && play(tour[turn]) == 1);
+        /* The tour looks through every window: at the Warm Wall after
+           supper, then at the full and the empty bath. */
+        if (turn && tour[turn] >= WINDOW_LENS && tour[turn] < WINDOW_LENS + 4) {
+            const char *want = window_caption(readout(108, readout(0, 0)) + tour[turn] - WINDOW_LENS);
+            CHECK(want && !strcmp(line(), want));
+        }
         check_position(0);
     }
     CHECK((readout(2, 0) & HOME) && readout(11, 0) == 1);
