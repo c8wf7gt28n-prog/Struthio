@@ -53,5 +53,14 @@
   "label": "verify:chapters",
   "phase": "Verify",
   "state": "started"
+ },
+ {
+  "label": "verify:chapters",
+  "state": "result"
+ },
+ {
+  "label": "verify:tests",
+  "phase": "Verify",
+  "state": "started"
  }
 ]
