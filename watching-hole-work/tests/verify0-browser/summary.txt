@@ -41,3 +41,7 @@ fork exit=0 secs=12
 hours exit=0 secs=21
 renderlife exit=0 secs=10
 weather exit=0 secs=11
+compact exit=0 secs=17
+strata exit=0 secs=13
+layers exit=0 secs=10
+offline exit=0 secs=25
