@@ -7,7 +7,8 @@ WORLD_HDR := world/include/wh_world.h
 NODE ?= node
 ZIG ?= zig
 WCC ?= $(ZIG) cc -target wasm32-freestanding
-INC := -Iworld/include -Ibuild -Igame -Ilegacy-core/core -DWH_HISTORY_CAP=1048576
+BASEINC := -Iworld/include -Ibuild -Igame -Ilegacy-core/core
+INC := $(BASEINC) -DWH_HISTORY_CAP=1048576
 SIM := world/src/world.c game/game.c
 INK := game/section.c game/fixtures.c game/table.c game/berths.c game/tidechart.c game/bridges.c game/folio.c game/rooms.c game/district.c game/render.c game/wire.c game/night.c game/lock.c legacy-core/core/draw.c legacy-core/core/font.c
 HEAD := game/engravings.inc game/patina.inc game/years.inc game/sill.inc game/longportrait.inc game/inner_room.inc game/inner.inc game/seep.inc game/thinking.inc game/diorama.inc game/house.inc game/key_ink.inc game/rounds.inc game/fabric.inc game/cat.inc game/occupied.inc game/geography.inc game/watershed.inc game/deep_section.inc game/survey_ink.inc game/afterlight.inc game/tin.inc game/dispatch.inc game/autonomy.inc game/climate.inc game/hours.inc game/visits.inc game/fieldnotes.inc game/living_ink.inc game/tin_ink.inc $(OUT)/captions.h game/sightlines.inc game/section.h $(wildcard game/fixtures.h) game/layers.inc game/compact.inc game/table.inc game/folio.h game/paper.inc game/six.inc game/address.inc game/ferry.inc game/return.inc game/game.h game/echoes.h game/night_shift.h $(WORLD_HDR) $(OUT)/atlas.h $(wildcard legacy-core/core/*.h)
@@ -29,9 +30,10 @@ $(OUT)/world_test: $(WORLD_SRC) world/test/test_world.c $(WORLD_HDR) | $(OUT)
 demo: $(OUT)/world_demo
 	./$(OUT)/world_demo
 
-test: words validate $(OUT)/years_test $(OUT)/inner_test $(OUT)/guards_test $(OUT)/lategates_test $(OUT)/house_test $(OUT)/rounds_test $(OUT)/fabric_test $(OUT)/watershed_test $(OUT)/geography_test $(OUT)/tin_test $(OUT)/autonomy_test $(OUT)/visits_test $(OUT)/hours_test $(OUT)/compact_test $(OUT)/layers_test $(OUT)/world_test $(OUT)/story_test $(OUT)/shift_test $(OUT)/absence_test $(OUT)/six_test $(OUT)/address_test $(OUT)/ferry_test $(OUT)/table_test $(OUT)/compare
+test: words validate $(OUT)/years_test $(OUT)/years_cap_test $(OUT)/inner_test $(OUT)/guards_test $(OUT)/lategates_test $(OUT)/house_test $(OUT)/rounds_test $(OUT)/fabric_test $(OUT)/watershed_test $(OUT)/geography_test $(OUT)/tin_test $(OUT)/autonomy_test $(OUT)/visits_test $(OUT)/hours_test $(OUT)/compact_test $(OUT)/layers_test $(OUT)/world_test $(OUT)/story_test $(OUT)/shift_test $(OUT)/absence_test $(OUT)/six_test $(OUT)/address_test $(OUT)/ferry_test $(OUT)/table_test $(OUT)/compare
 	./$(OUT)/fabric_test
 	./$(OUT)/years_test
+	./$(OUT)/years_cap_test
 	./$(OUT)/inner_test
 	./$(OUT)/house_test
 	./$(OUT)/lategates_test
@@ -69,6 +71,9 @@ $(OUT)/lategates_test: $(HEAD) $(SIM) tests/lategates.c
 	$(CC) $(CFLAGS) $(INC) $(SIM) tests/lategates.c -o $@
 $(OUT)/years_test: $(HEAD) $(SIM) tests/years.c
 	$(CC) $(CFLAGS) $(INC) $(SIM) tests/years.c -o $@
+# The same calendar test with a small journal, so a long absence fills it and rolls back.
+$(OUT)/years_cap_test: $(HEAD) $(SIM) tests/years.c
+	$(CC) $(CFLAGS) $(BASEINC) -DWH_HISTORY_CAP=16000 $(SIM) tests/years.c -o $@
 $(OUT)/inner_test: $(HEAD) $(SIM) tests/inner.c
 	$(CC) $(CFLAGS) $(INC) $(SIM) tests/inner.c -o $@
 $(OUT)/house_test: $(HEAD) $(SIM) tests/house.c
@@ -216,7 +221,7 @@ $(OUT)/decoder_test: words/decoder.c words/decoder.h tests/decoder.c | $(OUT)
 
 clean:
 	rm -f $(OUT)/wordbank/dictionary.tsv $(OUT)/wordbank/words.bin $(addprefix $(OUT)/,decoder_test words.json word-gates.json captions.h concordance.tsv corpus.tsv Kasandras-Word-Book.txt Kasandras-Dictionary.tsv)
-	rm -f $(addprefix $(OUT)/,atlas.h atlas.json world_demo world_test geography_test years_test inner_test guards_test lategates_test house_test fabric_test rounds_test watershed_test story_test shift_test absence_test six_test address_test ferry_test table_test compact_test layers_test visits_test hours_test tin_test autonomy_test watch compare watch.wasm)
+	rm -f $(addprefix $(OUT)/,atlas.h atlas.json world_demo world_test geography_test years_test years_cap_test inner_test guards_test lategates_test house_test fabric_test rounds_test watershed_test story_test shift_test absence_test six_test address_test ferry_test table_test compact_test layers_test visits_test hours_test tin_test autonomy_test watch compare watch.wasm)
 
 $(OUT)/compact_test: $(HEAD) $(SIM) tests/compact.c
 	$(CC) $(CFLAGS) $(INC) $(SIM) tests/compact.c -o $@

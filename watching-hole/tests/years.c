@@ -349,8 +349,11 @@ static void rollback(void){
     int t=R(4),events=R(6);
     uint32_t h=digest();
     Stop first=capture(0);
+    /* The page reads the room left and the refusals to name a full journal. */
+    CHECK(R(18)==(int)WH_HISTORY_CAP-events&&R(19)==0);
     CHECK(allowed(MONTH)&&play(MONTH)==-1);
     CHECK(R(4)==t&&R(5)==t&&R(6)==events&&digest()==h&&R(431)==1);
+    CHECK(R(18)==(int)WH_HISTORY_CAP-events&&R(19)>0);
     compare(0,&first,0);bounds();CHECK(!year_begin(1));
     go(WATCH_SIX);
     Stop retry=capture(1);h=digest();
