@@ -86,4 +86,28 @@ Any source growth must fit, or room must be made losslessly.
      load); the word book's 3 MB document is decoded once per visit.
    - New browser test `tests/shell.js` covers all of the above; `tests/offline.js` now expects a damaged file to be
      refused before the confirmation and checks a well-formed impossible tape separately.
-5. Verification in progress: full suite (`scripts/verify.sh`) and an adversarial review workflow (`wf_238d6015-eda`).
+5. Engine robustness (save-safe; every digest, pixel hash and sample round trip unchanged):
+   - Readouts 18 (journal slots left) and 19 (refused events). A return that the journal can't hold keeps as much
+     of the absence as fits ("The journal is nearly full. 45m recorded…"); a full journal says so instead of
+     "She waited for your answer"; a refused action names the journal only when the journal refused it.
+   - Saves warns when the journal nears its end (1,000 turns or 65,536 events left).
+   - A load that fails and also loses the run in memory stops autosave (`keep=false`) and offers Reload.
+   - `make test` now runs `years_cap_test` (the calendar test built with a 16,000-event journal), which already
+     existed in `tests/years.c` but was never built; it now also checks readouts 18/19.
+   - `wh_room_state` padding made explicit (`reserved[2]`, like `wh_kasandra`/`wh_observer`); static asserts pin the
+     byte layout the state hash reads. `tests/geography.c` keeps its asserts under NDEBUG. Docs: journal limits in
+     README, v16 storage slot and v17 header in MASTER-ARCHITECTURE, tape comment points to the version table.
+   - Measured: month-long absences add 150-250 events a day, so the 1,048,576-event journal fills only in very
+     long runs (the four-year carryover test reaches 574,318).
+6. Verification run 2 (`scripts/verify.sh`, after steps 4-5): native, HTML, parity and 57/57 browser tests pass.
+7. 0.22.0, step 2 (first hour), in progress:
+   - Guide: an opening paragraph, Start here (first move, Kasandra, wayfinding, away time, evidence, controls),
+     chapters in story order folded closed, reading tools folded, then backups. All earlier text kept; the Kasandra
+     entry now says what knocks and looking do (knocks add to ritual and trust; turning to the glass itself raises
+     intrusion and her fear, as world.c does).
+   - Saves: this playthrough first, then 32 chapter starts in 14 groups in story order, each with a one-line
+     description (README sample table), linked by aria-describedby. Labels unchanged, so every test still finds them.
+   - shell.js checks the guide and saves order and the full-journal messages (with a stubbed journal).
+8. Adversarial review (`wf_238d6015-eda`) still running. Early scenario output already shows two real problems:
+   two windows with the book open can lose held away time (adoptSave zeroes heldAway), and route walks in house.js /
+   night.js call api.play directly, so they take turns during a conflict.
