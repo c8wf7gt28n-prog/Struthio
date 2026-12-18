@@ -40,3 +40,8 @@ hours exit=0 secs=10
 renderlife exit=0 secs=2
 weather exit=0 secs=5
 rotation exit=0 secs=28
+compact exit=0 secs=7
+strata exit=0 secs=5
+layers exit=0 secs=6
+offline exit=0 secs=11
+away exit=0 secs=25
