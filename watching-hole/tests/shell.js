@@ -97,6 +97,7 @@ const url=require("node:url").pathToFileURL(path.resolve("The-Watching-Hole.html
   assert.equal(await r(p,5),turns);
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(storageKey)).at),await p.evaluate(()=>Date.now()-3*3600000));
   await p.click("#dismiss");
+  await p.waitForFunction(()=>!popup.open&&heldAway===0);
   if(away){
     assert.equal(await r(p,5),turns+1);
     assert.equal(await r(p,20,turns+1),1024+180);
