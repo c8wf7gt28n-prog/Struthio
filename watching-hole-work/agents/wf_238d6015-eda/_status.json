@@ -8,5 +8,14 @@
   "label": "review:focus",
   "phase": "Review",
   "state": "started"
+ },
+ {
+  "label": "review:focus",
+  "state": "result"
+ },
+ {
+  "label": "review:chapters",
+  "phase": "Review",
+  "state": "started"
  }
 ]

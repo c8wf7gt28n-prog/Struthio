@@ -54,7 +54,8 @@ function openHouse(){
     view=Math.max(0,read(343));paintDesk();
   }
   function visit(s){
-    if(!live())return;
+    // A walk records turns, so it waits like any other action while another tab's save is in the way.
+    if(!live()||conflict)return;
     const path=plan.path(read(0),s).slice(1);
     if(!path.length||path.length+read(5)>20000)return;
     for(const to of path){

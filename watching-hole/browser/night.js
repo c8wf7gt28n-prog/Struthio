@@ -39,12 +39,14 @@ function setRoute(dest){
 }
 function walkHere(target){
   if(!f(4096)||tab==="past"||f(2048))return;
+  if(conflict){$("conflictNote")?.scrollIntoView({block:"nearest"});return}
   const path=route(read(0),target).slice(1);
   if(!path.length)return;
   if(path.length+read(5)>20000){problem("This route is longer than the space left in the journal.");return}
   // Each passage is legal, recorded and replayable. No items or decisions are taken.
   for(const next of path){
-    if(api.play(walking(next))!==1){problem("The passage is shut. The route stops here.");break}
+    const refused=read(19);
+    if(api.play(walking(next))!==1){problem(read(19)>refused?"This journal is full. Export it from Saves.":"The passage is shut. The route stops here.");break}
   }
   clockInfo="";waypoint=-1;point=true;
   sounds(walking(target));store();select("scene");
@@ -54,7 +56,7 @@ function walkButton(dest,caption){
   const length=route(read(0),dest).length-1;
   if(length<=0)return;
   const b=button(caption+" · "+length+" "+(length===1?"passage":"passages"),()=>walkHere(dest),"control wide walkall");
-  b.dataset.walk=dest;side.append(b);
+  b.dataset.walk=dest;b.disabled=conflict;side.append(b);
 }
 function postTab(lock=false){
   select("post");atLock=lock;drawUI();
