@@ -177,3 +177,8 @@ Any source growth must fit, or room must be made losslessly.
     - Saves is also checked with only a refused event behind the warning, using the real journal room.
 18. Version strings bumped to 0.22.0 (shell, word book, Panel Press, README, docs, release.py with a
     2026-12-18 ZIP date, wordbook.py). Verification run 4 started on a snapshot of the tree.
+19. Release dry run (`release.py --check --set`, after `make press`): 01-Game 12,931,404 bytes; 02-Panels
+    13,368,099; 03-Source 13,971,334 (28,666 bytes of headroom, up from 21,836). The-Other-Chair.png and
+    The-Last-Door.png are copied from the 0.21.0 02-Panels; Four-Years.png regenerates identical.
+    `release.py` now refuses to run without build/watch.wasm and requires the shipped prints; The House Key and
+    Cat Came Back prints stay optional, as in 0.21.0.
