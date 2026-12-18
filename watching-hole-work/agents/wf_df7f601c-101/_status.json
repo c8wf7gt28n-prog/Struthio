@@ -8,5 +8,14 @@
   "label": "draft:docs",
   "phase": "Draft",
   "state": "started"
+ },
+ {
+  "label": "draft:docs",
+  "state": "result"
+ },
+ {
+  "label": "draft:notes-a",
+  "phase": "Draft",
+  "state": "started"
  }
 ]

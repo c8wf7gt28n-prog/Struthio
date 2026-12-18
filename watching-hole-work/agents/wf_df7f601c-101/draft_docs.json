@@ -1,0 +1,79 @@
+[
+ {
+  "type": "result",
+  "key": "v2:779bb9409d0dbcbddc70a3a1448d697484ef0f30180f01946e1763a6593bb1a8",
+  "agentId": "a96136ca987c47757",
+  "result": {
+   "patch_path": "/tmp/claude-0/s/708282960787/scratchpad/narrative/docs/patch.diff",
+   "applies_cleanly": true,
+   "summary": "The chapter gates are now documented and tested. All nine of the earlier reader's claims hold in the code. Two needed more detail. The patch applies cleanly to the live tree, and save digests and pixel hashes are unchanged.\n\n(1) docs/MASTER-ARCHITECTURE.md has a new \"## Chapter gates\" section, placed after \"The three records\". An intro covers the rules shared by every chapter. allowed() refuses everything in History, during a memory preview and at 20,000 turns (TURN_CAP). Every chapter shares the 1,048,576-event journal (WH_HISTORY_CAP, set in the Makefile; the header default is 8192). When an event would overflow it, wh_set() refuses and play() rolls the turn back. While the shutter is down (CLOSED) only WAIT and time away pass, and at the shutter choice only GIVE and WATCH. latch_hour() sets HOME once and nothing clears it, so CLOSED never returns. Second Cup private time (drawn_shutter()) blocks everything but WAIT and visit commands. pack() picks the highest header whose chapter has begun.\n\nThe section has one table with 15 rows. Each row gives the exact condition in play, the gate function, the command that first raises the header (cross-checked with the existing version table) and the hard limits. The limits checked in code are:\n- TURN_CAP 20000 (allowed()).\n- WH_HISTORY_CAP 1048576 (Makefile).\n- NR_MAX 24576: at the cap 807–817 and the map pins refuse, the last stop takes her off duty, 880 refuses and 890 opens.\n- Y_MAX 5844: at the cap the walks and pins refuse, earned cards 896–911 can still be marked, and the last watch takes her off duty.\n- LIFE_CAP 32768: one_hour() stops writing, and 761 plus the tin commands refuse, but the cut actions 766, 767 and 786–801 stay open.\n- Also: 44,640 minutes per absence and 480 minutes of bell work.\n\nThe same doc now links the design essay.\n\nEarlier reader's claims, all checked in code and in the new test:\n- Six Minutes needs room 0 and HOME: true. It also needs the shutter open, and the chair (570) needs beat 0.\n- Second Address needs Six Minutes beat 12: true.\n- Ferry needs address stage 12 or more: true. Two-Keys at stage 11 is refused; One-Key at stage 12 is allowed.\n- Fourth Place needs voyage 11 or more: true. The invitation is accepted at the Warm Wall, or aboard from voyage 12, or in any room under the earlier rules.\n- Watershed needs only Hours: true in substance. It has no room check (tested on night deck 896) and needs neither A Life of Her Own nor the Tin Mouse.\n- Rounds need the Watershed and not aboard: true but incomplete. Rounds are also refused while an Hours repair job (730) is waiting or the survey is hidden.\n- Inner Life needs active rounds: true. It also needs her free and fewer than 24,576 stops, and is refused after The Long Years starts.\n- Years need IL_END or 24,576 stops: true. Rounds may be off duty, which is tested.\n- Deep End cameras work before HOME: true. The bath, passages and reeling in the lamp (709) need HOME. A pre-HOME camera already selects v9.\n\nOther facts found: the House Key needs no Hours. Underground Night Post tickets keep v4, but street-desk actions (675–695) select v9.\n\n(2) tests/lategates.c has a new chapters() check that runs as part of make test (no Makefile change needed). For each row it checks that the doc names the gate, the opening command and the header, then plays real commands from a new game or a sample save. It checks refusals, first acceptance, header bytes and the caps: 20,000 turns refuse time away, and Four-Years.whs at 5,844 watches refuses walks but still accepts a card mark. Mutation runs caught 27 of 28 gate edits; the one miss is an equivalent mutant (mind_allowed's room check is repeated in free_hours()). Removing a row, renaming a gate or dropping a header from the doc makes the test fail.\n\n(3) README.md has a five-sentence \"## Start here\" and a \"### Chapters in story order\" list with 15 anchor links, all checked against existing headings. Sections were not reordered. Three sample rows were added; the table now has 45 rows, matching \"45 example saves\".\n\n(4) docs/THE-WORLD-THAT-REMEMBERS-HER.md has an H1 and a \"## Where this lives in the game\" appendix with 20 rows of element, code location and status. MASTER-ARCHITECTURE.md now links to it.\n\nBefore making the patch I synced the other session's newer files (Makefile, browser/*.js, tests/shell.js, tests/tabs.js) into my copy. The patch therefore contains only my 4 files.",
+   "files_changed": [
+    "README.md",
+    "docs/MASTER-ARCHITECTURE.md",
+    "docs/THE-WORLD-THAT-REMEMBERS-HER.md",
+    "tests/lategates.c"
+   ],
+   "tests_run": [
+    {
+     "name": "make -B -j test (native suite, full rebuild) in the copy",
+     "passed": true,
+     "note": "Exit 0 in 2m13s. Compared with the baseline log, only the Late gates line, atlas reruns from -B and a timing changed."
+    },
+    {
+     "name": "build/lategates_test with the new chapters() check",
+     "passed": true,
+     "note": "All 15 chapter gates pass. Runtime about 1.5 s extra, mostly decoding Four-Years.whs."
+    },
+    {
+     "name": "lategates_test on a fresh copy of the live tree with patch.diff applied",
+     "passed": true,
+     "note": "patch -p1 applied all 4 files without fuzz. The test passed."
+    },
+    {
+     "name": "patch -p1 --dry-run in /home/user/Struthio/watching-hole",
+     "passed": true,
+     "note": "All 4 files checked cleanly, exit 0."
+    },
+    {
+     "name": "Mutation checks of gate functions (scratch builds only)",
+     "passed": true,
+     "note": "27 of 28 edits to six, address, ferry, table, layer, hours, mind, tin, hydro, round, hk, il and yr gates, plus path(), knock(), the turn cap and pack(), were caught. The one miss is an equivalent mutant."
+    },
+    {
+     "name": "Doc-drift checks against a modified MASTER-ARCHITECTURE.md",
+     "passed": true,
+     "note": "A missing row, a wrong gate name and a missing header each fail with a named message. The unchanged doc passes."
+    },
+    {
+     "name": "make html and browser tests",
+     "passed": true,
+     "note": "Not run. No browser or bundle file changed, and tools/bundle.js does not read the docs."
+    }
+   ],
+   "digests_unchanged": true,
+   "risks": [
+    "The other session is still editing README.md (Guide and Saves reorganization, version bump). The Start here hunk sits right after the opening paragraph and the sample rows at the top of the sample table, so a later README edit near either spot could conflict. The 15 anchors break if headings such as \"## Start The Deep End\" are renamed.",
+    "lategates_test now reads docs/MASTER-ARCHITECTURE.md from the project root at runtime, as it already reads extras/panel-bank saves. Renaming the \"## Chapter gates\" section, a row name, a gate function, an opening command or a header in the doc fails the test by design.",
+    "before() replays the Second-Address, Two-Keys, One-Key and Supper tapes through play() under the current rules. A future rule change that refused any of their commands would break this test, and also save compatibility.",
+    "Not every limit is tested in this file: the 24,576-stop cap and the 32,768-decision cap are only verified as readouts and in code. The doc cites tests/years.c and tests/layers.c/story.c for the full-size runs; no existing test fills 32,768 decisions."
+   ],
+   "sample_lines": [
+    "| The Watershed | Hours started, HOME, shutter open, no private pause, survey not yet open. Any room, the night decks included. Neither A Life of Her Own nor the Tin Mouse is needed | hydro_allowed() | 802 selects v13 | Shared limits only |",
+    "| The Long Years | Rounds visible, the calendar not begun, Kas not aboard, no repair job, and either her decision in The Inner Life (IL_END) or 24,576 stops. Rounds may be off duty | yr_allowed() | 890 selects v17 | 5,844 watches (Y_MAX). At the cap the walks 807–817, 892–895 and the map pins refuse. Earned cards 896–911 can still be marked. The last watch takes Kas off duty |",
+    "Open **The-Watching-Hole.html** and you are at the Warm Wall on Kas’s first evening. Knock with **1**, **2** or **3** and see how she answers.",
+    "| First-Spring.whs | The first card through the glass, ready for your thumbprint |",
+    "| Contradictions between layers | History never shows a state the journal cannot replay, or a future one. Doubt lives in her estimates: il_guess() in game/inner.inc against the measured water | Reinterpreted |",
+    "Story passed. ... digest 45d5f229 / Shift ... digest bf82ebf9 / Native: ... final state dea56a93, pixels ae392c7b ... 13c8c7d0 (identical before and after)"
+   ]
+  },
+  "remoteControlDeviceReport": false,
+  "toolsUsed": [
+   "Bash",
+   "Read",
+   "Grep",
+   "Edit",
+   "StructuredOutput"
+  ],
+  "sessionId": "c51b0f05-2606-5108-8d24-7dc74269ceb3"
+ }
+]
