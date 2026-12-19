@@ -43,3 +43,5 @@ uint8_t energy_bars(uint16_t mv) {
     if (mv >= 2580) return 1;
     return 0;
 }
+
+int energy_flash_ok(uint16_t mv) { return mv >= EN_FLASH_MIN_mV; }

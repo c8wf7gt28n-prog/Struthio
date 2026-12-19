@@ -27,6 +27,7 @@ static void test_energy(void) {
     CHECK(energy_level(3050) == EN_FULL && energy_level(2700) == EN_LOW && energy_level(2550) == EN_CRITICAL);
     CHECK(!energy_can_redraw(2600) && energy_can_redraw(2700));
     CHECK(energy_bars(3080) == 4 && energy_bars(2500) == 0);
+    CHECK(energy_flash_ok(2700) && energy_flash_ok(3080) && !energy_flash_ok(2699) && !energy_flash_ok(2500));
 }
 
 static void test_input(void) {
