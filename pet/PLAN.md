@@ -7,6 +7,8 @@
 - NFC: the board leaves room for it, but it is not fitted on the first 5. Its standby current (76 uA) needs its own power
   switch, and the part is out of stock.
 - U1 and the solar cells come from DigiKey and are consigned to JLC.
+- Light sensors (owner's idea, v1.4): both sit at the end away from the screen ribbon, 25 mm apart, beside U1 and far from
+  the 20 V booster. Stood in portrait they sit side by side under the screen.
 - Firmware comes before boards: the energy numbers in `sim/sim.c` must be measured before the layout is frozen.
 
 ## Milestones

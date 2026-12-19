@@ -1,5 +1,8 @@
 /* Input: turns accelerometer interrupts and light readings into gestures.
- * No buttons and no touch: tap, double-tap, shake, tilt, face-down, and covering one of the two front light sensors. */
+ * No buttons and no touch: tap, double-tap, shake, tilt, face-down, and covering one of the two front light sensors.
+ * Both sensors sit at the end of the screen away from the ribbon (board v1.4): LS1 upper, LS2 lower when she lies in
+ * landscape; stood in portrait they sit side by side under the screen. G_COVER_LEFT is LS1, G_COVER_RIGHT is LS2;
+ * the firmware maps them to back / next using the motion sensor's idea of which way up she is. */
 #pragma once
 #include <stdint.h>
 
