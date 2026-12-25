@@ -33,17 +33,32 @@ impl Cabinet {
         }
     }
 
-    /// Takes note of the room, and of what the player points with.
+    /// Takes note of what the host says of the room, of the player, and of earlier visits.
     pub fn hear(&mut self, signal: &Signal) {
+        self.memory.hear(signal);
         match signal {
+            Signal::Flag { name, value } => self.flag(name, value),
+            Signal::Entropy(entropy) => self.seeds.entropy = (*entropy).max(1),
             Signal::Viewport { width, height } => self.room = (*width, *height),
             Signal::Pointer { tool, .. } => self.mouse = *tool == Tool::Mouse,
             _ => {}
         }
     }
 
+    /// How whoever launched the game wants it.
+    fn flag(&mut self, name: &str, value: &str) {
+        match name {
+            "desk" => self.sit(Seat::from_flag(value)),
+            "touch" if !self.at_desk() => self.controls = Controls::new(Device::Touch),
+            "calm" => self.calm = true,
+            "seed" => self.seeds.asked = value.parse().ok(),
+            "date" => self.seeds.today = value.to_string(),
+            _ => {}
+        }
+    }
+
     /// Sits down at the desk, where nothing is touched, or in front of the cabinet.
-    pub fn sit(&mut self, seat: Seat) {
+    fn sit(&mut self, seat: Seat) {
         self.memory.sit(seat);
         if self.at_desk() {
             self.controls = Controls::new(Device::Keys);

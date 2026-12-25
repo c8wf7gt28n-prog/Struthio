@@ -14,11 +14,9 @@ use crate::art::decode;
 use crate::audio::Instrument;
 use crate::gfx::colour::BLACK;
 use crate::gfx::{Align, Lettering, Rect, Surface};
-use crate::host::{FRAME_WIDTH, Frame, Game, Phase, Request, Signal};
-use crate::input::{self, Controls, Device, Mode, WingPads};
-use crate::save::Seat;
+use crate::host::{FRAME_WIDTH, Frame, Game, Request, Signal};
+use crate::input::{Mode, WingPads};
 use crate::ui::Title;
-use crate::ui::hud;
 use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK};
 use crate::view::world::{Loading, World};
 use arcade::Arcade;
@@ -90,17 +88,6 @@ impl Struthio {
         }
     }
 
-    fn flag(&mut self, name: &str, value: &str) {
-        match name {
-            "desk" => self.cabinet.sit(Seat::from_flag(value)),
-            "touch" if !self.cabinet.at_desk() => self.cabinet.controls = Controls::new(Device::Touch),
-            "calm" => self.cabinet.calm = true,
-            "seed" => self.cabinet.seeds.asked = value.parse().ok(),
-            "date" => self.cabinet.seeds.today = value.to_string(),
-            _ => {}
-        }
-    }
-
     /// Fits the frame to the room and to the hands that play in it, and puts the wings under them.
     /// True if the frame had to change for it.
     fn lay_out(&mut self) -> bool {
@@ -161,44 +148,15 @@ impl Game for Struthio {
             return;
         }
         let upright = self.cabinet.upright();
-        self.cabinet.memory.hear(&signal);
         self.cabinet.hear(&signal);
-        // Nobody can fly while they turn the phone in their hands.
-        if let (Stage::On(arcade), true) = (&mut self.stage, upright != self.cabinet.upright()) {
-            arcade.look_away(&mut self.cabinet);
-        }
-        match &signal {
-            Signal::Flag { name, value } => self.flag(name, value),
-            Signal::Entropy(entropy) => self.cabinet.seeds.entropy = (*entropy).max(1),
-            Signal::MusicAt(at_ms) => {
-                if let Stage::On(arcade) = &mut self.stage {
-                    arcade.hear_music(*at_ms);
-                }
+        if let Stage::On(arcade) = &mut self.stage {
+            if upright != self.cabinet.upright() {
+                // Nobody can fly while they turn the phone in their hands.
+                arcade.look_away(&mut self.cabinet);
             }
-            Signal::Focus(here) => {
-                if let Stage::On(arcade) = &mut self.stage {
-                    // While it was hidden the host may have lost the picture.
-                    arcade.stir();
-                    if !here {
-                        arcade.look_away(&mut self.cabinet);
-                    }
-                }
+            if arcade.hear(&signal, &mut self.cabinet) {
+                return;
             }
-            Signal::Key { code, down: true, repeat: false } if self.cabinet.at_desk() && input::is_wing_key(code) => {
-                if let Stage::On(arcade) = &mut self.stage {
-                    arcade.press_wing(&mut self.cabinet);
-                }
-            }
-            Signal::Pointer { phase: Phase::Down, x, y, .. }
-                if hud::pause_spot(&self.cabinet.layout).contains(*x as i32, *y as i32) =>
-            {
-                if let Stage::On(arcade) = &mut self.stage
-                    && arcade.press_pause(&mut self.cabinet)
-                {
-                    return;
-                }
-            }
-            _ => {}
         }
         self.cabinet.controls.signal(&signal, self.now_ms);
     }

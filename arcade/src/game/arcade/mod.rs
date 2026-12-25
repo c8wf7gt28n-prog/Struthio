@@ -12,13 +12,13 @@ use super::show::{Audience, Show};
 use super::words;
 use crate::audio::{Director, Instrument, Moment};
 use crate::flight::{self, Flight, Verdict, Verification};
-use crate::host::Request;
-use crate::input::{Bird, Mode, Move};
+use crate::host::{Phase, Request, Signal};
+use crate::input::{self, Bird, Mode, Move};
 use crate::save::{Run as Entry, Settings};
 use crate::sim::Input;
 use crate::sim::event::Event;
 use crate::sim::state::Flap;
-use crate::ui::{Climb, Deck, Title};
+use crate::ui::{Climb, Deck, Title, hud};
 use crate::view::world::World;
 
 /// What the curtain loses each tick as a screen opens from black.
@@ -123,10 +123,31 @@ impl Arcade {
         self.show.director.clock(now_ms);
     }
 
-    /// The host says where the music is in its loop.
-    pub fn hear_music(&mut self, at_ms: f64) {
-        self.show.director.music_at(at_ms);
-        self.music = at_ms.is_finite().then_some((at_ms, self.now_ms));
+    /// Something happened outside. True if that is all there is to it: the controls need not hear of it.
+    pub fn hear(&mut self, signal: &Signal, cabinet: &mut Cabinet) -> bool {
+        match signal {
+            Signal::MusicAt(at_ms) => {
+                self.show.director.music_at(*at_ms);
+                self.music = at_ms.is_finite().then_some((*at_ms, self.now_ms));
+            }
+            Signal::Focus(here) => {
+                // While it was hidden the host may have lost the picture.
+                self.stir();
+                if !here {
+                    self.look_away(cabinet);
+                }
+            }
+            Signal::Key { code, down: true, repeat: false } if cabinet.at_desk() && input::is_wing_key(code) => {
+                self.press_wing(cabinet);
+            }
+            Signal::Pointer { phase: Phase::Down, x, y, .. }
+                if hud::pause_spot(&cabinet.layout).contains(*x as i32, *y as i32) =>
+            {
+                return self.press_pause(cabinet);
+            }
+            _ => {}
+        }
+        false
     }
 
     /// The picture is wanted afresh, all of it.
@@ -143,7 +164,7 @@ impl Arcade {
     }
 
     /// A finger pressed where the HUD says to pause. True if that meant something.
-    pub fn press_pause(&mut self, cabinet: &mut Cabinet) -> bool {
+    fn press_pause(&mut self, cabinet: &mut Cabinet) -> bool {
         match self.screen {
             Screen::Flying => self.pause(cabinet),
             Screen::LastFlight => self.end_film(cabinet),
@@ -153,7 +174,7 @@ impl Arcade {
     }
 
     /// At the desk a wing key takes up the run that waits for it, and is then its first beat.
-    pub fn press_wing(&mut self, cabinet: &mut Cabinet) {
+    fn press_wing(&mut self, cabinet: &mut Cabinet) {
         if matches!(self.screen, Screen::Ready | Screen::Paused) && self.chosen == 0 {
             self.perform(Act::Resume, cabinet);
         }
@@ -395,18 +416,11 @@ impl Arcade {
 
     fn perform(&mut self, act: Act, cabinet: &mut Cabinet) {
         match act {
-            Act::Start => {
-                self.begin(Run::new(cabinet.seeds.fresh(), Tower::Fresh, self.ghost_of(&self.best, cabinet)), cabinet)
-            }
-            Act::Daily => {
-                self.begin(
-                    Run::new(cabinet.seeds.daily(), Tower::Daily, self.ghost_of(&self.best_today, cabinet)),
-                    cabinet,
-                );
-            }
+            Act::Start => self.begin_on(Tower::Fresh, cabinet),
+            Act::Daily => self.begin_on(Tower::Daily, cabinet),
             Act::Continue => match cabinet.memory.run_to_continue().cloned() {
                 Some(saved) => self.begin(Run::continued(saved), cabinet),
-                None => self.perform(Act::Start, cabinet),
+                None => self.begin_on(Tower::Fresh, cabinet),
             },
             Act::Resume => {
                 cabinet.memory.dismiss_warning();
@@ -440,9 +454,14 @@ impl Arcade {
         }
     }
 
-    /// The ghost a new run flies beside, if the player wants one.
-    fn ghost_of<'a>(&self, best: &'a Option<Flight>, cabinet: &Cabinet) -> Option<&'a Flight> {
-        best.as_ref().filter(|_| cabinet.memory.settings().ghost)
+    /// A new run up a tower, beside the ghost of the best flight there if the player wants one.
+    fn begin_on(&mut self, tower: Tower, cabinet: &mut Cabinet) {
+        let (seed, best) = match tower {
+            Tower::Fresh => (cabinet.seeds.fresh(), &self.best),
+            Tower::Daily => (cabinet.seeds.daily(), &self.best_today),
+        };
+        let ghost = best.as_ref().filter(|_| cabinet.memory.settings().ghost);
+        self.begin(Run::new(seed, tower, ghost), cabinet);
     }
 
     fn begin(&mut self, run: Run, cabinet: &mut Cabinet) {
