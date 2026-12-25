@@ -111,6 +111,8 @@ impl Arcade {
         arcade.obey(cabinet.memory.settings());
         if cabinet.at_desk() {
             arcade.perform(Act::Start, cabinet);
+        } else {
+            arcade.open(Screen::Title, cabinet);
         }
         arcade
     }

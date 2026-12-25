@@ -14,6 +14,8 @@ const canvas = document.getElementById('game');
 const room = document.getElementById('room');
 const pen = canvas.getContext('2d', { alpha: false });
 const MUSIC_FILE = './assets/audio/tarmac-at-midnight-loop.mp3';
+/** The module is asked for by this script's own version: the two are only ever used together. */
+const GAME_FILE = `./struthio.wasm${new URL(import.meta.url).search}`;
 const STORED_UNDER = 'struthio.';
 const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'Escape', 'KeyA', 'KeyD', 'KeyW', 'KeyS']);
 
@@ -358,10 +360,20 @@ function stopWith(trouble) {
 
 async function load() {
   if (typeof WebAssembly !== 'object') throw new Error('This browser cannot run WebAssembly.');
-  const file = await fetch('./struthio.wasm');
+  const file = await fetch(GAME_FILE);
   if (!file.ok) throw new Error(`The game could not be fetched (${file.status}).`);
   const { instance } = await WebAssembly.instantiate(await file.arrayBuffer(), {});
   return instance.exports;
 }
 
-load().then(run, (error) => stopWith(String(error.message ?? error)));
+/** Has sw.js keep a copy of the game for when there is no network. A page inside another page is a guest and keeps nothing. */
+async function keepACopy() {
+  if (window.parent !== window) return;
+  try {
+    await navigator.serviceWorker?.register('./sw.js', { updateViaCache: 'none' });
+  } catch (error) {
+    console.info('STRUTHIO: no copy could be kept, so the game needs a network', error);
+  }
+}
+
+load().then(run, (error) => stopWith(String(error.message ?? error))).then(keepACopy);

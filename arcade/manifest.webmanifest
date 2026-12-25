@@ -1,1 +1,17 @@
-{"background_color":"#050505","categories":["games"],"description":"Joust your way up a tower of floating islands to the moon.","display":"fullscreen","icons":[{"purpose":"any","sizes":"192x192","src":"./assets/icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"./assets/icons/icon-512.png","type":"image/png"}],"id":"./struthio-arcade","name":"STRUTHIO · ARCADE","orientation":"portrait","scope":"./","short_name":"STRUTHIO","start_url":"./","theme_color":"#050505"}
+{
+  "id": "./struthio-arcade",
+  "name": "STRUTHIO · ARCADE",
+  "short_name": "STRUTHIO",
+  "description": "Joust your way up a tower of floating islands to the moon.",
+  "categories": ["games"],
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#050505",
+  "theme_color": "#050505",
+  "icons": [
+    { "src": "./assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

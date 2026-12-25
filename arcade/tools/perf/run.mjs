@@ -29,16 +29,14 @@
 //
 // The page is served cross-origin isolated, which is what makes the page's
 // clock fine enough (5 µs) to time a call of a millisecond.
-import { createServer } from 'node:http';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { extname, join, normalize, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import { serve } from '../serve.mjs';
 import { readable } from './names.mjs';
 
 const { chromium } = createRequire('/')('playwright');
 
-const ARCADE = resolve(fileURLToPath(import.meta.url), '../../..');
 const REFRESH_MS = 1000 / 60;
 /** How many times slower the processor runs: a desktop, a mid-range phone, a slow phone. */
 const SLOWDOWNS = [1, 4, 6];
@@ -50,32 +48,6 @@ const DEVICES = [
 const ARITHMETIC_WARMINGS = 8;
 /** The same tower every time, so that every table is of the same flight. */
 const SEED = 7;
-const KINDS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
-
-// ---- the page, served ----------------------------------------------------
-
-/** Serves arcade/ on a free port of localhost, cross-origin isolated; `wasm`, if given, is served as the game. */
-async function serve(wasm) {
-  const server = createServer(async (request, reply) => {
-    const path = normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
-    const asked = join(ARCADE, path.endsWith('/') ? `${path}index.html` : path);
-    const file = wasm && path === '/struthio.wasm' ? resolve(wasm) : asked;
-    try {
-      const body = await readFile(file);
-      reply.writeHead(200, {
-        'Content-Type': KINDS[extname(file)] ?? 'application/octet-stream',
-        'Cross-Origin-Opener-Policy': 'same-origin',
-        'Cross-Origin-Embedder-Policy': 'require-corp',
-        'Cache-Control': 'no-store',
-      });
-      reply.end(body);
-    } catch {
-      reply.writeHead(404).end();
-    }
-  });
-  await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
-  return server;
-}
 
 // ---- the stopwatch, inside the page ---------------------------------------
 
@@ -311,7 +283,7 @@ function printProfiles(profiles) {
 
 async function play(browser, address, device, { seconds, look, profile: profiling }) {
   const { name, ...shape } = device;
-  const context = await browser.newContext(shape);
+  const context = await browser.newContext({ ...shape, serviceWorkers: 'block' });
   await context.addInitScript(stopwatch);
   const page = await context.newPage();
   const processor = await context.newCDPSession(page);
@@ -340,10 +312,11 @@ async function play(browser, address, device, { seconds, look, profile: profilin
 async function main() {
   const wanted = options();
   if (wanted.look) await mkdir(wanted.look, { recursive: true });
-  const server = await serve(wanted.wasm);
+  // Isolated from other origins, the page is given the fine clock that the stopwatch needs.
+  const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+  const { address, close } = await serve({ instead: wanted.wasm ? { '/struthio.wasm': resolve(wanted.wasm) } : {}, headers });
   const browser = await chromium.launch();
   try {
-    const address = `http://127.0.0.1:${server.address().port}`;
     const rows = [];
     const profiles = [];
     for (const device of DEVICES) {
@@ -357,7 +330,7 @@ async function main() {
     if (wanted.json) await writeFile(wanted.json, JSON.stringify(rows, null, 1));
   } finally {
     await browser.close();
-    server.close();
+    close();
   }
 }
 

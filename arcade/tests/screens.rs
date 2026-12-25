@@ -25,7 +25,7 @@ struct Visit {
 }
 
 impl Visit {
-    /// Switches on with what an earlier visit left, and waits for the title.
+    /// Switches on with what an earlier visit left, and waits for the first screen: the title, or the desk's.
     fn with(remembered: Vec<Signal>) -> Visit {
         let mut game = Struthio::new();
         for (name, value) in [("touch", "1"), ("seed", "11"), ("date", "2026-12-25")] {
@@ -36,6 +36,7 @@ impl Visit {
         game.signal(Signal::Viewport { width: 390.0, height: 844.0 });
         let mut visit = Visit { game, now_ms: 0.0, said: Vec::new(), stored: Vec::new(), heard: 0 };
         visit.wait(30);
+        assert_eq!(visit.screens(), ["STRUTHIO"]);
         visit
     }
 
@@ -222,7 +223,7 @@ fn a_player_who_wants_less_motion_is_shown_no_demonstration() {
 fn at_the_desk_a_new_run_waits_for_the_key_that_is_its_first_flap() {
     let mut visit = Visit::with(vec![flag("desk", "")]);
     visit.wait_seconds(IDLE_SECONDS);
-    assert_eq!(visit.screens(), ["STRUTHIO"], "no title and no demonstration: a run that waits");
+    assert_eq!(visit.screens(), [] as [&str; 0], "no title and no demonstration: a run that waits");
     visit.heard = 0;
     for key in ["Escape", "KeyS", "ArrowUp"] {
         visit.press(key);
@@ -244,7 +245,6 @@ fn at_the_desk_a_new_run_waits_for_the_key_that_is_its_first_flap() {
 #[test]
 fn the_desk_keeps_its_run_apart_and_ends_it_with_another_that_waits() {
     let mut visit = Visit::with(a_run_about_to_end().into_iter().chain([flag("desk", "1")]).collect());
-    assert_eq!(visit.screens(), ["STRUTHIO"]);
     visit.press("Enter");
     visit.press("Escape");
     assert!(visit.stored.iter().all(|key| key.contains(".desk.")), "stored: {:?}", visit.stored);
