@@ -1,0 +1,4 @@
+struthio.arcade.v1.records	{"best":{"score":48250,"round":3,"kills":31,"deaths":4,"build":"STRUTHIO-ARCADE-1.9.0","date":"2026-11-02"}}
+struthio.arcade.v1.run.A	{"format":"struthio-arcade-save","version":1,"payload":{}}
+struthio.arcade.v1.run.B	not json
+struthio.arcade.v1.run.active	B
