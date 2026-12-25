@@ -191,6 +191,11 @@ enum Hold {
 /// buttons, which are both wings at once.
 const PAD_WINGS: [Option<Side>; 3] = [Some(Side::Left), Some(Side::Right), None];
 
+/// Whether the key with this code beats a wing, or both, in flight.
+pub fn is_wing_key(code: &str) -> bool {
+    keys::named(code).is_some_and(|key| matches!(key.in_flight, InFlight::Wing(_) | InFlight::BothWings))
+}
+
 /// Everything a player holds, presses and touches, read as wing beats or as
 /// moves on a menu. The session owns one, hands it every signal, and asks it
 /// for one `Input` a tick.

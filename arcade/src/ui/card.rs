@@ -148,6 +148,13 @@ impl Card {
         }
     }
 
+    /// Draws the lit choice again over the card as it was last drawn: nothing else on a card moves.
+    pub fn draw_lit(&self, frame: &mut Surface, area: Rect, chosen: usize, pulse: f32) {
+        if let (Some(choice), Some(spot)) = (self.choices.get(chosen), self.spots(area).get(chosen)) {
+            draw_choice(frame, choice, *spot, true, pulse);
+        }
+    }
+
     /// The rows kept clear for something to be shown.
     pub fn exhibit(&self, area: Rect) -> Rect {
         Rect::new(area.x, self.place(area).exhibit, area.w, self.exhibit_rows)
@@ -332,6 +339,19 @@ mod tests {
         assert_eq!([1, 2, 3].map(|from| title.stepped(from, 1, 0)), [2, 3, 1]);
         assert_eq!([1, 2, 3].map(|from| title.stepped(from, -1, 0)), [3, 1, 2]);
         assert_eq!(Card::default().stepped(5, 0, 1), 0);
+    }
+
+    #[test]
+    fn the_lit_choice_drawn_again_is_the_card_drawn_again() {
+        let area = Rect::new(0, 0, 768, 1100);
+        let (mut drawn, mut again) = (Surface::filled(768, 1100, BLACK), Surface::filled(768, 1100, BLACK));
+        menu().draw(&mut drawn, area, 1, 0.2);
+        menu().draw(&mut again, area, 1, 0.9);
+        assert_ne!(drawn, again, "it glows");
+        menu().draw_lit(&mut drawn, area, 1, 0.9);
+        assert_eq!(drawn, again);
+        menu().draw_lit(&mut drawn, area, 9, 0.9);
+        assert_eq!(drawn, again, "no such choice, nothing drawn");
     }
 
     #[test]

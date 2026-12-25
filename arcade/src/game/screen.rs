@@ -13,6 +13,8 @@ pub enum Screen {
     Demo,
     Records,
     Settings,
+    /// At the desk: a new run waits for the key that begins it.
+    Ready,
     Flying,
     Paused,
     /// The run has ended and its last moments are being shown again.
@@ -141,6 +143,8 @@ pub struct Facts {
     pub daily: bool,
     /// Keys or a pad are in use: say which key does what.
     pub keys: bool,
+    /// The game is played at the desk, which has no title.
+    pub desk: bool,
     /// The round of a saved run that can be continued.
     pub saved_round: Option<i64>,
     /// There is an end of the run to watch again.
@@ -168,6 +172,7 @@ impl Screen {
             Screen::Title => title(facts),
             Screen::Records => (records(facts), vec![Act::Back], Some(Act::Back)),
             Screen::Settings => settings(facts),
+            Screen::Ready => ready(facts),
             Screen::Paused => (paused(facts), vec![Act::Resume, Act::ToSettings, Act::EndRun], Some(Act::Resume)),
             Screen::Over => over(facts),
         };
@@ -178,7 +183,7 @@ impl Screen {
 type Laid = (Card, Vec<Act>, Option<Act>);
 
 /// A card of `choices`, each with its act.
-fn chosen_from<const N: usize>(card: Card, choices: [(Choice, Act); N], back: Option<Act>) -> Laid {
+fn chosen_from(card: Card, choices: impl IntoIterator<Item = (Choice, Act)>, back: Option<Act>) -> Laid {
     let (choices, acts): (Vec<Choice>, Vec<Act>) = choices.into_iter().unzip();
     (Card { choices, ..card }, acts, back)
 }
@@ -191,19 +196,42 @@ fn title(facts: &Facts) -> Laid {
         (_, true) => small_print("ARROWS FLAP · UP FLAPS STRAIGHT · DOWN DARTS"),
         (_, false) => small_print("TAP A SIDE TO FLAP THAT WAY · BOTH TO RISE"),
     };
-    let (daily, records, settings) = (
+    let first = match facts.saved_round {
+        Some(round) => vec![
+            (Choice::grand(format!("CONTINUE · ROUND {round}")), Act::Continue),
+            (Choice::small("NEW RUN"), Act::Start),
+        ],
+        None => vec![(Choice::grand("START"), Act::Start)],
+    };
+    let others = [
         (Choice::small("DAILY"), Act::Daily),
         (Choice::small("RECORDS"), Act::ToRecords),
         (Choice::small("SETTINGS"), Act::ToSettings),
-    );
-    let card = Card { note, ..Card::default() };
-    match facts.saved_round {
-        Some(round) => {
-            let go_on = (Choice::grand(format!("CONTINUE · ROUND {round}")), Act::Continue);
-            chosen_from(card, [go_on, (Choice::small("NEW RUN"), Act::Start), daily, records, settings], None)
-        }
-        None => chosen_from(card, [(Choice::grand("START"), Act::Start), daily, records, settings], None),
-    }
+    ];
+    chosen_from(Card { note, ..Card::default() }, first.into_iter().chain(others), None)
+}
+
+/// The desk's title: the keys, over the tower that waits.
+fn ready(facts: &Facts) -> Laid {
+    let keys = ["← → FLAP LEFT AND RIGHT", "↑ FLAP STRAIGHT UP", "↓ DART", "ESC PAUSE"];
+    let another = if facts.daily {
+        (Choice::small("FRESH TOWER"), Act::Start)
+    } else {
+        (Choice::small("DAILY TOWER"), Act::Daily)
+    };
+    let card = Card {
+        heading: "STRUTHIO".into(),
+        lines: keys.map(|line| (line.to_string(), Tone::Plain)).to_vec(),
+        note: small_print("ANY WING KEY STARTS, AND IS THE FIRST FLAP"),
+        ..Card::default()
+    };
+    let choices = [
+        (Choice::grand("START"), Act::Resume),
+        another,
+        (Choice::small("RECORDS"), Act::ToRecords),
+        (Choice::small("SETTINGS"), Act::ToSettings),
+    ];
+    chosen_from(card, choices, None)
 }
 
 /// Quiet words for the foot of a card.
@@ -275,18 +303,18 @@ fn over(facts: &Facts) -> Laid {
     };
     let again =
         if facts.daily { (Choice::new("DAILY TOWER AGAIN"), Act::Daily) } else { (Choice::new("NEW RUN"), Act::Start) };
-    let to_title = (Choice::new("TITLE"), Act::ToTitle);
-    match facts.last_flight {
-        true => chosen_from(card, [again, (Choice::new("LAST FLIGHT"), Act::LastFlight), to_title], Some(Act::ToTitle)),
-        false => chosen_from(card, [again, to_title], Some(Act::ToTitle)),
-    }
+    let last_flight = facts.last_flight.then(|| (Choice::new("LAST FLIGHT"), Act::LastFlight));
+    let to_title = (!facts.desk).then(|| (Choice::new("TITLE"), Act::ToTitle));
+    let back = to_title.as_ref().map(|(_, act)| *act);
+    chosen_from(card, [Some(again), last_flight, to_title].into_iter().flatten(), back)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const WITH_A_MENU: [Screen; 5] = [Screen::Title, Screen::Records, Screen::Settings, Screen::Paused, Screen::Over];
+    const WITH_A_MENU: [Screen; 6] =
+        [Screen::Title, Screen::Records, Screen::Settings, Screen::Ready, Screen::Paused, Screen::Over];
 
     #[test]
     fn every_menu_has_an_act_for_each_choice() {
@@ -323,6 +351,15 @@ mod tests {
     fn a_daily_run_ends_with_the_daily_tower_again() {
         let menu = Screen::Over.menu(&Facts { daily: true, ..Facts::default() }).expect("the end of a run has a menu");
         assert_eq!(menu.acts[0], Act::Daily);
+    }
+
+    #[test]
+    fn nothing_at_the_desk_leads_to_a_title() {
+        let facts = Facts { desk: true, last_flight: true, ..Facts::default() };
+        for screen in WITH_A_MENU.into_iter().filter(|screen| *screen != Screen::Title) {
+            let menu = screen.menu(&facts).expect("a screen with nothing in the air has a menu");
+            assert!(!menu.acts.contains(&Act::ToTitle) && menu.back != Some(Act::ToTitle), "{screen:?}");
+        }
     }
 
     #[test]

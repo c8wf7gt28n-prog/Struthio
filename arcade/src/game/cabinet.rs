@@ -2,7 +2,7 @@
 //! picture goes, and the slot its requests to the host leave by.
 use crate::host::{Request, Signal, Tool};
 use crate::input::{Controls, Device};
-use crate::save::Memory;
+use crate::save::{Memory, Seat};
 use crate::ui::Layout;
 
 pub struct Cabinet {
@@ -40,6 +40,18 @@ impl Cabinet {
             Signal::Pointer { tool, .. } => self.mouse = *tool == Tool::Mouse,
             _ => {}
         }
+    }
+
+    /// Sits down at the desk, where nothing is touched, or in front of the cabinet.
+    pub fn sit(&mut self, seat: Seat) {
+        self.memory.sit(seat);
+        if self.at_desk() {
+            self.controls = Controls::new(Device::Keys);
+        }
+    }
+
+    pub fn at_desk(&self) -> bool {
+        self.memory.seat() == Seat::Desk
     }
 
     /// The room is taller than it is wide.

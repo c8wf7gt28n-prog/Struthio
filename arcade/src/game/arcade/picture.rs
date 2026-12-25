@@ -1,0 +1,225 @@
+//! What the arcade looks like: the box or the world, the card laid over it, and the wings beneath.
+use super::Arcade;
+use crate::game::cabinet::Cabinet;
+use crate::game::run::{Standing, Tower};
+use crate::game::screen::{Menu, Screen};
+use crate::game::words::{self, FilmNotes};
+use crate::gfx::colour::rgba;
+use crate::gfx::{Rect, Surface};
+use crate::host::FRAME_WIDTH;
+use crate::input::Device;
+use crate::sim::State;
+use crate::sim::rules::WING_MAX;
+use crate::sim::state::Side;
+use crate::ui::card::Card;
+use crate::ui::deck::Hands;
+use crate::ui::hud::Notes;
+use crate::ui::theme::Theme;
+use crate::ui::title::Lights;
+use crate::ui::{Layout, Title};
+use crate::view::world::Shot;
+
+/// How dark the veil behind a card is, of 255.
+const VEIL: u8 = 205;
+/// The climb on the last card of a run unfolds in this many ticks.
+const UNFOLDING_TICKS: u64 = 100;
+/// While nobody touches a card its lit choice, which glows, is drawn once in so many ticks.
+const RESTFUL_TICKS: u64 = 3;
+/// The rules count sixty ticks to the second.
+const TICKS_PER_SECOND: f64 = 60.0;
+
+/// What lies behind a card.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Backdrop {
+    Box,
+    World,
+}
+
+impl Arcade {
+    /// Draws the frame for the screen the player is on, with a `share` of the last tick gone. Answers how
+    /// many of its rows, from the top, may have changed; none if the picture would only be the last one again.
+    pub fn draw(&mut self, frame: &mut Surface, cabinet: &Cabinet, share: f64) -> Option<usize> {
+        let menu = self.screen.menu(&self.facts(cabinet));
+        let unfolding = self.screen == Screen::Over && self.age - self.opened <= UNFOLDING_TICKS;
+        let moving = unfolding || self.curtain > 0 || self.screen == Screen::Title;
+        let stirred = std::mem::take(&mut self.stirred) || moving;
+        if let (Some(menu), false) = (&menu, stirred) {
+            return self.draw_at_rest(frame, cabinet, &menu.card);
+        }
+        let layout = &cabinet.layout;
+        let whole = Rect::new(0, 0, FRAME_WIDTH as i32, layout.height as i32);
+        let behind = self.behind_the_card();
+        match behind {
+            Backdrop::Box => {
+                let seconds = (self.age as f64 - 1.0 + share) / TICKS_PER_SECOND;
+                let lively = !cabinet.calm && self.screen == Screen::Title;
+                self.title.draw_box(frame, &Lights { seconds, beat: self.beat(), lively });
+                if self.screen != Screen::Title {
+                    frame.fill(whole, rgba(0x000000, VEIL));
+                }
+            }
+            Backdrop::World => {
+                // Behind a card nothing moves: the world stands as its last tick left it.
+                self.draw_world(frame, cabinet, if menu.is_some() { 1.0 } else { share });
+                if menu.is_some() {
+                    frame.fill(layout.playfield, rgba(0x000000, VEIL));
+                }
+                self.draw_hud(frame, cabinet);
+            }
+        }
+        let deck_changed = self.draw_deck(frame, cabinet, menu.is_some());
+        if let Some(Menu { card, .. }) = menu {
+            self.draw_card(frame, cabinet, &card);
+        }
+        if self.curtain > 0 {
+            frame.fill(whole, rgba(0x000000, self.curtain));
+        }
+        let covered = behind == Backdrop::Box || self.curtain > 0;
+        if covered {
+            self.deck.painted_over();
+        }
+        Some(if deck_changed || covered { layout.height } else { layout.deck.y as usize })
+    }
+
+    /// Draws what still moves while nobody touches a card: the glow of its lit choice, and the wings beneath
+    /// it. Wings that lie over the world wait, for the world would have to be drawn again under them.
+    fn draw_at_rest(&mut self, frame: &mut Surface, cabinet: &Cabinet, card: &Card) -> Option<usize> {
+        if !self.age.is_multiple_of(RESTFUL_TICKS) {
+            return None;
+        }
+        let layout = &cabinet.layout;
+        card.draw_lit(frame, self.card_area(layout), self.chosen, self.pulse());
+        let deck_changed = layout.has_deck() && self.draw_deck(frame, cabinet, true);
+        Some(if deck_changed { layout.height } else { layout.deck.y as usize })
+    }
+
+    fn draw_card(&self, frame: &mut Surface, cabinet: &Cabinet, card: &Card) {
+        if self.screen == Screen::Title {
+            return self.title.draw_panel(frame, card, self.chosen, self.pulse());
+        }
+        let area = self.card_area(&cabinet.layout);
+        card.draw(frame, area, self.chosen, self.pulse());
+        if card.exhibit_rows > 0 {
+            let shown = ((self.age - self.opened) as f32 / UNFOLDING_TICKS as f32).min(1.0);
+            let theme = Theme::of(cabinet.memory.settings().plumage);
+            self.climb.draw(frame, card.exhibit(area), &self.run.profile, &theme, eased(shown));
+        }
+    }
+
+    /// The wings under the player's thumbs. On the settings they show the plumage being chosen.
+    /// True if anything was drawn.
+    fn draw_deck(&mut self, frame: &mut Surface, cabinet: &Cabinet, menu_up: bool) -> bool {
+        let layout = &cabinet.layout;
+        let choosing = self.screen == Screen::Settings;
+        if self.behind_the_card() == Backdrop::Box && !choosing {
+            return false;
+        }
+        let (held, darting) = match &self.demo {
+            Some(demo) => (demo.wings_held(), demo.darting()),
+            None => {
+                ([Side::Left, Side::Right].map(|side| cabinet.controls.wing_held(side)), cabinet.controls.darting())
+            }
+        };
+        let hands = Hands {
+            held,
+            darting,
+            strength: if choosing { 1.0 } else { self.flyer().player.wing as f32 / WING_MAX as f32 },
+            resting: menu_up && !choosing,
+            beat: self.beat(),
+            age: self.age,
+        };
+        // On a frame with no deck a card has the wings' place, unless it is choosing how they look.
+        let shown = cabinet.touched() && (layout.has_deck() || choosing || !menu_up);
+        self.deck.draw(frame, layout, shown.then_some(&hands))
+    }
+
+    /// The world of the run, or of the film of its end, with the words that go with it.
+    fn draw_world(&mut self, frame: &mut Surface, cabinet: &Cabinet, share: f64) {
+        let (playfield, settings) = (cabinet.layout.playfield, cabinet.memory.settings());
+        let (state, places) = match &self.film {
+            Some(film) => (film.state(), film.places(share)),
+            None => (&self.run.state, self.run.places(share)),
+        };
+        let shot = Shot {
+            places: &places,
+            share,
+            ghost: self.run.ghost().filter(|_| self.film.is_none() && settings.ghost),
+            playfield,
+            beat: self.beat(),
+            lively: !cabinet.calm,
+            scanlines: settings.scanlines,
+        };
+        self.show.draw(frame, state, &shot, &settings);
+        if let Some(film) = &self.film {
+            let notes = FilmNotes {
+                progress: film.progress(),
+                open: film.open_to_take_over(),
+                age: self.age,
+                keys: !cabinet.touched(),
+            };
+            words::draw_for_last_flight(frame, playfield, &notes);
+        } else if matches!(self.screen, Screen::Flying | Screen::Demo) {
+            self.show.draw_news(frame, playfield);
+            words::draw_for_run(frame, playfield, state);
+        }
+        if let Some(demo) = &self.demo {
+            let device = cabinet.controls.device();
+            let call = match device {
+                Device::Touch => "TAP TO PLAY",
+                Device::Keys => "PRESS ENTER",
+                Device::Pad => "PRESS START",
+            };
+            words::draw_for_demo(frame, playfield, demo.tip(state, device), call, self.age);
+        }
+    }
+
+    /// How the run, or the film of its end, stands.
+    fn draw_hud(&self, frame: &mut Surface, cabinet: &Cabinet) {
+        let notes = Notes {
+            beat: self.beat(),
+            touch: cabinet.touched(),
+            pausable: self.film.is_some() || (self.screen == Screen::Flying && !self.run.over()),
+            flight: match (&self.film, self.run.standing, self.run.tower) {
+                (Some(_), ..) => "LAST FLIGHT",
+                (_, Standing::Demo, _) => "DEMO",
+                (_, Standing::Practice, _) => "SECOND CHANCE",
+                (_, _, Tower::Daily) => "DAILY TOWER",
+                _ => "SCORE",
+            },
+            best: cabinet.memory.records().best().map_or(0, |run| run.score),
+            counts: self.film.is_none() && self.run.standing.counts(),
+        };
+        self.show.hud.draw(frame, &cabinet.layout, self.flyer(), &notes);
+    }
+
+    /// The state of the bird on the screen: the run's, or that of the film of its end.
+    fn flyer(&self) -> &State {
+        self.film.as_ref().map_or(&self.run.state, |film| film.state())
+    }
+
+    /// What lies behind the card of this screen: the box before a run, the world after.
+    fn behind_the_card(&self) -> Backdrop {
+        match self.screen {
+            Screen::Title => Backdrop::Box,
+            Screen::Records | Screen::Settings if self.came_from == Screen::Title => Backdrop::Box,
+            _ => Backdrop::World,
+        }
+    }
+
+    pub(super) fn card_area(&self, layout: &Layout) -> Rect {
+        match self.screen {
+            Screen::Title => Title::panel(layout.height as i32),
+            _ => layout.playfield,
+        }
+    }
+
+    /// A slow pulse for the lit choice of a card, 0 to 1.
+    fn pulse(&self) -> f32 {
+        0.5 + 0.5 * (self.age as f32 / 14.0).sin()
+    }
+}
+
+/// Quick at first and gentle at the end, 0 to 1.
+fn eased(share: f32) -> f32 {
+    1.0 - (1.0 - share).powi(3)
+}

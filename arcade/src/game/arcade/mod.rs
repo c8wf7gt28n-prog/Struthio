@@ -1,32 +1,26 @@
 //! The arcade once it is switched on: the screens, the run on the cabinet,
-//! and what each tick and each frame do with them.
+//! and what each tick and each move of the player do with them. What it all
+//! looks like is in `picture`.
+mod picture;
+
 use super::cabinet::Cabinet;
 use super::demo::Demo;
 use super::film::Film;
 use super::run::{Run, Standing, Tower};
 use super::screen::{Act, Ending, Facts, Menu, Screen, Setting};
 use super::show::{Audience, Show};
-use super::words::{self, FilmNotes};
+use super::words;
 use crate::audio::{Director, Instrument, Moment};
 use crate::flight::{self, Flight, Verdict, Verification};
-use crate::gfx::colour::rgba;
-use crate::gfx::{Rect, Surface};
-use crate::host::{FRAME_WIDTH, Request};
-use crate::input::{Bird, Device, Mode, Move};
+use crate::host::Request;
+use crate::input::{Bird, Mode, Move};
 use crate::save::{Run as Entry, Settings};
+use crate::sim::Input;
 use crate::sim::event::Event;
-use crate::sim::rules::WING_MAX;
-use crate::sim::state::{Flap, Side};
-use crate::sim::{Input, State};
-use crate::ui::deck::Hands;
-use crate::ui::hud::Notes;
-use crate::ui::theme::Theme;
-use crate::ui::title::Lights;
-use crate::ui::{Climb, Deck, Layout, Title};
-use crate::view::world::{Shot, World};
+use crate::sim::state::Flap;
+use crate::ui::{Climb, Deck, Title};
+use crate::view::world::World;
 
-/// How dark the veil behind a card is, of 255.
-const VEIL: u8 = 205;
 /// What the curtain loses each tick as a screen opens from black.
 const CURTAIN_LIFT: u8 = 17;
 /// The music is 120 beats a minute.
@@ -40,17 +34,12 @@ const SETTLING_TICKS: u32 = 48;
 const SETTLING_PACE: f64 = 0.4;
 /// The end of a run comes under busy thumbs: for this many ticks its card takes no moves.
 const HUSH_TICKS: u64 = 24;
-/// A run shorter than this has no climb worth showing. On the card of any other it unfolds in so many ticks.
+/// A run shorter than this has no climb worth showing.
 const SHORTEST_CLIMB_TICKS: usize = 5 * 60;
-const UNFOLDING_TICKS: u64 = 100;
 /// When nobody has touched the title for this long, the cabinet plays to itself.
 const IDLE_TICKS: u64 = 20 * 60;
 /// Ticks of a stored flight flown again each tick, until it is proven.
 const PROOF_TICKS: usize = 1500;
-/// A menu over the world that nobody is touching is drawn once in so many ticks: only its lit choice moves.
-const RESTFUL_TICKS: u64 = 3;
-/// The rules count sixty ticks to the second.
-const TICKS_PER_SECOND: f64 = 60.0;
 
 /// Everything that exists once the art is loaded.
 pub struct Arcade {
@@ -120,6 +109,9 @@ impl Arcade {
             music: None,
         };
         arcade.obey(cabinet.memory.settings());
+        if cabinet.at_desk() {
+            arcade.perform(Act::Start, cabinet);
+        }
         arcade
     }
 
@@ -156,6 +148,13 @@ impl Arcade {
             _ => return false,
         }
         true
+    }
+
+    /// At the desk a wing key takes up the run that waits for it, and is then its first beat.
+    pub fn press_wing(&mut self, cabinet: &mut Cabinet) {
+        if matches!(self.screen, Screen::Ready | Screen::Paused) && self.chosen == 0 {
+            self.perform(Act::Resume, cabinet);
+        }
     }
 
     /// One tick of the arcade: a bird flies, or a menu listens.
@@ -409,7 +408,8 @@ impl Arcade {
             },
             Act::Resume => {
                 cabinet.memory.dismiss_warning();
-                self.show.director.moment(Moment::Resume);
+                let begun = self.run.state.tick > 0;
+                self.show.director.moment(if begun { Moment::Resume } else { Moment::RunStart });
                 self.open(Screen::Flying, cabinet);
             }
             Act::EndRun => {
@@ -449,9 +449,12 @@ impl Arcade {
         self.ending = Ending::Plain;
         self.settled = 0;
         self.show.begin(&self.run.state);
-        self.show.director.moment(Moment::RunStart);
         self.remember_run(cabinet);
         self.curtain = 255;
+        if cabinet.at_desk() {
+            return self.open(Screen::Ready, cabinet);
+        }
+        self.show.director.moment(Moment::RunStart);
         self.open(Screen::Flying, cabinet);
     }
 
@@ -502,6 +505,7 @@ impl Arcade {
             ending: self.ending,
             daily: self.run.tower == Tower::Daily,
             keys: !cabinet.touched(),
+            desk: cabinet.at_desk(),
             saved_round: cabinet.memory.run_to_continue().map(|saved| saved.climb.round),
             last_flight: self.run.state.tick > 0,
             climb: self.run.profile.ticks() >= SHORTEST_CLIMB_TICKS,
@@ -509,6 +513,11 @@ impl Arcade {
             settings: cabinet.memory.settings(),
             table: if self.screen == Screen::Records { records.table().to_vec() } else { Vec::new() },
         }
+    }
+
+    /// The wings are under the player's thumbs, but a card is up and they rest.
+    fn wings_rest(&self, cabinet: &Cabinet) -> bool {
+        matches!(self.screen, Screen::Paused | Screen::Over) && cabinet.touched() && cabinet.layout.has_deck()
     }
 
     /// The music's beat: 1 as it lands, dying away before the next; 0 when no music plays.
@@ -520,189 +529,4 @@ impl Arcade {
             _ => 0.0,
         }
     }
-
-    /// A slow pulse for the lit choice of a card, 0 to 1.
-    fn pulse(&self) -> f32 {
-        0.5 + 0.5 * (self.age as f32 / 14.0).sin()
-    }
-
-    /// What lies behind the card of this screen: the box before a run, the world after.
-    fn behind_the_card(&self) -> Backdrop {
-        match self.screen {
-            Screen::Title => Backdrop::Box,
-            Screen::Records | Screen::Settings if self.came_from == Screen::Title => Backdrop::Box,
-            _ => Backdrop::World,
-        }
-    }
-
-    fn card_area(&self, layout: &Layout) -> Rect {
-        match self.screen {
-            Screen::Title => Title::panel(layout.height as i32),
-            _ => layout.playfield,
-        }
-    }
-
-    /// Draws the frame for the screen the player is on, with a `share` of the last tick gone. Answers how
-    /// many of its rows, from the top, may have changed; none if the picture would only be the last one again.
-    pub fn draw(&mut self, frame: &mut Surface, cabinet: &Cabinet, share: f64) -> Option<usize> {
-        let layout = &cabinet.layout;
-        let menu = self.screen.menu(&self.facts(cabinet));
-        let unfolding = self.screen == Screen::Over && self.age - self.opened <= UNFOLDING_TICKS;
-        let moving = unfolding || self.curtain > 0 || self.screen == Screen::Title;
-        let stirred = std::mem::take(&mut self.stirred) || moving;
-        if menu.is_some() && !stirred && !self.age.is_multiple_of(RESTFUL_TICKS) {
-            return None;
-        }
-        let whole = Rect::new(0, 0, FRAME_WIDTH as i32, layout.height as i32);
-        let behind = self.behind_the_card();
-        match behind {
-            Backdrop::Box => {
-                let seconds = (self.age as f64 - 1.0 + share) / TICKS_PER_SECOND;
-                let lively = !cabinet.calm && self.screen == Screen::Title;
-                self.title.draw_box(frame, &Lights { seconds, beat: self.beat(), lively });
-                if self.screen != Screen::Title {
-                    frame.fill(whole, rgba(0x000000, VEIL));
-                }
-            }
-            Backdrop::World => {
-                // Behind a card nothing moves: the world stands as its last tick left it.
-                self.draw_world(frame, cabinet, if menu.is_some() { 1.0 } else { share });
-                if menu.is_some() {
-                    frame.fill(layout.playfield, rgba(0x000000, VEIL));
-                }
-                self.draw_hud(frame, cabinet);
-            }
-        }
-        let deck_changed = self.draw_deck(frame, cabinet, menu.is_some());
-        match menu {
-            Some(Menu { card, .. }) if self.screen == Screen::Title => {
-                self.title.draw_panel(frame, &card, self.chosen, self.pulse());
-            }
-            Some(Menu { card, .. }) => {
-                let area = self.card_area(layout);
-                card.draw(frame, area, self.chosen, self.pulse());
-                if card.exhibit_rows > 0 {
-                    let shown = ((self.age - self.opened) as f32 / UNFOLDING_TICKS as f32).min(1.0);
-                    let theme = Theme::of(cabinet.memory.settings().plumage);
-                    self.climb.draw(frame, card.exhibit(area), &self.run.profile, &theme, eased(shown));
-                }
-            }
-            None => {}
-        }
-        if self.curtain > 0 {
-            frame.fill(whole, rgba(0x000000, self.curtain));
-        }
-        let covered = behind == Backdrop::Box || self.curtain > 0;
-        if covered {
-            self.deck.painted_over();
-        }
-        Some(if deck_changed || covered { layout.height } else { layout.deck.y as usize })
-    }
-
-    /// The wings are under the player's thumbs, but a card is up and they rest.
-    fn wings_rest(&self, cabinet: &Cabinet) -> bool {
-        matches!(self.screen, Screen::Paused | Screen::Over) && cabinet.touched() && cabinet.layout.has_deck()
-    }
-
-    /// The wings under the player's thumbs. On the settings they show the plumage being chosen.
-    /// True if anything was drawn.
-    fn draw_deck(&mut self, frame: &mut Surface, cabinet: &Cabinet, menu_up: bool) -> bool {
-        let layout = &cabinet.layout;
-        let choosing = self.screen == Screen::Settings;
-        if self.behind_the_card() == Backdrop::Box && !choosing {
-            return false;
-        }
-        let (held, darting) = match &self.demo {
-            Some(demo) => (demo.wings_held(), demo.darting()),
-            None => {
-                ([Side::Left, Side::Right].map(|side| cabinet.controls.wing_held(side)), cabinet.controls.darting())
-            }
-        };
-        let hands = Hands {
-            held,
-            darting,
-            strength: if choosing { 1.0 } else { self.flyer().player.wing as f32 / WING_MAX as f32 },
-            resting: menu_up && !choosing,
-            beat: self.beat(),
-            age: self.age,
-        };
-        // On a frame with no deck a card has the wings' place, unless it is choosing how they look.
-        let shown = cabinet.touched() && (layout.has_deck() || choosing || !menu_up);
-        self.deck.draw(frame, layout, shown.then_some(&hands))
-    }
-
-    /// The world of the run, or of the film of its end, with the words that go with it.
-    fn draw_world(&mut self, frame: &mut Surface, cabinet: &Cabinet, share: f64) {
-        let (playfield, settings) = (cabinet.layout.playfield, cabinet.memory.settings());
-        let (state, places) = match &self.film {
-            Some(film) => (film.state(), film.places(share)),
-            None => (&self.run.state, self.run.places(share)),
-        };
-        let shot = Shot {
-            places: &places,
-            share,
-            ghost: self.run.ghost().filter(|_| self.film.is_none() && settings.ghost),
-            playfield,
-            beat: self.beat(),
-            lively: !cabinet.calm,
-            scanlines: settings.scanlines,
-        };
-        self.show.draw(frame, state, &shot, &settings);
-        if let Some(film) = &self.film {
-            let notes = FilmNotes {
-                progress: film.progress(),
-                open: film.open_to_take_over(),
-                age: self.age,
-                keys: !cabinet.touched(),
-            };
-            words::draw_for_last_flight(frame, playfield, &notes);
-        } else if matches!(self.screen, Screen::Flying | Screen::Demo) {
-            self.show.draw_news(frame, playfield);
-            words::draw_for_run(frame, playfield, state);
-        }
-        if let Some(demo) = &self.demo {
-            let device = cabinet.controls.device();
-            let call = match device {
-                Device::Touch => "TAP TO PLAY",
-                Device::Keys => "PRESS ENTER",
-                Device::Pad => "PRESS START",
-            };
-            words::draw_for_demo(frame, playfield, demo.tip(state, device), call, self.age);
-        }
-    }
-
-    /// How the run, or the film of its end, stands.
-    fn draw_hud(&self, frame: &mut Surface, cabinet: &Cabinet) {
-        let notes = Notes {
-            beat: self.beat(),
-            touch: cabinet.touched(),
-            pausable: self.film.is_some() || (self.screen == Screen::Flying && !self.run.over()),
-            flight: match (&self.film, self.run.standing, self.run.tower) {
-                (Some(_), ..) => "LAST FLIGHT",
-                (_, Standing::Demo, _) => "DEMO",
-                (_, Standing::Practice, _) => "SECOND CHANCE",
-                (_, _, Tower::Daily) => "DAILY TOWER",
-                _ => "SCORE",
-            },
-            best: cabinet.memory.records().best().map_or(0, |run| run.score),
-            counts: self.film.is_none() && self.run.standing.counts(),
-        };
-        self.show.hud.draw(frame, &cabinet.layout, self.flyer(), &notes);
-    }
-
-    /// The state of the bird on the screen: the run's, or that of the film of its end.
-    fn flyer(&self) -> &State {
-        self.film.as_ref().map_or(&self.run.state, Film::state)
-    }
-}
-
-/// Quick at first and gentle at the end, 0 to 1.
-fn eased(share: f32) -> f32 {
-    1.0 - (1.0 - share).powi(3)
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Backdrop {
-    Box,
-    World,
 }

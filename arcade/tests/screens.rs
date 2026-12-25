@@ -29,7 +29,7 @@ impl Visit {
     fn with(remembered: Vec<Signal>) -> Visit {
         let mut game = Struthio::new();
         for (name, value) in [("touch", "1"), ("seed", "11"), ("date", "2026-12-25")] {
-            game.signal(Signal::Flag { name: name.into(), value: value.into() });
+            game.signal(flag(name, value));
         }
         remembered.into_iter().for_each(|signal| game.signal(signal));
         game.signal(Signal::Entropy(5));
@@ -88,6 +88,10 @@ impl Visit {
     fn stored_under(&self, part: &str) -> bool {
         self.stored.iter().any(|key| key.ends_with(part))
     }
+}
+
+fn flag(name: &str, value: &str) -> Signal {
+    Signal::Flag { name: name.into(), value: value.into() }
 }
 
 /// What a host remembers of a run with one life left, about to be lost to a rival a little higher.
@@ -206,12 +210,50 @@ fn a_demonstration_ends_by_itself_and_comes_again() {
 
 #[test]
 fn a_player_who_wants_less_motion_is_shown_no_demonstration() {
-    let mut visit = Visit::with(vec![Signal::Flag { name: "calm".into(), value: "1".into() }]);
+    let mut visit = Visit::with(vec![flag("calm", "1")]);
     visit.wait_seconds(IDLE_SECONDS + 1);
     visit.press("Enter");
     visit.wait(30);
     visit.tap(PAUSE);
     assert_eq!(visit.screens(), ["PAUSED"], "the first press started a run: the title was still up");
+}
+
+#[test]
+fn at_the_desk_a_new_run_waits_for_the_key_that_is_its_first_flap() {
+    let mut visit = Visit::with(vec![flag("desk", "")]);
+    visit.wait_seconds(IDLE_SECONDS);
+    assert_eq!(visit.screens(), ["STRUTHIO"], "no title and no demonstration: a run that waits");
+    visit.heard = 0;
+    for key in ["Escape", "KeyS", "ArrowUp"] {
+        visit.press(key);
+    }
+    visit.tap(LEFT_WING);
+    visit.tap(PAUSE);
+    assert_eq!(visit.screens(), [] as [&str; 0]);
+    visit.press("ArrowLeft");
+    assert!(visit.heard >= 2, "the run starts, and the bird flaps: {} sounds", visit.heard);
+    visit.wait(30);
+    visit.press("Escape");
+    assert_eq!(visit.screens(), ["PAUSED"]);
+    visit.press("Space");
+    visit.wait(10);
+    visit.press("Escape");
+    assert_eq!(visit.screens(), ["PAUSED"], "a wing key resumed it");
+}
+
+#[test]
+fn the_desk_keeps_its_run_apart_and_ends_it_with_another_that_waits() {
+    let mut visit = Visit::with(a_run_about_to_end().into_iter().chain([flag("desk", "1")]).collect());
+    assert_eq!(visit.screens(), ["STRUTHIO"]);
+    visit.press("Enter");
+    visit.press("Escape");
+    assert!(visit.stored.iter().all(|key| key.contains(".desk.")), "stored: {:?}", visit.stored);
+    visit.press("ArrowDown");
+    visit.press("ArrowDown");
+    visit.press("Enter");
+    visit.wait(30);
+    visit.press("Enter");
+    assert_eq!(visit.screens(), ["PAUSED", "GAME OVER", "STRUTHIO"]);
 }
 
 #[test]
