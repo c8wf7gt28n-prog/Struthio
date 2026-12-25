@@ -31,9 +31,12 @@ const RING_REACH: i32 = 150;
 /// How dark a scanline is, of 255, and how many frame rows apart they lie.
 const SCANLINE: u8 = 22;
 const SCANLINE_ROWS: usize = 3;
-/// The ghost is its bird in moonlight, half there.
+/// The ghost is its bird made of moonlight: added to the night behind it, so the night shows through.
 const GHOST_TINT: u32 = 0x9FE8FF;
-const GHOSTLY: Stamp = Stamp::OVER.tinted(GHOST_TINT, 120);
+const GHOSTLY: Stamp = Stamp::LIGHT.tinted(GHOST_TINT, 190);
+/// How far its name hangs below the top of its cell, and how far inside the edge it is marked when out of sight.
+const GHOST_TAG_DROP: i32 = 14;
+const GHOST_MARK_INSET: i32 = 12;
 
 /// The art being made ready, a piece at a time, so that a loading screen can
 /// show how far it has got.
@@ -305,21 +308,26 @@ impl World {
         }
     }
 
-    /// The ghost: the player's own bird as it flew its best flight, seen through.
+    /// The ghost: the player's own bird as it flew its best flight, seen through. Out of sight above
+    /// or below, it is marked at the edge it left by, so that the player knows which of them leads.
     fn draw_ghost(&mut self, frame: &mut Surface, ghost: &State, shot: &Shot) {
         self.ghost_gait.watch(ghost, false);
         let Some(pose) = self.ghost_gait.player() else { return };
         let bird = &ghost.player;
-        self.draw_rider(
-            frame,
-            &Mount { livery: Livery::Player, pose, body: &bird.body, facing: bird.facing, ink: GHOSTLY },
-            shot,
-        );
-        let tag = Lettering::plain(2, rgba(GHOST_TINT, 150));
-        for cell in riders::places(bird.body.x, bird.body.y, shot.view.top) {
-            let (x, y) = (cell.left as i32 + riders::CELL as i32 / 2, cell.top as i32 + 14);
-            if (0..shot.playfield.h - 30).contains(&y) {
-                frame.write("BEST", x + shot.playfield.x, y + shot.playfield.y, Align::Centre, &tag);
+        let mount = Mount { livery: Livery::Player, pose, body: &bird.body, facing: bird.facing, ink: GHOSTLY };
+        self.draw_rider(frame, &mount, shot);
+        let (cell, field) = (riders::CELL as i32, shot.playfield);
+        let tag = Lettering::plain(2, rgba(GHOST_TINT, 230)).edged(rgba(0x01020A, 200));
+        for place in riders::places(bird.body.x, bird.body.y, shot.view.top) {
+            let centre = place.left as i32 + cell / 2;
+            let (words, down) = match place.top as i32 {
+                top if top + cell <= 0 => ("BEST ↑", GHOST_MARK_INSET),
+                top if top >= field.h => ("BEST ↓", field.h - GHOST_MARK_INSET - tag.height()),
+                top => ("BEST", top + GHOST_TAG_DROP),
+            };
+            if (0..field.w).contains(&centre) && (0..field.h - tag.height()).contains(&down) {
+                let half = tag.width(words) / 2 + 4;
+                frame.write(words, centre.clamp(half, field.w - half) + field.x, down + field.y, Align::Centre, &tag);
             }
         }
     }

@@ -43,7 +43,7 @@ impl Run {
     /// A new run on the tower of `seed`, with the ghost of `best` beside it.
     pub fn new(seed: u32, tower: Tower, best: Option<&Flight>) -> Run {
         let seed = seed.max(1);
-        Run::of(State::new(seed), tower, Standing::Ranked, Recorder::new(seed), best.map(Ghost::of))
+        Run::of(State::new(seed), tower, Standing::Ranked, Recorder::new(seed), best.map(at_the_gun))
     }
 
     /// A run picked up where a save left it.
@@ -67,8 +67,10 @@ impl Run {
 
     /// Flies one tick, and says what happened in it.
     pub fn fly(&mut self, input: &Input) -> Vec<Event> {
+        // A round begins with the player's first move, and the ghost waits for it as the rivals do.
+        let under_way = self.state.climb.go;
         let events = self.recorder.step(&mut self.state, input);
-        if let Some(ghost) = &mut self.ghost {
+        if let (Some(ghost), true) = (&mut self.ghost, under_way) {
             ghost.step();
         }
         self.view = self.camera.follow(&self.state);
@@ -93,6 +95,16 @@ impl Run {
     pub fn last_flight(&self) -> Option<Replay> {
         Replay::last(&self.recorder, LAST_FLIGHT_TICKS)
     }
+}
+
+/// The ghost of a flight, wound on to the tick its own first round began: there it waits for the run
+/// beside it to begin, so that the two leave together.
+fn at_the_gun(flight: &Flight) -> Ghost {
+    let mut ghost = Ghost::of(flight);
+    while ghost.state().is_some_and(|state| !state.climb.go) {
+        ghost.step();
+    }
+    ghost
 }
 
 #[cfg(test)]
@@ -129,6 +141,21 @@ mod tests {
         assert_eq!(second.ghost().map(|ghost| ghost.player.body), Some(where_it_was));
         flown(&mut second, 50);
         assert!(second.ghost().is_none(), "the ghost ends with its recording");
+    }
+
+    #[test]
+    fn the_ghost_waits_for_the_run_to_begin_however_long_either_waited() {
+        let glide = Input::default();
+        let mut first = Run::new(7, Tower::Fresh, None);
+        (0..40).for_each(|_| drop(first.fly(&glide)));
+        flown(&mut first, 100);
+        let best = first.flight().expect("flown from the start");
+        let mut second = Run::new(8, Tower::Fresh, Some(&best));
+        (0..300).for_each(|_| drop(second.fly(&glide)));
+        let waiting = second.ghost().expect("the ghost is at the gun").tick;
+        assert_eq!(waiting, 41, "wound past its own wait, and no further while this run waits");
+        flown(&mut second, 60);
+        assert_eq!(second.ghost().map(|ghost| ghost.tick), Some(100), "then tick for tick from the first move");
     }
 
     #[test]
