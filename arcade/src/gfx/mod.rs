@@ -2,7 +2,8 @@
 //!
 //! There is no graphics card behind any of it. A frame is a `Surface` in
 //! memory, and the game composes it with these few tools: `stamp` lays one
-//! picture on another (a sprite, a layer, a light), `fill` and `shade` paint
+//! picture on another (a sprite, a layer, a light), `lay` does the same
+//! faster for a picture that knows its outline, `fill` and `shade` paint
 //! rectangles, and `write` sets text in the game's five by seven letters.
 //!
 //! ```
@@ -17,6 +18,7 @@
 //! assert_eq!(frame.at(0, 24), rgb(0xFFC040));
 //! ```
 pub mod colour;
+pub mod cutout;
 pub mod font;
 pub mod nudge;
 pub mod png;
@@ -27,6 +29,7 @@ pub mod stamp;
 pub mod surface;
 pub mod text;
 
+pub use cutout::Cutout;
 pub use rect::Rect;
 pub use stamp::{Blend, Stamp};
 pub use surface::{Pixel, Surface};

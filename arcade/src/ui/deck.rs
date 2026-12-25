@@ -1,12 +1,15 @@
 //! The deck under the thumbs: a wing on either side, the arrow for both
 //! between them, and the stripes of the game's box running in from the edges.
+//!
+//! The deck is a third of a phone's screen and seldom changes, so it is drawn
+//! again only when something on it looks different.
 use super::Layout;
-use super::emblem::{self, BOTH_HEIGHT, BOTH_WIDTH, Dash, WING_SIDE};
+use super::emblem::{self, Dash, WING_SIDE};
 use super::palette::{GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, NIGHT};
 use super::theme::Theme;
 use crate::gfx::colour::{BLACK, mix, scaled};
 use crate::gfx::shape::glow;
-use crate::gfx::{Rect, Stamp, Surface};
+use crate::gfx::{Cutout, Pixel, Rect, Stamp, Surface};
 use crate::save::Plumage;
 
 /// Frame pixels to a pixel of the art.
@@ -17,16 +20,18 @@ const HELD_LIGHT: u32 = 64;
 const PRESS: i32 = 3;
 /// The light around a wing: its reach, and its strength at rest and held.
 const HALO_REACH: i32 = 150;
-const HALO_AT_REST: u8 = 46;
-const HALO_HELD: u8 = 190;
+const HALO_AT_REST: u32 = 46;
+const HALO_HELD: u32 = 190;
 /// The stripes: their rows, the gap between them, and the clear ring they keep around a wing.
 const STRIPE_ROWS: i32 = 18;
 const STRIPE_GAP: i32 = 4;
 const STRIPE_CLEARANCE: i32 = 12;
-/// How bright the stripes are, of 255: at rest, what the beat adds, and beside a held wing.
-const STRIPES_AT_REST: f32 = 150.0;
-const STRIPES_ON_THE_BEAT: f32 = 40.0;
-const STRIPES_HELD: f32 = 255.0;
+/// How bright the stripes are, of 255: at rest, what each step of the beat adds, and beside a held wing.
+const STRIPES_AT_REST: u32 = 150;
+const STRIPES_A_STEP: u32 = 8;
+const STRIPES_HELD: u32 = 255;
+/// The beat is shown in this many steps, so that the deck is not drawn again for less than an eye can see.
+const BEAT_STEPS: f32 = 5.0;
 /// Of 255: wings that lie over the world let it show, and wings nobody can flap yet are dim.
 const OVER_THE_WORLD: u8 = 170;
 const RESTING: u8 = 120;
@@ -54,25 +59,53 @@ pub struct Hands {
 pub struct Deck {
     plumage: Plumage,
     theme: Theme,
-    /// The left wing at rest, held, and held in a dart.
-    wing: [Surface; 3],
+    /// The left wing at rest, held, and held in a dart; then the right one, its mirror image.
+    wings: [[Cutout; 3]; 2],
+    /// The light around a wing in each of those.
+    halos: [Cutout; 3],
     /// The arrow at rest, and with both wings held.
-    both: [Surface; 2],
-    halo: Surface,
+    both: [Cutout; 2],
     gauge: Vec<Dash>,
+    /// What the frame shows of the deck, unless something has been drawn over it since.
+    shown: Option<Look>,
+}
+
+/// All that the picture of the deck depends on: the same look is the same picture.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Look {
+    layout: Layout,
+    /// The wings; none for a player who uses keys.
+    wings: Option<Wings>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Wings {
+    /// Which of its three pictures each wing shows.
+    pictures: [usize; 2],
+    /// How many dashes of the gauge are lit.
+    lit: usize,
+    tired: bool,
+    /// The step of the beat.
+    pulse: u32,
+    opacity: u8,
 }
 
 impl Deck {
     pub fn new(plumage: Plumage) -> Deck {
         let theme = Theme::of(plumage);
         let (lit, burning) = (theme.lit(HELD_LIGHT), Theme::of(Plumage::Ember).lit(HELD_LIGHT));
+        let left = [theme, lit, burning].map(|theme| emblem::wing(&theme, WING_SCALE));
+        let right = left.each_ref().map(flipped);
+        let halo = glow(HALO_REACH as usize);
+        let lights = [(theme.sparks[0], HALO_AT_REST), (theme.sparks[0], HALO_HELD), (LAVA, HALO_HELD)];
         Deck {
             plumage,
             theme,
-            wing: [theme, lit, burning].map(|theme| emblem::wing(&theme, WING_SCALE)),
-            both: [theme, lit].map(|theme| emblem::both(&theme, BOTH_SCALE)),
-            halo: glow(HALO_REACH as usize),
+            wings: [left, right].map(|side| side.map(Cutout::of)),
+            halos: lights.map(|(colour, strength)| Cutout::of(tinted(&halo, scaled(colour, strength)))),
+            both: [theme, lit].map(|theme| Cutout::of(emblem::both(&theme, BOTH_SCALE))),
             gauge: emblem::gauge(),
+            shown: None,
         }
     }
 
@@ -83,32 +116,61 @@ impl Deck {
         }
     }
 
-    /// Draws the deck; or, on a frame without one, the wings over the foot of the world.
-    pub fn draw(&self, frame: &mut Surface, layout: &Layout, hands: &Hands) {
-        if layout.has_deck() {
-            self.draw_panel(frame, layout, hands);
+    /// Something was drawn over the deck: the next `draw` starts afresh.
+    pub fn painted_over(&mut self) {
+        self.shown = None;
+    }
+
+    /// Draws the deck, if it looks any different; or, on a frame without one, the wings over the foot of
+    /// the world. No `hands`, no wings: the player uses keys. True if anything was drawn.
+    pub fn draw(&mut self, frame: &mut Surface, layout: &Layout, hands: Option<&Hands>) -> bool {
+        let look = Look { layout: *layout, wings: hands.map(|hands| self.wings_in(layout, hands)) };
+        // The world is drawn afresh for every frame, and so is whatever lies over it.
+        let afresh = !layout.has_deck() && look.wings.is_some();
+        if self.shown == Some(look) && !afresh {
+            return false;
         }
-        for (side, centre) in layout.wing_centres().into_iter().enumerate() {
-            self.draw_wing(frame, centre, side == 1, hands.held[side], layout, hands);
+        self.shown = Some(look);
+        match look.wings {
+            Some(wings) => {
+                if layout.has_deck() {
+                    self.draw_panel(frame, layout, &wings);
+                }
+                self.draw_wings(frame, layout, &wings);
+            }
+            None => frame.shade(layout.deck, INK, BLACK),
         }
-        let held = hands.held == [true; 2];
-        let (left, top) = (layout.both.x + layout.both.w / 2, layout.both.y + layout.both.h / 2);
-        let press = if held { PRESS } else { 0 };
-        frame.stamp(
-            &self.both[usize::from(held)],
-            left - BOTH_WIDTH * BOTH_SCALE / 2,
-            top - BOTH_HEIGHT * BOTH_SCALE / 2 + press,
-            Stamp::OVER.faded(opacity(layout, hands)),
-        );
+        true
+    }
+
+    fn wings_in(&self, layout: &Layout, hands: &Hands) -> Wings {
+        let tired = hands.strength < TIRED;
+        let blink = tired && (hands.age / BLINK_TICKS).is_multiple_of(2);
+        Wings {
+            pictures: hands.held.map(|held| if !held { 0 } else { 1 + usize::from(hands.darting) }),
+            lit: if blink { 0 } else { self.gauge.iter().filter(|dash| dash.along < hands.strength).count() },
+            tired,
+            pulse: (hands.beat.clamp(0.0, 1.0) * BEAT_STEPS) as u32,
+            opacity: match (hands.resting, layout.has_deck()) {
+                (true, _) => RESTING,
+                (false, true) => 255,
+                (false, false) => OVER_THE_WORLD,
+            },
+        }
     }
 
     /// The panel itself, with a gold rail along its top.
-    fn draw_panel(&self, frame: &mut Surface, layout: &Layout, hands: &Hands) {
+    fn draw_panel(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
         let deck = layout.deck;
         frame.shade(deck, NIGHT, INK);
         for (side, centre) in layout.wing_centres().into_iter().enumerate() {
-            let bright = STRIPES_AT_REST + STRIPES_ON_THE_BEAT * hands.beat.clamp(0.0, 1.0);
-            self.draw_stripes(frame, centre, side == 1, if hands.held[side] { STRIPES_HELD } else { bright } as u32);
+            let held = wings.pictures[side] > 0;
+            let bright = if held { STRIPES_HELD } else { STRIPES_AT_REST + STRIPES_A_STEP * wings.pulse };
+            self.draw_stripes(frame, centre, side == 1, bright);
+        }
+        for (centre, picture) in layout.wing_centres().into_iter().zip(wings.pictures) {
+            // The rail keeps the light of the wings on the deck.
+            lay_centred(frame, &self.halos[picture], centre, Stamp::LIGHT, deck);
         }
         frame.shade(Rect::new(deck.x, deck.y, deck.w, 3), GOLD_PALE, GOLD);
         frame.shade(Rect::new(deck.x, deck.y + 3, deck.w, 3), GOLD, GOLD_DEEP);
@@ -125,7 +187,7 @@ impl Deck {
                 let level = top + stripe * step + row;
                 let curve = ((clear * clear - (level - y).pow(2)).max(0) as f32).sqrt() as i32;
                 // Each stripe is lit from above and falls a little into shade.
-                let colour = mix(scaled(colour, 255), BLACK, (row * 60 / STRIPE_ROWS) as u32);
+                let colour = mix(colour, BLACK, (row * 60 / STRIPE_ROWS) as u32);
                 let run = Rect::new(0, level, inset - curve, 1);
                 let run = if mirrored { run.moved(frame.width() as i32 - run.w, 0) } else { run };
                 frame.fill(run, mix(BLACK, colour, bright));
@@ -133,35 +195,27 @@ impl Deck {
         }
     }
 
-    fn draw_wing(
-        &self,
-        frame: &mut Surface,
-        (x, y): (i32, i32),
-        mirrored: bool,
-        held: bool,
-        layout: &Layout,
-        hands: &Hands,
-    ) {
-        let look = match (held, hands.darting) {
-            (false, _) => 0,
-            (true, false) => 1,
-            (true, true) => 2,
-        };
-        let half = WING_SIDE * WING_SCALE / 2;
-        let (left, top) = (x - half, y - half + if held { PRESS } else { 0 });
-        let light = if look == 2 { LAVA } else { self.theme.sparks[0] };
-        let halo =
-            Stamp { tint: scaled(light, u32::from(if held { HALO_HELD } else { HALO_AT_REST })), ..Stamp::LIGHT };
-        frame.stamp(&self.halo, x - HALO_REACH, y - HALO_REACH, halo);
-        let opacity = opacity(layout, hands);
-        frame.stamp(&self.wing[look], left, top, Stamp::OVER.mirrored(mirrored).faded(opacity));
-
-        let tired = hands.strength < TIRED;
-        if tired && (hands.age / BLINK_TICKS).is_multiple_of(2) {
-            return;
+    /// The two wings, their gauges, and the arrow between them.
+    fn draw_wings(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
+        let whole = Rect::of(frame);
+        let ink = Stamp::OVER.faded(wings.opacity);
+        let spark = scaled(if wings.tired { LAVA } else { self.theme.sparks[0] }, u32::from(wings.opacity));
+        for (side, (x, y)) in layout.wing_centres().into_iter().enumerate() {
+            let picture = wings.pictures[side];
+            let y = y + if picture > 0 { PRESS } else { 0 };
+            lay_centred(frame, &self.wings[side][picture], (x, y), ink, whole);
+            let corner = (x - WING_SIDE * WING_SCALE / 2, y - WING_SIDE * WING_SCALE / 2);
+            self.light_gauge(frame, corner, side == 1, wings.lit, spark);
         }
-        let colour = scaled(if tired { LAVA } else { self.theme.sparks[0] }, u32::from(opacity));
-        for dash in self.gauge.iter().filter(|dash| dash.along < hands.strength) {
+        let held = wings.pictures.iter().all(|picture| *picture > 0);
+        let (x, y) = (layout.both.x + layout.both.w / 2, layout.both.y + layout.both.h / 2);
+        let y = y + if held { PRESS } else { 0 };
+        lay_centred(frame, &self.both[usize::from(held)], (x, y), ink, whole);
+    }
+
+    /// The first `lit` dashes of the gauge around a wing whose picture has its corner at (`left`, `top`).
+    fn light_gauge(&self, frame: &mut Surface, (left, top): (i32, i32), mirrored: bool, lit: usize, colour: Pixel) {
+        for dash in &self.gauge[..lit] {
             let column = if mirrored { WING_SIDE - 1 - dash.x } else { dash.x };
             let (x, y) = (left + column * WING_SCALE, top + dash.y * WING_SCALE);
             frame.fill(Rect::new(x, y, WING_SCALE, WING_SCALE), colour);
@@ -169,12 +223,24 @@ impl Deck {
     }
 }
 
-fn opacity(layout: &Layout, hands: &Hands) -> u8 {
-    match (hands.resting, layout.has_deck()) {
-        (true, _) => RESTING,
-        (false, true) => 255,
-        (false, false) => OVER_THE_WORLD,
-    }
+/// Lays a cutout with its middle at `centre`.
+fn lay_centred(frame: &mut Surface, cutout: &Cutout, (x, y): (i32, i32), how: Stamp, within: Rect) {
+    let Rect { w, h, .. } = Rect::of(cutout.picture());
+    frame.lay(cutout, x - w / 2, y - h / 2, how, within);
+}
+
+/// A picture flipped left to right.
+fn flipped(picture: &Surface) -> Surface {
+    let mut flipped = Surface::new(picture.width(), picture.height());
+    flipped.stamp(picture, 0, 0, Stamp::REPLACE.mirrored(true));
+    flipped
+}
+
+/// A picture in a colour.
+fn tinted(picture: &Surface, tint: Pixel) -> Surface {
+    let mut tinted = Surface::new(picture.width(), picture.height());
+    tinted.stamp(picture, 0, 0, Stamp { tint, ..Stamp::REPLACE });
+    tinted
 }
 
 #[cfg(test)]
@@ -186,7 +252,7 @@ mod tests {
 
     fn drawn(layout: &Layout, hands: &Hands) -> Surface {
         let mut frame = Surface::filled(768, layout.height, BLACK);
-        Deck::new(Plumage::Blue).draw(&mut frame, layout, hands);
+        Deck::new(Plumage::Blue).draw(&mut frame, layout, Some(hands));
         frame
     }
 
@@ -208,10 +274,11 @@ mod tests {
 
     #[test]
     fn nothing_is_drawn_outside_the_deck() {
-        let layout = Layout::fit(390.0, 844.0, true);
-        let frame = drawn(&layout, &Hands { held: [true; 2], ..RELAXED });
-        let above = layout.deck.y as usize - 80;
-        assert!(frame.pixels()[..above * 768].iter().all(|pixel| *pixel == BLACK));
+        for (width, height) in [(390.0, 844.0), (393.0, 659.0)] {
+            let layout = Layout::fit(width, height, true);
+            let frame = drawn(&layout, &Hands { held: [true; 2], ..RELAXED });
+            assert!(frame.pixels()[..layout.deck.y as usize * 768].iter().all(|pixel| *pixel == BLACK));
+        }
     }
 
     #[test]
@@ -231,6 +298,33 @@ mod tests {
         let feather = |frame: &Surface, x: i32| frame.at(x as usize, row as usize + 20);
         assert_ne!(feather(&rest, left), feather(&held, left));
         assert_eq!(feather(&rest, right), feather(&held, right));
+    }
+
+    #[test]
+    fn the_deck_is_drawn_again_only_when_it_looks_different() {
+        let layout = Layout::fit(390.0, 844.0, true);
+        let mut frame = Surface::filled(768, layout.height, BLACK);
+        let mut deck = Deck::new(Plumage::Blue);
+        let mut draw = |deck: &mut Deck, hands: Hands| deck.draw(&mut frame, &layout, Some(&hands));
+        assert!(draw(&mut deck, RELAXED));
+        assert!(!draw(&mut deck, Hands { age: 999, beat: 0.1, strength: 0.999, ..RELAXED }), "nobody could tell");
+        assert!(draw(&mut deck, Hands { beat: 0.9, ..RELAXED }), "the beat lands");
+        assert!(draw(&mut deck, Hands { held: [false, true], ..RELAXED }), "a thumb comes down");
+        assert!(draw(&mut deck, Hands { strength: 0.5, ..RELAXED }), "the wings tire");
+        deck.painted_over();
+        assert!(draw(&mut deck, Hands { strength: 0.5, ..RELAXED }), "something covered it");
+        deck.dress(Plumage::Jade);
+        assert!(draw(&mut deck, Hands { strength: 0.5, ..RELAXED }), "it has new colours");
+    }
+
+    #[test]
+    fn wings_that_lie_over_the_world_are_drawn_with_every_frame() {
+        let layout = Layout::fit(844.0, 390.0, true);
+        let mut frame = Surface::filled(768, layout.height, BLACK);
+        let mut deck = Deck::new(Plumage::Blue);
+        assert!(deck.draw(&mut frame, &layout, Some(&RELAXED)) && deck.draw(&mut frame, &layout, Some(&RELAXED)));
+        assert!(deck.draw(&mut frame, &layout, None), "the player takes up the keys");
+        assert!(!deck.draw(&mut frame, &layout, None));
     }
 
     #[test]

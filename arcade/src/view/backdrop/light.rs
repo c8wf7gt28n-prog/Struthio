@@ -7,8 +7,6 @@ use crate::gfx::surface::{pack, unpack};
 
 /// Every other byte of a pixel: room for two channels and their overflow.
 const PAIR: u32 = 0x00ff_00ff;
-/// Half a step in each channel of a pair, to round a division by 255.
-const HALF: u32 = 0x0080_0080;
 
 /// The whole of a glow, in the 256ths that `lift` and `dim` count in.
 pub(super) const FULL_GAIN: u32 = 256;
@@ -23,16 +21,6 @@ const FAINTEST_GLOW: u8 = 4;
 pub(super) fn glow_of(colour: [u8; 3], share: f32) -> Pixel {
     let [red, green, blue] = colour.map(|channel| (channel as f32 * share).round().min(255.0) as u8);
     if red.max(green).max(blue) < FAINTEST_GLOW { 0 } else { pack(red, green, blue, 0) }
-}
-
-/// A painted, see-through pixel over a solid one.
-pub(super) fn over(top: Pixel, under: Pixel) -> Pixel {
-    let keep = 255 - (top >> 24);
-    let red_blue = (under & PAIR) * keep + HALF;
-    let red_blue = ((red_blue + ((red_blue >> 8) & PAIR)) >> 8) & PAIR;
-    let green_alpha = ((under >> 8) & PAIR) * keep + HALF;
-    let green_alpha = (green_alpha + ((green_alpha >> 8) & PAIR)) & !PAIR;
-    top.wrapping_add(red_blue | green_alpha)
 }
 
 /// A solid pixel with `gain` 256ths of a glow added, each channel stopping at white.
@@ -70,23 +58,7 @@ fn whitened(pair: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::{opaque, premultiply};
-
-    #[test]
-    fn over_agrees_with_the_sum_done_a_channel_at_a_time() {
-        for (top, under) in
-            [([200, 100, 50, 128], [10, 250, 90]), ([0, 0, 0, 0], [1, 2, 3]), ([9, 8, 7, 255], [255, 255, 255])]
-        {
-            let painted = premultiply(top[0], top[1], top[2], top[3]);
-            let keep = 255 - top[3] as u32;
-            let expected: Vec<u8> = (0..3)
-                .map(|channel| unpack(painted)[channel] + ((under[channel] as u32 * keep + 127) / 255) as u8)
-                .collect();
-            let mixed = unpack(over(painted, opaque(under[0], under[1], under[2])));
-            assert_eq!(&mixed[..3], &expected[..]);
-            assert_eq!(mixed[3], 255, "the result is solid");
-        }
-    }
+    use crate::gfx::surface::opaque;
 
     #[test]
     fn lift_adds_a_share_of_the_glow_and_stops_at_white() {

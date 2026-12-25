@@ -275,15 +275,17 @@ async function share(words, png) {
 
 // ---- the loop ------------------------------------------------------------
 
-/** Shows the picture as large as the room allows, in its own shape. */
+/** Shows the picture as large as the room allows, in its own shape. True if the canvas had to change, which wipes it. */
 function fitTheCanvas(width, height) {
-  if (canvas.width !== width || canvas.height !== height) {
+  const another = canvas.width !== width || canvas.height !== height;
+  if (another) {
     canvas.width = width;
     canvas.height = height;
   }
   const scale = Math.min(room.clientWidth / width, room.clientHeight / height);
   canvas.style.width = `${Math.floor(width * scale)}px`;
   canvas.style.height = `${Math.floor(height * scale)}px`;
+  return another;
 }
 
 function run(game) {
@@ -299,8 +301,9 @@ function run(game) {
     deliver();
     if (game.struthio_frame(now)) {
       const width = game.struthio_width(), height = game.struthio_height();
-      fitTheCanvas(width, height);
-      pen.putImageData(new ImageData(new Uint8ClampedArray(memory.buffer, game.struthio_picture(), width * height * 4), width, height), 0, 0);
+      const picture = new ImageData(new Uint8ClampedArray(memory.buffer, game.struthio_picture(), width * height * 4), width, height);
+      const rows = fitTheCanvas(width, height) ? height : game.struthio_fresh_rows();
+      pen.putImageData(picture, 0, 0, 0, 0, width, rows);
       document.getElementById('status').hidden = true;
     }
     // The outbox may move as it is written: ask how much first, then where.

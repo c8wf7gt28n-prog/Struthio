@@ -95,7 +95,7 @@ fn main() {
     let clock = Clock::default();
     let first_row = playfield.y as usize;
     let shot = |view| Shot { ghost: None, playfield, view, beat: 0.5, lively: true, scanlines: false };
-    let deck = Deck::new(Plumage::Blue);
+    let mut deck = Deck::new(Plumage::Blue);
     let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false, beat: 0.5, age: 0 };
     let layers = vec![
         layer("the world, at the floor", |frame| draw_world(&mut world.borrow_mut(), frame, &state, &shot(floor))),
@@ -118,7 +118,10 @@ fn main() {
         layer("effects, sparks and points", |frame| effects.draw(frame, playfield, floor)),
         layer("effects, the flash of a hit", |frame| effects.draw_flash(frame, playfield)),
         layer("HUD", |frame| hud::draw(frame, &layout, &state, &Notes { beat: 0.5, touch: true, flight: "SCORE" })),
-        layer("deck and wings", |frame| deck.draw(frame, &layout, &hands)),
+        layer("deck and wings", move |frame| {
+            deck.painted_over();
+            deck.draw(frame, &layout, Some(&hands));
+        }),
         layer("veil over the playfield", |frame| frame.fill(playfield, rgba(0x000000, VEIL))),
         layer("card, paused", |frame| card.draw(frame, playfield, 0, 0.5)),
         layer("curtain over the frame", |frame| frame.fill(Rect::of(frame), rgba(0x000000, 128))),
@@ -278,12 +281,11 @@ fn draw_islands(islands: &Islands, frame: &mut Surface, state: &State, playfield
         let art = islands.art(number);
         for [left, top] in art.places(platform.rect[0], view.line(platform.rect[1])) {
             let (left, top) = (left as i32 + playfield.x, top as i32 + playfield.y);
-            let shown =
-                Rect::new(left, top, art.picture.width() as i32, art.picture.height() as i32).intersection(playfield);
+            let shown = Rect::of(art.picture()).moved(left, top).intersection(playfield);
             if shown.is_empty() {
                 continue;
             }
-            frame.stamp_part(&art.picture, shown.moved(-left, -top), shown.x, shown.y, Stamp::OVER);
+            frame.lay(&art.cutout, left, top, Stamp::OVER, playfield);
             if glow == Glow::Unlit {
                 continue;
             }
@@ -311,14 +313,10 @@ fn draw_riders(riders: &Riders, frame: &mut Surface, playfield: Rect) {
         let side = if rider % 2 == 0 { Side::Right } else { Side::Left };
         let body = Body { x: (20 + rider * 26) * 256, y: (40 + rider * 16) * 256, vx: 0, vy: 0 };
         let picture = riders.picture(livery, pose);
-        let surface = picture.surface();
         for cell in riders::places(body.x, body.y, 0) {
             let left = (cell.left + picture.left(side)) as i32 + playfield.x;
             let top = (cell.top + picture.top()) as i32 + playfield.y;
-            let whole = Rect::new(left, top, surface.width() as i32, surface.height() as i32);
-            let shown = whole.intersection(Rect::new(whole.x, playfield.y, whole.w, playfield.h));
-            let ink = Stamp::OVER.mirrored(side == Side::Left);
-            frame.stamp_part(surface, Rect::new(0, shown.y - top, whole.w, shown.h), left, shown.y, ink);
+            frame.lay(picture.cutout(), left, top, Stamp::OVER.mirrored(side == Side::Left), playfield);
         }
     }
 }

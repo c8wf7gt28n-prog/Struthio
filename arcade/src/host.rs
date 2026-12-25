@@ -15,6 +15,14 @@ pub const PLAYFIELD_HEIGHT: usize = 1152;
 /// screen: the HUD moves above the playfield and the wings sit below it.
 pub const TALLEST_FRAME: usize = 1664;
 
+/// A picture for the host to show.
+#[derive(Clone, Copy, Debug)]
+pub struct Frame<'a> {
+    pub picture: &'a Surface,
+    /// How many rows, from the top, may differ from the last frame's: the rest need not be shown again.
+    pub fresh_rows: usize,
+}
+
 /// A game a host can run.
 pub trait Game {
     /// Something happened outside.
@@ -23,7 +31,7 @@ pub trait Game {
     /// Advances the game to `now_ms`, on any steady millisecond clock, and
     /// returns the picture if it differs from the last one returned. Its
     /// width is `FRAME_WIDTH`; its height follows the last `Viewport`.
-    fn frame(&mut self, now_ms: f64) -> Option<&Surface>;
+    fn frame(&mut self, now_ms: f64) -> Option<Frame<'_>>;
 
     /// What the host should do now, oldest first. Each request is handed over once.
     fn requests(&mut self) -> Vec<Request>;

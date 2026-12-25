@@ -149,11 +149,14 @@ pub struct Dash {
     pub along: f32,
 }
 
-/// The dashes of the gauge, which goes dark from the far end as a wing tires.
+/// The dashes of the gauge in order round the ring: it goes dark from the far end as a wing tires.
 pub fn gauge() -> Vec<Dash> {
     let middle = WING_SIDE / 2;
     let turned = |x: i32, y: i32| ((middle - x) as f32).atan2((middle - y) as f32).rem_euclid(TAU) / TAU;
-    inked(&WING).filter(|dot| dot.2 == b'o').map(|(x, y, _)| Dash { x, y, along: turned(x, y) }).collect()
+    let mut dashes: Vec<Dash> =
+        inked(&WING).filter(|dot| dot.2 == b'o').map(|(x, y, _)| Dash { x, y, along: turned(x, y) }).collect();
+    dashes.sort_by(|a, b| a.along.total_cmp(&b.along));
+    dashes
 }
 
 #[cfg(test)]
@@ -184,6 +187,7 @@ mod tests {
         let gauge = gauge();
         assert_eq!(gauge.len(), 56, "as many dashes as the old game's");
         assert!(gauge.iter().all(|dash| (0.0..1.0).contains(&dash.along)));
+        assert!(gauge.is_sorted_by(|dash, next| dash.along <= next.along));
         let left_of_the_top = gauge.iter().find(|dash| (dash.x, dash.y) == (16, 3)).expect("a dash of the art");
         let right_of_the_top = gauge.iter().find(|dash| (dash.x, dash.y) == (24, 3)).expect("a dash of the art");
         assert!(left_of_the_top.along < 0.1 && right_of_the_top.along > 0.9);

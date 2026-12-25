@@ -244,12 +244,11 @@ impl World {
             let art = self.islands.art(number);
             for [left, top] in art.places(platform.rect[0], shot.view.line(platform.rect[1])) {
                 let (left, top) = (left as i32 + shot.playfield.x, top as i32 + shot.playfield.y);
-                let shown = Rect::new(left, top, art.picture.width() as i32, art.picture.height() as i32)
-                    .intersection(shot.playfield);
+                let shown = Rect::of(art.picture()).moved(left, top).intersection(shot.playfield);
                 if shown.is_empty() {
                     continue;
                 }
-                frame.stamp_part(&art.picture, shown.moved(-left, -top), shown.x, shown.y, Stamp::OVER);
+                frame.lay(&art.cutout, left, top, Stamp::OVER, shot.playfield);
                 for run in art.glow.runs() {
                     let lights = Rect::new(left + run.x as i32, top + run.y as i32, run.light.len() as i32, 1)
                         .intersection(shown);
@@ -335,15 +334,11 @@ impl World {
     fn draw_rider(&self, frame: &mut Surface, mount: &Mount, shot: &Shot) {
         let side = Side::of(mount.facing);
         let picture = self.riders.picture(mount.livery, mount.pose);
-        let surface = picture.surface();
         let ink = mount.ink.mirrored(side == Side::Left);
         for cell in riders::places(mount.body.x, mount.body.y, shot.view.top) {
             let left = (cell.left + picture.left(side)) as i32 + shot.playfield.x;
             let top = (cell.top + picture.top()) as i32 + shot.playfield.y;
-            let whole = Rect::new(left, top, surface.width() as i32, surface.height() as i32);
-            // Cut by the top or the foot of the playfield: only the rows that lie in it.
-            let shown = whole.intersection(Rect::new(whole.x, shot.playfield.y, whole.w, shot.playfield.h));
-            frame.stamp_part(surface, Rect::new(0, shown.y - top, whole.w, shown.h), left, shown.y, ink);
+            frame.lay(picture.cutout(), left, top, ink, shot.playfield);
         }
     }
 

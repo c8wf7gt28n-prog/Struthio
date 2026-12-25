@@ -28,7 +28,7 @@
 //!     let picture = riders.picture(Livery::Player, pose);
 //!     for cell in places(body.x, body.y, camera_top) {
 //!         let (left, top) = (cell.left + picture.left(facing), cell.top + picture.top());
-//!         // ...copy `picture.surface()` to (left, top), mirrored when `facing` is `Side::Left`.
+//!         // ...lay `picture.cutout()` at (left, top), mirrored when `facing` is `Side::Left`.
 //!         assert!(left >= cell.left && top >= cell.top);
 //!     }
 //! }
@@ -47,7 +47,7 @@ pub use pose::{Move, Pose};
 pub use sheet::CELL;
 
 use crate::art::look::Look;
-use crate::gfx::{Pixel, Surface};
+use crate::gfx::{Cutout, Pixel, Surface};
 use crate::sim::rules::BIRD;
 use crate::sim::state::Side;
 use sheet::{Cut, Patch, Sheet};
@@ -90,7 +90,7 @@ impl Riders {
 /// One pose in one livery: the picture, trimmed to what is inked, and where
 /// it sits inside its `CELL`.
 pub struct Picture {
-    surface: Surface,
+    cutout: Cutout,
     left: usize,
     top: usize,
 }
@@ -101,13 +101,18 @@ impl Picture {
         for (pixel, patch) in surface.pixels_mut().iter_mut().zip(&cut.patches) {
             *pixel = dye(*patch);
         }
-        Picture { surface, left: cut.left, top: cut.top }
+        Picture { cutout: Cutout::of(surface), left: cut.left, top: cut.top }
     }
 
-    /// The pixels, painted facing right. For a rider facing left the caller
-    /// mirrors them, left to right.
+    /// The picture, painted facing right. For a rider facing left the caller
+    /// mirrors it, left to right.
+    pub fn cutout(&self) -> &Cutout {
+        &self.cutout
+    }
+
+    /// The picture's pixels.
     pub fn surface(&self) -> &Surface {
-        &self.surface
+        self.cutout.picture()
     }
 
     /// Pixels from the left edge of the cell to the left edge of the picture,
@@ -115,7 +120,7 @@ impl Picture {
     pub fn left(&self, facing: Side) -> i64 {
         let left = match facing {
             Side::Right => self.left,
-            Side::Left => CELL - self.left - self.surface.width(),
+            Side::Left => CELL - self.left - self.surface().width(),
         };
         left as i64
     }

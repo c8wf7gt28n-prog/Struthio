@@ -18,7 +18,6 @@ use crate::sim::state::{Flap, Side};
 use crate::sim::{Input, State};
 use crate::ui::deck::Hands;
 use crate::ui::hud::{self, Notes};
-use crate::ui::palette::INK;
 use crate::ui::{Deck, Layout};
 use crate::view::camera::{Camera, View};
 use crate::view::world::{Shot, World};
@@ -38,6 +37,8 @@ const BEAT_DECAY: f64 = 9.2;
 const MUSIC_STALE_MS: f64 = 250.0;
 /// Ticks of a stored flight flown again each tick, until it is proven.
 const PROOF_TICKS: usize = 1500;
+/// A menu that nobody is touching is drawn once in so many ticks: only its lit choice moves.
+const RESTFUL_TICKS: u64 = 3;
 
 /// Everything that exists once the art is loaded.
 pub struct Arcade {
@@ -64,6 +65,8 @@ pub struct Arcade {
     age: u64,
     /// How dark the curtain is: a screen opens from black.
     curtain: u8,
+    /// The next picture is wanted at once: the player did something, or the frame changed.
+    stirred: bool,
     now_ms: f64,
     /// Where the music was in its loop when the host last said, and when that was.
     music: Option<(f64, f64)>,
@@ -95,6 +98,7 @@ impl Arcade {
             unproven: cabinet.memory.best_flight().and_then(|text| flight::read(text).ok()),
             age: 0,
             curtain: 255,
+            stirred: true,
             now_ms: 0.0,
             music: None,
         };
@@ -112,6 +116,12 @@ impl Arcade {
     pub fn hear_music(&mut self, at_ms: f64) {
         self.show.director.music_at(at_ms);
         self.music = at_ms.is_finite().then_some((at_ms, self.now_ms));
+    }
+
+    /// The picture is wanted afresh, all of it.
+    pub fn stir(&mut self) {
+        self.stirred = true;
+        self.deck.painted_over();
     }
 
     /// The player's attention went elsewhere.
@@ -278,6 +288,7 @@ impl Arcade {
         let spots = menu.card.spots(self.card_area(&cabinet.layout));
         let choices = menu.acts.len().max(1);
         for made in cabinet.controls.moves() {
+            self.stirred = true;
             let act = match made {
                 Move::Up | Move::Down => {
                     self.chosen = (self.chosen + if made == Move::Up { choices - 1 } else { 1 }) % choices;
@@ -390,6 +401,7 @@ impl Arcade {
         // Back from the settings to a pause leaves the choice where it was: on SETTINGS.
         self.chosen = if screen == Screen::Paused && self.screen == Screen::Settings { 1 } else { 0 };
         self.screen = screen;
+        self.stirred = true;
         cabinet.controls.set_mode(if screen == Screen::Flying { Mode::Flying } else { Mode::Menu });
         if let Some(Menu { card, .. }) = screen.menu(&self.facts(cabinet)) {
             let lines: Vec<&str> = card.lines.iter().map(|(line, _)| line.as_str()).collect();
@@ -446,12 +458,18 @@ impl Arcade {
         }
     }
 
-    /// Draws the frame for the screen the player is on.
-    pub fn draw(&mut self, frame: &mut Surface, cabinet: &Cabinet) {
+    /// Draws the frame for the screen the player is on. Answers how many of its rows, from the top, may
+    /// have changed; none if the picture would only be the last one again.
+    pub fn draw(&mut self, frame: &mut Surface, cabinet: &Cabinet) -> Option<usize> {
         let layout = &cabinet.layout;
-        let whole = Rect::new(0, 0, FRAME_WIDTH as i32, layout.height as i32);
         let menu = self.screen.menu(&self.facts(cabinet));
-        match self.behind_the_card() {
+        let stirred = std::mem::take(&mut self.stirred) || self.curtain > 0;
+        if menu.is_some() && !stirred && !self.age.is_multiple_of(RESTFUL_TICKS) {
+            return None;
+        }
+        let whole = Rect::new(0, 0, FRAME_WIDTH as i32, layout.height as i32);
+        let behind = self.behind_the_card();
+        match behind {
             Backdrop::Poster => self.draw_poster(frame, whole, layout),
             Backdrop::World => {
                 self.draw_world(frame, cabinet);
@@ -460,27 +478,27 @@ impl Arcade {
                 }
             }
         }
-        self.draw_deck(frame, cabinet, menu.is_some());
+        let deck_changed = self.draw_deck(frame, cabinet, menu.is_some());
         if let Some(Menu { card, .. }) = menu {
             card.draw(frame, self.card_area(layout), self.chosen, self.pulse());
         }
         if self.curtain > 0 {
             frame.fill(whole, rgba(0x000000, self.curtain));
         }
+        let covered = behind == Backdrop::Poster || self.curtain > 0;
+        if covered {
+            self.deck.painted_over();
+        }
+        Some(if deck_changed || covered { layout.height } else { layout.deck.y as usize })
     }
 
     /// The wings under the player's thumbs. On the settings they show the plumage being chosen.
-    fn draw_deck(&self, frame: &mut Surface, cabinet: &Cabinet, menu_up: bool) {
+    /// True if anything was drawn.
+    fn draw_deck(&mut self, frame: &mut Surface, cabinet: &Cabinet, menu_up: bool) -> bool {
         let layout = &cabinet.layout;
         let choosing = self.screen == Screen::Settings;
         if self.behind_the_card() == Backdrop::Poster && !choosing {
-            return;
-        }
-        if !cabinet.touched() {
-            return frame.shade(layout.deck, INK, BLACK);
-        }
-        if menu_up && !choosing && !layout.has_deck() {
-            return;
+            return false;
         }
         let flyer = self.film.as_ref().map_or(&self.run.state, |showing| showing.replay.state());
         let hands = Hands {
@@ -491,7 +509,9 @@ impl Arcade {
             beat: self.beat(),
             age: self.age,
         };
-        self.deck.draw(frame, layout, &hands);
+        // On a frame with no deck a card has the wings' place, unless it is choosing how they look.
+        let shown = cabinet.touched() && (layout.has_deck() || choosing || !menu_up);
+        self.deck.draw(frame, layout, shown.then_some(&hands))
     }
 
     fn draw_poster(&self, frame: &mut Surface, whole: Rect, layout: &Layout) {

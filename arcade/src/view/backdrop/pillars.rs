@@ -2,12 +2,14 @@
 //! the tower, with the night showing between and through them. Gold glints
 //! run up the vines, and a shimmer climbs the pillars' cyan edges.
 use super::grade::Graded;
-use super::light::{FULL_GAIN, glow_of, lift, over};
-use super::spans::Spans;
+use super::light::{FULL_GAIN, glow_of, lift};
 use super::waves::{hump, phase};
 use super::{PLAYFIELD_ROWS, WIDTH};
-use crate::gfx::Pixel;
 use crate::gfx::surface::premultiply;
+use crate::gfx::{Cutout, Pixel, Surface};
+
+/// Paint this solid, of 255, is stone: the night does not show through it.
+const STONE: u8 = 240;
 
 /// How many plate rows the playfield shows: each is drawn one and a half times.
 pub(super) const WINDOW_ROWS: usize = 768;
@@ -36,8 +38,7 @@ const GLINT_STEPS: usize = 1 << GLINT_STEP_BITS;
 
 /// The near plate, where it is painted, and what on it catches the light.
 pub(super) struct Pillars {
-    plate: Vec<Pixel>,
-    painted: Spans,
+    plate: Cutout,
     gold: Sparks,
     cyan: Sparks,
     /// How bright a glint is at each point of its cycle, in 256ths.
@@ -59,17 +60,16 @@ struct Spark {
 
 impl Pillars {
     pub fn new(graded: &[Graded]) -> Pillars {
-        let plate: Vec<Pixel> = graded
-            .iter()
-            .map(|point| premultiply(point.colour[0], point.colour[1], point.colour[2], point.alpha))
-            .collect();
-        let painted = Spans::find(&plate, |&pixel| pixel != 0);
+        let mut plate = Surface::new(WIDTH, graded.len() / WIDTH);
+        for (pixel, point) in plate.pixels_mut().iter_mut().zip(graded) {
+            let [red, green, blue] = point.colour;
+            *pixel = premultiply(red, green, blue, if point.alpha >= STONE { 255 } else { point.alpha });
+        }
         let glint = (0..GLINT_STEPS)
             .map(|step| (hump((step as f32 + 0.5) / GLINT_STEPS as f32).powi(12) * FULL_GAIN as f32).round() as u16)
             .collect();
         Pillars {
-            plate,
-            painted,
+            plate: Cutout::of(plate),
             gold: Sparks::find(graded, |point| GLINT_LIGHT * goldness(point)),
             cyan: Sparks::find(graded, |point| SHIMMER_LIGHT * cyanness(point)),
             glint,
@@ -81,12 +81,7 @@ impl Pillars {
     pub fn draw(&self, rows: &mut [Pixel], top: usize, ticks: f64, alive: bool) {
         for (out, line) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().zip(0..) {
             let row = top + plate_row(line);
-            let painted = &self.plate[row * WIDTH..][..WIDTH];
-            for span in self.painted.of(row) {
-                for (out, &painted) in out[span.clone()].iter_mut().zip(&painted[span]) {
-                    *out = over(painted, *out);
-                }
-            }
+            self.plate.lay_row(row, 0..WIDTH, false, out);
             if alive {
                 self.glint(out, row, ticks);
                 self.shimmer(out, row, ticks);

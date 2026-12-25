@@ -12,7 +12,7 @@ use crate::art::decode;
 use crate::audio::Instrument;
 use crate::gfx::colour::BLACK;
 use crate::gfx::{Align, Lettering, Rect, Surface};
-use crate::host::{FRAME_WIDTH, Game, Phase, Request, Signal};
+use crate::host::{FRAME_WIDTH, Frame, Game, Phase, Request, Signal};
 use crate::input::{Controls, Device, Mode, WingPads};
 use crate::ui::hud;
 use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK};
@@ -99,19 +99,16 @@ impl Struthio {
         }
     }
 
-    fn show_arcade(&mut self) {
-        let Stage::On(arcade) = &mut self.stage else { return };
-        arcade.draw(&mut self.frame, &self.cabinet);
-        arcade.leave_requests(&mut self.cabinet);
-    }
-
     /// Fits the frame to the room and to the hands that play in it, and puts the wings under them.
-    fn lay_out(&mut self) {
+    /// True if the frame had to change for it.
+    fn lay_out(&mut self) -> bool {
         self.cabinet.fit();
-        if self.frame.height() != self.cabinet.layout.height {
+        let another_frame = self.frame.height() != self.cabinet.layout.height;
+        if another_frame {
             self.frame = Surface::filled(FRAME_WIDTH, self.cabinet.layout.height, BLACK);
         }
         self.place_wing_pads();
+        another_frame
     }
 
     /// The wing pads are under the thumbs in flight and out of reach on a menu.
@@ -168,9 +165,13 @@ impl Game for Struthio {
                     arcade.hear_music(*at_ms);
                 }
             }
-            Signal::Focus(false) => {
+            Signal::Focus(here) => {
                 if let Stage::On(arcade) = &mut self.stage {
-                    arcade.look_away(&mut self.cabinet);
+                    // While it was hidden the host may have lost the picture.
+                    arcade.stir();
+                    if !here {
+                        arcade.look_away(&mut self.cabinet);
+                    }
                 }
             }
             Signal::Pointer { phase: Phase::Down, x, y, .. }
@@ -187,29 +188,33 @@ impl Game for Struthio {
         self.cabinet.controls.signal(&signal, self.now_ms);
     }
 
-    fn frame(&mut self, now_ms: f64) -> Option<&Surface> {
+    fn frame(&mut self, now_ms: f64) -> Option<Frame<'_>> {
         self.now_ms = now_ms;
         let ticks = self.clock.ticks_due(now_ms);
-        match &mut self.stage {
+        if let Stage::On(arcade) = &mut self.stage {
+            arcade.begin_frame(now_ms);
+            (0..ticks).for_each(|_| arcade.tick(&mut self.cabinet));
+        }
+        // The parts of the picture move only once a tick has heard every touch where it was made.
+        let another_frame = ticks > 0 && self.lay_out();
+        let fresh_rows = match &mut self.stage {
             Stage::Waking(waking) => {
                 let done = waking.done();
                 self.lay_out();
                 self.draw_waking(done);
                 self.wake();
+                self.frame.height()
             }
             Stage::On(arcade) => {
-                arcade.begin_frame(now_ms);
-                for _ in 0..ticks {
-                    arcade.tick(&mut self.cabinet);
+                if another_frame {
+                    arcade.stir();
                 }
-                // The parts of the picture move only once every touch has been heard where it was made.
-                if ticks > 0 {
-                    self.lay_out();
-                }
-                self.show_arcade();
+                let drawn = arcade.draw(&mut self.frame, &self.cabinet);
+                arcade.leave_requests(&mut self.cabinet);
+                drawn?
             }
-        }
-        Some(&self.frame)
+        };
+        Some(Frame { picture: &self.frame, fresh_rows })
     }
 
     fn requests(&mut self) -> Vec<Request> {
