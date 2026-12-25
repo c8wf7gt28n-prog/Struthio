@@ -20,6 +20,7 @@ pub mod colour;
 pub mod font;
 pub mod png;
 pub mod rect;
+pub mod resize;
 pub mod shape;
 pub mod stamp;
 pub mod surface;

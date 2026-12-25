@@ -3,7 +3,7 @@
 mod wings;
 
 use crate::gfx::colour::{BLACK, rgba};
-use crate::gfx::{Align, Ink, Lettering, Rect, Surface};
+use crate::gfx::{Align, Lettering, Rect, Surface};
 use crate::host::{FRAME_WIDTH, Game, Request, Signal};
 use crate::sim::state::Shell;
 use crate::sim::{State, step};
@@ -130,9 +130,8 @@ impl Struthio {
     fn draw_words(&mut self) {
         let state = &self.run.state;
         let middle = self.layout.playfield.y + self.layout.playfield.h / 2;
-        let title =
-            |colour, deep| Lettering { scale: 9, ink: Ink::Shaded(colour, deep), edge: Some(INK), shadow: None };
-        let line = |colour| Lettering::edged(3, colour);
+        let title = |colour, deep| Lettering::plain(9, colour).shaded(colour, deep).edged(INK).chiselled();
+        let line = |colour| Lettering::plain(3, colour).edged(INK);
         if state.shell == Shell::GameOver {
             self.frame.fill(self.layout.playfield, rgba(0x000000, 150));
             self.frame.write("GAME OVER", CENTRE, middle - 90, Align::Centre, &title(LAVA, GOLD_DEEP));
@@ -148,7 +147,7 @@ impl Struthio {
     fn draw_loading(&mut self) {
         self.frame.fill(Rect::of(&self.frame), BLACK);
         let middle = self.frame.height() as i32 / 2;
-        let name = Lettering { scale: 12, ink: Ink::Shaded(GOLD, GOLD_DEEP), edge: Some(INK), shadow: None };
+        let name = Lettering::plain(12, GOLD).shaded(GOLD, GOLD_DEEP).edged(INK).chiselled();
         self.frame.write("STRUTHIO", CENTRE, middle - 80, Align::Centre, &name);
         self.frame.write("WAKING THE BIRDS", CENTRE, middle + 40, Align::Centre, &Lettering::plain(3, CYAN));
     }

@@ -2,7 +2,7 @@
 use super::Layout;
 use super::palette::{CYAN, DIM, GOLD, GOLD_DEEP, INK, LAVA, NIGHT, WHITE};
 use crate::gfx::text::grouped;
-use crate::gfx::{Align, Ink, Lettering, Rect, Surface};
+use crate::gfx::{Align, Lettering, Rect, Surface};
 use crate::sim::State;
 use crate::sim::rules::{MAX_LIVES, WING_MAX};
 
@@ -16,8 +16,8 @@ pub fn draw(frame: &mut Surface, layout: &Layout, state: &State) {
     frame.fill(Rect::new(strip.x, strip.bottom() - 3, strip.w, 3), GOLD_DEEP);
 
     let label = Lettering::plain(2, DIM);
-    let figure = |colour| Lettering::edged(4, colour);
-    let score = Lettering { scale: 5, ink: Ink::Shaded(GOLD, GOLD_DEEP), edge: Some(INK), shadow: None };
+    let figure = |colour| Lettering::plain(4, colour).edged(INK);
+    let score = Lettering::plain(5, GOLD).shaded(GOLD, GOLD_DEEP).edged(INK);
     let (labels, figures) = (strip.y + 14, strip.y + 46);
 
     frame.write("SCORE", 24, labels, Align::Left, &label);
