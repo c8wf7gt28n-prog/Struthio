@@ -20,6 +20,7 @@ const WHITE: u32 = 0xF4F7FF;
 const CYAN: u32 = 0x40D6E8;
 const LAVA: u32 = 0xFF5A36;
 const FEATHER: u32 = 0xBFD4FF;
+const DUST: u32 = 0x8FB4E8;
 const INK: u32 = 0x01020A;
 
 /// No more points than this rise at once; the oldest give way.
@@ -50,6 +51,7 @@ struct Hit {
     flash_ticks: u8,
 }
 
+const LANDING: Hit = Hit { jolt_ticks: 3, hard: false, flash: None, flash_ticks: 0 };
 const CLASH: Hit = Hit { jolt_ticks: 5, hard: false, flash: None, flash_ticks: 0 };
 const WIN: Hit = Hit { jolt_ticks: 8, hard: true, flash: Some((WHITE, 70)), flash_ticks: 14 };
 const DEATH: Hit = Hit { jolt_ticks: 11, hard: true, flash: Some((LAVA, 110)), flash_ticks: 18 };
@@ -112,6 +114,7 @@ impl Effects {
         for event in events {
             match *event {
                 Event::Score { award, amount } => self.award(award, amount, player),
+                Event::Flap(_) => self.puff(feet(&state.player.body), 2, 0.8),
                 Event::JoustClash { a, b } => {
                     let [first, second] = [a, b].map(|id| if id == 0 { player } else { of_actor(id) });
                     self.burst([0, 1].map(|axis| (first[axis] + second[axis]) / 2.0), WHITE, 10, 2.1);
@@ -173,6 +176,23 @@ impl Effects {
             let down = self.roll(-speed * 4.0 / 3.0, speed * 2.0 / 3.0);
             let ticks = self.roll(18.0, 40.0);
             self.sparks.push(Spark { at, speed: [across, down], colour, age: 0.0, ticks });
+        }
+    }
+
+    /// The player's bird came down on an island: dust, and a small jolt.
+    pub fn land(&mut self, state: &State) {
+        self.puff(feet(&state.player.body), 9, 2.2);
+        self.hit(LANDING);
+    }
+
+    /// Blows `count` flecks of dust along the ground to both sides, the fastest at `speed` frame pixels a tick.
+    fn puff(&mut self, at: Point, count: usize, speed: f32) {
+        for fleck in 0..count.min(MOST_SPARKS.saturating_sub(self.sparks.len())) {
+            let side = if fleck % 2 == 0 { 1.0 } else { -1.0 };
+            let across = side * self.roll(speed / 3.0, speed);
+            let down = self.roll(-speed / 2.0, 0.0);
+            let ticks = self.roll(9.0, 18.0);
+            self.sparks.push(Spark { at, speed: [across, down], colour: DUST, age: 0.0, ticks });
         }
     }
 
@@ -264,6 +284,12 @@ fn middle(body: &Body) -> Point {
     painted_at([body.x + half(BIRD.left, BIRD.right), body.y + half(BIRD.top, BIRD.bottom)])
 }
 
+/// Under the feet of a body, a little above the ground.
+fn feet(body: &Body) -> Point {
+    let half = (BIRD.left + BIRD.right) * 256 / 2;
+    painted_at([body.x + half, body.y + (BIRD.bottom - 1) * 256])
+}
+
 /// Where a place of the rules, in subpixels, is painted.
 fn painted_at([x, y]: [i64; 2]) -> Point {
     [(x * ACROSS) as f32 / 256.0, (y * DOWN) as f32 / 256.0]
@@ -282,8 +308,19 @@ mod tests {
 
     #[test]
     fn a_quiet_run_leaves_nothing_in_the_air() {
-        let effects = after(&[Event::Flap(crate::sim::state::Flap::Plain), Event::RespawnScheduled]);
+        let effects = after(&[Event::RespawnScheduled]);
         assert!(effects.popups.is_empty() && effects.sparks.is_empty());
+        assert_eq!(effects.jolt(), [0, 0]);
+    }
+
+    #[test]
+    fn a_landing_raises_dust_on_both_sides_and_jolts_for_three_ticks() {
+        let mut effects = Effects::new();
+        effects.land(&State::new(7));
+        let sides = [0.0_f32.lt(&effects.sparks[0].speed[0]), 0.0_f32.lt(&effects.sparks[1].speed[0])];
+        assert_eq!(sides, [true, false]);
+        assert_eq!(effects.jolt(), [3, 0]);
+        (0..3).for_each(|_| effects.tick(1.0));
         assert_eq!(effects.jolt(), [0, 0]);
     }
 

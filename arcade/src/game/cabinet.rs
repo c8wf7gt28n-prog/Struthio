@@ -42,6 +42,11 @@ impl Cabinet {
         }
     }
 
+    /// The room is taller than it is wide.
+    pub fn upright(&self) -> bool {
+        self.room.1 > self.room.0
+    }
+
     /// A finger or a mouse plays, rather than keys or a pad.
     pub fn touched(&self) -> bool {
         self.controls.device() == Device::Touch

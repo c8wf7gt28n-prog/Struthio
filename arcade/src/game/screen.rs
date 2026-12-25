@@ -179,36 +179,31 @@ fn chosen_from<const N: usize>(card: Card, choices: [(Choice, Act); N], back: Op
 }
 
 fn title(facts: &Facts) -> Laid {
-    let mut lines = Vec::new();
-    if facts.best > 0 {
-        lines.push((format!("HI {}", grouped(facts.best)), Tone::Gold));
-    }
-    if facts.forgetful {
-        lines.push(("SAVES ARE OFF HERE".to_string(), Tone::Quiet));
-    }
-    let hint = if facts.keys {
-        "ARROWS FLAP · UP FLAPS STRAIGHT · DOWN DARTS"
-    } else {
-        "TAP A SIDE TO FLAP THAT WAY · BOTH TO RISE"
+    // Whoever has a score to beat knows how to fly.
+    let note = match (facts.best, facts.keys) {
+        _ if facts.forgetful => small_print("SAVES ARE OFF HERE"),
+        (1.., _) => Some((format!("HI {}", grouped(facts.best)), Tone::Gold)),
+        (_, true) => small_print("ARROWS FLAP · UP FLAPS STRAIGHT · DOWN DARTS"),
+        (_, false) => small_print("TAP A SIDE TO FLAP THAT WAY · BOTH TO RISE"),
     };
-    let card = Card { lines, note: hint.into(), ..Card::default() };
-    let rest = [
-        (Choice::new("DAILY TOWER"), Act::Daily),
-        (Choice::new("RECORDS"), Act::ToRecords),
-        (Choice::new("SETTINGS"), Act::ToSettings),
-    ];
-    let (mut choices, mut acts) = match facts.saved_round {
-        Some(round) => (
-            vec![Choice::new(format!("CONTINUE · ROUND {round}")), Choice::new("NEW RUN")],
-            vec![Act::Continue, Act::Start],
-        ),
-        None => (vec![Choice::new("START")], vec![Act::Start]),
-    };
-    for (choice, act) in rest {
-        choices.push(choice);
-        acts.push(act);
+    let (daily, records, settings) = (
+        (Choice::small("DAILY"), Act::Daily),
+        (Choice::small("RECORDS"), Act::ToRecords),
+        (Choice::small("SETTINGS"), Act::ToSettings),
+    );
+    let card = Card { note, ..Card::default() };
+    match facts.saved_round {
+        Some(round) => {
+            let go_on = (Choice::grand(format!("CONTINUE · ROUND {round}")), Act::Continue);
+            chosen_from(card, [go_on, (Choice::small("NEW RUN"), Act::Start), daily, records, settings], None)
+        }
+        None => chosen_from(card, [(Choice::grand("START"), Act::Start), daily, records, settings], None),
     }
-    (Card { choices, ..card }, acts, None)
+}
+
+/// Quiet words for the foot of a card.
+fn small_print(words: &str) -> Option<(String, Tone)> {
+    Some((words.to_string(), Tone::Quiet))
 }
 
 fn records(facts: &Facts) -> Card {
@@ -237,7 +232,8 @@ fn settings(facts: &Facts) -> Laid {
     choices.push(Choice::new("BACK"));
     acts.push(Act::Back);
     let note = if facts.keys { "LEFT AND RIGHT CHANGE A SETTING" } else { "TAP A SETTING TO CHANGE IT" };
-    (Card { heading: "SETTINGS".into(), choices, note: note.into(), ..Card::default() }, acts, Some(Act::Back))
+    let card = Card { heading: "SETTINGS".into(), choices, note: small_print(note), ..Card::default() };
+    (card, acts, Some(Act::Back))
 }
 
 fn paused(facts: &Facts) -> Card {
@@ -248,7 +244,7 @@ fn paused(facts: &Facts) -> Card {
             (format!("ROUND {}", facts.round), Tone::Quiet),
         ],
         choices: vec![Choice::new("RESUME"), Choice::new("SETTINGS"), Choice::new("END RUN")],
-        note: if facts.keys { "LEFT ← → RIGHT · UP FLAP · DOWN DART · ESC PAUSE".into() } else { String::new() },
+        note: facts.keys.then(|| small_print("LEFT ← → RIGHT · UP FLAP · DOWN DART · ESC PAUSE")).flatten(),
         ..Card::default()
     }
 }
@@ -267,11 +263,10 @@ fn over(facts: &Facts) -> Laid {
             standing,
             (format!("REACHED ROUND {}", facts.round), Tone::Cyan),
         ],
-        note: if facts.last_flight {
-            "LAST FLIGHT: WATCH THE END AGAIN, AND TAKE THE WINGS BACK".into()
-        } else {
-            String::new()
-        },
+        note: facts
+            .last_flight
+            .then(|| small_print("LAST FLIGHT: WATCH THE END AGAIN, AND TAKE THE WINGS BACK"))
+            .flatten(),
         ..Card::default()
     };
     let again =

@@ -12,20 +12,21 @@ use crate::ui::banner::Banner;
 use crate::view::fx::Effects;
 use crate::view::world::{Shot, World};
 
-/// How long the cabinet buzzes in the hand for a joust won, and for a death, in milliseconds.
-const WIN_BUZZ_MS: u16 = 25;
-const DEATH_BUZZ_MS: u16 = 70;
+/// How long the cabinet buzzes in the hand when the bird lands, in milliseconds.
+const LANDING_BUZZ_MS: u16 = 6;
 
 pub struct Show {
     pub world: World,
     pub director: Director,
     effects: Effects,
     banner: Option<Banner>,
+    /// The player's bird was in the air at the last tick.
+    aloft: bool,
 }
 
 impl Show {
     pub fn new(world: World, director: Director) -> Show {
-        Show { world, director, effects: Effects::new(), banner: None }
+        Show { world, director, effects: Effects::new(), banner: None, aloft: false }
     }
 
     /// A run, or a replay of one, begins: nothing is left in the air.
@@ -33,6 +34,7 @@ impl Show {
         self.world.begin();
         self.effects.clear();
         self.banner = None;
+        self.aloft = false;
     }
 
     pub fn announce(&mut self, banner: Banner) {
@@ -45,6 +47,12 @@ impl Show {
         self.world.tick(state, events, beat, pace);
         self.effects.tick(pace as f32);
         self.effects.take_in(events, state);
+        let standing = state.player.grounded.is_some();
+        let landed = self.aloft && standing;
+        self.aloft = !standing && state.player.active();
+        if landed {
+            self.effects.land(state);
+        }
         self.director.hear(events, state);
         if self.banner.as_mut().is_some_and(|banner| !banner.tick()) {
             self.banner = None;
@@ -53,11 +61,8 @@ impl Show {
             self.banner = Some(news);
         }
         if let Some(buzzes) = buzzes {
-            buzzes.extend(events.iter().filter_map(|event| match event {
-                Event::JoustWin { .. } => Some(Request::Buzz { ms: WIN_BUZZ_MS }),
-                Event::PlayerDeath(_) => Some(Request::Buzz { ms: DEATH_BUZZ_MS }),
-                _ => None,
-            }));
+            let longest = events.iter().map(buzz_ms).max().unwrap_or(0).max(if landed { LANDING_BUZZ_MS } else { 0 });
+            buzzes.extend((longest > 0).then_some(Request::Buzz { ms: longest }));
         }
     }
 
@@ -75,8 +80,24 @@ impl Show {
         if !settings.reduced_flashing && shot.lively {
             self.effects.draw_flash(frame, playfield);
         }
+    }
+
+    /// Draws the news of the run, if there is any, over the world.
+    pub fn draw_news(&self, frame: &mut Surface, playfield: Rect) {
         if let Some(banner) = &self.banner {
-            banner.draw(frame, Rect::new(playfield.x, playfield.y, playfield.w, playfield.h));
+            banner.draw(frame, playfield);
         }
+    }
+}
+
+/// How long the cabinet buzzes in the hand for an event, in milliseconds.
+fn buzz_ms(event: &Event) -> u16 {
+    match event {
+        Event::Ring { .. } => 8,
+        Event::JoustClash { a: 0, .. } | Event::JoustClash { b: 0, .. } => 12,
+        Event::JoustWin { .. } => 25,
+        Event::RoundClear { .. } => 60,
+        Event::PlayerDeath(_) => 70,
+        _ => 0,
     }
 }

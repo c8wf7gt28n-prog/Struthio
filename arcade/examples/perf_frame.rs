@@ -126,7 +126,9 @@ fn main() {
         layer("lights, six rings", |frame| draw_lights(&light, frame, playfield)),
         layer("effects, sparks and points", |frame| effects.draw(frame, playfield, floor, 0.5)),
         layer("effects, the flash of a hit", |frame| effects.draw_flash(frame, playfield)),
-        layer("HUD", |frame| hud::draw(frame, &layout, &state, &Notes { beat: 0.5, touch: true, flight: "SCORE" })),
+        layer("HUD", |frame| {
+            hud::draw(frame, &layout, &state, &Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE" })
+        }),
         layer("deck and wings", move |frame| {
             deck.painted_over();
             deck.draw(frame, &layout, Some(&hands));
@@ -357,7 +359,7 @@ fn paused_card() -> Card {
         heading: "PAUSED".into(),
         lines: vec![("SCORE 12,500".into(), Tone::Plain), ("ROUND 3".into(), Tone::Quiet)],
         choices: vec![Choice::new("RESUME"), Choice::new("END RUN")],
-        note: "LEFT ← → RIGHT · UP FLAP · DOWN DART · ESC PAUSE".into(),
+        note: Some(("LEFT ← → RIGHT · UP FLAP · DOWN DART · ESC PAUSE".into(), Tone::Quiet)),
         ..Card::default()
     }
 }

@@ -15,6 +15,7 @@ use crate::gfx::colour::BLACK;
 use crate::gfx::{Align, Lettering, Rect, Surface};
 use crate::host::{FRAME_WIDTH, Frame, Game, Phase, Request, Signal};
 use crate::input::{Controls, Device, Mode, WingPads};
+use crate::ui::Title;
 use crate::ui::hud;
 use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK};
 use crate::view::world::{Loading, World};
@@ -23,7 +24,7 @@ use cabinet::Cabinet;
 use clock::Clock;
 
 const CENTRE: i32 = FRAME_WIDTH as i32 / 2;
-/// The pieces to make ready: the world's, the title's poster, and the sounds.
+/// The pieces to make ready: the world's, the title, and the sounds.
 const WAKING_STEPS: usize = Loading::STEPS + 2;
 /// How many frame pixels down a thumb must flick to dart: on a phone as far as in the old game.
 const DART_TRAVEL: f32 = 22.0;
@@ -47,8 +48,7 @@ enum Stage {
 #[derive(Default)]
 struct Waking {
     world: Loading,
-    /// The title's picture, fitted to the frame.
-    poster: Option<Surface>,
+    title: Option<Title>,
     instrument: Option<Instrument>,
     /// The loading screen has been seen, so a slow step may begin.
     shown: bool,
@@ -56,23 +56,21 @@ struct Waking {
 
 impl Waking {
     fn done(&self) -> usize {
-        self.world.done() + usize::from(self.poster.is_some()) + usize::from(self.instrument.is_some())
+        self.world.done() + usize::from(self.title.is_some()) + usize::from(self.instrument.is_some())
     }
 
     /// Makes the next piece ready; after the last, hands over what the arcade is made of.
-    fn step(&mut self) -> Option<(World, Surface, Instrument)> {
+    fn step(&mut self) -> Option<(World, Title, Instrument)> {
         if !self.shown {
             self.shown = true;
-        } else if self.poster.is_none() {
-            let painted = decode(include_bytes!("../../assets/art/hero-art.webp"));
-            let rows = painted.height() * FRAME_WIDTH / painted.width().max(1);
-            self.poster = Some(painted.resized(FRAME_WIDTH, rows));
+        } else if self.title.is_none() {
+            self.title = Some(Title::new(&decode(include_bytes!("../../assets/art/hero-art.webp"))));
         } else if self.world.done() < Loading::STEPS {
             self.world.step();
         } else if self.instrument.is_none() {
             self.instrument = Some(Instrument::build());
         } else {
-            return Some((self.world.finish()?, self.poster.take()?, self.instrument.take()?));
+            return Some((self.world.finish()?, self.title.take()?, self.instrument.take()?));
         }
         None
     }
@@ -130,8 +128,8 @@ impl Struthio {
     /// Makes the next piece ready, and switches the arcade on after the last.
     fn wake(&mut self) {
         let Stage::Waking(waking) = &mut self.stage else { return };
-        if let Some((world, poster, instrument)) = waking.step() {
-            self.stage = Stage::On(Box::new(Arcade::new(world, poster, &instrument, &mut self.cabinet)));
+        if let Some((world, title, instrument)) = waking.step() {
+            self.stage = Stage::On(Box::new(Arcade::new(world, title, &instrument, &mut self.cabinet)));
         }
     }
 
@@ -156,8 +154,13 @@ impl Default for Struthio {
 
 impl Game for Struthio {
     fn signal(&mut self, signal: Signal) {
+        let upright = self.cabinet.upright();
         self.cabinet.memory.hear(&signal);
         self.cabinet.hear(&signal);
+        // Nobody can fly while they turn the phone in their hands.
+        if let (Stage::On(arcade), true) = (&mut self.stage, upright != self.cabinet.upright()) {
+            arcade.look_away(&mut self.cabinet);
+        }
         match &signal {
             Signal::Flag { name, value } => self.flag(name, value),
             Signal::Entropy(entropy) => self.cabinet.seeds.entropy = (*entropy).max(1),
@@ -210,15 +213,16 @@ impl Game for Struthio {
                 if another_frame {
                     arcade.stir();
                 }
-                let drawn = arcade.draw(&mut self.frame, &self.cabinet, self.clock.share());
-                arcade.leave_requests(&mut self.cabinet);
-                drawn?
+                arcade.draw(&mut self.frame, &self.cabinet, self.clock.share())?
             }
         };
         Some(Frame { picture: &self.frame, fresh_rows })
     }
 
     fn requests(&mut self) -> Vec<Request> {
+        if let Stage::On(arcade) = &mut self.stage {
+            arcade.leave_requests(&mut self.cabinet);
+        }
         std::mem::take(&mut self.cabinet.requests)
     }
 }

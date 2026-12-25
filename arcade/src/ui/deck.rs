@@ -5,9 +5,10 @@
 //! again only when something on it looks different.
 use super::Layout;
 use super::emblem::{self, Dash, WING_SIDE};
-use super::palette::{GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, NIGHT};
+use super::palette::{INK, LAVA};
 use super::theme::Theme;
-use crate::gfx::colour::{BLACK, mix, scaled};
+use super::trim::{self, STRIPES_ROWS};
+use crate::gfx::colour::{BLACK, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::{Cutout, Pixel, Rect, Stamp, Surface};
 use crate::save::Plumage;
@@ -22,9 +23,7 @@ const PRESS: i32 = 3;
 const HALO_REACH: i32 = 150;
 const HALO_AT_REST: u32 = 46;
 const HALO_HELD: u32 = 190;
-/// The stripes: their rows, the gap between them, and the clear ring they keep around a wing.
-const STRIPE_ROWS: i32 = 18;
-const STRIPE_GAP: i32 = 4;
+/// The clear ring the stripes keep around a wing.
 const STRIPE_CLEARANCE: i32 = 12;
 /// How bright the stripes are, of 255: at rest, what each step of the beat adds, and beside a held wing.
 const STRIPES_AT_REST: u32 = 150;
@@ -162,7 +161,7 @@ impl Deck {
     /// The panel itself, with a gold rail along its top.
     fn draw_panel(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
         let deck = layout.deck;
-        frame.shade(deck, NIGHT, INK);
+        trim::draw_panel(frame, deck);
         for (side, centre) in layout.wing_centres().into_iter().enumerate() {
             let held = wings.pictures[side] > 0;
             let bright = if held { STRIPES_HELD } else { STRIPES_AT_REST + STRIPES_A_STEP * wings.pulse };
@@ -172,27 +171,17 @@ impl Deck {
             // The rail keeps the light of the wings on the deck.
             lay_centred(frame, &self.halos[picture], centre, Stamp::LIGHT, deck);
         }
-        frame.shade(Rect::new(deck.x, deck.y, deck.w, 3), GOLD_PALE, GOLD);
-        frame.shade(Rect::new(deck.x, deck.y + 3, deck.w, 3), GOLD, GOLD_DEEP);
+        trim::draw_rail(frame, deck);
     }
 
-    /// Four stripes from the edge of the frame to the ring around a wing, cut to its curve.
+    /// The stripes from the edge of the frame to the ring around a wing, cut to its curve.
     fn draw_stripes(&self, frame: &mut Surface, (x, y): (i32, i32), mirrored: bool, bright: u32) {
         let clear = WING_SIDE * WING_SCALE / 2 + STRIPE_CLEARANCE;
-        let step = STRIPE_ROWS + STRIPE_GAP;
-        let top = y - (4 * step - STRIPE_GAP) / 2;
-        let inset = if mirrored { frame.width() as i32 - x } else { x };
-        for (stripe, colour) in (0..).zip(self.theme.stripes) {
-            for row in 0..STRIPE_ROWS {
-                let level = top + stripe * step + row;
-                let curve = ((clear * clear - (level - y).pow(2)).max(0) as f32).sqrt() as i32;
-                // Each stripe is lit from above and falls a little into shade.
-                let colour = mix(colour, BLACK, (row * 60 / STRIPE_ROWS) as u32);
-                let run = Rect::new(0, level, inset - curve, 1);
-                let run = if mirrored { run.moved(frame.width() as i32 - run.w, 0) } else { run };
-                frame.fill(run, mix(BLACK, colour, bright));
-            }
-        }
+        let across = frame.width() as i32;
+        trim::draw_stripes(frame, &self.theme.stripes, y - STRIPES_ROWS / 2, bright, |level| {
+            let curve = ((clear * clear - (level - y).pow(2)).max(0) as f32).sqrt() as i32;
+            if mirrored { (x + curve, across - x - curve) } else { (0, x - curve) }
+        });
     }
 
     /// The two wings, their gauges, and the arrow between them.

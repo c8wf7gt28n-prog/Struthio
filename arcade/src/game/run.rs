@@ -74,9 +74,14 @@ impl Run {
         if let (Some(ghost), true) = (&mut self.ghost, under_way) {
             ghost.step();
         }
+        self.rest();
+        events
+    }
+
+    /// A tick passes for the camera, and for nobody else.
+    pub fn rest(&mut self) {
         let view = self.camera.follow(&self.state);
         self.moving.on_to(Places::of(&self.state, self.ghost.as_ref().and_then(in_sight), view));
-        events
     }
 
     /// Where everything is with a `share`, 0 to 1, of the last tick gone.

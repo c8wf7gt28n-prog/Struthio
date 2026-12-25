@@ -8,6 +8,9 @@ pub mod hud;
 pub mod layout;
 pub mod palette;
 pub mod theme;
+pub mod title;
+pub mod trim;
 
 pub use deck::Deck;
 pub use layout::Layout;
+pub use title::Title;

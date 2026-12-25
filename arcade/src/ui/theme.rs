@@ -20,7 +20,7 @@ pub struct Theme {
 
 const GOLD: [Pixel; 3] = [rgb(0xFFF0B0), rgb(0xF7C83A), rgb(0xC98F14)];
 /// The stripes on the box: yellow, orange, vermilion, crimson.
-const SUNSET: [Pixel; 4] = [rgb(0xFAB805), rgb(0xF7770B), rgb(0xF13413), rgb(0xE4141C)];
+pub const SUNSET: [Pixel; 4] = [rgb(0xFAB805), rgb(0xF7770B), rgb(0xF13413), rgb(0xE4141C)];
 
 impl Theme {
     pub const fn of(plumage: Plumage) -> Theme {

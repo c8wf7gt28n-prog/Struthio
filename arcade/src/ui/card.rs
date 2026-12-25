@@ -2,20 +2,28 @@
 //! whatever is behind it. The title's menu, the pause, the end of a run and
 //! the settings are all cards; the session says what is on one, and this
 //! module says how it looks and where a finger may tap it.
-use super::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, LAVA_DEEP, LAVA_PALE, WHITE};
-use crate::gfx::colour::{mix, scaled};
+use super::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, LAVA_DEEP, LAVA_PALE, NIGHT, WHITE};
+use crate::gfx::colour::mix;
 use crate::gfx::{Align, Lettering, Pixel, Rect, Surface};
 
-/// Rows of frame pixels a choice takes: tall enough for a thumb.
-const CHOICE_ROWS: i32 = 88;
-const CHOICE_WIDTH: i32 = 600;
-const CHOICE_SCALE: i32 = 4;
 const HEADING_SCALE: i32 = 10;
 const LINE_SCALE: i32 = 3;
 const LINE_ROWS: i32 = 36;
 const NOTE_SCALE: i32 = 2;
+/// Rows from the foot of the card up to its note, and clear rows above it.
+const NOTE_MARGIN: i32 = 24;
+const NOTE_GAP: i32 = 14;
 /// The gap under the heading, and between the lines and the choices.
 const GAP: i32 = 40;
+/// Small choices share a row of this many columns, with this many between them.
+const SMALL_ROW_WIDTH: i32 = 696;
+const SMALL_GAP: i32 = 12;
+/// The corners of a choice's plate are cut this deep, and its rim is this wide.
+const PLATE_CUT: i32 = 7;
+const RIM: i32 = 3;
+/// The least columns between the letters on a plate and its edge, and between a setting's words and it.
+const LABEL_MARGIN: i32 = 10;
+const SETTING_MARGIN: i32 = 28;
 
 /// Everything one menu screen says.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -26,8 +34,8 @@ pub struct Card {
     /// Words under the heading, each in its own tone.
     pub lines: Vec<(String, Tone)>,
     pub choices: Vec<Choice>,
-    /// Small print at the foot of the card.
-    pub note: String,
+    /// Words at the foot of the card: small print if they are quiet.
+    pub note: Option<(String, Tone)>,
 }
 
 /// The colour of a card's heading.
@@ -54,15 +62,53 @@ pub enum Tone {
 pub struct Choice {
     pub label: String,
     pub value: Option<String>,
+    pub size: Size,
+}
+
+/// How large a choice is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Size {
+    /// The one thing most players came to do.
+    Grand,
+    Plain,
+    /// Shares a row with the small choices beside it.
+    Small,
+}
+
+impl Size {
+    /// Rows the choice takes, with the gap below it, and rows of its plate: tall enough for a thumb.
+    fn rows(self) -> (i32, i32) {
+        match self {
+            Size::Grand => (110, 94),
+            Size::Plain => (88, 80),
+            Size::Small => (78, 66),
+        }
+    }
+
+    fn lettering_scale(self) -> i32 {
+        match self {
+            Size::Grand => 7,
+            Size::Plain => 4,
+            Size::Small => 3,
+        }
+    }
 }
 
 impl Choice {
     pub fn new(label: impl Into<String>) -> Choice {
-        Choice { label: label.into(), value: None }
+        Choice { label: label.into(), value: None, size: Size::Plain }
+    }
+
+    pub fn grand(label: impl Into<String>) -> Choice {
+        Choice { size: Size::Grand, ..Choice::new(label) }
+    }
+
+    pub fn small(label: impl Into<String>) -> Choice {
+        Choice { size: Size::Small, ..Choice::new(label) }
     }
 
     pub fn set_to(label: impl Into<String>, value: impl Into<String>) -> Choice {
-        Choice { label: label.into(), value: Some(value.into()) }
+        Choice { value: Some(value.into()), ..Choice::new(label) }
     }
 }
 
@@ -87,35 +133,60 @@ impl Card {
         let heading = Lettering::plain(self.heading_scale(area), bright).shaded(pale, deep).edged(INK).chiselled();
         frame.write(&self.heading, centre, placed.heading, Align::Centre, &heading);
         for ((words, tone), row) in self.lines.iter().zip(0..) {
-            let colour = match tone {
-                Tone::Plain => WHITE,
-                Tone::Quiet => DIM,
-                Tone::Gold => GOLD,
-                Tone::Cyan => CYAN,
-            };
-            frame.write(
-                words,
-                centre,
-                placed.lines + row * LINE_ROWS,
-                Align::Centre,
-                &Lettering::plain(LINE_SCALE, colour).edged(INK),
-            );
+            let lettering = Lettering::plain(LINE_SCALE, tone.colour()).edged(INK);
+            frame.write(words, centre, placed.lines + row * LINE_ROWS, Align::Centre, &lettering);
         }
         for ((choice, spot), index) in self.choices.iter().zip(&placed.choices).zip(0..) {
             draw_choice(frame, choice, *spot, index == chosen, pulse);
         }
-        frame.write(&self.note, centre, placed.note, Align::Centre, &Lettering::plain(NOTE_SCALE, DIM).edged(INK));
+        if let Some((words, tone)) = &self.note {
+            let lettering = Lettering::plain(note_scale(*tone), tone.colour()).edged(INK);
+            frame.write(words, centre, placed.note, Align::Centre, &lettering);
+        }
     }
 
-    /// Where each choice is, for a finger: the same places `draw` uses.
+    /// Where the plate of each choice is.
     pub fn spots(&self, area: Rect) -> Vec<Rect> {
         self.place(area).choices
     }
 
+    /// The choice under a finger at (`x`, `y`): it may miss the plate by as much as is clear around it.
+    pub fn choice_at(&self, area: Rect, x: i32, y: i32) -> Option<usize> {
+        self.spots(area).iter().position(|spot| spot.grown(SMALL_GAP / 2).contains(x, y))
+    }
+
+    /// The choice that a step `across` or `down` leads to from the one `chosen`: up and down go from row to
+    /// row, left and right along one, and past the last comes the first.
+    pub fn stepped(&self, chosen: usize, across: i32, down: i32) -> usize {
+        let mut first = 0;
+        let rows: Vec<(usize, usize)> = self
+            .rows()
+            .map(|row| {
+                first += row.len();
+                (first - row.len(), row.len())
+            })
+            .collect();
+        let Some(row) = rows.iter().position(|(first, choices)| (*first..first + choices).contains(&chosen)) else {
+            return 0;
+        };
+        let step = |from: usize, by: i32, many: usize| (from as i32 + by).rem_euclid(many as i32) as usize;
+        let (first, choices) = rows[row];
+        if down == 0 {
+            return first + step(chosen - first, across, choices);
+        }
+        // The nearest in the next row: rows are centred, so as far along it as in this one.
+        let (next_first, next_choices) = rows[step(row, down, rows.len())];
+        next_first + ((2 * (chosen - first) + 1) * next_choices - 1) / (2 * choices)
+    }
+
+    /// The choices row by row: small ones side by side, any other in a row of its own.
+    fn rows(&self) -> impl Iterator<Item = &[Choice]> {
+        self.choices.chunk_by(|one, next| one.size == Size::Small && next.size == Size::Small)
+    }
+
     /// The heading is as large as fits the width it is given.
     fn heading_scale(&self, area: Rect) -> i32 {
-        let widest = Lettering::plain(1, WHITE).width(&self.heading).max(1);
-        HEADING_SCALE.min((area.w - 48) / widest).max(LINE_SCALE)
+        largest_that_fits(&self.heading, area.w - 48, HEADING_SCALE)
     }
 
     /// The card is stacked from its heading down and centred in its area;
@@ -127,46 +198,83 @@ impl Card {
         } else {
             self.lines.len() as i32 * LINE_ROWS + GAP - (LINE_ROWS - LINE_SCALE * 7)
         };
-        let choice_rows = self.choices.len() as i32 * CHOICE_ROWS;
-        let top = area.y + (area.h - heading_rows - line_rows - choice_rows).max(0) / 2;
-        let left = area.x + (area.w - CHOICE_WIDTH) / 2;
-        let first = top + heading_rows + line_rows;
-        Placed {
-            heading: top,
-            lines: top + heading_rows,
-            choices: (0..self.choices.len() as i32)
-                .map(|row| Rect::new(left, first + row * CHOICE_ROWS, CHOICE_WIDTH, CHOICE_ROWS - 8))
-                .collect(),
-            note: area.bottom() - NOTE_SCALE * 7 - 24,
+        let choice_rows: i32 = self.rows().map(|row| row[0].size.rows().0).sum();
+        let note_rows = self.note.as_ref().map_or(0, |(_, tone)| note_scale(*tone) * 7 + NOTE_MARGIN + NOTE_GAP);
+        let spare = area.h - note_rows - heading_rows - line_rows - choice_rows;
+        let top = area.y + spare.max(0) / 2;
+        let mut choices = Vec::with_capacity(self.choices.len());
+        let mut down = top + heading_rows + line_rows;
+        for row in self.rows() {
+            let (rows, plate_rows) = row[0].size.rows();
+            let many = row.len() as i32;
+            let (width, gap) = match row[0].size {
+                Size::Grand => (520, 0),
+                Size::Plain => (600, 0),
+                Size::Small => ((SMALL_ROW_WIDTH - SMALL_GAP * (many - 1)) / many, SMALL_GAP),
+            };
+            let left = area.x + (area.w - many * width - (many - 1) * gap) / 2;
+            choices.extend((0..many).map(|place| Rect::new(left + place * (width + gap), down, width, plate_rows)));
+            down += rows;
+        }
+        let note = area.bottom() - NOTE_MARGIN - self.note.as_ref().map_or(0, |(_, tone)| note_scale(*tone) * 7);
+        Placed { heading: top, lines: top + heading_rows, choices, note }
+    }
+}
+
+impl Tone {
+    fn colour(self) -> Pixel {
+        match self {
+            Tone::Plain => WHITE,
+            Tone::Quiet => DIM,
+            Tone::Gold => GOLD,
+            Tone::Cyan => CYAN,
         }
     }
 }
 
+fn note_scale(tone: Tone) -> i32 {
+    if tone == Tone::Quiet { NOTE_SCALE } else { LINE_SCALE }
+}
+
+/// The largest scale, up to `most`, at which the words are no wider than `width`.
+fn largest_that_fits(words: &str, width: i32, most: i32) -> i32 {
+    let narrowest = Lettering::plain(1, WHITE).width(words).max(1);
+    most.min(width / narrowest).max(NOTE_SCALE)
+}
+
+/// Draws a choice on its plate: of gold leaf that breathes if it is lit, of night if it is not.
 fn draw_choice(frame: &mut Surface, choice: &Choice, spot: Rect, lit: bool, pulse: f32) {
     let glow = (pulse.clamp(0.0, 1.0) * 255.0) as u32;
-    let (bar, rule, ink): (Pixel, Pixel, Pixel) = if lit {
-        (scaled(GOLD, 44 + glow / 6), mix(GOLD_DEEP, GOLD, glow), WHITE)
+    let (label_ink, value_ink) = if lit { (INK, INK) } else { (mix(DIM, WHITE, 120), GOLD) };
+    if lit {
+        draw_plate(frame, spot, GOLD_PALE, mix(GOLD_DEEP, INK, 110));
+        draw_plate(frame, spot.grown(-RIM), mix(GOLD, GOLD_PALE, glow * 2 / 3), mix(GOLD_DEEP, GOLD, glow / 2));
     } else {
-        (scaled(INK, 150), scaled(DIM, 90), DIM)
+        draw_plate(frame, spot, mix(NIGHT, DIM, 130), mix(NIGHT, DIM, 60));
+        draw_plate(frame, spot.grown(-RIM), mix(NIGHT, DIM, 26), INK);
+    }
+    let margin = if choice.value.is_some() { SETTING_MARGIN } else { LABEL_MARGIN };
+    let scale = largest_that_fits(&choice.label, spot.w - 2 * margin, choice.size.lettering_scale());
+    let letters = |ink| {
+        let lettering = Lettering::plain(scale, ink);
+        if choice.size == Size::Grand { lettering.chiselled() } else { lettering }
     };
-    frame.fill(spot, bar);
-    frame.fill(Rect::new(spot.x, spot.y, spot.w, 3), rule);
-    frame.fill(Rect::new(spot.x, spot.bottom() - 3, spot.w, 3), rule);
-    let lettering = Lettering::plain(CHOICE_SCALE, ink).edged(INK);
-    let baseline = spot.y + (spot.h - lettering.height()) / 2;
+    let baseline = spot.y + (spot.h - letters(label_ink).height()) / 2;
     match &choice.value {
-        None => frame.write(&choice.label, spot.x + spot.w / 2, baseline, Align::Centre, &lettering),
+        None => frame.write(&choice.label, spot.x + spot.w / 2, baseline, Align::Centre, &letters(label_ink)),
         Some(value) => {
-            frame.write(&choice.label, spot.x + 28, baseline, Align::Left, &lettering);
-            let value_ink = if lit { GOLD } else { DIM };
-            frame.write(
-                value,
-                spot.right() - 28,
-                baseline,
-                Align::Right,
-                &Lettering::plain(CHOICE_SCALE, value_ink).edged(INK),
-            );
+            frame.write(&choice.label, spot.x + margin, baseline, Align::Left, &letters(label_ink));
+            frame.write(value, spot.right() - margin, baseline, Align::Right, &letters(value_ink));
         }
+    }
+}
+
+/// A plate with its corners cut, shaded from its top to its foot.
+fn draw_plate(frame: &mut Surface, spot: Rect, top: Pixel, foot: Pixel) {
+    for row in 0..spot.h {
+        let inset = (PLATE_CUT - row.min(spot.h - 1 - row)).max(0);
+        let colour = mix(top, foot, (row * 255 / spot.h.max(1)) as u32);
+        frame.fill(Rect::new(spot.x + inset, spot.y + row, spot.w - 2 * inset, 1), colour);
     }
 }
 
@@ -180,9 +288,15 @@ mod tests {
             heading: "PAUSED".into(),
             lines: vec![("SCORE 1,250".into(), Tone::Plain)],
             choices: vec![Choice::new("RESUME"), Choice::set_to("SOUND", "7"), Choice::new("END RUN")],
-            note: "ESC TO RESUME".into(),
+            note: Some(("ESC TO RESUME".into(), Tone::Quiet)),
             ..Card::default()
         }
+    }
+
+    /// A card laid out like the title's: one grand choice over three small ones.
+    fn title() -> Card {
+        let choices = vec![Choice::grand("START"), Choice::small("A"), Choice::small("B"), Choice::small("C")];
+        Card { choices, ..Card::default() }
     }
 
     #[test]
@@ -195,12 +309,36 @@ mod tests {
     }
 
     #[test]
+    fn small_choices_share_a_row_under_a_grand_one() {
+        let area = Rect::new(0, 0, 768, 296);
+        let spots = title().spots(area);
+        assert!(spots[0].bottom() < spots[1].y);
+        assert!(spots[1..].windows(2).all(|pair| pair[0].y == pair[1].y && pair[0].right() < pair[1].x));
+        assert_eq!(spots[1].x, 768 - spots[3].right(), "the row is centred");
+        let [x, y] = [spots[2].right() + SMALL_GAP / 2 - 1, spots[2].bottom() + 2];
+        assert_eq!(title().choice_at(area, x, y), Some(2), "a finger that just misses is taken to have meant it");
+        assert_eq!(title().choice_at(area, 2, 2), None);
+    }
+
+    #[test]
+    fn steps_go_from_row_to_row_and_along_a_row_and_round() {
+        let (stacked, title) = (menu(), title());
+        assert_eq!([0, 1, 2].map(|from| stacked.stepped(from, 0, 1)), [1, 2, 0]);
+        assert_eq!([0, 1, 2].map(|from| stacked.stepped(from, 0, -1)), [2, 0, 1]);
+        assert_eq!(stacked.stepped(1, 1, 0), 1, "nothing is beside a choice with a row to itself");
+        assert_eq!(title.stepped(0, 0, 1), 2, "down from the middle to the middle");
+        assert_eq!([1, 2, 3].map(|from| title.stepped(from, 0, 1)), [0, 0, 0]);
+        assert_eq!([1, 2, 3].map(|from| title.stepped(from, 1, 0)), [2, 3, 1]);
+        assert_eq!([1, 2, 3].map(|from| title.stepped(from, -1, 0)), [3, 1, 2]);
+        assert_eq!(Card::default().stepped(5, 0, 1), 0);
+    }
+
+    #[test]
     fn a_card_draws_where_its_spots_are_and_only_inside_its_area() {
         let area = Rect::new(40, 100, 688, 900);
         let mut frame = Surface::filled(768, 1100, BLACK);
         menu().draw(&mut frame, area, 1, 0.5);
-        let touched =
-            |spot: &Rect| (spot.y..spot.bottom()).any(|y| frame.at((spot.x + 4) as usize, y as usize) != BLACK);
+        let touched = |spot: &Rect| frame.at((spot.x + 4) as usize, (spot.y + spot.h / 2) as usize) != BLACK;
         assert!(menu().spots(area).iter().all(touched));
         assert!(frame.row(50).iter().chain(frame.row(1050)).all(|pixel| *pixel == BLACK));
     }

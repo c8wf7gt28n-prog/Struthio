@@ -21,8 +21,10 @@ const PAUSE_SIDE: i32 = 80;
 pub struct Notes {
     /// The music's beat, 1 as it lands: the gold ring's pip throbs on it.
     pub beat: f32,
-    /// A finger plays: show where to press to pause.
+    /// A finger plays: the place of the rivals' count is where to press to pause.
     pub touch: bool,
+    /// The bird is in the air: there is something to pause.
+    pub pausable: bool,
     /// The name over the score: SCORE, or the kind of flight this is.
     pub flight: &'static str,
 }
@@ -57,7 +59,9 @@ pub fn draw(frame: &mut Surface, layout: &Layout, state: &State, notes: &Notes) 
     draw_rings(frame, 460, figures + 14, state, notes.beat);
 
     if notes.touch {
-        draw_pause(frame, pause_spot(layout));
+        if notes.pausable {
+            draw_pause(frame, pause_spot(layout));
+        }
     } else {
         frame.write("RIVALS", 706, labels, Align::Centre, &label);
         frame.write(&format!("{:02}", state.climb.kills), 706, figures, Align::Centre, &figure(WHITE));

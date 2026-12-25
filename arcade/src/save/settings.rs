@@ -10,6 +10,8 @@ pub struct Volume(u8);
 impl Volume {
     pub const LOUDEST: u8 = 10;
     pub const SILENT: Volume = Volume(0);
+    /// As the game was mixed: there is room above it.
+    pub const USUAL: Volume = Volume(8);
     pub const FULL: Volume = Volume(Volume::LOUDEST);
 
     /// The volume at `level`, or the loudest if `level` is beyond it.
@@ -28,14 +30,6 @@ impl Volume {
 
     pub fn quieter(self) -> Volume {
         Volume(self.0.saturating_sub(1))
-    }
-
-    /// What to multiply a sound's gain by: 0 to 1, and 1 at the loudest, so
-    /// that a game nobody has turned down sounds as it was made. The steps
-    /// follow a square law, which is how even steps of loudness are heard.
-    pub fn gain(self) -> f32 {
-        let fraction = f32::from(self.0) / f32::from(Volume::LOUDEST);
-        fraction * fraction
     }
 }
 
@@ -101,12 +95,12 @@ pub struct Settings {
 }
 
 impl Default for Settings {
-    /// The game as it was before there were settings: full volume, shake,
-    /// flashes and vibration as made, no scanlines; and the ghost shown.
+    /// The game as it was before there were settings: as loud as it was mixed,
+    /// shake, flashes and vibration as made, no scanlines; and the ghost shown.
     fn default() -> Settings {
         Settings {
-            sound: Volume::FULL,
-            music: Volume::FULL,
+            sound: Volume::USUAL,
+            music: Volume::USUAL,
             shake: true,
             reduced_flashing: false,
             scanlines: false,
@@ -169,11 +163,9 @@ mod tests {
     }
 
     #[test]
-    fn the_loudest_volume_leaves_a_sound_as_it_was_made_and_each_step_down_is_quieter() {
-        assert_eq!(Volume::FULL.gain(), 1.0);
-        assert_eq!(Volume::SILENT.gain(), 0.0);
-        let gains: Vec<f32> = (0..=Volume::LOUDEST).map(|level| Volume::new(level).gain()).collect();
-        assert!(gains.is_sorted_by(|quiet, loud| quiet < loud));
+    fn the_volumes_start_where_the_game_was_mixed() {
+        assert_eq!(Volume::USUAL.level(), crate::audio::USUAL_VOLUME);
+        assert_eq!(Volume::LOUDEST, crate::audio::LOUDEST_VOLUME);
     }
 
     #[test]
@@ -216,6 +208,6 @@ mod tests {
         let expected = Settings { music: Volume::new(4), reduced_flashing: true, ..Settings::default() };
         assert_eq!(Settings::read(Some(stored)), expected);
         assert_eq!(Settings::read(Some(r#"{"sound":-1,"music":0}"#)).music, Volume::SILENT);
-        assert_eq!(Settings::read(Some(r#"{"sound":-1,"music":0}"#)).sound, Volume::FULL);
+        assert_eq!(Settings::read(Some(r#"{"sound":-1,"music":0}"#)).sound, Volume::USUAL);
     }
 }

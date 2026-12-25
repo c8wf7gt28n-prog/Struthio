@@ -115,7 +115,10 @@ function listen() {
   addEventListener('resize', tellTheRoom);
   addEventListener('blur', () => tell.focus(false));
   addEventListener('focus', () => tell.focus(true));
-  document.addEventListener('visibilitychange', () => tell.focus(document.visibilityState === 'visible'));
+  document.addEventListener('visibilitychange', () => {
+    tell.focus(document.visibilityState === 'visible');
+    hushWhileHidden();
+  });
   addEventListener('gamepaddisconnected', (event) => tell.padGone(event.gamepad.index));
 }
 
@@ -143,7 +146,14 @@ function wakeTheSound() {
     for (const [id, samples] of sound.learnt) sound.learnt.set(id, asBuffer(samples));
     if (music.wanted) setMusic(music.wanted);
   }
-  if (sound.context.state === 'suspended') sound.context.resume().catch(() => {});
+  if (sound.context.state !== 'running') sound.context.resume().catch(() => {});
+}
+
+/** A page nobody can see makes no sound. */
+function hushWhileHidden() {
+  if (!sound.context) return;
+  const hidden = document.visibilityState === 'hidden';
+  (hidden ? sound.context.suspend() : sound.context.resume()).catch(() => {});
 }
 
 function asBuffer({ rate, samples }) {
@@ -295,6 +305,11 @@ function run(game) {
     game.struthio_signals(waiting.length);
     waiting.length = 0;
   };
+  const obey = () => {
+    // The outbox may move as it is written: ask how much first, then where.
+    const length = game.struthio_requests();
+    carryOut(memory, game.struthio_outbox(), length);
+  };
   const frame = (now) => {
     tellThePads();
     tellTheMusic();
@@ -306,14 +321,18 @@ function run(game) {
       pen.putImageData(picture, 0, 0, 0, 0, width, rows);
       document.getElementById('status').hidden = true;
     }
-    // The outbox may move as it is written: ask how much first, then where.
-    const length = game.struthio_requests();
-    carryOut(memory, game.struthio_outbox(), length);
+    obey();
     requestAnimationFrame(guarded(frame, game));
   };
   game.struthio_start();
   tellTheStart();
   listen();
+  // A hidden page is given no frames and may be closed without another word: the run is saved at once.
+  document.addEventListener('visibilitychange', guarded(() => {
+    if (document.visibilityState !== 'hidden') return;
+    deliver();
+    obey();
+  }, game));
   requestAnimationFrame(guarded(frame, game));
 }
 

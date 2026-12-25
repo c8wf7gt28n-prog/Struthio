@@ -1,0 +1,177 @@
+//! The game from the outside, as a player meets it: fingers, keys and time go in, and out come the words of each
+//! screen and what the host is asked to remember.
+use struthio::game::Struthio;
+use struthio::host::{Game, Phase, Request, Signal, Tool};
+use struthio::save::Memory;
+use struthio::sim::State;
+use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
+
+const FRAME_MS: f64 = 1000.0 / 60.0;
+/// On a tall phone: a place on the left wing, and the button that pauses.
+const LEFT_WING: (f32, f32) = (190.0, 1450.0);
+const PAUSE: (f32, f32) = (720.0, 52.0);
+
+/// One visit to the game on a tall phone, and all the host has been asked so far.
+struct Visit {
+    game: Struthio,
+    now_ms: f64,
+    said: Vec<String>,
+    stored: Vec<String>,
+}
+
+impl Visit {
+    /// Switches on with what an earlier visit left, and waits for the title.
+    fn with(remembered: Vec<Signal>) -> Visit {
+        let mut game = Struthio::new();
+        for (name, value) in [("touch", "1"), ("seed", "11"), ("date", "2026-12-25")] {
+            game.signal(Signal::Flag { name: name.into(), value: value.into() });
+        }
+        remembered.into_iter().for_each(|signal| game.signal(signal));
+        game.signal(Signal::Entropy(5));
+        game.signal(Signal::Viewport { width: 390.0, height: 844.0 });
+        let mut visit = Visit { game, now_ms: 0.0, said: Vec::new(), stored: Vec::new() };
+        visit.wait(30);
+        visit
+    }
+
+    fn wait(&mut self, frames: usize) {
+        for _ in 0..frames {
+            self.now_ms += FRAME_MS;
+            self.game.frame(self.now_ms);
+            self.note();
+        }
+    }
+
+    /// Takes down what the game asks of its host.
+    fn note(&mut self) {
+        for request in self.game.requests() {
+            match request {
+                Request::Announce(words) => self.said.push(words),
+                Request::Store { key, .. } => self.stored.push(key),
+                _ => {}
+            }
+        }
+    }
+
+    fn tap(&mut self, (x, y): (f32, f32)) {
+        for phase in [Phase::Down, Phase::Up] {
+            self.game.signal(Signal::Pointer { id: 1, phase, tool: Tool::Finger, x, y });
+            self.wait(2);
+        }
+    }
+
+    fn press(&mut self, code: &str) {
+        for down in [true, false] {
+            self.game.signal(Signal::Key { code: code.into(), down, repeat: false });
+            self.wait(1);
+        }
+    }
+
+    /// The screens announced since this was last asked, by the first of their words.
+    fn screens(&mut self) -> Vec<String> {
+        self.said.drain(..).map(|words| words.split('.').next().unwrap_or_default().to_string()).collect()
+    }
+
+    fn stored_under(&self, part: &str) -> bool {
+        self.stored.iter().any(|key| key.ends_with(part))
+    }
+}
+
+/// What a host remembers of a run with one life left, about to be lost to a rival a little higher.
+fn a_run_about_to_end() -> Vec<Signal> {
+    let mut state = State::new(9);
+    state.lives = 1;
+    state.score = 1250;
+    state.climb.go = true;
+    state.player.invulnerable = 0;
+    let above = Body { y: state.player.body.y - 6 * 256, ..state.player.body };
+    state.actors = vec![Actor {
+        id: 1,
+        kind: Kind::Rival,
+        class: Class::Hunter,
+        ghost: Ghost::Blinky,
+        tier: 1,
+        life: Life::Mounted,
+        body: above,
+        facing: -1,
+        phase: 0,
+        timer: 0,
+        rng_draws: 0,
+        awarded: Some(false),
+    }];
+    state.next_actor_id = 2;
+    let mut memory = Memory::default();
+    memory.save_run(&state);
+    let kept = memory.requests().into_iter().filter_map(|request| match request {
+        Request::Store { key, value } => Some(Signal::Stored { key, value }),
+        _ => None,
+    });
+    kept.collect()
+}
+
+#[test]
+fn a_thumb_on_the_resting_wings_resumes_the_run() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press("Enter");
+    visit.wait(30);
+    visit.tap(LEFT_WING);
+    visit.tap(PAUSE);
+    assert_eq!(visit.screens(), ["PAUSED"]);
+    visit.wait(10);
+    visit.tap(LEFT_WING);
+    assert_eq!(visit.screens(), [] as [&str; 0], "no card is up: the bird is in the air");
+    visit.tap(PAUSE);
+    assert_eq!(visit.screens(), ["PAUSED"], "and could be paused again");
+}
+
+#[test]
+fn a_hidden_page_saves_the_run_without_being_given_another_frame() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press("Enter");
+    visit.wait(30);
+    visit.stored.clear();
+    visit.game.signal(Signal::Focus(false));
+    visit.note();
+    assert!(visit.stored_under(".run.active"), "stored: {:?}", visit.stored);
+    assert_eq!(visit.screens(), ["PAUSED"]);
+}
+
+#[test]
+fn turning_the_phone_pauses_the_run() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press("Enter");
+    visit.wait(30);
+    visit.game.signal(Signal::Viewport { width: 844.0, height: 390.0 });
+    visit.wait(2);
+    assert_eq!(visit.screens(), ["PAUSED"]);
+}
+
+#[test]
+fn the_last_fall_is_on_record_at_once_and_its_card_waits_for_the_feathers_to_settle() {
+    let mut visit = Visit::with(a_run_about_to_end());
+    visit.press("Enter");
+    visit.wait(4);
+    assert!(visit.stored_under(".table"), "stored: {:?}", visit.stored);
+    assert_eq!(visit.screens(), [] as [&str; 0]);
+    // The thumbs are still flapping for their life, right through the coming of the card.
+    for _ in 0..16 {
+        visit.tap(LEFT_WING);
+    }
+    assert_eq!(visit.screens(), ["GAME OVER"], "and none of it has pressed anything on the card");
+    visit.wait(30);
+    visit.tap(LEFT_WING);
+    visit.tap(PAUSE);
+    assert_eq!(visit.screens(), ["PAUSED"], "a flap once it has been read is a new run");
+}
+
+#[test]
+fn a_screen_that_was_left_is_come_back_to_where_it_was_left() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press("ArrowDown");
+    visit.press("ArrowRight");
+    visit.press("Enter");
+    visit.press("Escape");
+    visit.press("Enter");
+    let screens = visit.screens();
+    assert_eq!(screens.iter().filter(|screen| *screen == "SETTINGS").count(), 2, "{screens:?}");
+}
