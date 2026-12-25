@@ -7,6 +7,7 @@ use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::Shell;
 use crate::ui::banner::Banner;
+use crate::ui::hud::OVERHANG;
 use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, WHITE};
 
 /// How long the news of a round stays, and the news of one more life.
@@ -15,8 +16,11 @@ const LIFE_NEWS_TICKS: u16 = 100;
 /// The dusk behind words: its rows above and below its middle, and how dark it is there.
 const DUSK_ROWS: i32 = 150;
 const DUSK: u8 = 190;
-/// Rows of each of the two bars that frame LAST FLIGHT.
-const FILM_BAR_ROWS: i32 = 96;
+/// Rows of the two bars that frame LAST FLIGHT: the one at the top is as much taller as the HUD hangs into it.
+const FILM_BAR_ROWS: i32 = 72;
+const FILM_FOOT_ROWS: i32 = 96;
+/// Rows of the line at the foot of the top bar that shows how far the film has run.
+const FILM_LINE_ROWS: i32 = 4;
 /// Words that blink are shown for the first part of every such stretch of ticks.
 const BLINK_TICKS: u64 = 48;
 const BLINK_SHOWN_TICKS: u64 = 32;
@@ -70,12 +74,11 @@ pub struct FilmNotes {
 
 /// Frames the playfield as a film of the run's end: two bars, how far it has run, and what a flap will do.
 pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &FilmNotes) {
-    let top = Rect::new(playfield.x, playfield.y, playfield.w, FILM_BAR_ROWS);
-    let foot = Rect::new(playfield.x, playfield.bottom() - FILM_BAR_ROWS, playfield.w, FILM_BAR_ROWS);
+    let top = Rect::new(playfield.x, playfield.y, playfield.w, OVERHANG + FILM_BAR_ROWS);
+    let foot = Rect::new(playfield.x, playfield.bottom() - FILM_FOOT_ROWS, playfield.w, FILM_FOOT_ROWS);
     frame.fill(top, BLACK);
     frame.fill(foot, BLACK);
-    // The HUD's medallion hangs into the top bar: the words are below it.
-    let level = top.y + FILM_BAR_ROWS * 5 / 8;
+    let level = top.y + OVERHANG + (FILM_BAR_ROWS - FILM_LINE_ROWS) / 2;
     let blinking = blinks(film.age);
     if blinking {
         frame.diamond(top.x + 40, level, 9, LAVA);
@@ -83,8 +86,9 @@ pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &FilmNot
     let name = Lettering::plain(5, GOLD).shaded(GOLD_PALE, GOLD_DEEP).chiselled();
     frame.write("LAST FLIGHT", top.x + 64, level - name.height() / 2, Align::Left, &name);
     let run = (film.progress.clamp(0.0, 1.0) * top.w as f32) as i32;
-    frame.fill(Rect::new(top.x, top.bottom() - 4, top.w, 4), rgba(0x7C8AA8, 90));
-    frame.fill(Rect::new(top.x, top.bottom() - 4, run, 4), GOLD);
+    let line = Rect::new(top.x, top.bottom() - FILM_LINE_ROWS, top.w, FILM_LINE_ROWS);
+    frame.fill(line, rgba(0x7C8AA8, 90));
+    frame.fill(Rect { w: run, ..line }, GOLD);
     let centre = foot.x + foot.w / 2;
     if film.open && blinking {
         let call = Lettering::plain(4, CYAN).chiselled();

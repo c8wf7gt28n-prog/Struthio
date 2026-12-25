@@ -25,6 +25,16 @@ and plays without a network.
 | Dart | flick down on a wing | ↓ or S | down |
 | Pause | the button at the top right | Esc | Start |
 
+### What the screen tells you
+
+- **The crystal** hanging at the top is the strength in your wings. Flapping
+  spends it, from the edges inwards, and it comes back on any island. When it
+  burns red, land.
+- **The medallion** counts the round. Each ring you take sets a gem in its band,
+  and when all six are in, it blazes: the gold ring is at the moon.
+- **The line at the right** is the whole tower. The arrow is you, the fainter
+  one your ghost, and the bright rings are those still to take.
+
 ### Besides the climb
 
 - **Your ghost** is your best run, flying the tower beside you.
@@ -32,6 +42,8 @@ and plays without a network.
   it for a second chance, which is not ranked.
 - **The daily tower** is the same for everyone, all day.
 - **Your climb** draws a finished run: how high it was when, its rings, its falls.
+- **The photo** is the whole run in one long exposure, on the game's own box, to
+  save or share.
 - **Left alone**, the title plays to itself and gives away a tip or two.
 
 A run is saved as it goes. Close the page mid-climb and the title offers

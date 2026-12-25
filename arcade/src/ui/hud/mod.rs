@@ -15,9 +15,11 @@ mod wings;
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+use super::Layout;
+use super::layout::HUD_ROWS;
+use super::masonry::{EAVES_ROWS, Masonry};
 use super::palette::{CYAN, DIM, GOLD, GOLD_PALE, INK, LAVA, LAVA_PALE, WHITE};
 use super::theme::Theme;
-use super::{Layout, Masonry};
 use crate::gfx::colour::{mix, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
@@ -37,6 +39,9 @@ use wings::Wings;
 const RINGS_IN_A_ROUND: usize = 6;
 /// Fewer Joust Marks than this and the count turns the colour of lava.
 const FEW_LIVES: i64 = 3;
+
+/// Rows at the top of the playfield that the HUD's crystal hangs over: nothing that must be read belongs there.
+pub const OVERHANG: i32 = front::LIP + EAVES_ROWS - HUD_ROWS;
 
 /// The middle of the medallion. It hangs a little over the playfield.
 const MEDALLION: (i32, i32) = (FRAME_WIDTH as i32 / 2, 70);
@@ -359,7 +364,6 @@ fn write_name(frame: &mut Surface, name: &str, left: i32, level: i32, colour: Pi
 mod tests {
     use super::*;
     use crate::gfx::colour::BLACK;
-    use crate::ui::masonry::EAVES_ROWS;
 
     fn hud(plumage: Plumage) -> Hud {
         Hud::new(plumage, &Masonry::plain())
@@ -381,7 +385,7 @@ mod tests {
         for flapped in 0..20 {
             hud.tick(&state, if flapped == 0 { &[Event::Flap(Flap::Straight)] } else { &[] });
             let frame = drawn(&hud, &state, &notes());
-            let below = &frame.pixels()[(front::LIP + EAVES_ROWS) as usize * FRAME_WIDTH..];
+            let below = &frame.pixels()[(HUD_ROWS + OVERHANG) as usize * FRAME_WIDTH..];
             assert!(below.iter().all(|pixel| *pixel == BLACK), "{flapped} ticks after a flap");
         }
     }

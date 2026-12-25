@@ -98,7 +98,7 @@ fn main() {
     let clock = Clock::default();
     let first_row = playfield.y as usize;
     fn shot(places: &Places, playfield: Rect) -> Shot<'_> {
-        Shot { places, share: 1.0, ghost: None, playfield, beat: 0.5, lively: true, scanlines: false }
+        Shot { places, share: 1.0, ghost: None, playfield, overhang: 0, beat: 0.5, lively: true, scanlines: false }
     }
     let masonry = Masonry::of(world.borrow().ground());
     let mut deck = Deck::new(Plumage::Blue, &masonry);

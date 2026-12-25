@@ -12,7 +12,8 @@
 //! | `gfx`    | pixels: the surface everything is drawn on, and the ways of drawing |
 //! | `art`    | the pictures: the islands and the riders, ready to draw            |
 //! | `view`   | the world drawn: what a moment of the game looks like              |
-//! | `ui`     | the HUD, the wings and the words drawn around and over the world   |
+//! | `photo`  | the photograph of a run: the whole flight in one long exposure     |
+//! | `ui`     | the HUD, the deck and the words drawn around and over the world    |
 //! | `audio`  | the sounds, synthesised, and when to play them                     |
 //! | `input`  | fingers, keys and pads turned into wing beats                      |
 //! | `save`   | what outlives the tab: records, settings and the run in progress   |

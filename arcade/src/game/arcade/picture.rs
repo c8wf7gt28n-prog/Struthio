@@ -14,7 +14,7 @@ use crate::sim::rules::WING_MAX;
 use crate::sim::state::Side;
 use crate::ui::card::Card;
 use crate::ui::deck::{Hands, Pulse};
-use crate::ui::hud::Notes;
+use crate::ui::hud::{Notes, OVERHANG};
 use crate::ui::theme::Theme;
 use crate::ui::title::Lights;
 use crate::ui::{Layout, Title};
@@ -154,6 +154,7 @@ impl Arcade {
             share,
             ghost,
             playfield,
+            overhang: OVERHANG,
             beat: self.beat(),
             lively: !cabinet.calm,
             scanlines: settings.scanlines,

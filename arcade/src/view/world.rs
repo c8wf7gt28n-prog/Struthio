@@ -1,5 +1,7 @@
 //! The world drawn: the tower as the camera sees it, from the painted night
 //! at the back to the riders at the front.
+use std::ops::Range;
+
 use super::backdrop::{Backdrop, Moment, Motion, moon_turn_after_tick};
 use super::camera::column;
 use super::places::Places;
@@ -149,8 +151,9 @@ pub struct Shot<'a> {
     pub share: f64,
     /// The best flight on record, as it stood at this tick of its own run.
     pub ghost: Option<&'a State>,
-    /// The rows of the frame the playfield fills.
+    /// The rows of the frame the playfield fills, and how many of them at its top something hangs over.
     pub playfield: Rect,
+    pub overhang: i32,
     /// The music's beat, 1 as it lands, falling to 0.
     pub beat: f32,
     /// False for a player who asked for less motion.
@@ -331,16 +334,13 @@ impl World {
         let Some((pose, at)) = self.ghost_gait.player().zip(shot.places.ghost) else { return };
         let mount = Mount { livery: Livery::Player, pose, at, facing: ghost.player.facing, ink: GHOSTLY };
         self.draw_rider(frame, &mount, shot);
-        let (cell, field) = (riders::CELL as i32, shot.playfield);
+        let field = shot.playfield;
         let tag = Lettering::plain(2, rgba(GHOST_TINT, 230)).edged(rgba(0x01020A, 200));
+        let sight = shot.overhang..field.h;
         for place in riders::places(at, shot.places.view) {
-            let centre = place.left as i32 + cell / 2;
-            let (words, down) = match place.top as i32 {
-                top if top + cell <= 0 => ("BEST ↑", GHOST_MARK_INSET),
-                top if top >= field.h => ("BEST ↓", field.h - GHOST_MARK_INSET - tag.height()),
-                top => ("BEST", top + GHOST_TAG_DROP),
-            };
-            if (0..field.w).contains(&centre) && (0..field.h - tag.height()).contains(&down) {
+            let centre = place.left as i32 + riders::CELL as i32 / 2;
+            let (words, down) = ghost_tag(place.top as i32, &sight, tag.height());
+            if (0..field.w).contains(&centre) {
                 let half = tag.width(words) / 2 + 4;
                 frame.write(words, centre.clamp(half, field.w - half) + field.x, down + field.y, Align::Centre, &tag);
             }
@@ -374,4 +374,33 @@ fn ring_centre([x, y]: [i64; 2], shot: &Shot) -> Option<(i32, i32)> {
     (-RING_REACH..shot.playfield.h + RING_REACH)
         .contains(&down)
         .then_some((column(x * 256) as i32 + shot.playfield.x, down + shot.playfield.y))
+}
+
+/// What the tag of a ghost says whose cell begins on row `top`, and which row a tag so many rows `tall` stands on:
+/// its name, or the way to it once it is out of `sight`.
+fn ghost_tag(top: i32, sight: &Range<i32>, tall: i32) -> (&'static str, i32) {
+    let words = if top + riders::CELL as i32 <= sight.start {
+        "BEST ↑"
+    } else if top >= sight.end {
+        "BEST ↓"
+    } else {
+        "BEST"
+    };
+    let (highest, lowest) = (sight.start + GHOST_MARK_INSET, sight.end - GHOST_MARK_INSET - tall);
+    (words, (top + GHOST_TAG_DROP).clamp(highest, lowest))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_ghosts_tag_follows_it_and_stays_in_sight() {
+        let (cell, sight, tall) = (riders::CELL as i32, 48..1152, 14);
+        assert_eq!(ghost_tag(500, &sight, tall), ("BEST", 500 + GHOST_TAG_DROP));
+        let tags: Vec<_> = (-2 * cell..1152 + cell).map(|top| ghost_tag(top, &sight, tall)).collect();
+        assert!(tags.iter().all(|(_, row)| *row > sight.start && row + tall < sight.end));
+        assert!(tags.windows(2).all(|pair| (0..=1).contains(&(pair[1].1 - pair[0].1))), "it never jumps");
+        assert_eq!((tags[0].0, tags[tags.len() - 1].0), ("BEST ↑", "BEST ↓"));
+    }
 }

@@ -150,8 +150,16 @@ mod tests {
             show.tick(&state, &events, 0.5, 1.0, Audience::EmptyRoom);
             let view = camera.follow(&state);
             let places = Places::of(&state, None, view);
-            let shot =
-                Shot { places: &places, share: 1.0, ghost: None, playfield, beat: 0.5, lively: true, scanlines: false };
+            let shot = Shot {
+                places: &places,
+                share: 1.0,
+                ghost: None,
+                playfield,
+                overhang: 0,
+                beat: 0.5,
+                lively: true,
+                scanlines: false,
+            };
             show.draw(&mut frame, &state, &shot, &Settings::default());
             let (above, below) = (0..playfield.y, playfield.bottom()..frame.height() as i32);
             for y in above.chain(below) {
