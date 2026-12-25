@@ -150,7 +150,6 @@ mod tests {
 
     #[test]
     fn the_speed_curve_is_the_old_game_s() {
-        // Computed with replaySpeed in the old game's flight.mjs.
         let old_game: [(&[usize], usize, f64); 22] = [
             (&[100], 50, 1.0),
             (&[100], 79, 1.0),

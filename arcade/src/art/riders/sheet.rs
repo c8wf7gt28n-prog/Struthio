@@ -75,7 +75,7 @@ impl Sheet {
     /// Reads the sheet built into the game. It is checked by the tests, so a
     /// sheet of the wrong shape is a broken build, not something to recover from.
     pub fn read() -> Sheet {
-        let painted = Painted::decode(include_bytes!("../../../assets/art/jousters.webp"));
+        let painted = Painted::decode(include_bytes!("../../../art/jousters.webp"));
         let mut sheet = Sheet { cuts: Vec::new(), cut_of: [0; Pose::COUNT] };
         for pose in Pose::all() {
             let cut = painted.cut(pose);
@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn the_sheet_is_cut_out_art_with_no_pixel_half_there() {
-        let painted = Painted::decode(include_bytes!("../../../assets/art/jousters.webp"));
+        let painted = Painted::decode(include_bytes!("../../../art/jousters.webp"));
         assert!(painted.rgba.as_chunks::<4>().0.iter().all(|paint| paint[3] == 0 || paint[3] == 255));
     }
 

@@ -1,7 +1,6 @@
-//! Every small thing is the picture the old game painted. The old painters
-//! were run under node (`node tests/props_oracle.mjs`) and what they painted
-//! is kept in `props_oracle/sheet.webp`; each picture painted here must match
-//! its part of that sheet.
+//! Every small thing is the picture the old game painted. What its painters
+//! painted is kept in `golden/props/sheet.webp`; each picture painted here
+//! must match its part of that sheet.
 use struthio::art::decode;
 use struthio::art::props::{EggFrame, Props, SHIMMER_FLICKERS};
 use struthio::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings, Spark, SparkSize, Strength};
@@ -22,7 +21,7 @@ const HALOS_ROW: usize = 144;
 const SPARKS_ROW: usize = 336;
 
 fn oracle() -> Surface {
-    decode(include_bytes!("props_oracle/sheet.webp"))
+    decode(include_bytes!("golden/props/sheet.webp"))
 }
 
 /// Asserts that `picture` is what the sheet holds with its top-left corner at `corner`.

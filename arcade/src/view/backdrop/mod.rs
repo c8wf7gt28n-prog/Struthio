@@ -121,11 +121,11 @@ impl Backdrop {
 
     /// The same, in the colours of a look: `Look::Shown` is what the game draws.
     pub fn load_in(look: Look) -> Backdrop {
-        let rear = graded(include_bytes!("../../../assets/art/background-rear.webp"), &grade::REAR, look);
+        let rear = graded(include_bytes!("../../../art/background-rear.webp"), &grade::REAR, look);
         let (night, moon, sky) = (Night::new(&rear), Moon::new(&rear), Sky::new(&rear));
         // The graded plates are large and only wanted while loading: one at a time.
         drop(rear);
-        let near = graded(include_bytes!("../../../assets/art/background-near.webp"), &grade::NEAR, look);
+        let near = graded(include_bytes!("../../../art/background-near.webp"), &grade::NEAR, look);
         Backdrop { night, moon, sky, pillars: Pillars::new(&near) }
     }
 
@@ -266,7 +266,6 @@ mod tests {
 
     #[test]
     fn the_plates_slide_to_the_rows_the_old_game_showed() {
-        // round(rest * 384 * 3) and round(rest * 512 * 3), from world() in the old render/scene.mjs.
         assert_eq!(plate_top(1.0, 1152), 1152);
         assert_eq!(plate_top(0.0, 1152), 0);
         assert_eq!(plate_top(0.25, 1536), 384);

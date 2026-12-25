@@ -370,12 +370,12 @@ mod tests {
     use crate::gfx::surface::unpack;
 
     /// The old game's four shockwaves of each kind, strongest first, are on
-    /// this row of the oracle's sheet (see `tests/props_oracle.mjs`).
+    /// this row of its recorded sheet.
     const SHOCKS_ROW: usize = 240;
 
     #[test]
     fn a_shock_painted_at_the_old_size_is_the_shock_the_old_game_painted() {
-        let sheet = decode(include_bytes!("../../../tests/props_oracle/sheet.webp"));
+        let sheet = decode(include_bytes!("../../../tests/golden/props/sheet.webp"));
         for (set, kind) in RingKind::ALL.into_iter().enumerate() {
             for (column, strength) in Strength::OF_A_SHOCK.into_iter().rev().enumerate() {
                 let shock = pictures::paint_shock(96, &Tone::live(kind), strength);

@@ -1,10 +1,9 @@
 //! The riders must move as they always have: over four recorded flights the
-//! gait shows, tick for tick, the poses the JavaScript game showed.
+//! gait shows, tick for tick, the poses the old game showed.
 //!
-//! The fingerprints below were made by running the old game under node over
-//! the same recordings: its scene's own `drawActors` and `drawPlayer`, with
-//! `BirdAnimation` from `render/bird-animation.mjs`, the player counted as
-//! hurt for eight ticks after its lance clashes. Each line covers 600 ticks:
+//! The fingerprints below were made by the old game over the same recordings,
+//! the player counted as hurt for eight ticks after its lance clashes. Each
+//! line covers 600 ticks:
 //! first the poses of every picture when one is drawn each tick, then when
 //! pictures come at a ragged cadence (doubled, skipped, and after long stalls).
 use std::fmt::Write;

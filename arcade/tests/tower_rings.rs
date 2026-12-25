@@ -1,5 +1,4 @@
-//! Where the rings may hang: the old game's own placement rules
-//! (`tests/tower-rings.mjs`), held against all ten ring sets. A ring is in
+//! Where the rings may hang, held against all ten ring sets. A ring is in
 //! the play column, clear of every island's rock and spires wherever that
 //! island drifts or bobs, well away from the gold ring and from the other
 //! rings of its round; and a round's rings are spread up the whole tower.
@@ -28,7 +27,7 @@ struct Painted {
 
 /// A master's height, the row of its walkable top and the rows of spires above it, in sheet pixels.
 fn master(look: usize) -> [f64; 3] {
-    let sheet = Json::read(include_str!("../assets/art/islands.json")).expect("the island sheet's notes are JSON");
+    let sheet = Json::read(include_str!("golden/islands.json")).expect("the island sheet's notes are JSON");
     let masters = sheet.field("masters").and_then(Json::list).expect("with a list of masters");
     let id = format!("STD_0{look}");
     let master = masters.iter().find(|m| m.field("id").and_then(Json::text) == Some(&id)).expect("one for every look");

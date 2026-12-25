@@ -52,7 +52,6 @@ mod tests {
 
     #[test]
     fn chance_is_the_old_shaders_hash() {
-        // Values from fxHash in the old render/renderer.mjs, worked in doubles.
         for (x, y, expected) in [(3.0, 7.0, 0.5719), (12.0, 40.0, 0.6357), (60.0, 25.0, 0.1031)] {
             assert!((chance(x, y) - expected).abs() < 2e-3, "chance({x}, {y}) = {}", chance(x, y));
         }

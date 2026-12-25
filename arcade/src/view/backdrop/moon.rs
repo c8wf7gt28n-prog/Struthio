@@ -197,8 +197,7 @@ mod tests {
 
     #[test]
     fn the_map_of_the_globe_is_the_one_the_old_game_wrapped() {
-        // A plate of plain arithmetic, wrapped by buildArcadeGlobe in the old
-        // app/art.mjs: map column, map row and the colour it gave.
+        // A plate of plain arithmetic: map column, map row and the colour that was there.
         const WRAPPED: [(usize, usize, [u8; 3]); 24] = [
             (13, 29, [56, 232, 96]),
             (410, 160, [133, 222, 34]),

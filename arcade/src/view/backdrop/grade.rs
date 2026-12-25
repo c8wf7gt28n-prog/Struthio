@@ -177,7 +177,6 @@ mod tests {
 
     #[test]
     fn plates_are_dimmed_greyed_and_hazed_as_the_old_game_did() {
-        // Values from depthGrade in the old render/grade.mjs.
         let old = |colour: [u8; 3], depth: &Depth| {
             let [red, green, blue] = colour;
             grade(&Surface::filled(1, 2, opaque(red, green, blue)), depth, Look::Painted)[0].old

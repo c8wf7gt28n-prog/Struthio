@@ -3,13 +3,10 @@
 //! on exactly as the old game flies them on; and what this game writes, the
 //! old game reads back.
 //!
-//! The old saves are in `fixtures/save/`, written by `make.mjs` there (which
-//! says what each file is). The other direction has two halves, because
-//! `cargo test` cannot run the old game: the test below pins, byte for byte,
-//! what this game writes (`written_by_rust.stored`), and `check.mjs` has the
-//! old game read that file. After a deliberate change of format, run
-//! `STRUTHIO_BLESS=1 cargo test --test save_old_game` and then
-//! `node tests/fixtures/save/check.mjs`.
+//! The old saves are in `golden/saves/`, and `golden/README.md` says how they
+//! are written down. For the other direction the old game has been shown
+//! `written_by_rust.stored`, and read it; the test below pins, byte for byte,
+//! that this is still what this game writes.
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use struthio::host::{Request, Signal};
@@ -18,11 +15,11 @@ use struthio::save::{Memory, Run, Seat, Settings, Slot, Volume};
 use struthio::sim::state::{Flap, Shell};
 use struthio::sim::{Input, State, digest, step};
 
-/// How far every restored run is flown on, here and in `make.mjs`.
+/// How far every restored run was flown on.
 const FLOWN_ON_TICKS: i64 = 2400;
 
 fn fixture(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/save").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden/saves").join(name)
 }
 
 fn read(name: &str) -> String {
@@ -67,7 +64,7 @@ fn owned((key, value): (&str, &str)) -> (String, String) {
     (key.to_string(), value.to_string())
 }
 
-/// The flight the old game's save tests fly, and `make.mjs` with them.
+/// The flight on which every restored run was flown.
 fn input(tick: i64) -> Input {
     let flap = (tick % 9 == 0).then_some(Flap::Straight);
     Input { left: tick % 90 < 30, right: tick % 90 > 60, flap, ..Input::default() }
@@ -119,7 +116,7 @@ fn every_save_the_old_game_wrote_is_read_as_the_old_game_reads_it() {
                 assert_eq!(saved.run, None, "{name} at {seat}");
                 assert!(saved.refused.iter().any(Option::is_some), "{name} at {seat}: nothing was refused");
             }
-            other => panic!("{name}: make.mjs wrote no fixture that is {other}"),
+            other => panic!("{name}: no fixture is {other}"),
         }
     }
 }

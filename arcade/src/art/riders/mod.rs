@@ -251,8 +251,7 @@ mod tests {
     }
 
     /// Fingerprints of every pose of each livery, taken when the pictures
-    /// agreed, pixel for pixel, with a second reading of the old game's
-    /// shader (`birdInk` in `render/bird-inks.mjs`) and of `markJousterRims`.
+    /// agreed, pixel for pixel, with those of the old game.
     const AS_THE_OLD_GAME_DYED_THEM: [(Livery, &str); 4] = [
         (Livery::Player, "03eb6fcd95597342"),
         (Livery::Bounder, "008f8a00acbb323b"),

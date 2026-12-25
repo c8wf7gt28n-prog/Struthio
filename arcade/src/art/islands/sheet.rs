@@ -23,7 +23,7 @@ pub(super) const CAP_ROWS: usize = 22;
 /// The look the ground wears; islands wear 1 to 9.
 pub(super) const GROUND_LOOK: usize = 0;
 
-/// The masters by look, as arcade/assets/art/islands.json lists them.
+/// The masters by look.
 pub(super) const MASTERS: [Master; 10] = [
     master(0, 266, 705, 212, 93),
     master(0, 0, 164, 225, 119),

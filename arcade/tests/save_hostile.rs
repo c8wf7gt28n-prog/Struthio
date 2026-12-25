@@ -39,9 +39,9 @@ fn new_save() -> (State, String) {
     (state, text)
 }
 
-/// A save the old game wrote: slot B of `fixtures/save/mid_climb.stored`.
+/// A save the old game wrote: slot B of `golden/saves/mid_climb.stored`.
 fn old_save() -> (State, String) {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/save/mid_climb.stored");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden/saves/mid_climb.stored");
     let stored = std::fs::read_to_string(path).expect("the fixture");
     let line = stored.lines().find(|line| line.starts_with("struthio.arcade.v1.run.B\t")).expect("slot B");
     let text = line.split_once('\t').expect("key<TAB>value").1.to_string();

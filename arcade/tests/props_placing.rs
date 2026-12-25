@@ -1,10 +1,9 @@
-//! What is drawn where, and when, is what the old game drew. Its own code
-//! was run under node (`node tests/props_oracle.mjs`): `emitLiveRing`,
-//! `emitLockedRing` and `emitRingBurst` over a spread of ticks and ages, and
-//! the scene's `drawActors` over the whole life of an egg, a hatching, a
-//! fallen rider and an arrival. Every line of `props_oracle/placing.txt` is
-//! one such moment: the pictures the old game drew, furthest first, each
-//! with its left, top, width and height in the old screen's pixels.
+//! What is drawn where, and when, is what the old game drew: the live, the
+//! locked and the bursting ring over a spread of ticks and ages, and the whole
+//! life of an egg, a hatching, a fallen rider and an arrival. Every line of
+//! `golden/props/placing.txt` is one such moment: the pictures the old game
+//! drew, furthest first, each with its left, top, width and height in the old
+//! screen's pixels.
 use struthio::art::props::{EggFrame, Placed, Props};
 use struthio::art::rings::{
     RING_BURST_TICKS, RING_INTRO_TICKS, RingKind, RingPicture, Rings, Spark, SparkSize, Strength,
@@ -12,7 +11,7 @@ use struthio::art::rings::{
 use struthio::gfx::{Stamp, Surface};
 use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
 
-const ORACLE: &str = include_str!("props_oracle/placing.txt");
+const ORACLE: &str = include_str!("golden/props/placing.txt");
 /// Frame pixels to each pixel of the old screen.
 const SCALE: f64 = 3.0;
 /// The oracle's rings are centred here on the old screen,

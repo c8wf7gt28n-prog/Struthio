@@ -1,11 +1,9 @@
 //! The tower can be climbed: every island can be reached from the grid floor,
 //! and every ring of every round, and the gold ring, can be flown through.
-//! These are the old game's layout checks (`tests/tower-layout.mjs` and
-//! `tests/tower-report.mjs`): from every island, from three places on it, a
-//! bank of 108 flap programs is flown through the real physics
-//! (`sim::fly_player`), with the islands where they are 0, 85, 170 and 255
-//! ticks into a run. What is found must also be exactly what the old game's
-//! physics found (`golden/oracles.mjs` wrote `golden/layout.txt`).
+//! From every island, from three places on it, a bank of 108 flap programs is
+//! flown through the real physics (`sim::fly_player`), with the islands where
+//! they are 0, 85, 170 and 255 ticks into a run. What is found must also be
+//! exactly what the old game's physics found (`golden/layout.txt`).
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 use struthio::sim::physics::{Area, platform_at};
@@ -109,7 +107,7 @@ impl Survey {
         reached
     }
 
-    /// The survey the old game made, as `golden/oracles.mjs` wrote it down.
+    /// The survey as the old game's physics made it.
     fn of_the_old_game(tick: i64) -> Survey {
         let all = include_str!("golden/layout.txt");
         let lines = all.lines().skip_while(|line| *line != format!("at {tick}")).skip(1);

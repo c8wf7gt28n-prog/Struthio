@@ -66,7 +66,7 @@ impl Waking {
         if !self.shown {
             self.shown = true;
         } else if self.title.is_none() {
-            self.title = Some(Title::new(&decode(include_bytes!("../../assets/art/hero-art.webp"))));
+            self.title = Some(Title::new(&decode(include_bytes!("../../art/hero-art.webp"))));
         } else if self.world.done() < Loading::STEPS {
             self.world.step();
         } else if self.instrument.is_none() {

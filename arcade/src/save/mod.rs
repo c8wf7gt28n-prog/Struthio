@@ -386,7 +386,7 @@ mod tests {
         (storage, first, state)
     }
 
-    // ---- the old game's save tests (tests/save.mjs) ------------------------------------
+    // ---- what the old game promised of its saves -----------------------------------------
 
     #[test]
     fn saves_alternate_between_the_slots_and_the_latest_is_restored() {
@@ -643,7 +643,7 @@ mod tests {
         assert_eq!(memory, Memory::default());
     }
 
-    // ---- desk mode (tests/desk.mjs, section 3) -----------------------------------------
+    // ---- the desk ----------------------------------------------------------------------
 
     #[test]
     fn the_desk_flag_is_read_as_the_old_game_read_it() {

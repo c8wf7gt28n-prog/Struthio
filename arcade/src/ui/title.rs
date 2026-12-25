@@ -148,7 +148,7 @@ mod tests {
     use crate::ui::card::Choice;
 
     fn title() -> Title {
-        Title::new(&decode(include_bytes!("../../assets/art/hero-art.webp")))
+        Title::new(&decode(include_bytes!("../../art/hero-art.webp")))
     }
 
     fn lights(seconds: f64) -> Lights {

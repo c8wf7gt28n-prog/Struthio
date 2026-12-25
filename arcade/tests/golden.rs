@@ -1,7 +1,6 @@
-//! The rules must never drift from the old game's. Every run on record here
-//! was flown by the old JavaScript rules (`golden/record.mjs` flies them and
-//! says how each file is laid out); the Rust rules must fly it again digest
-//! for digest, and see the same things happen the same number of times.
+//! The rules must never drift from the old game's. Every run on record in
+//! `golden/` was flown by its rules; these rules must fly it again digest for
+//! digest, and see the same things happen the same number of times.
 //!
 //! A flight starts from a seed. A scene starts from a save the old game
 //! wrote, arranged to reach what no new run can: the lava under the grid
@@ -127,7 +126,7 @@ fn label(event: &Event) -> String {
 }
 
 /// Turns of the rules that send no event of their own, told from the state
-/// before and after a tick, exactly as `record.mjs` tells them.
+/// before and after a tick, as the recordings tell them.
 fn moments(before: &State, input: &Input, after: &State, events: &[Event]) -> impl Iterator<Item = &'static str> {
     let flapped = events.iter().any(|event| matches!(event, Event::Flap(_)));
     let ready = before.player.flap_cooldown <= 1 && before.player.invulnerable == 0 && before.climb.hold == 0;

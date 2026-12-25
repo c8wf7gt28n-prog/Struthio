@@ -1,8 +1,8 @@
 //! The joust: rising straight up always wins a contact; otherwise the higher
 //! lance wins, with a band where lances only clash and a little grace for
-//! the player. These are the old game's own checks (`tests/rules.mjs`), and
-//! then the same contact over a whole grid of speeds and heights, which must
-//! end as the old rules ended it (`golden/oracles.mjs` wrote `golden/joust.txt`).
+//! the player. First a contact of each sort, then the same contact over a
+//! whole grid of speeds and heights, which must end as it did in the old game
+//! (`golden/joust.txt`).
 use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
 use struthio::sim::{Event, Input, State, step};
 

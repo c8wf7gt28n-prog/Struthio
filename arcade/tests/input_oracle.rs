@@ -1,7 +1,6 @@
-//! The controls must feel as they always did. `tests/golden/input/flights.txt`
-//! holds streams of touches, keys and pad readings, one flight for each rule
-//! and four long random ones, with what the old game's input code answered on
-//! every tick (`tests/golden/input/record.mjs` wrote it, by running that code).
+//! The controls must feel as they always did. `golden/input/flights.txt` holds
+//! streams of touches, keys and pad readings, one flight for each rule and
+//! four long random ones, with what the old game made of them on every tick.
 //! Each test flies one flight through `Controls` and must hear the same.
 use struthio::host::{Phase, Signal, Tool};
 use struthio::input::{Bird, Controls, Device, Mode, Move, WingPads};
@@ -28,7 +27,7 @@ fn side(word: &str) -> Side {
     if word == "L" { Side::Left } else { Side::Right }
 }
 
-/// One tick of the controls, written the way the oracle writes its answers.
+/// One tick of the controls, written the way the recordings write their answers.
 /// Taps are left out: the old game had page buttons where the new one has taps.
 fn answer(controls: &mut Controls, can_flap: &str, facing: &str) -> String {
     let input = controls.tick(Bird { can_flap: can_flap == "1", facing: side(facing) });

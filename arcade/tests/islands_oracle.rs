@@ -1,5 +1,5 @@
 //! The islands against the old game. The table below was written by the old
-//! JavaScript itself, run under node: its layout (which master each island
+//! game itself: its layout (which master each island
 //! wears, mirrored or not, and how many frame rows its decoration and its
 //! body take) and, from its own bake coloured by its own shader, three pixels
 //! of every island.

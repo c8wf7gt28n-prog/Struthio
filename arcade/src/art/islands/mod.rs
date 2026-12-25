@@ -108,7 +108,7 @@ impl Islands {
 
     /// The same, in the colours of a look: `Look::Shown` is what the game draws.
     pub fn load_in(look: Look) -> Islands {
-        let sheet = decode(include_bytes!("../../../assets/art/islands.webp"));
+        let sheet = decode(include_bytes!("../../../art/islands.webp"));
         let lips = MASTERS.each_ref().map(|master| master.lip(&sheet));
         let mut fits: Vec<Fit> = Vec::new();
         let mut art = Vec::new();
