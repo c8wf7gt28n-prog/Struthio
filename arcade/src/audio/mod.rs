@@ -1,1 +1,47 @@
 //! The sounds, synthesised, and when to play them.
+//!
+//! There are two halves. The `Instrument` makes every `Sound` of the game
+//! once, at start-up, on the voices of the old game's synthesiser, and teaches
+//! them to the host. The `Director` then decides what is heard: it listens to
+//! each tick of the rules and to the `Moment`s the session tells it about, and
+//! leaves `Request::Play` and `Request::Music` for the host. It pans a sound
+//! from where it happened, raises each egg of a chain and each ring of a
+//! round, holds the fanfares for the music's next beat, dips the music under
+//! the big moments and muffles it while the game is paused or the rider is
+//! down. It also keeps the two volumes the player sets.
+//!
+//! A session uses it like this:
+//!
+//! ```
+//! use struthio::audio::{Director, Instrument, Moment};
+//! use struthio::host::Request;
+//! use struthio::sim::{Input, State, step};
+//!
+//! // Once, before the first frame.
+//! let instrument = Instrument::build();
+//! let mut director = Director::new(&instrument);
+//! let mut requests: Vec<Request> = instrument.lessons();
+//!
+//! // When the player starts a run.
+//! let mut state = State::new(7);
+//! director.moment(Moment::RunStart);
+//!
+//! // Every frame: the time first, then each `Signal::MusicAt`, then each tick.
+//! director.clock(16.7);
+//! director.music_at(5.0);
+//! let events = step(&mut state, &Input::default());
+//! director.hear(&events, &state);
+//! requests.extend(director.requests());
+//!
+//! // The player turns the music down in the settings.
+//! director.set_music_volume(3);
+//! requests.extend(director.requests());
+//! assert!(matches!(requests.last(), Some(Request::Music(music)) if music.playing));
+//! ```
+mod director;
+mod sound;
+mod voice;
+
+pub use director::{Director, LOUDEST_VOLUME, Moment, USUAL_VOLUME};
+pub use sound::{Instrument, Sound};
+pub use voice::SAMPLE_RATE;
