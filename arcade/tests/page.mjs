@@ -5,9 +5,9 @@
 // The game itself is tested in Rust. This is about what only a browser can
 // show: that the page starts without a word on the console, that it plays by
 // touch and by key, that what it stores is still there after a reload, that a
-// photograph of a run can be kept, that it plays on without a network, and
-// that a browser too old for it says so in words. It needs Playwright and its
-// Chromium.
+// photograph of a run can be kept, that all this works inside another page too,
+// that it plays on without a network, and that a browser too old for it says so
+// in words. It needs Playwright and its Chromium.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -47,6 +47,22 @@ async function open(page, path) {
 const announced = (page, name) =>
   page.waitForFunction((start) => document.getElementById('spoken').textContent.startsWith(start), name, { timeout: 20_000 });
 
+/** Flies the run that has begun, ends it, and has it photographed. `view` holds the game: the page or a frame in it. */
+async function photographTheRun(page, view = page) {
+  const press = async (...keys) => {
+    for (const key of keys) await page.keyboard.press(key, { delay: 50 });
+  };
+  await page.waitForTimeout(5500); // a run shorter than five seconds is not worth one
+  await press('Escape');
+  await announced(view, 'PAUSED');
+  await press('ArrowUp', 'Enter'); // END RUN
+  await announced(view, 'GAME OVER');
+  await page.waitForTimeout(500);
+  await press('ArrowDown', 'Enter'); // PHOTO
+  await announced(view, 'FLIGHT PHOTO');
+  await page.waitForTimeout(4500);
+}
+
 const stored = (page) => page.evaluate(() => Object.keys(localStorage).sort());
 
 try {
@@ -83,19 +99,28 @@ try {
     visit('a photograph of a run is a picture on the disk', DESKTOP, async (page) => {
       await open(page, '/');
       await page.keyboard.press('Enter');
-      await page.waitForTimeout(5500); // a run shorter than five seconds is not worth one
-      await page.keyboard.press('Escape');
-      await announced(page, 'PAUSED');
-      for (const key of ['ArrowUp', 'Enter']) await page.keyboard.press(key, { delay: 50 }); // END RUN
-      await announced(page, 'GAME OVER');
-      await page.waitForTimeout(500);
-      for (const key of ['ArrowDown', 'Enter']) await page.keyboard.press(key, { delay: 50 }); // PHOTO
-      await announced(page, 'FLIGHT PHOTO');
-      await page.waitForTimeout(4500);
+      await photographTheRun(page);
       const [picture] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter', { delay: 50 })]);
       assert.match(picture.suggestedFilename(), /^struthio-\d{4}-\d\d-\d\d-\d+\.png$/);
       const file = await readFile(await picture.path());
       assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [1080, 1918]);
+    }),
+
+    visit('inside another page a click gives the game the keyboard, and that page keeps its pictures', DESKTOP, async (page) => {
+      await page.addInitScript(() => {
+        window.pictureKeeper = Promise.resolve(async (file) => { window.kept = file.name; });
+      });
+      const body = '<body style="margin:0"><iframe src="/" style="border:0;width:100vw;height:100vh"></iframe>';
+      await page.route('**/around', (route) => route.fulfill({ contentType: 'text/html', body }));
+      await page.goto(`${address}/around`);
+      const game = page.frames()[1];
+      await announced(game, 'STRUTHIO');
+      await page.mouse.click(640, 300); // on the painting, where there is no button
+      await page.keyboard.press('Enter');
+      await photographTheRun(page, game);
+      await page.keyboard.press('Enter', { delay: 50 }); // SAVE PICTURE
+      await game.waitForFunction(() => window.kept);
+      assert.match(await game.evaluate(() => window.kept), /^struthio-.+\.png$/);
     }),
 
     visit('the game plays without a network, and clears away the copy of an older version', PHONE, async (page, context) => {

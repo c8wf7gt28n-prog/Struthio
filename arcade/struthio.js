@@ -97,7 +97,12 @@ function onFrame(event) {
 
 function listen() {
   const pointer = (phase) => (event) => {
-    if (phase === PHASE.down) wakeTheSound();
+    if (phase === PHASE.down) {
+      wakeTheSound();
+      // As the browser is told below to do nothing of its own, it does not do this: and inside another page, a game
+      // without the focus hears no keys.
+      canvas.focus({ preventScroll: true });
+    }
     tell.pointer(event.pointerId, phase, TOOL[event.pointerType] ?? TOOL.mouse, ...onFrame(event));
     event.preventDefault();
   };
