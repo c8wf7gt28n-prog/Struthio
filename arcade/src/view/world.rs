@@ -5,9 +5,9 @@ use super::camera::View;
 use crate::art::islands::{Islands, glow_gain};
 use crate::art::look::Look;
 use crate::art::riders::{self, Gait, Livery, Pose, Riders};
-use crate::gfx::colour::{lit, rgb, scaled};
+use crate::gfx::colour::{lit, rgb, rgba, scaled};
 use crate::gfx::shape::glow;
-use crate::gfx::{Rect, Stamp, Surface};
+use crate::gfx::{Align, Lettering, Rect, Stamp, Surface};
 use crate::sim::event::Event;
 use crate::sim::state::{Actor, Body, Life, Side};
 use crate::sim::tower::GOLD_RING;
@@ -24,6 +24,9 @@ const HURT_TICKS: u8 = 8;
 const RING_CYAN: u32 = 0x40D6E8;
 const RING_GOLD: u32 = 0xFFC83C;
 const EGG: u32 = 0xFFE9A8;
+/// The ghost is its bird in moonlight, half there.
+const GHOST_TINT: u32 = 0x9FE8FF;
+const GHOSTLY: Stamp = Stamp::OVER.tinted(GHOST_TINT, 120);
 
 /// The art being made ready, a piece at a time, so that a loading screen can
 /// show how far it has got.
@@ -65,6 +68,7 @@ impl Loading {
             riders: self.riders.take()?,
             light: glow(48),
             gait: Gait::new(),
+            ghost_gait: Gait::new(),
             age: 0,
             moon_turn: 0.0,
             hurt: 0,
@@ -84,11 +88,24 @@ pub struct World {
     moon_turn: f32,
     /// Ticks left of the jolt of a clash.
     hurt: u8,
+    /// How the ghost's bird moves: a bird of another run has a gait of its own.
+    ghost_gait: Gait,
+}
+
+/// A rider to draw: whose colours, how it stands, where, and in what ink.
+struct Mount<'a> {
+    livery: Livery,
+    pose: Pose,
+    body: &'a Body,
+    facing: i64,
+    ink: Stamp,
 }
 
 /// What a frame is drawn from, besides the run itself.
 #[derive(Clone, Copy)]
-pub struct Shot {
+pub struct Shot<'a> {
+    /// The best flight on record, as it stood at this tick of its own run.
+    pub ghost: Option<&'a State>,
     /// The rows of the frame the playfield fills.
     pub playfield: Rect,
     pub view: View,
@@ -120,13 +137,21 @@ impl World {
         self.backdrop.draw(frame, shot.playfield.y as usize, &moment);
         self.draw_islands(frame, state, shot);
         self.draw_rings(frame, state, shot);
+        if let Some(ghost) = shot.ghost {
+            self.draw_ghost(frame, ghost, shot);
+        }
         self.gait.watch(state, self.hurt == HURT_TICKS);
         for actor in &state.actors {
             self.draw_actor(frame, actor, shot);
         }
         let flickering = state.player.invulnerable > 0 && state.tick & 2 != 0;
         if let (Some(pose), false) = (self.gait.player(), flickering) {
-            self.draw_rider(frame, Livery::Player, pose, &state.player.body, state.player.facing, shot);
+            let player = &state.player;
+            self.draw_rider(
+                frame,
+                &Mount { livery: Livery::Player, pose, body: &player.body, facing: player.facing, ink: Stamp::OVER },
+                shot,
+            );
         }
     }
 
@@ -173,7 +198,12 @@ impl World {
         match actor.life {
             Life::Mounted => {
                 if let Some(pose) = self.gait.rival(actor.id) {
-                    self.draw_rider(frame, Livery::of(actor.class), pose, &actor.body, actor.facing, shot);
+                    let livery = Livery::of(actor.class);
+                    self.draw_rider(
+                        frame,
+                        &Mount { livery, pose, body: &actor.body, facing: actor.facing, ink: Stamp::OVER },
+                        shot,
+                    );
                 }
             }
             Life::Spawning | Life::Remounting => self.draw_light(frame, x + 14, y + 18, RING_CYAN, shot),
@@ -190,22 +220,37 @@ impl World {
         }
     }
 
-    fn draw_rider(&self, frame: &mut Surface, livery: Livery, pose: Pose, body: &Body, facing: i64, shot: &Shot) {
-        let picture = self.riders.picture(livery, pose);
-        let side = Side::of(facing);
+    /// The ghost: the player's own bird as it flew its best flight, seen through.
+    fn draw_ghost(&mut self, frame: &mut Surface, ghost: &State, shot: &Shot) {
+        self.ghost_gait.watch(ghost, false);
+        let Some(pose) = self.ghost_gait.player() else { return };
+        let bird = &ghost.player;
+        self.draw_rider(
+            frame,
+            &Mount { livery: Livery::Player, pose, body: &bird.body, facing: bird.facing, ink: GHOSTLY },
+            shot,
+        );
+        let tag = Lettering::plain(2, rgba(GHOST_TINT, 150));
+        for cell in riders::places(bird.body.x, bird.body.y, shot.view.top) {
+            let (x, y) = (cell.left as i32 + riders::CELL as i32 / 2, cell.top as i32 + 14);
+            if (0..shot.playfield.h - 30).contains(&y) {
+                frame.write("BEST", x + shot.playfield.x, y + shot.playfield.y, Align::Centre, &tag);
+            }
+        }
+    }
+
+    fn draw_rider(&self, frame: &mut Surface, mount: &Mount, shot: &Shot) {
+        let side = Side::of(mount.facing);
+        let picture = self.riders.picture(mount.livery, mount.pose);
         let surface = picture.surface();
-        for cell in riders::places(body.x, body.y, shot.view.top) {
+        let ink = mount.ink.mirrored(side == Side::Left);
+        for cell in riders::places(mount.body.x, mount.body.y, shot.view.top) {
             let left = (cell.left + picture.left(side)) as i32 + shot.playfield.x;
             let top = (cell.top + picture.top()) as i32 + shot.playfield.y;
-            let shown =
-                Rect::new(left, top, surface.width() as i32, surface.height() as i32).intersection(shot.playfield);
-            if shown.h == surface.height() as i32 || shown.is_empty() {
-                frame.stamp(surface, left, top, Stamp::OVER.mirrored(side == Side::Left));
-            } else {
-                // Cut by the top or the foot of the playfield: only the rows that lie in it.
-                let part = Rect::new(0, shown.y - top, surface.width() as i32, shown.h);
-                frame.stamp_part(surface, part, left, shown.y, Stamp::OVER.mirrored(side == Side::Left));
-            }
+            let whole = Rect::new(left, top, surface.width() as i32, surface.height() as i32);
+            // Cut by the top or the foot of the playfield: only the rows that lie in it.
+            let shown = whole.intersection(Rect::new(whole.x, shot.playfield.y, whole.w, shot.playfield.h));
+            frame.stamp_part(surface, Rect::new(0, shown.y - top, whole.w, shown.h), left, shown.y, ink);
         }
     }
 

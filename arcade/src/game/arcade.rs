@@ -266,8 +266,13 @@ impl Arcade {
             frame.fill(card, rgba(0x000000, VEIL));
         } else {
             let touch = controls.device() == Device::Touch;
-            let shot =
-                Shot { playfield: layout.playfield, view: self.run.view, beat: self.beat(), lively: self.lively };
+            let shot = Shot {
+                ghost: None,
+                playfield: layout.playfield,
+                view: self.run.view,
+                beat: self.beat(),
+                lively: self.lively,
+            };
             self.world.draw(frame, &self.run.state, &shot);
             frame.shade(layout.deck, INK, BLACK);
             if touch && self.screen == Screen::Flying {

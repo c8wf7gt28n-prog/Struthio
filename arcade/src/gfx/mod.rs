@@ -18,6 +18,7 @@
 //! ```
 pub mod colour;
 pub mod font;
+pub mod nudge;
 pub mod png;
 pub mod rect;
 pub mod resize;

@@ -1,5 +1,6 @@
 //! What is drawn around and over the world: the HUD above the playfield,
 //! the wings below it, and the words of every screen.
+pub mod banner;
 pub mod card;
 pub mod deck;
 pub mod hud;
