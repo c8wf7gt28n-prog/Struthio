@@ -3,21 +3,29 @@ use crate::flight::Mark;
 use crate::gfx::colour::{WHITE, lit, mix, scaled};
 use crate::gfx::{Pixel, Stamp, Surface};
 use crate::ui::palette::{CYAN, GOLD, LAVA};
+use crate::ui::theme::Theme;
 use std::ops::Range;
 
 pub struct Lens {
     ring: Surface,
     gold: Surface,
     fall: Surface,
+    lamp: Surface,
 }
 
 impl Lens {
-    /// A lens for a print `scale` times as wide as the frame.
-    pub fn new(scale: f32) -> Lens {
+    /// A lens for a print `scale` times as wide as the frame, and for a lamp in the colours of `theme`.
+    pub fn new(scale: f32, theme: &Theme) -> Lens {
         let ring = Flare { reach: 20.0, body: 14.0, hoop: Some([5.5, 8.0]), spikes: 0.45, colour: CYAN };
         let gold = Flare { reach: 44.0, body: 30.0, hoop: Some([8.0, 11.5]), spikes: 0.95, colour: GOLD };
         let fall = Flare { reach: 15.0, body: 13.0, hoop: None, spikes: 0.55, colour: LAVA };
-        Lens { ring: ring.seen(scale), gold: gold.seen(scale), fall: fall.seen(scale) }
+        let lamp = Flare { reach: 46.0, body: 40.0, hoop: None, spikes: 1.0, colour: theme.lamp[1] };
+        Lens { ring: ring.seen(scale), gold: gold.seen(scale), fall: fall.seen(scale), lamp: lamp.seen(scale) }
+    }
+
+    /// The light of the lamp itself.
+    pub fn lamp(&self) -> &Surface {
+        &self.lamp
     }
 
     /// Adds the flare of a mark at a place on a pane, and answers which rows it fell on.
@@ -79,10 +87,15 @@ impl Flare {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::save::Plumage;
+
+    fn lens() -> Lens {
+        Lens::new(1.0, &Theme::of(Plumage::Blue))
+    }
 
     #[test]
     fn a_ring_is_a_hoop_of_light_and_a_fall_is_a_spark() {
-        let lens = Lens::new(1.0);
+        let lens = lens();
         let brightness = |flare: &Surface, dx: usize| {
             let middle = flare.width() / 2;
             flare.at(middle + dx, middle).to_le_bytes()[..3].iter().map(|channel| *channel as u32).sum::<u32>()
@@ -94,7 +107,7 @@ mod tests {
 
     #[test]
     fn a_flare_says_which_rows_it_fell_on() {
-        let lens = Lens::new(1.0);
+        let lens = lens();
         let mut pane = Surface::new(60, 100);
         let rows = lens.flare(&mut pane, [30.0, 5.0], Mark::Ring);
         assert_eq!(rows, 0..26);

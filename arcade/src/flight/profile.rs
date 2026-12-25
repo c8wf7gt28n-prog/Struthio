@@ -63,9 +63,9 @@ impl Profile {
         self.marks.iter().map(move |(tick, mark)| (*tick as f32 / ticks, height(&self.path[*tick]), *mark))
     }
 
-    /// The marks made before a tick, each with where the bird was.
-    pub fn marks_until(&self, end: usize) -> impl Iterator<Item = ([f32; 2], Mark)> {
-        self.marks.iter().take_while(move |(tick, _)| *tick < end).map(|(tick, mark)| (self.path[*tick], *mark))
+    /// The marks made in a stretch of ticks, each with where the bird was.
+    pub fn marks_in(&self, ticks: Range<usize>) -> impl Iterator<Item = ([f32; 2], Mark)> {
+        self.marks.iter().filter(move |(tick, _)| ticks.contains(tick)).map(|(tick, mark)| (self.path[*tick], *mark))
     }
 
     pub fn count(&self, wanted: Mark) -> usize {
@@ -126,6 +126,19 @@ mod tests {
         assert!(moments.is_sorted() && moments.iter().all(|moment| (0.0..=1.0).contains(moment)));
         let (_, height, last) = profile.marks().last().expect("six rings and a gold one");
         assert!(last == Mark::Gold && height > 0.9);
+    }
+
+    #[test]
+    fn the_path_is_where_the_bird_was_and_every_mark_is_on_it() {
+        let (_, profile) = a_round();
+        let steps = profile.path().windows(2).map(|pair| (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]));
+        assert!(steps.filter(|step| *step < 9.0).count() > profile.ticks() * 99 / 100, "it flies, it does not leap");
+        let whole: Vec<_> = profile.marks_in(0..profile.ticks()).collect();
+        let middle = profile.ticks() / 2;
+        let parts: Vec<_> = profile.marks_in(0..middle).chain(profile.marks_in(middle..profile.ticks())).collect();
+        assert_eq!(whole, parts);
+        assert_eq!(whole.len(), profile.marks().count());
+        assert!(whole.iter().all(|(place, _)| profile.path().contains(place)));
     }
 
     #[test]

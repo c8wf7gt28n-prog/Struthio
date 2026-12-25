@@ -1,6 +1,5 @@
 //! The bytes that cross between the game and the page. Numbers are
 //! little-endian; text is its length in bytes as a `u32`, then UTF-8.
-use crate::gfx::png;
 use crate::host::{Music, Phase, Request, Signal, Tool};
 
 /// Reads the signals the page wrote, as far as they are whole. A signal that
@@ -34,6 +33,7 @@ impl Reader<'_> {
             8 => Signal::PadGone { index: self.u8()? },
             9 => Signal::Focus(self.flag()?),
             10 => Signal::MusicAt(self.f64()?),
+            11 => Signal::KeepsPictures(self.flag()?),
             _ => return None,
         })
     }
@@ -115,14 +115,13 @@ pub fn write(requests: Vec<Request>, out: &mut Vec<u8>) {
                 out.push(6);
                 text(out, &words);
             }
-            Request::Share { text: words, picture } => {
+            Request::Picture { name, picture } => {
                 out.push(7);
-                text(out, &words);
-                let file = png::encode(&picture);
-                out.extend((file.len() as u32).to_le_bytes());
-                out.extend(file);
+                text(out, &name);
+                out.extend([picture.width(), picture.height()].iter().flat_map(|side| (*side as u32).to_le_bytes()));
+                out.extend(picture.pixels().iter().flat_map(|pixel| pixel.to_le_bytes()));
             }
-            Request::Fullscreen(full) => out.extend([8, full as u8]),
+            Request::KeepPicture => out.push(8),
         }
     }
 }
@@ -135,6 +134,7 @@ fn text(out: &mut Vec<u8>, text: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::Surface;
 
     fn worded(tag: u8, words: &[&str]) -> Vec<u8> {
         let mut bytes = vec![tag];
@@ -145,7 +145,7 @@ mod tests {
     #[test]
     fn signals_are_read_one_after_another() {
         let mut bytes = worded(0, &["seed", "7"]);
-        bytes.extend([2, 3, 9, 0, 0, 0, 9, 1]);
+        bytes.extend([2, 3, 9, 0, 0, 0, 9, 1, 11, 1]);
         bytes.extend([5, 4, 0, 0, 0, 2, 0]);
         bytes.extend([1.5f32, -2.0].iter().flat_map(|number| number.to_le_bytes()));
         bytes.extend([6, 1, 0]);
@@ -158,6 +158,7 @@ mod tests {
                 Signal::Forgetful,
                 Signal::Entropy(9),
                 Signal::Focus(true),
+                Signal::KeepsPictures(true),
                 Signal::Pointer { id: 4, phase: Phase::Up, tool: Tool::Finger, x: 1.5, y: -2.0 },
                 Signal::Key { code: "KeyA".into(), down: true, repeat: false },
             ]
@@ -184,13 +185,20 @@ mod tests {
     #[test]
     fn requests_are_written_in_order_with_their_kind_first() {
         let mut out = Vec::new();
-        write(
-            vec![Request::Buzz { ms: 300 }, Request::Forget { key: "k".into() }, Request::Fullscreen(true)],
-            &mut out,
-        );
-        assert_eq!(out, [5, 44, 1, 4, 1, 0, 0, 0, b'k', 8, 1]);
+        write(vec![Request::Buzz { ms: 300 }, Request::Forget { key: "k".into() }, Request::KeepPicture], &mut out);
+        assert_eq!(out, [5, 44, 1, 4, 1, 0, 0, 0, b'k', 8]);
         out.clear();
         write(vec![Request::Learn { sound: 2, rate: 48_000, samples: vec![0.5] }], &mut out);
         assert_eq!(out, [0, 2, 0, 0x80, 0xBB, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x3F]);
+    }
+
+    #[test]
+    fn a_picture_is_its_name_its_size_and_its_pixels_row_by_row() {
+        let mut out = Vec::new();
+        let picture = Surface::filled(2, 1, crate::gfx::colour::rgb(0x102030));
+        write(vec![Request::Picture { name: "p".into(), picture }], &mut out);
+        assert_eq!(out[..6], [7, 1, 0, 0, 0, b'p']);
+        assert_eq!(out[6..14], [2, 0, 0, 0, 1, 0, 0, 0]);
+        assert_eq!(out[14..], [0x10, 0x20, 0x30, 0xFF, 0x10, 0x20, 0x30, 0xFF]);
     }
 }

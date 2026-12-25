@@ -22,6 +22,9 @@ struct Visit {
     stored: Vec<String>,
     /// Sounds played.
     heard: usize,
+    /// Pictures made ready to be kept, by name and size, and how often the player has kept one.
+    pictures: Vec<(String, [usize; 2])>,
+    kept: usize,
 }
 
 impl Visit {
@@ -34,7 +37,8 @@ impl Visit {
         remembered.into_iter().for_each(|signal| game.signal(signal));
         game.signal(Signal::Entropy(5));
         game.signal(Signal::Viewport { width: 390.0, height: 844.0 });
-        let mut visit = Visit { game, now_ms: 0.0, said: Vec::new(), stored: Vec::new(), heard: 0 };
+        let mut visit =
+            Visit { game, now_ms: 0.0, said: Vec::new(), stored: Vec::new(), heard: 0, pictures: Vec::new(), kept: 0 };
         visit.wait(30);
         assert_eq!(visit.screens(), ["STRUTHIO"]);
         visit
@@ -62,6 +66,8 @@ impl Visit {
                 Request::Announce(words) => self.said.push(words),
                 Request::Store { key, .. } => self.stored.push(key),
                 Request::Play { .. } => self.heard += 1,
+                Request::Picture { name, picture } => self.pictures.push((name, [picture.width(), picture.height()])),
+                Request::KeepPicture => self.kept += 1,
                 _ => {}
             }
         }
@@ -180,6 +186,57 @@ fn the_last_fall_is_on_record_at_once_and_its_card_waits_for_the_feathers_to_set
     visit.tap(LEFT_WING);
     visit.tap(PAUSE);
     assert_eq!(visit.screens(), ["PAUSED"], "a flap once it has been read is a new run");
+}
+
+/// Flies for as long as makes a run worth a photograph, ends it, and takes the photograph.
+fn photograph_a_run(visit: &mut Visit) {
+    visit.press("Enter");
+    visit.wait_seconds(6);
+    visit.press("Escape");
+    ["ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    assert_eq!(visit.screens(), ["PAUSED", "GAME OVER"]);
+    visit.wait(30);
+    ["ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+    assert_eq!(visit.screens(), ["FLIGHT PHOTO"]);
+}
+
+#[test]
+fn a_photograph_develops_by_itself_and_can_be_kept() {
+    let mut visit = Visit::with(vec![Signal::KeepsPictures(true)]);
+    photograph_a_run(&mut visit);
+    visit.wait(140);
+    assert_eq!(visit.pictures, [], "the light is still climbing");
+    visit.wait(60);
+    let [(name, size)] = &visit.pictures[..] else { panic!("one print to keep: {:?}", visit.pictures) };
+    assert!(name.starts_with("struthio-2026-12-25-") && name.ends_with(".png"), "{name}");
+    assert_eq!(*size, [1080, 1918]);
+    visit.press("Enter");
+    assert_eq!(visit.kept, 1);
+    visit.press("Escape");
+    assert_eq!(visit.screens(), ["GAME OVER"]);
+    visit.wait(30);
+    visit.press("Enter");
+    assert_eq!(visit.screens(), ["FLIGHT PHOTO"], "the choice that led there is the one that is lit");
+}
+
+#[test]
+fn a_player_who_will_not_wait_sees_the_photograph_at_once() {
+    let mut visit = Visit::with(vec![Signal::KeepsPictures(true)]);
+    photograph_a_run(&mut visit);
+    visit.wait(10);
+    visit.press("Enter");
+    visit.wait(20);
+    assert_eq!((visit.pictures.len(), visit.kept), (1, 0), "that press developed it and did nothing else");
+}
+
+#[test]
+fn where_no_picture_can_be_kept_none_is_made_for_it() {
+    let mut visit = Visit::with(Vec::new());
+    photograph_a_run(&mut visit);
+    visit.wait(200);
+    visit.press("Enter");
+    assert_eq!((visit.pictures.len(), visit.kept), (0, 0));
+    assert_eq!(visit.screens(), ["GAME OVER"], "the one choice is to go back");
 }
 
 #[test]

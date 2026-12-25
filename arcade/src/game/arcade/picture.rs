@@ -1,6 +1,7 @@
-//! What the arcade looks like: the box or the world, the card laid over it, and the wings beneath.
+//! What the arcade looks like: the box, the world or a photograph, the card laid over it, and the wings beneath.
 use super::Arcade;
 use crate::game::cabinet::Cabinet;
+use crate::game::darkroom::{self, Darkroom};
 use crate::game::run::{Standing, Tower};
 use crate::game::screen::{Menu, Screen};
 use crate::game::words::{self, FilmNotes};
@@ -33,6 +34,7 @@ const TICKS_PER_SECOND: f64 = 60.0;
 enum Backdrop {
     Box,
     World,
+    Photograph,
 }
 
 impl Arcade {
@@ -41,7 +43,9 @@ impl Arcade {
     pub fn draw(&mut self, frame: &mut Surface, cabinet: &Cabinet, share: f64) -> Option<usize> {
         let menu = self.screen.menu(&self.facts(cabinet));
         let unfolding = self.screen == Screen::Over && self.age - self.opened <= UNFOLDING_TICKS;
-        let moving = unfolding || self.curtain > 0 || self.screen == Screen::Title;
+        let done = |darkroom: &Darkroom| darkroom.developed(&self.run.profile, cabinet.keeps_pictures);
+        let developing = self.darkroom.as_ref().is_some_and(|darkroom| !done(darkroom));
+        let moving = unfolding || developing || self.curtain > 0 || self.screen == Screen::Title;
         let stirred = std::mem::take(&mut self.stirred) || moving;
         if let (Some(menu), false) = (&menu, stirred) {
             return self.draw_at_rest(frame, cabinet, &menu.card);
@@ -66,15 +70,20 @@ impl Arcade {
                 }
                 self.draw_hud(frame, cabinet);
             }
+            Backdrop::Photograph => {
+                if let Some(darkroom) = &mut self.darkroom {
+                    darkroom.draw(frame, &self.run.profile);
+                }
+            }
         }
         let deck_changed = self.draw_deck(frame, cabinet, menu.is_some());
-        if let Some(Menu { card, .. }) = menu {
+        if let (Some(Menu { card, .. }), false) = (menu, developing) {
             self.draw_card(frame, cabinet, &card);
         }
         if self.curtain > 0 {
             frame.fill(whole, rgba(0x000000, self.curtain));
         }
-        let covered = behind == Backdrop::Box || self.curtain > 0;
+        let covered = behind != Backdrop::World || self.curtain > 0;
         if covered {
             self.deck.painted_over();
         }
@@ -87,10 +96,10 @@ impl Arcade {
         if !self.age.is_multiple_of(RESTFUL_TICKS) {
             return None;
         }
-        let layout = &cabinet.layout;
-        card.draw_lit(frame, self.card_area(layout), self.chosen, self.pulse());
+        let (layout, area) = (&cabinet.layout, self.card_area(&cabinet.layout));
+        card.draw_lit(frame, area, self.chosen, self.pulse());
         let deck_changed = layout.has_deck() && self.draw_deck(frame, cabinet, true);
-        Some(if deck_changed { layout.height } else { layout.deck.y as usize })
+        Some(if deck_changed { layout.height } else { layout.deck.y.max(area.bottom()) as usize })
     }
 
     fn draw_card(&self, frame: &mut Surface, cabinet: &Cabinet, card: &Card) {
@@ -111,7 +120,7 @@ impl Arcade {
     fn draw_deck(&mut self, frame: &mut Surface, cabinet: &Cabinet, menu_up: bool) -> bool {
         let layout = &cabinet.layout;
         let choosing = self.screen == Screen::Settings;
-        if self.behind_the_card() == Backdrop::Box && !choosing {
+        if self.behind_the_card() != Backdrop::World && !choosing {
             return false;
         }
         let (held, darting) = match &self.demo {
@@ -201,6 +210,7 @@ impl Arcade {
     fn behind_the_card(&self) -> Backdrop {
         match self.screen {
             Screen::Title => Backdrop::Box,
+            Screen::Photo => Backdrop::Photograph,
             Screen::Records | Screen::Settings if self.came_from == Screen::Title => Backdrop::Box,
             _ => Backdrop::World,
         }
@@ -209,6 +219,10 @@ impl Arcade {
     pub(super) fn card_area(&self, layout: &Layout) -> Rect {
         match self.screen {
             Screen::Title => Title::panel(layout.height as i32),
+            Screen::Photo => {
+                let (rows, foot) = (layout.height as i32, darkroom::print_area(layout.height as i32).bottom());
+                Rect::new(0, foot, FRAME_WIDTH as i32, rows - foot)
+            }
             _ => layout.playfield,
         }
     }

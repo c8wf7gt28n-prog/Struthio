@@ -41,6 +41,10 @@ pub enum Sound {
     Record,
     /// The last run is about to be shown again.
     Replay,
+    /// The shutter that opens and closes on the photograph of a run.
+    Shutter,
+    /// A ring of the run comes into its photograph.
+    Chime,
 }
 
 /// The loudest voice, printed at this gain, still leaves headroom below 1;
@@ -90,10 +94,22 @@ const REPLAY: [Note; 3] = [
     Note::new(&voice::PLINK, 77, 40).starting(60),
     Note::new(&voice::PLINK, 84, 90).starting(120),
 ];
+/// The mirror goes up with a knock, and the two leaves of the shutter follow.
+const SHUTTER: [Note; 3] = [
+    Note::new(&voice::CLASH, 50, 16).at_level(0.45),
+    Note::new(&voice::SHUTTER, 100, 12),
+    Note::new(&voice::SHUTTER, 92, 14).starting(76).at_level(0.8),
+];
+/// The tine itself, its octave, and the tick of the pin that plucks it.
+const CHIME: [Note; 3] = [
+    Note::new(&voice::CHIME, 77, 900),
+    Note::new(&voice::CHIME, 89, 400).at_level(0.22),
+    Note::new(&voice::CHIME, 109, 30).at_level(0.10),
+];
 
 impl Sound {
     /// Every sound, in the order of their ids.
-    pub const ALL: [Sound; 20] = [
+    pub const ALL: [Sound; 22] = [
         Sound::Flap,
         Sound::Ring,
         Sound::GoldRing,
@@ -114,6 +130,8 @@ impl Sound {
         Sound::GameOver,
         Sound::Record,
         Sound::Replay,
+        Sound::Shutter,
+        Sound::Chime,
     ];
 
     /// The number a host learns and plays this sound by.
@@ -144,6 +162,8 @@ impl Sound {
             Sound::GameOver => "game_over",
             Sound::Record => "record",
             Sound::Replay => "replay",
+            Sound::Shutter => "shutter",
+            Sound::Chime => "chime",
         }
     }
 
@@ -170,6 +190,8 @@ impl Sound {
             Sound::GameOver => &GAME_OVER,
             Sound::Record => &RECORD,
             Sound::Replay => &REPLAY,
+            Sound::Shutter => &SHUTTER,
+            Sound::Chime => &CHIME,
         }
     }
 

@@ -16,6 +16,8 @@ pub struct Cabinet {
     pub seeds: Seeds,
     /// The player asked the device for less motion.
     pub calm: bool,
+    /// The host can keep a picture for the player.
+    pub keeps_pictures: bool,
     pub requests: Vec<Request>,
 }
 
@@ -29,6 +31,7 @@ impl Cabinet {
             mouse: false,
             seeds: Seeds { entropy: 1, asked: None, today: String::new() },
             calm: false,
+            keeps_pictures: false,
             requests: Vec::new(),
         }
     }
@@ -41,6 +44,7 @@ impl Cabinet {
             Signal::Entropy(entropy) => self.seeds.entropy = (*entropy).max(1),
             Signal::Viewport { width, height } => self.room = (*width, *height),
             Signal::Pointer { tool, .. } => self.mouse = *tool == Tool::Mouse,
+            Signal::KeepsPictures(keeps) => self.keeps_pictures = *keeps,
             _ => {}
         }
     }

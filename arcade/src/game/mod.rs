@@ -3,6 +3,7 @@
 mod arcade;
 mod cabinet;
 mod clock;
+mod darkroom;
 mod demo;
 mod film;
 mod run;
@@ -10,7 +11,6 @@ mod screen;
 mod show;
 mod words;
 
-use crate::art::decode;
 use crate::audio::Instrument;
 use crate::gfx::colour::BLACK;
 use crate::gfx::{Align, Lettering, Rect, Surface};
@@ -64,7 +64,7 @@ impl Waking {
         if !self.shown {
             self.shown = true;
         } else if self.title.is_none() {
-            self.title = Some(Title::new(&decode(include_bytes!("../../art/hero-art.webp"))));
+            self.title = Some(Title::load());
         } else if self.world.done() < Loading::STEPS {
             self.world.step();
         } else if self.instrument.is_none() {

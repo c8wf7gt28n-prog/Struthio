@@ -4,6 +4,7 @@
 mod picture;
 
 use super::cabinet::Cabinet;
+use super::darkroom::{Darkroom, Subject};
 use super::demo::Demo;
 use super::film::Film;
 use super::run::{Run, Standing, Tower};
@@ -18,11 +19,14 @@ use crate::save::{Run as Entry, Settings};
 use crate::sim::Input;
 use crate::sim::event::Event;
 use crate::sim::state::Flap;
+use crate::ui::theme::Theme;
 use crate::ui::{Climb, Deck, Title, hud};
 use crate::view::world::World;
 
 /// What the curtain loses each tick as a screen opens from black.
 const CURTAIN_LIFT: u8 = 17;
+/// How far it falls as the shutter closes on a photograph.
+const CURTAIN_BLINK: u8 = 170;
 /// The music is 120 beats a minute.
 const BEAT_MS: f64 = 500.0;
 /// How quickly a beat's pulse dies away: the old game's own figure.
@@ -34,8 +38,8 @@ const SETTLING_TICKS: u32 = 48;
 const SETTLING_PACE: f64 = 0.4;
 /// The end of a run comes under busy thumbs: for this many ticks its card takes no moves.
 const HUSH_TICKS: u64 = 24;
-/// A run shorter than this has no climb worth showing.
-const SHORTEST_CLIMB_TICKS: usize = 5 * 60;
+/// A run shorter than this has nothing to show: no climb, no photograph.
+const SHORTEST_SHOWN_TICKS: usize = 5 * 60;
 /// When nobody has touched the title for this long, the cabinet plays to itself.
 const IDLE_TICKS: u64 = 20 * 60;
 /// Ticks of a stored flight flown again each tick, until it is proven.
@@ -50,12 +54,14 @@ pub struct Arcade {
     /// The run on the cabinet. Before the first START it is one that nobody flies.
     run: Run,
     screen: Screen,
-    /// The screen that the records and the settings go back to.
+    /// The screen that the records, the settings and the photograph go back to.
     came_from: Screen,
     /// Which choice of the card is lit.
     chosen: usize,
     /// The end of the run being shown again.
     film: Option<Film>,
+    /// Where the photograph of the run is being made, or looked at.
+    darkroom: Option<Darkroom>,
     /// What the cabinet plays to an empty room.
     demo: Option<Demo>,
     ending: Ending,
@@ -94,6 +100,7 @@ impl Arcade {
             came_from: Screen::Title,
             chosen: 0,
             film: None,
+            darkroom: None,
             demo: None,
             ending: Ending::Plain,
             best: None,
@@ -136,6 +143,10 @@ impl Arcade {
                 if !here {
                     self.look_away(cabinet);
                 }
+            }
+            Signal::KeepsPictures(_) if self.screen == Screen::Photo => {
+                self.chosen = 0;
+                self.stir();
             }
             Signal::Key { code, down: true, repeat: false } if cabinet.at_desk() && input::is_wing_key(code) => {
                 self.press_wing(cabinet);
@@ -189,6 +200,7 @@ impl Arcade {
             Screen::Flying => self.fly(cabinet),
             Screen::LastFlight => self.watch(cabinet),
             Screen::Demo => self.demonstrate(cabinet),
+            Screen::Photo => self.develop(cabinet),
             _ => self.listen(cabinet),
         }
     }
@@ -365,6 +377,43 @@ impl Arcade {
         self.show.announce(words::second_chance());
     }
 
+    /// The shutter opens on the whole of the run.
+    fn take_photo(&mut self, cabinet: &mut Cabinet) {
+        let theme = Theme::of(cabinet.memory.settings().plumage);
+        self.show.director.moment(Moment::Shutter);
+        self.curtain = 255;
+        self.came_from = self.screen;
+        self.open(Screen::Photo, cabinet);
+        self.darkroom = Some(Darkroom::of(&self.run, self.ending, &cabinet.seeds.today, theme));
+    }
+
+    /// The photograph develops: the light of the flight climbs, or falls all at once if the player will not wait,
+    /// and the host is given a print to keep. Then its card is a menu like any other.
+    fn develop(&mut self, cabinet: &mut Cabinet) {
+        let Some(darkroom) = &mut self.darkroom else { return };
+        let flight = &self.run.profile;
+        let subject = Subject { flight, world: &self.show.world, title: &self.title };
+        darkroom.set_up(&subject, cabinet.layout.height as i32);
+        if darkroom.developed(flight, cabinet.keeps_pictures) {
+            return self.listen(cabinet);
+        }
+        let hurried = cabinet.calm || !cabinet.controls.moves().is_empty();
+        if !darkroom.ready() {
+            // There is nothing to be seen yet.
+            self.curtain = 255;
+        } else if !darkroom.exposed(flight) {
+            darkroom.expose(flight, hurried).into_iter().for_each(|ring| self.show.director.chime(ring));
+            if darkroom.exposed(flight) {
+                self.show.director.moment(Moment::Shutter);
+                self.curtain = CURTAIN_BLINK;
+            }
+        } else if self.curtain == 0 {
+            let (name, picture) = darkroom.enlarge(&subject);
+            cabinet.requests.push(Request::Picture { name, picture });
+            self.stirred = true;
+        }
+    }
+
     /// Takes the player's moves on a menu.
     fn listen(&mut self, cabinet: &mut Cabinet) {
         let Some(menu) = self.screen.menu(&self.facts(cabinet)) else { return };
@@ -433,6 +482,11 @@ impl Arcade {
                 self.show_ending(cabinet);
             }
             Act::LastFlight => self.roll_film(cabinet),
+            Act::Photo => self.take_photo(cabinet),
+            Act::KeepPhoto => {
+                self.show.director.moment(Moment::Accept);
+                cabinet.requests.push(Request::KeepPicture);
+            }
             Act::ToTitle => {
                 self.show.director.moment(Moment::Title);
                 self.curtain = 255;
@@ -445,7 +499,11 @@ impl Arcade {
             }
             Act::Back => {
                 self.show.director.moment(Moment::Back);
-                let came_by = if self.screen == Screen::Records { Act::ToRecords } else { Act::ToSettings };
+                let came_by = match self.screen {
+                    Screen::Records => Act::ToRecords,
+                    Screen::Photo => Act::Photo,
+                    _ => Act::ToSettings,
+                };
                 self.open(self.came_from, cabinet);
                 let menu = self.screen.menu(&self.facts(cabinet));
                 self.chosen = menu.and_then(|menu| menu.acts.iter().position(|act| *act == came_by)).unwrap_or(0);
@@ -509,10 +567,11 @@ impl Arcade {
         (self.opened, self.touched) = (self.age, self.age);
         self.chosen = 0;
         self.stirred = true;
+        self.darkroom = None;
         cabinet.controls.set_mode(if screen == Screen::Flying { Mode::Flying } else { Mode::Menu });
         if let Some(Menu { card, .. }) = screen.menu(&self.facts(cabinet)) {
-            let name = if screen == Screen::Title { "STRUTHIO" } else { card.heading.as_str() };
-            let words: Vec<&str> = [name].into_iter().chain(card.lines.iter().map(|(line, _)| line.as_str())).collect();
+            let lines = card.lines.iter().map(|(line, _)| line.as_str());
+            let words: Vec<&str> = [screen.name(&card)].into_iter().chain(lines).collect();
             cabinet.requests.push(Request::Announce(words.join(". ")));
         }
     }
@@ -529,7 +588,8 @@ impl Arcade {
             desk: cabinet.at_desk(),
             saved_round: cabinet.memory.run_to_continue().map(|saved| saved.climb.round),
             last_flight: self.run.state.tick > 0,
-            climb: self.run.profile.ticks() >= SHORTEST_CLIMB_TICKS,
+            flown: self.run.profile.ticks() >= SHORTEST_SHOWN_TICKS,
+            keeps_pictures: cabinet.keeps_pictures,
             forgetful: cabinet.memory.is_forgetful(),
             settings: cabinet.memory.settings(),
             table: if self.screen == Screen::Records { records.table().to_vec() } else { Vec::new() },

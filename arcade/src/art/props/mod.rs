@@ -95,9 +95,14 @@ impl<'a> Placed<'a> {
         Placed { picture, onto: Rect::new(x, y, picture.width() as i32, picture.height() as i32), how: Stamp::OVER }
     }
 
-    /// Draws as much of it as falls `within`, stretching the picture only if it must be.
+    /// Whether the picture must be stretched to fill `onto`.
+    pub fn is_stretched(&self) -> bool {
+        (self.onto.w, self.onto.h) != (self.picture.width() as i32, self.picture.height() as i32)
+    }
+
+    /// Draws as much of it as falls `within`.
     pub fn draw(&self, frame: &mut Surface, within: Rect) {
-        if (self.onto.w, self.onto.h) != (self.picture.width() as i32, self.picture.height() as i32) {
+        if self.is_stretched() {
             return frame.stamp_stretched(self.picture, self.onto, self.how, within);
         }
         let seen = self.onto.intersection(within);

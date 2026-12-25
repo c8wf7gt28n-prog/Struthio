@@ -61,6 +61,7 @@ const tell = {
   padGone(index) { u8(8); u8(index); },
   focus(here) { u8(9); u8(here ? 1 : 0); },
   musicAt(ms) { u8(10); f64(ms); },
+  keepsPictures(keeps) { u8(11); u8(keeps ? 1 : 0); },
 };
 
 function tellTheStart() {
@@ -264,23 +265,57 @@ function carryOut(memory, start, length) {
       case 4: { const key = line(); return () => localStorage.removeItem(key); }
       case 5: { const ms = u16(); return () => navigator.vibrate?.(ms); }
       case 6: { const words = line(); return () => { document.getElementById('spoken').textContent = words; }; }
-      case 7: { const words = line(), png = bytes(long()); return () => share(words, png); }
-      case 8: { const full = byte() === 1; return () => (full ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.())?.catch(() => {}); }
+      case 7: { const name = line(), width = long(), pixels = new Uint8ClampedArray(bytes(width * long() * 4).buffer); return () => { album.picture = asFile(name, new ImageData(pixels, width)); }; }
+      case 8: return () => keepThePicture();
       default: return null;
     }
   }
 }
 
-async function share(words, png) {
-  const picture = new File([png], 'struthio.png', { type: 'image/png' });
+// ---- pictures to keep ----------------------------------------------------
+
+/** What keeps a picture for the player, if anything does, and the last picture: a promise of its file. */
+const album = { keeper: null, picture: null };
+
+/**
+ * A page of its own can always keep one. A page inside another may not be allowed to, but the one around it may offer
+ * a way: a promise of a function that takes the file, left in `window.pictureKeeper` before this script runs.
+ */
+async function findAKeeper() {
+  album.keeper = window.parent === window ? shareOrDownload : await Promise.resolve(window.pictureKeeper).catch(() => null);
+  if (album.keeper) tell.keepsPictures(true);
+}
+
+/** The file is made as soon as there is a picture: a phone opens its share sheet only right after a touch. */
+function asFile(name, picture) {
+  const sheet = document.createElement('canvas');
+  sheet.width = picture.width;
+  sheet.height = picture.height;
+  sheet.getContext('2d').putImageData(picture, 0, 0);
+  return new Promise((done) => sheet.toBlob((png) => done(new File([png], name, { type: 'image/png' })), 'image/png'));
+}
+
+async function keepThePicture() {
   try {
-    if (navigator.canShare?.({ files: [picture] })) return await navigator.share({ text: words, files: [picture] });
-  } catch {
-    return; // the player closed the share sheet
+    await album.keeper(await album.picture);
+  } catch (error) {
+    console.info('STRUTHIO: pictures cannot be kept here', error);
+    tell.keepsPictures(false);
+  }
+}
+
+/** To the photographs of a phone by its share sheet, to a computer as a download. */
+async function shareOrDownload(file) {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      return await navigator.share({ files: [file] });
+    } catch (error) {
+      if (error.name === 'AbortError') return; // the player closed the sheet
+    }
   }
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(picture);
-  link.download = picture.name;
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
@@ -329,6 +364,7 @@ function run(game) {
   game.struthio_start();
   tellTheStart();
   listen();
+  findAKeeper();
   // A hidden page is given no frames and may be closed without another word: the run is saved at once.
   document.addEventListener('visibilitychange', guarded(() => {
     if (document.visibilityState !== 'hidden') return;

@@ -53,6 +53,9 @@ const EGG_CHAIN_SEMITONES: [f32; 6] = [0.0, 2.0, 4.0, 7.0, 9.0, 12.0];
 /// How far each ring of a round is raised: up a major scale, which the gold
 /// ring's octave completes.
 const RING_SEMITONES: [f32; 6] = [0.0, 2.0, 4.0, 5.0, 7.0, 9.0];
+/// How far a chime is raised or lowered, by how high in the tower its ring
+/// hung: two octaves of the pentatonic scale of the music's own key.
+const CHIME_SEMITONES: [f32; 11] = [-12.0, -9.0, -7.0, -5.0, -2.0, 0.0, 3.0, 5.0, 7.0, 10.0, 12.0];
 
 /// How long the music takes to change, in milliseconds, for each reason.
 const PAUSE_GLIDE_MS: u16 = 180;
@@ -82,6 +85,8 @@ pub enum Moment {
     Record,
     /// The last run is about to be shown again.
     Replay,
+    /// The shutter opens on the photograph of a run, or closes.
+    Shutter,
     /// Back at the title: the music stops.
     Title,
 }
@@ -90,8 +95,10 @@ pub enum Moment {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Timing {
     AtOnce,
-    /// Held for the music's next beat.
-    OnTheBeat,
+    /// Held for the music's next step, of which there are so many to a beat.
+    InStep {
+        steps_a_beat: i64,
+    },
 }
 
 /// Whether the caps on ringing sounds can turn a cue away.
@@ -125,7 +132,11 @@ impl Cue {
     }
 
     const fn on_the_beat(self) -> Cue {
-        Cue { timing: Timing::OnTheBeat, ..self }
+        Cue { timing: Timing::InStep { steps_a_beat: 1 }, ..self }
+    }
+
+    const fn on_the_quarter_beat(self) -> Cue {
+        Cue { timing: Timing::InStep { steps_a_beat: 4 }, ..self }
     }
 
     const fn protected(self) -> Cue {
@@ -168,6 +179,8 @@ const RUN_START: Cue = Cue::new(Sound::RunStart, 8).at_level(0.8);
 const GAME_OVER: Cue = Cue::new(Sound::GameOver, 8).on_the_beat().protected().at_level(0.9);
 const RECORD: Cue = Cue::new(Sound::Record, 8).protected().at_level(0.9);
 const REPLAY: Cue = Cue::new(Sound::Replay, 6).at_level(0.7);
+const SHUTTER: Cue = Cue::new(Sound::Shutter, 8).protected().at_level(0.8);
+const CHIME: Cue = Cue::new(Sound::Chime, 4).on_the_quarter_beat().at_level(0.7);
 
 /// A cue, placed and tuned for one playing.
 #[derive(Clone, Copy, Debug)]
@@ -242,12 +255,13 @@ enum Stage {
     Over,
 }
 
-/// A cue held for the beat.
+/// A cue held for the music.
 #[derive(Clone, Copy, Debug)]
 struct Waiting {
     call: Call,
-    /// The beat the music was in when the cue was asked for.
-    beat: i64,
+    steps_a_beat: i64,
+    /// The step the music was in when the cue was asked for.
+    step: i64,
     /// When to stop waiting, whatever the music does.
     give_up_ms: f64,
 }
@@ -397,6 +411,7 @@ impl Director {
                 self.enter(Stage::Replay);
                 (Some(REPLAY), Some(RUN_START_GLIDE_MS))
             }
+            Moment::Shutter => (Some(SHUTTER), None),
             Moment::Title => {
                 self.enter(Stage::Title);
                 (None, Some(TITLE_GLIDE_MS))
@@ -408,6 +423,15 @@ impl Director {
         if let Some(glide_ms) = glide_ms {
             self.retune(glide_ms);
         }
+    }
+
+    /// A ring of a run comes into its photograph, so far `across` it and so `high` in the tower, 0 to 1.
+    /// It chimes, the higher the brighter.
+    pub fn chime(&mut self, [across, high]: [f32; 2]) {
+        let highest = CHIME_SEMITONES.len() - 1;
+        let semitones = CHIME_SEMITONES[(high.clamp(0.0, 1.0) * highest as f32).round() as usize];
+        let pan = (across.clamp(0.0, 1.0) * 2.0 - 1.0) * STAGE_WIDTH;
+        self.ask(Call { cue: CHIME, pan, semitones });
     }
 
     /// What the host should play and how the music should sound, oldest
@@ -431,8 +455,8 @@ impl Director {
         let now_ms = self.now_ms;
         self.ringing.retain(|ringing| ringing.until_ms > now_ms);
 
-        let beat = self.beat();
-        let due = |waiting: &Waiting| beat != Some(waiting.beat) || now_ms >= waiting.give_up_ms;
+        let due =
+            |waiting: &Waiting| self.step(waiting.steps_a_beat) != Some(waiting.step) || now_ms >= waiting.give_up_ms;
         let (ready, waiting): (Vec<Waiting>, Vec<Waiting>) = self.waiting.iter().partition(|waiting| due(waiting));
         self.waiting = waiting;
         for waiting in ready {
@@ -445,21 +469,22 @@ impl Director {
         }
     }
 
-    /// Which beat of its loop the music is in, if it is playing.
-    fn beat(&self) -> Option<i64> {
+    /// Which step of its loop the music is in, if it is playing: a beat has `steps_a_beat`.
+    fn step(&self, steps_a_beat: i64) -> Option<i64> {
         let (loop_ms, heard_ms) = self.music_heard?;
-        let beats_in = ((loop_ms + BEAT_LEAD_MS - FIRST_BEAT_MS) / BEAT_MS).floor() as i64;
-        (self.now_ms - heard_ms < MUSIC_LOST_MS).then(|| beats_in.rem_euclid(LOOP_BEATS))
+        let steps_in = ((loop_ms + BEAT_LEAD_MS - FIRST_BEAT_MS) / BEAT_MS * steps_a_beat as f64).floor() as i64;
+        (self.now_ms - heard_ms < MUSIC_LOST_MS).then(|| steps_in.rem_euclid(LOOP_BEATS * steps_a_beat))
     }
 
-    /// Plays a call now, or holds it for the beat if it is that kind and there is one.
+    /// Plays a call now, or holds it for the music if it is that kind and there is any.
     fn ask(&mut self, call: Call) {
-        match (call.cue.timing, self.beat()) {
-            (Timing::OnTheBeat, Some(beat)) => {
-                self.waiting.push(Waiting { call, beat, give_up_ms: self.now_ms + BEAT_MS });
-            }
-            _ => self.play(call),
+        if let Timing::InStep { steps_a_beat } = call.cue.timing
+            && let Some(step) = self.step(steps_a_beat)
+        {
+            let give_up_ms = self.now_ms + BEAT_MS / steps_a_beat as f64;
+            return self.waiting.push(Waiting { call, steps_a_beat, step, give_up_ms });
         }
+        self.play(call);
     }
 
     fn play(&mut self, call: Call) {
@@ -732,6 +757,31 @@ mod tests {
         director.clock(5000.0 + 6.0 * FRAME_MS);
         director.music_at(FIRST_BEAT_MS + 500.0);
         assert_eq!(played(&director.requests()), [Sound::RoundClear]);
+    }
+
+    #[test]
+    fn a_ring_chimes_on_the_next_quarter_beat_as_high_as_it_hung() {
+        let mut director = directing_a_run();
+        director.music_at(FIRST_BEAT_MS + 30.0);
+        director.chime([0.1, 0.0]);
+        assert_eq!(played(&director.requests()), []);
+        director.clock(5000.0 + 90.0);
+        director.music_at(FIRST_BEAT_MS + 120.0);
+        let low = director.requests();
+        assert_eq!(played(&low), [Sound::Chime]);
+        director.chime([0.9, 1.0]);
+        director.clock(5000.0 + 220.0);
+        director.music_at(FIRST_BEAT_MS + 250.0);
+        let high = director.requests();
+        assert!((pitches(&high)[0] / pitches(&low)[0] - 4.0).abs() < 1e-4, "the tower is two octaves tall");
+        assert!(pans(&low)[0] < 0.0 && pans(&high)[0] > 0.0);
+    }
+
+    #[test]
+    fn without_music_a_ring_chimes_at_once() {
+        let mut director = directing_a_run();
+        director.chime([0.5, 0.5]);
+        assert_eq!(played(&director.requests()), [Sound::Chime]);
     }
 
     #[test]

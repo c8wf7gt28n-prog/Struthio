@@ -66,6 +66,8 @@ pub enum Signal {
     Focus(bool),
     /// Where the music loop is, in milliseconds from its start, sent every frame while it plays.
     MusicAt(f64),
+    /// Whether the host can keep a picture for the player. It may find out late, or change its mind.
+    KeepsPictures(bool),
 }
 
 /// The life of one touch.
@@ -104,10 +106,11 @@ pub enum Request {
     Buzz { ms: u16 },
     /// Words for someone who cannot see the frame.
     Announce(String),
-    /// Offer a picture and a line of text to share or keep.
-    Share { text: String, picture: Surface },
-    /// Fill the whole screen (`true`) or stop (`false`).
-    Fullscreen(bool),
+    /// Have this picture ready in a file of this name: the player may want to keep it. Only a host that said
+    /// it keeps pictures is asked to.
+    Picture { name: String, picture: Surface },
+    /// The player wants to keep the last picture.
+    KeepPicture,
 }
 
 /// The music loop's mix. The host glides from the old mix to the new one.

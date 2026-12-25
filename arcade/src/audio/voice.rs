@@ -1,7 +1,7 @@
 //! The instrument's voices. A voice is an oscillator or a hiss, softened by a
 //! one-pole filter and shaped by an envelope: a quick attack, a decay towards
 //! a sustained level while the note is held, and a release once it is let go.
-//! These are the old game's seven voices, number for number, and one new one.
+//! These are the old game's seven voices, number for number, and three new ones.
 use std::f64::consts::TAU;
 
 /// Samples a second, in every sound the instrument makes.
@@ -83,6 +83,10 @@ pub(super) const STING: Voice = voice(Wave::QuarterPulse, 7000, [240, 7200, 9000
 /// New in this game: the weight under a won joust, an octave's fall into the
 /// bass, with enough edge left on it to be heard from a phone.
 pub(super) const THUD: Voice = voice(Wave::Triangle, 6000, [48, 2600, 0, 1800], 11_000, -12);
+/// New too: a tine of a music box, struck and left to ring.
+pub(super) const CHIME: Voice = voice(Wave::Sine, 30_000, [40, 11_000, 0, 1800], 5200, 0);
+/// And a leaf of a camera's shutter: the shortest click there is.
+pub(super) const SHUTTER: Voice = voice(Wave::Hiss, 7600, [36, 460, 0, 320], 10_800, -9);
 
 /// One note of a sound's recipe.
 #[derive(Debug)]
@@ -218,7 +222,7 @@ mod tests {
 
     #[test]
     fn a_note_starts_from_silence() {
-        for voice in [&FLAP, &RING, &CLASH, &WIN, &DEATH, &PLINK, &STING, &THUD] {
+        for voice in [&FLAP, &RING, &CLASH, &WIN, &DEATH, &PLINK, &STING, &THUD, &CHIME, &SHUTTER] {
             assert_eq!(sung(&Note::new(voice, 72, 100))[0], 0.0);
         }
     }

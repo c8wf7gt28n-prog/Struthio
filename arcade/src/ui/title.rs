@@ -8,6 +8,7 @@ use super::card::Card;
 use super::palette::{CYAN, WHITE};
 use super::theme::SUNSET;
 use super::trim::{self, STRIPES_ROWS};
+use crate::art::decode;
 use crate::gfx::colour::{BLACK, lit, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::surface::unpack;
@@ -17,7 +18,7 @@ use crate::host::FRAME_WIDTH;
 /// Where the painted picture ends on the box, and where the box does, in frame rows: good places for the
 /// panel to begin.
 const PICTURE_FOOT: i32 = 1100;
-const BOX_FOOT: i32 = 1365;
+pub const BOX_FOOT: i32 = 1364;
 /// The fewest rows the panel has.
 const SHALLOWEST_PANEL: i32 = 296;
 const STRIPES_BRIGHT: u32 = 235;
@@ -69,11 +70,16 @@ pub struct Title {
     glows: [Surface; LAMPS.len()],
 }
 
+/// The front of the box as it was painted, `width` pixels wide.
+pub fn cover(width: usize) -> Surface {
+    let painted = decode(include_bytes!("../../art/hero-art.webp"));
+    painted.resized(width, painted.height() * width / painted.width())
+}
+
 impl Title {
-    /// Fits the painted box to the frame.
-    pub fn new(painted: &Surface) -> Title {
-        let rows = painted.height() * FRAME_WIDTH / painted.width().max(1);
-        Title { front: painted.resized(FRAME_WIDTH, rows), glows: LAMPS.map(|lamp| glow(lamp.reach as usize)) }
+    /// Takes the box out and puts its lights on. It takes a moment: do it once.
+    pub fn load() -> Title {
+        Title { front: cover(FRAME_WIDTH), glows: LAMPS.map(|lamp| glow(lamp.reach as usize)) }
     }
 
     /// The front of the box.
@@ -149,12 +155,7 @@ fn draw_gleam(frame: &mut Surface, seconds: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::art::decode;
     use crate::ui::card::Choice;
-
-    fn title() -> Title {
-        Title::new(&decode(include_bytes!("../../art/hero-art.webp")))
-    }
 
     fn lights(seconds: f64) -> Lights {
         Lights { seconds, beat: 0.0, lively: true }
@@ -162,10 +163,10 @@ mod tests {
 
     #[test]
     fn the_panel_never_cuts_the_box_where_it_has_words_unless_it_must() {
-        assert_eq!(Title::panel(1662), Rect::new(0, BOX_FOOT, 768, 297), "a tall phone shows the whole box");
+        assert_eq!(Title::panel(1662), Rect::new(0, BOX_FOOT, 768, 298), "a tall phone shows the whole box");
         assert_eq!(Title::panel(1480), Rect::new(0, PICTURE_FOOT, 768, 380), "in a browser, the whole picture");
         assert_eq!(Title::panel(1264).h, SHALLOWEST_PANEL, "on a desktop, as much as there is room for");
-        assert!((title().front.height() as i32 - BOX_FOOT).abs() <= 1, "the box is as tall as it is taken to be");
+        assert_eq!(Title::load().front.height() as i32, BOX_FOOT, "the box is as tall as it is taken to be");
     }
 
     #[test]
@@ -180,7 +181,7 @@ mod tests {
 
     #[test]
     fn the_gleam_lights_the_name_as_it_passes_and_nothing_below_it() {
-        let title = title();
+        let title = Title::load();
         let drawn = |seconds| {
             let mut frame = Surface::filled(FRAME_WIDTH, 400, BLACK);
             title.draw_box(&mut frame, &Lights { lively: false, ..lights(seconds) });
@@ -200,7 +201,7 @@ mod tests {
     #[test]
     fn a_box_with_its_lights_on_can_be_drawn_on_a_frame_of_any_height() {
         for rows in [200, 1264, 1664] {
-            title().draw_box(&mut Surface::filled(FRAME_WIDTH, rows, BLACK), &lights(0.4));
+            Title::load().draw_box(&mut Surface::filled(FRAME_WIDTH, rows, BLACK), &lights(0.4));
         }
     }
 }

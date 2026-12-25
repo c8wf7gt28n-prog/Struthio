@@ -132,7 +132,7 @@ impl Row<'_> {
         }
         self.sheet.write(label, self.x, self.y, Align::Left, &LABEL);
         let onto = Rect::new(self.x, self.y + LABEL_ROWS, width, height);
-        let whole = Rect::of(&self.sheet);
+        let whole = Rect::of(self.sheet);
         self.sheet.stamp_stretched(picture, onto, Stamp::OVER, whole);
         (self.x, self.height) = (self.x + across, self.height.max(height + LABEL_ROWS));
     }

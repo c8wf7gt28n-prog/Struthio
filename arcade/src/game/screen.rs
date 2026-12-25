@@ -21,6 +21,8 @@ pub enum Screen {
     LastFlight,
     /// The run has ended.
     Over,
+    /// The run has ended, and here is its photograph.
+    Photo,
 }
 
 /// What picking a choice does.
@@ -37,6 +39,9 @@ pub enum Act {
     EndRun,
     /// Watch the end of the run again, and perhaps take the wings back.
     LastFlight,
+    /// See the whole of the run in one photograph.
+    Photo,
+    KeepPhoto,
     ToTitle,
     ToRecords,
     ToSettings,
@@ -149,8 +154,10 @@ pub struct Facts {
     pub saved_round: Option<i64>,
     /// There is an end of the run to watch again.
     pub last_flight: bool,
-    /// The run was long enough for its climb to be shown.
-    pub climb: bool,
+    /// The run was long enough to have something to show: its climb, and its photograph.
+    pub flown: bool,
+    /// The host can keep a picture for the player.
+    pub keeps_pictures: bool,
     /// Nothing can be stored here: records last only as long as the visit.
     pub forgetful: bool,
     pub settings: Settings,
@@ -175,8 +182,18 @@ impl Screen {
             Screen::Ready => ready(facts),
             Screen::Paused => (paused(facts), vec![Act::Resume, Act::ToSettings, Act::EndRun], Some(Act::Resume)),
             Screen::Over => over(facts),
+            Screen::Photo => photo(facts),
         };
         Some(Menu { card, acts, back })
+    }
+
+    /// What the screen is called for someone who cannot see it: its heading, or what it shows instead of one.
+    pub fn name(self, card: &Card) -> &str {
+        match self {
+            Screen::Title => "STRUTHIO",
+            Screen::Photo => "FLIGHT PHOTO",
+            _ => &card.heading,
+        }
     }
 }
 
@@ -294,31 +311,50 @@ fn over(facts: &Facts) -> Laid {
         heading: "GAME OVER".into(),
         mood: Mood::Grave,
         lines: [Some(final_score), standing, Some(reached)].into_iter().flatten().collect(),
-        exhibit_rows: if facts.climb { climb::HEIGHT } else { 0 },
+        exhibit_rows: if facts.flown { climb::HEIGHT } else { 0 },
         note: facts
             .last_flight
             .then(|| small_print("LAST FLIGHT: WATCH THE END AGAIN, AND TAKE THE WINGS BACK"))
             .flatten(),
         ..Card::default()
     };
-    let again =
-        if facts.daily { (Choice::new("DAILY TOWER AGAIN"), Act::Daily) } else { (Choice::new("NEW RUN"), Act::Start) };
-    let last_flight = facts.last_flight.then(|| (Choice::new("LAST FLIGHT"), Act::LastFlight));
-    let to_title = (!facts.desk).then(|| (Choice::new("TITLE"), Act::ToTitle));
-    let back = to_title.as_ref().map(|(_, act)| *act);
-    chosen_from(card, [Some(again), last_flight, to_title].into_iter().flatten(), back)
+    let again = if facts.daily {
+        (Choice::grand("DAILY TOWER AGAIN"), Act::Daily)
+    } else {
+        (Choice::grand("NEW RUN"), Act::Start)
+    };
+    let others = [
+        (facts.last_flight, "LAST FLIGHT", Act::LastFlight),
+        (facts.flown, "PHOTO", Act::Photo),
+        (!facts.desk, "TITLE", Act::ToTitle),
+    ];
+    let others = others.into_iter().filter(|(offered, ..)| *offered).map(|(_, label, act)| (Choice::small(label), act));
+    chosen_from(card, [again].into_iter().chain(others), (!facts.desk).then_some(Act::ToTitle))
+}
+
+/// What is beneath the photograph once it has developed.
+fn photo(facts: &Facts) -> Laid {
+    let words = if facts.keeps_pictures {
+        "THE WHOLE RUN IN ONE LONG EXPOSURE"
+    } else {
+        "ONE LONG EXPOSURE · A SCREENSHOT KEEPS IT"
+    };
+    let card = Card { lines: vec![(words.to_string(), Tone::Quiet)], ..Card::default() };
+    let save = facts.keeps_pictures.then(|| (Choice::small("SAVE PICTURE"), Act::KeepPhoto));
+    let back = (Choice::small("BACK"), Act::Back);
+    chosen_from(card, save.into_iter().chain([back]), Some(Act::Back))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const WITH_A_MENU: [Screen; 6] =
-        [Screen::Title, Screen::Records, Screen::Settings, Screen::Ready, Screen::Paused, Screen::Over];
+    const WITH_A_MENU: [Screen; 7] =
+        [Screen::Title, Screen::Records, Screen::Settings, Screen::Ready, Screen::Paused, Screen::Over, Screen::Photo];
 
     #[test]
     fn every_menu_has_an_act_for_each_choice() {
-        let busy = Facts { saved_round: Some(3), last_flight: true, ..Facts::default() };
+        let busy = Facts { saved_round: Some(3), last_flight: true, flown: true, ..Facts::default() };
         for facts in [Facts::default(), busy] {
             for screen in WITH_A_MENU {
                 let menu = screen.menu(&facts).expect("a screen with nothing in the air has a menu");
@@ -354,8 +390,18 @@ mod tests {
     }
 
     #[test]
+    fn a_photograph_is_offered_of_a_run_worth_one_and_kept_where_pictures_can_be() {
+        let acts = |screen: Screen, facts| screen.menu(&facts).expect("the run is over").acts;
+        assert!(acts(Screen::Over, Facts { flown: true, ..Facts::default() }).contains(&Act::Photo));
+        assert!(!acts(Screen::Over, Facts::default()).contains(&Act::Photo));
+        assert_eq!(acts(Screen::Photo, Facts::default()), [Act::Back]);
+        let kept = acts(Screen::Photo, Facts { keeps_pictures: true, ..Facts::default() });
+        assert_eq!(kept, [Act::KeepPhoto, Act::Back]);
+    }
+
+    #[test]
     fn nothing_at_the_desk_leads_to_a_title() {
-        let facts = Facts { desk: true, last_flight: true, ..Facts::default() };
+        let facts = Facts { desk: true, last_flight: true, flown: true, ..Facts::default() };
         for screen in WITH_A_MENU.into_iter().filter(|screen| *screen != Screen::Title) {
             let menu = screen.menu(&facts).expect("a screen with nothing in the air has a menu");
             assert!(!menu.acts.contains(&Act::ToTitle) && menu.back != Some(Act::ToTitle), "{screen:?}");

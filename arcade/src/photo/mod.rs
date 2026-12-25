@@ -12,7 +12,8 @@
 //!
 //! A photograph is set up once ([`Photograph::of`]) and exposed a stretch of
 //! the flight at a time ([`Photograph::expose`]), so that whoever watches sees
-//! the light climb. [`Photograph::print`] is the picture so far.
+//! the light climb. [`Photograph::print`] is the picture so far, and
+//! [`Photograph::lamp`] the lamp that draws it.
 mod caption;
 mod film;
 mod glass;
@@ -61,9 +62,8 @@ pub struct Photograph {
     print: Surface,
     /// Where the lamp is in the world.
     lamp: Option<[f32; 2]>,
-    /// The ticks and the marks of the flight that are on the film.
+    /// The ticks of the flight that are on the film.
     ticks: usize,
-    marks: usize,
 }
 
 /// One third of the tower.
@@ -92,14 +92,13 @@ impl Photograph {
         glass.draw_leads(&mut cover);
         let mut photograph = Photograph {
             exposure: Exposure::of(ticks, scene.theme),
-            lens: Lens::new(glass.scale()),
+            lens: Lens::new(glass.scale(), scene.theme),
             night: night::photographed(&glass, scene.moon, ticks),
             panes,
             in_front,
             print: cover,
             lamp: None,
             ticks: 0,
-            marks: 0,
             glass,
         };
         photograph.develop([0; PANES].map(|top| Some(top..photograph.glass.area().h as usize)));
@@ -111,8 +110,21 @@ impl Photograph {
         &self.print
     }
 
-    /// Exposes it to more of the flight, up to `tick`.
-    pub fn expose(&mut self, flight: &Profile, tick: usize) {
+    /// The same, for whoever needs nothing else.
+    pub fn into_print(self) -> Surface {
+        self.print
+    }
+
+    /// The light of the lamp itself, and where on the print it is now. No long exposure keeps it.
+    pub fn lamp(&self) -> Option<(&Surface, [i32; 2])> {
+        let (pane, at) = self.glass.seen(self.lamp?)?;
+        let area = self.glass.pane(pane);
+        Some((self.lens.lamp(), [area.x + at[0] as i32, area.y + at[1] as i32]))
+    }
+
+    /// Exposes it to more of the flight, up to `tick`. Answers where the rings are that came into the picture:
+    /// how far across it, and how high in the tower, 0 to 1.
+    pub fn expose(&mut self, flight: &Profile, tick: usize) -> Vec<[f32; 2]> {
         let mut fallen_on: [Option<Range<usize>>; PANES] = std::array::from_fn(|_| None);
         let mut note = |pane: usize, rows: Range<usize>| {
             let already = fallen_on[pane].take().unwrap_or(rows.clone());
@@ -127,15 +139,18 @@ impl Photograph {
                 }
             }));
         }
-        for (bird, mark) in flight.marks_until(until).skip(self.marks) {
-            self.marks += 1;
+        let mut rings = Vec::new();
+        for (bird, mark) in flight.marks_in(self.ticks..until) {
             let place = if mark == Mark::Gold { GOLD_RING.map(|side| side as f32) } else { bird };
             if let Some((pane, at)) = self.glass.seen(place) {
                 note(pane, self.lens.flare(&mut self.panes[pane].flares, at, mark));
+                let across = (self.glass.pane(pane).x as f32 + at[0]) / self.print.width() as f32;
+                rings.extend((mark != Mark::Fall).then(|| [across, self.glass.height(pane, at[1] as usize)]));
             }
         }
         self.ticks = until;
         self.develop(fallen_on);
+        rings
     }
 
     /// Prints the rows of each pane on which something has changed.
@@ -175,4 +190,78 @@ fn by_light(stone: Pixel, light: u32, colour: Pixel) -> Pixel {
     let bright = mix(stone, tinted(stone, colour), LAMPLIGHT);
     let [.., alpha] = unpack(stone);
     lit(scaled(stone, BY_NIGHT), scaled(bright, light)) & 0x00FF_FFFF | (alpha as u32) << 24
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::art::look::Look;
+    use crate::gfx::colour::BLACK;
+    use crate::pilot::{Pilot, Skill};
+    use crate::save::Plumage;
+    use crate::sim::{State, step};
+    use crate::view::backdrop::Backdrop;
+
+    /// The profile of the first twenty seconds an expert flies.
+    fn a_flight() -> Profile {
+        let (mut state, mut pilot, mut profile) = (State::new(11), Pilot::new(Skill::Expert, 11), Profile::default());
+        for _ in 0..1200 {
+            let input = pilot.fly(&state);
+            let events = step(&mut state, &input);
+            profile.note(&state, &events);
+        }
+        profile
+    }
+
+    fn set_up(flight: &Profile, width: usize) -> Photograph {
+        let islands = Islands::load_in(Look::Shown);
+        let moon = Backdrop::load_in(Look::Shown).moon(0.0);
+        let theme = Theme::of(Plumage::Blue);
+        let caption =
+            Caption { score: 4_500, facts: "ROUND 1".into(), honour: String::new(), date: "'26 12 25".into() };
+        let cover = Surface::filled(width, width * 1364 / 768, BLACK);
+        Photograph::of(flight.ticks(), &Scene { islands: &islands, moon: &moon, theme: &theme }, cover, &caption)
+    }
+
+    #[test]
+    fn a_flight_exposed_bit_by_bit_is_the_flight_exposed_at_once() {
+        let flight = a_flight();
+        let (mut slowly, mut at_once) = (set_up(&flight, 768), set_up(&flight, 768));
+        let dark = at_once.print().clone();
+        let mut rings: Vec<[f32; 2]> =
+            (0..=flight.ticks()).step_by(7).flat_map(|t| slowly.expose(&flight, t)).collect();
+        rings.extend(slowly.expose(&flight, flight.ticks()));
+        assert_eq!(rings, at_once.expose(&flight, usize::MAX));
+        assert!(slowly.print() == at_once.print(), "the picture does not say how it was exposed");
+        assert!(at_once.print() != &dark);
+        assert_eq!(rings.len(), flight.count(Mark::Ring) + flight.count(Mark::Gold));
+        assert!(!rings.is_empty() && rings.iter().flatten().all(|share| (0.0..=1.0).contains(share)));
+    }
+
+    #[test]
+    fn light_falls_inside_the_window_and_nowhere_else() {
+        let flight = a_flight();
+        let mut photograph = set_up(&flight, 650);
+        let dark = photograph.print().clone();
+        photograph.expose(&flight, flight.ticks());
+        let window = photograph.glass.area();
+        let mut lit = 0;
+        for (y, (row, before)) in (0..).zip(photograph.print().rows().zip(dark.rows())) {
+            for (x, (pixel, before)) in (0..).zip(row.iter().zip(before)) {
+                assert!(pixel == before || window.contains(x, y), "({x}, {y})");
+                lit += usize::from(pixel != before);
+            }
+        }
+        assert!(lit > 10_000);
+    }
+
+    #[test]
+    fn the_lamp_is_seen_only_while_there_is_one() {
+        let flight = a_flight();
+        let mut photograph = set_up(&flight, 768);
+        assert!(photograph.lamp().is_none());
+        photograph.expose(&flight, 600);
+        let (_, [x, y]) = photograph.lamp().expect("the bird is in the air");
+        assert!(photograph.glass.area().contains(x, y));
+    }
 }
