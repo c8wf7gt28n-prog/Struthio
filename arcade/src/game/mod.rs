@@ -13,9 +13,9 @@ use crate::audio::Instrument;
 use crate::gfx::colour::BLACK;
 use crate::gfx::{Align, Lettering, Rect, Surface};
 use crate::host::{FRAME_WIDTH, Game, Phase, Request, Signal};
-use crate::input::{Controls, Device, Mode};
+use crate::input::{Controls, Device, Mode, WingPads};
+use crate::ui::hud;
 use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK};
-use crate::ui::{Layout, hud};
 use crate::view::world::{Loading, World};
 use arcade::Arcade;
 use cabinet::Cabinet;
@@ -24,8 +24,8 @@ use clock::Clock;
 const CENTRE: i32 = FRAME_WIDTH as i32 / 2;
 /// The pieces to make ready: the world's, the title's poster, and the sounds.
 const WAKING_STEPS: usize = Loading::STEPS + 2;
-/// Wing pads that no finger can find: on a menu a touch is a tap.
-const NO_WING_PAD: [f32; 4] = [-9999.0, -9999.0, 0.0, 0.0];
+/// How many frame pixels down a thumb must flick to dart: on a phone as far as in the old game.
+const DART_TRAVEL: f32 = 22.0;
 
 /// STRUTHIO, ready for a host to run.
 pub struct Struthio {
@@ -99,14 +99,34 @@ impl Struthio {
         }
     }
 
+    fn show_arcade(&mut self) {
+        let Stage::On(arcade) = &mut self.stage else { return };
+        arcade.draw(&mut self.frame, &self.cabinet);
+        arcade.leave_requests(&mut self.cabinet);
+    }
+
+    /// Fits the frame to the room and to the hands that play in it, and puts the wings under them.
+    fn lay_out(&mut self) {
+        self.cabinet.fit();
+        if self.frame.height() != self.cabinet.layout.height {
+            self.frame = Surface::filled(FRAME_WIDTH, self.cabinet.layout.height, BLACK);
+        }
+        self.place_wing_pads();
+    }
+
     /// The wing pads are under the thumbs in flight and out of reach on a menu.
     fn place_wing_pads(&mut self) {
-        let [left, right] =
-            self.cabinet.layout.wings.map(|wing| [wing.x, wing.y, wing.w, wing.h].map(|side| side as f32));
-        match self.cabinet.controls.mode() {
-            Mode::Flying => self.cabinet.controls.set_wing_pads(left, right),
-            Mode::Menu => self.cabinet.controls.set_wing_pads(NO_WING_PAD, NO_WING_PAD),
-        }
+        let place = |spot: Rect| [spot.x, spot.y, spot.w, spot.h].map(|side| side as f32);
+        let layout = &self.cabinet.layout;
+        self.cabinet.controls.set_wing_pads(match self.cabinet.controls.mode() {
+            Mode::Flying => WingPads {
+                left: place(layout.wings[0]),
+                right: place(layout.wings[1]),
+                both: place(layout.both),
+                dart_travel: Some(DART_TRAVEL),
+            },
+            Mode::Menu => WingPads::OUT_OF_REACH,
+        });
     }
 
     /// Makes the next piece ready, and switches the arcade on after the last.
@@ -139,15 +159,10 @@ impl Default for Struthio {
 impl Game for Struthio {
     fn signal(&mut self, signal: Signal) {
         self.cabinet.memory.hear(&signal);
+        self.cabinet.hear(&signal);
         match &signal {
             Signal::Flag { name, value } => self.flag(name, value),
             Signal::Entropy(entropy) => self.cabinet.seeds.entropy = (*entropy).max(1),
-            Signal::Viewport { width, height } => {
-                self.cabinet.layout = Layout::fit(*width, *height);
-                if self.frame.height() != self.cabinet.layout.height {
-                    self.frame = Surface::filled(FRAME_WIDTH, self.cabinet.layout.height, BLACK);
-                }
-            }
             Signal::MusicAt(at_ms) => {
                 if let Stage::On(arcade) = &mut self.stage {
                     arcade.hear_music(*at_ms);
@@ -178,6 +193,7 @@ impl Game for Struthio {
         match &mut self.stage {
             Stage::Waking(waking) => {
                 let done = waking.done();
+                self.lay_out();
                 self.draw_waking(done);
                 self.wake();
             }
@@ -186,11 +202,13 @@ impl Game for Struthio {
                 for _ in 0..ticks {
                     arcade.tick(&mut self.cabinet);
                 }
-                arcade.draw(&mut self.frame, &self.cabinet);
-                arcade.leave_requests(&mut self.cabinet);
+                // The parts of the picture move only once every touch has been heard where it was made.
+                if ticks > 0 {
+                    self.lay_out();
+                }
+                self.show_arcade();
             }
         }
-        self.place_wing_pads();
         Some(&self.frame)
     }
 

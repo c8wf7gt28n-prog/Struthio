@@ -70,7 +70,7 @@ mod slots;
 
 pub use best_flight::FLIGHT_LIMIT_BYTES;
 pub use records::{DATE_LIMIT_CHARACTERS, Records, Run, Standing, TABLE_LENGTH};
-pub use settings::{Settings, Volume};
+pub use settings::{Plumage, Settings, Volume};
 pub use slots::{Saved, Slot};
 
 use crate::host::{Request, Signal};

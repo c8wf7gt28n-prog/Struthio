@@ -1,6 +1,6 @@
 //! The cabinet the game is played on: its controls, its memory, where the
 //! picture goes, and the slot its requests to the host leave by.
-use crate::host::Request;
+use crate::host::{Request, Signal, Tool};
 use crate::input::{Controls, Device};
 use crate::save::Memory;
 use crate::ui::Layout;
@@ -9,6 +9,10 @@ pub struct Cabinet {
     pub controls: Controls,
     pub memory: Memory,
     pub layout: Layout,
+    /// The room the picture is shown in, width by height.
+    room: (f32, f32),
+    /// The player points with a mouse, not a finger.
+    mouse: bool,
     pub seeds: Seeds,
     /// The player asked the device for less motion.
     pub calm: bool,
@@ -21,15 +25,32 @@ impl Cabinet {
             controls: Controls::new(Device::Keys),
             memory: Memory::default(),
             layout: Layout::default(),
+            room: (0.0, 0.0),
+            mouse: false,
             seeds: Seeds { entropy: 1, asked: None, today: String::new() },
             calm: false,
             requests: Vec::new(),
         }
     }
 
-    /// A finger plays, rather than keys or a pad.
+    /// Takes note of the room, and of what the player points with.
+    pub fn hear(&mut self, signal: &Signal) {
+        match signal {
+            Signal::Viewport { width, height } => self.room = (*width, *height),
+            Signal::Pointer { tool, .. } => self.mouse = *tool == Tool::Mouse,
+            _ => {}
+        }
+    }
+
+    /// A finger or a mouse plays, rather than keys or a pad.
     pub fn touched(&self) -> bool {
         self.controls.device() == Device::Touch
+    }
+
+    /// Lays out the frame for the room and for the hands that play in it: thumbs get a deck.
+    pub fn fit(&mut self) {
+        let (width, height) = self.room;
+        self.layout = Layout::fit(width, height, self.touched() && !self.mouse);
     }
 }
 
@@ -63,6 +84,24 @@ impl Seeds {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::host::Phase;
+
+    #[test]
+    fn a_finger_gets_a_deck_and_a_mouse_or_a_key_does_not() {
+        let mut cabinet = Cabinet::new();
+        let mut hear = |signal: Signal| {
+            cabinet.hear(&signal);
+            cabinet.controls.signal(&signal, 0.0);
+            cabinet.fit();
+            cabinet.layout.has_deck()
+        };
+        let press = |tool| Signal::Pointer { id: 1, phase: Phase::Down, tool, x: 100.0, y: 700.0 };
+        assert!(!hear(Signal::Viewport { width: 393.0, height: 659.0 }));
+        assert!(hear(press(Tool::Finger)));
+        assert!(!hear(press(Tool::Mouse)));
+        assert!(hear(press(Tool::Finger)));
+        assert!(!hear(Signal::Key { code: "ArrowUp".into(), down: true, repeat: false }));
+    }
 
     #[test]
     fn every_fresh_tower_is_another_unless_one_was_asked_for() {

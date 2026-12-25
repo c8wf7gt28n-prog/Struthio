@@ -9,8 +9,8 @@
 //!
 //! The wings are the left and right arrows (or A and D), the two wing pads
 //! under the thumbs, and a controller's stick or d-pad. Two wings pressed
-//! within a tenth of a second are one hard, straight-up flap; so is Up, W,
-//! Space, Enter or any face button of a pad. A downward flick on a wing pad,
+//! within a tenth of a second are one hard, straight-up flap; so is the spot
+//! between them, Up, W, Space, Enter or any face button of a pad. A downward flick on a wing pad,
 //! or Down or S, is a dart.
 //!
 //! What the session does with it:
@@ -64,11 +64,11 @@ use crate::host::{Phase, Signal};
 use crate::sim::state::{Shell, Side};
 use crate::sim::{Input, State};
 use beats::{Beats, Dart};
-use deck::{Flick, WingPads};
+use deck::{Flick, Spot};
 use keys::InFlight;
 use pads::{Pads, Reading};
 
-pub use deck::{LEFT_WING_PAD, RIGHT_WING_PAD};
+pub use deck::{LEFT_WING_PAD, RIGHT_WING_PAD, WingPads};
 
 /// A finger that lifts within this many frame pixels of where it landed has
 /// tapped; one that travelled further was doing something else.
@@ -141,6 +141,13 @@ struct Wings {
 impl Wings {
     const BOTH: Wings = Wings { left: true, right: true };
 
+    fn under(spot: Spot) -> Wings {
+        match spot {
+            Spot::Wing(side) => Wings { left: side == Side::Left, right: side == Side::Right },
+            Spot::Both => Wings::BOTH,
+        }
+    }
+
     fn has(self, side: Side) -> bool {
         match side {
             Side::Left => self.left,
@@ -158,14 +165,15 @@ impl Wings {
 
 /// A finger on the frame, and what it is there for.
 enum Touch {
-    /// It landed on a wing in flight. `holding` ends when the controls let go
-    /// (the bird died under it), yet a flick of the same finger still darts.
-    Wing { side: Side, holding: bool, flick: Flick, darted: bool },
+    /// It landed on a wing in flight, or on both. `holding` ends when the
+    /// controls let go (the bird died under it), yet a flick of the same
+    /// finger still darts.
+    Flapping { wings: Wings, holding: bool, flick: Flick, darted: bool },
     /// It landed on a wing on a menu, and will move the menu when it lifts.
     Choosing { side: Side },
-    /// It chose, and has stayed down into the flight that followed: the pad
-    /// under it stays lit, and it does nothing more.
-    Resting { side: Side },
+    /// It chose, and has stayed down into the flight that followed: the wings
+    /// under it stay lit, and it does nothing more.
+    Resting { wings: Wings },
     /// It landed on a menu away from the wings.
     Pointing { landed: [f32; 2] },
 }
@@ -243,12 +251,12 @@ impl Controls {
         }
     }
 
-    /// Where the wing pads are now, each as x, y, width and height in frame
-    /// pixels. A finger already down keeps the wing it landed on. The pads
-    /// are there to be touched even when the screen does not draw them, and a
-    /// finger near one or in the gap between them means the nearer wing.
-    pub fn set_wing_pads(&mut self, left: [f32; 4], right: [f32; 4]) {
-        self.wing_pads = WingPads { left, right };
+    /// Where the wing pads are now. A finger already down keeps the wing it
+    /// landed on. The pads are there to be touched even when the screen does
+    /// not draw them, and a finger near one or in the gap between them means
+    /// the nearer wing.
+    pub fn set_wing_pads(&mut self, pads: WingPads) {
+        self.wing_pads = pads;
     }
 
     pub fn mode(&self) -> Mode {
@@ -265,7 +273,10 @@ impl Controls {
         self.touches = std::mem::take(&mut self.touches)
             .into_iter()
             .filter_map(|(id, touch)| match (mode, touch) {
-                (Mode::Flying, Touch::Choosing { side }) => Some((id, Touch::Resting { side })),
+                (Mode::Flying, Touch::Choosing { side }) => {
+                    Some((id, Touch::Resting { wings: Wings::under(Spot::Wing(side)) }))
+                }
+                (Mode::Flying, Touch::Resting { wings }) => Some((id, Touch::Resting { wings })),
                 _ => None,
             })
             .collect();
@@ -284,7 +295,7 @@ impl Controls {
             }
         }
         for touch in self.touches.values_mut() {
-            if let Touch::Wing { holding, .. } = touch {
+            if let Touch::Flapping { holding, .. } = touch {
                 *holding = false;
             }
         }
@@ -308,21 +319,25 @@ impl Controls {
 
     /// The moves made since this was last asked, oldest first. On a menu a
     /// finger on a wing is `Left` or `Right` when it lifts, both wings down
-    /// together are `Accept`, and a finger anywhere else is a `Tap`.
+    /// together (or the spot for both) are `Accept`, and a finger anywhere
+    /// else is a `Tap`.
     pub fn moves(&mut self) -> Vec<Move> {
         std::mem::take(&mut self.moves)
     }
 
     /// Whether a wing is down now, by any device: its pad lights up.
     pub fn wing_held(&self, side: Side) -> bool {
-        let rests =
-            |touch: &Touch| matches!(touch, Touch::Choosing { side: on } | Touch::Resting { side: on } if *on == side);
+        let rests = |touch: &Touch| match touch {
+            Touch::Choosing { side: on } => *on == side,
+            Touch::Resting { wings } => wings.has(side),
+            _ => false,
+        };
         self.holds(side) || self.touches.values().any(rests)
     }
 
     /// Whether a finger now down has flicked into a dart: the pads flare.
     pub fn darting(&self) -> bool {
-        self.touches.values().any(|touch| matches!(touch, Touch::Wing { darted: true, .. }))
+        self.touches.values().any(|touch| matches!(touch, Touch::Flapping { darted: true, .. }))
     }
 
     /// The kind of device used last: which prompts to show, and whether to
@@ -333,7 +348,7 @@ impl Controls {
 
     /// Whether a wing is held as the rules mean it.
     fn holds(&self, side: Side) -> bool {
-        let finger = |touch: &Touch| matches!(touch, Touch::Wing { side: on, holding: true, .. } if *on == side);
+        let finger = |touch: &Touch| matches!(touch, Touch::Flapping { wings, holding: true, .. } if wings.has(side));
         let pad = PAD_WINGS.iter().zip(&self.pad_holds).any(|(wing, hold)| *wing == Some(side) && *hold == Hold::Held);
         self.keys_held.has(side) || pad || self.touches.values().any(finger)
     }
@@ -368,13 +383,21 @@ impl Controls {
 
     fn land(&mut self, id: u32, at: [f32; 2], now_ms: f64) {
         self.device = Device::Touch;
-        let touch = match (self.mode, self.wing_pads.wing_at(at)) {
-            (Mode::Flying, Some(side)) => {
-                self.beats.wing(side, now_ms);
-                Touch::Wing { side, holding: true, flick: self.wing_pads.flick_from(side, at), darted: false }
+        let touch = match (self.mode, self.wing_pads.spot_at(at)) {
+            (Mode::Flying, Some(spot)) => {
+                match spot {
+                    Spot::Wing(side) => self.beats.wing(side, now_ms),
+                    Spot::Both => self.beats.both_wings(),
+                }
+                let flick = self.wing_pads.flick_from(spot, at);
+                Touch::Flapping { wings: Wings::under(spot), holding: true, flick, darted: false }
             }
             (Mode::Flying, None) => return,
-            (Mode::Menu, Some(side)) => Touch::Choosing { side },
+            (Mode::Menu, Some(Spot::Wing(side))) => Touch::Choosing { side },
+            (Mode::Menu, Some(Spot::Both)) => {
+                self.say(Move::Accept);
+                Touch::Resting { wings: Wings::BOTH }
+            }
             (Mode::Menu, None) => Touch::Pointing { landed: at },
         };
         self.touches.insert(id, touch);
@@ -388,8 +411,8 @@ impl Controls {
         let Some(mut touch) = self.touches.remove(&id) else { return };
         let taken_away = phase == Phase::Cancel;
         match touch {
-            Touch::Wing { .. } if !taken_away => watch_for_dart(&mut touch, at, &mut self.beats),
-            Touch::Wing { .. } | Touch::Resting { .. } => {}
+            Touch::Flapping { .. } if !taken_away => watch_for_dart(&mut touch, at, &mut self.beats),
+            Touch::Flapping { .. } | Touch::Resting { .. } => {}
             Touch::Choosing { side } => {
                 if taken_away {
                     self.menu_spoken = true;
@@ -505,10 +528,10 @@ impl Controls {
 /// Watches a finger on a wing for the flick that darts. Each finger darts at
 /// most once; if no more darts can wait, it may try again as it moves on.
 fn watch_for_dart(touch: &mut Touch, at: [f32; 2], beats: &mut Beats) {
-    if let Touch::Wing { flick, darted: darted @ false, .. } = touch
-        && let Some(side) = flick.dart(at)
+    if let Touch::Flapping { flick, darted: darted @ false, .. } = touch
+        && let Some(dart) = flick.dart(at)
     {
-        *darted = beats.dart(Dart::Towards(side));
+        *darted = beats.dart(dart);
     }
 }
 

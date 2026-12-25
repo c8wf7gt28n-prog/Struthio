@@ -4,7 +4,7 @@
 //! every tick (`tests/golden/input/record.mjs` wrote it, by running that code).
 //! Each test flies one flight through `Controls` and must hear the same.
 use struthio::host::{Phase, Signal, Tool};
-use struthio::input::{Bird, Controls, Device, Mode, Move};
+use struthio::input::{Bird, Controls, Device, Mode, Move, WingPads};
 use struthio::sim::state::Side;
 
 const FLIGHTS: &str = include_str!("golden/input/flights.txt");
@@ -59,7 +59,7 @@ fn fly(name: &str) -> Controls {
         match words[..] {
             ["at", ms] => now_ms = number(ms),
             ["pads", lx, ly, lw, lh, rx, ry, rw, rh] => {
-                controls.set_wing_pads([lx, ly, lw, lh].map(number), [rx, ry, rw, rh].map(number));
+                controls.set_wing_pads(WingPads::of([lx, ly, lw, lh].map(number), [rx, ry, rw, rh].map(number)));
             }
             ["ptr", id, phase, x, y] => {
                 let phase = match phase {

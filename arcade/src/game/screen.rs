@@ -50,10 +50,11 @@ pub enum Setting {
     Scanlines,
     Ghost,
     Vibration,
+    Plumage,
 }
 
 impl Setting {
-    const ALL: [Setting; 7] = [
+    const ALL: [Setting; 8] = [
         Setting::Sound,
         Setting::Music,
         Setting::Shake,
@@ -61,7 +62,13 @@ impl Setting {
         Setting::Scanlines,
         Setting::Ghost,
         Setting::Vibration,
+        Setting::Plumage,
     ];
+
+    /// The plumage is the wings', which only show themselves to a player who touches them.
+    fn offered(self, facts: &Facts) -> bool {
+        self != Setting::Plumage || !facts.keys
+    }
 
     fn name(self) -> &'static str {
         match self {
@@ -72,6 +79,7 @@ impl Setting {
             Setting::Scanlines => "SCANLINES",
             Setting::Ghost => "GHOST OF YOUR BEST",
             Setting::Vibration => "VIBRATION",
+            Setting::Plumage => "WINGS",
         }
     }
 
@@ -85,6 +93,7 @@ impl Setting {
             Setting::Scanlines => switch(settings.scanlines),
             Setting::Ghost => switch(settings.ghost),
             Setting::Vibration => switch(settings.vibration),
+            Setting::Plumage => settings.plumage.name().to_string(),
         }
     }
 
@@ -99,6 +108,9 @@ impl Setting {
             Setting::Scanlines => settings.scanlines ^= true,
             Setting::Ghost => settings.ghost ^= true,
             Setting::Vibration => settings.vibration ^= true,
+            Setting::Plumage => {
+                settings.plumage = if up { settings.plumage.next() } else { settings.plumage.previous() };
+            }
         }
         settings
     }
@@ -219,6 +231,7 @@ fn records(facts: &Facts) -> Card {
 fn settings(facts: &Facts) -> Laid {
     let (mut choices, mut acts): (Vec<Choice>, Vec<Act>) = Setting::ALL
         .into_iter()
+        .filter(|setting| setting.offered(facts))
         .map(|setting| (Choice::set_to(setting.name(), setting.shown(&facts.settings)), Act::Turn(setting)))
         .unzip();
     choices.push(Choice::new("BACK"));
@@ -321,6 +334,15 @@ mod tests {
             assert_eq!(setting.turned(turned, true), made, "{setting:?}");
             assert_ne!(setting.shown(&turned), setting.shown(&made), "{setting:?}");
         }
+    }
+
+    #[test]
+    fn the_wings_are_dressed_only_by_those_who_touch_them() {
+        let offers = |keys| {
+            let menu = Screen::Settings.menu(&Facts { keys, ..Facts::default() }).expect("the settings are a menu");
+            menu.acts.contains(&Act::Turn(Setting::Plumage))
+        };
+        assert!(offers(false) && !offers(true));
     }
 
     #[test]

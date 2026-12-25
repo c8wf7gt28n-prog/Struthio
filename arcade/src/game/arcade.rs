@@ -13,11 +13,13 @@ use crate::host::{FRAME_WIDTH, Request};
 use crate::input::{Bird, Mode, Move};
 use crate::save::{Run as Entry, Settings};
 use crate::sim::event::Event;
+use crate::sim::rules::WING_MAX;
 use crate::sim::state::{Flap, Side};
 use crate::sim::{Input, State};
+use crate::ui::deck::Hands;
 use crate::ui::hud::{self, Notes};
 use crate::ui::palette::INK;
-use crate::ui::{Layout, deck};
+use crate::ui::{Deck, Layout};
 use crate::view::camera::{Camera, View};
 use crate::view::world::{Shot, World};
 
@@ -40,6 +42,7 @@ const PROOF_TICKS: usize = 1500;
 /// Everything that exists once the art is loaded.
 pub struct Arcade {
     show: Show,
+    deck: Deck,
     /// The title's picture, as wide as the frame.
     poster: Surface,
     /// The run on the cabinet. Before the first START it is one that nobody flies.
@@ -79,6 +82,7 @@ impl Arcade {
         cabinet.requests.extend(instrument.lessons());
         let mut arcade = Arcade {
             show: Show::new(world, Director::new(instrument)),
+            deck: Deck::new(cabinet.memory.settings().plumage),
             poster,
             run: Run::new(1, Tower::Fresh, None),
             screen: Screen::Title,
@@ -379,6 +383,7 @@ impl Arcade {
     fn obey(&mut self, settings: Settings) {
         self.show.director.set_sound_volume(settings.sound.level());
         self.show.director.set_music_volume(settings.music.level());
+        self.deck.dress(settings.plumage);
     }
 
     fn open(&mut self, screen: Screen, cabinet: &mut Cabinet) {
@@ -455,12 +460,38 @@ impl Arcade {
                 }
             }
         }
+        self.draw_deck(frame, cabinet, menu.is_some());
         if let Some(Menu { card, .. }) = menu {
             card.draw(frame, self.card_area(layout), self.chosen, self.pulse());
         }
         if self.curtain > 0 {
             frame.fill(whole, rgba(0x000000, self.curtain));
         }
+    }
+
+    /// The wings under the player's thumbs. On the settings they show the plumage being chosen.
+    fn draw_deck(&self, frame: &mut Surface, cabinet: &Cabinet, menu_up: bool) {
+        let layout = &cabinet.layout;
+        let choosing = self.screen == Screen::Settings;
+        if self.behind_the_card() == Backdrop::Poster && !choosing {
+            return;
+        }
+        if !cabinet.touched() {
+            return frame.shade(layout.deck, INK, BLACK);
+        }
+        if menu_up && !choosing && !layout.has_deck() {
+            return;
+        }
+        let flyer = self.film.as_ref().map_or(&self.run.state, |showing| showing.replay.state());
+        let hands = Hands {
+            held: [Side::Left, Side::Right].map(|side| cabinet.controls.wing_held(side)),
+            darting: cabinet.controls.darting(),
+            strength: if choosing { 1.0 } else { flyer.player.wing as f32 / WING_MAX as f32 },
+            resting: menu_up && !choosing,
+            beat: self.beat(),
+            age: self.age,
+        };
+        self.deck.draw(frame, layout, &hands);
     }
 
     fn draw_poster(&self, frame: &mut Surface, whole: Rect, layout: &Layout) {
@@ -499,10 +530,6 @@ impl Arcade {
             (_, _, Tower::Daily) => "DAILY TOWER",
             _ => "SCORE",
         };
-        frame.shade(layout.deck, INK, BLACK);
-        if cabinet.touched() && self.screen == Screen::Flying {
-            deck::draw(frame, layout, [Side::Left, Side::Right].map(|side| cabinet.controls.wing_held(side)));
-        }
         hud::draw(frame, layout, state, &Notes { beat, touch: cabinet.touched(), flight });
         match (self.screen, filming) {
             (Screen::Flying, _) => words::draw_for_run(frame, layout.playfield, state),

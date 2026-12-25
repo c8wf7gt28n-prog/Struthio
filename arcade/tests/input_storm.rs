@@ -2,7 +2,7 @@
 //! get stuck: once every finger has lifted, every key is up and every pad is
 //! unplugged, no wing is down.
 use struthio::host::{Phase, Signal, Tool};
-use struthio::input::{Bird, Controls, Device, Mode};
+use struthio::input::{Bird, Controls, Device, Mode, WingPads};
 use struthio::sim::state::Side;
 
 /// A small generator of random numbers, the same on every run.
@@ -93,10 +93,12 @@ fn storm(seed: u64, signals: usize) {
         match dice.roll(40) {
             0 => controls.set_mode(dice.pick(&[Mode::Flying, Mode::Menu])),
             1 => controls.let_go(),
-            2 => controls.set_wing_pads(
-                std::array::from_fn(|_| dice.pick(&PLACES)),
-                std::array::from_fn(|_| dice.pick(&PLACES)),
-            ),
+            2 => {
+                let mut place = || std::array::from_fn(|_| dice.pick(&PLACES));
+                let pads = WingPads { both: place(), ..WingPads::of(place(), place()) };
+                controls
+                    .set_wing_pads(WingPads { dart_travel: dice.pick(&[None, Some(22.0), Some(f32::NAN)]), ..pads });
+            }
             3 => now_ms = dice.pick(&TIMES_MS),
             4..=12 => {
                 let bird = Bird { can_flap: dice.roll(3) > 0, facing: dice.pick(&[Side::Left, Side::Right]) };

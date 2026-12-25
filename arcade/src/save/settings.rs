@@ -39,6 +39,47 @@ impl Volume {
     }
 }
 
+/// What the wings under the player's thumbs are feathered in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Plumage {
+    /// As the player's own bird.
+    #[default]
+    Blue,
+    Ember,
+    Violet,
+    Jade,
+    Moon,
+}
+
+impl Plumage {
+    pub const ALL: [Plumage; 5] = [Plumage::Blue, Plumage::Ember, Plumage::Violet, Plumage::Jade, Plumage::Moon];
+
+    /// What it is called, on the settings screen and in what is stored.
+    pub fn name(self) -> &'static str {
+        match self {
+            Plumage::Blue => "BLUE",
+            Plumage::Ember => "EMBER",
+            Plumage::Violet => "VIOLET",
+            Plumage::Jade => "JADE",
+            Plumage::Moon => "MOON",
+        }
+    }
+
+    /// The next one, and after the last the first again.
+    pub fn next(self) -> Plumage {
+        Plumage::ALL[(self as usize + 1) % Plumage::ALL.len()]
+    }
+
+    /// The one before, and before the first the last.
+    pub fn previous(self) -> Plumage {
+        Plumage::ALL[(self as usize + Plumage::ALL.len() - 1) % Plumage::ALL.len()]
+    }
+
+    fn named(name: &str) -> Option<Plumage> {
+        Plumage::ALL.into_iter().find(|plumage| plumage.name() == name)
+    }
+}
+
 /// Everything the settings screen can change.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Settings {
@@ -55,6 +96,8 @@ pub struct Settings {
     pub ghost: bool,
     /// The device buzzes, where it can.
     pub vibration: bool,
+    /// How the wings under the thumbs look.
+    pub plumage: Plumage,
 }
 
 impl Default for Settings {
@@ -69,6 +112,7 @@ impl Default for Settings {
             scanlines: false,
             ghost: true,
             vibration: true,
+            plumage: Plumage::Blue,
         }
     }
 }
@@ -91,6 +135,7 @@ impl Settings {
             scanlines: switch("scanlines", defaults.scanlines),
             ghost: switch("ghost", defaults.ghost),
             vibration: switch("vibration", defaults.vibration),
+            plumage: json.field("plumage").and_then(Json::text).and_then(Plumage::named).unwrap_or(defaults.plumage),
         }
     }
 
@@ -104,6 +149,7 @@ impl Settings {
             ("scanlines", Json::Bool(self.scanlines)),
             ("ghost", Json::Bool(self.ghost)),
             ("vibration", Json::Bool(self.vibration)),
+            ("plumage", Json::Text(self.plumage.name().to_string())),
         ])
         .written()
     }
@@ -148,14 +194,25 @@ mod tests {
             scanlines: true,
             ghost: false,
             vibration: false,
+            plumage: Plumage::Moon,
         };
         assert_eq!(Settings::read(Some(&changed.written())), changed);
         assert_eq!(Settings::read(Some(&Settings::default().written())), Settings::default());
     }
 
     #[test]
+    fn the_plumages_go_round_both_ways() {
+        for plumage in Plumage::ALL {
+            assert_eq!(plumage.next().previous(), plumage);
+            assert_eq!(Plumage::named(plumage.name()), Some(plumage));
+        }
+        assert_eq!(Plumage::Moon.next(), Plumage::Blue);
+    }
+
+    #[test]
     fn a_setting_that_makes_no_sense_takes_its_default_and_the_rest_are_kept() {
-        let stored = r#"{"sound":11,"music":4,"shake":"no","reducedFlashing":true,"ghost":null,"later":[1]}"#;
+        let stored =
+            r#"{"sound":11,"music":4,"shake":"no","reducedFlashing":true,"ghost":null,"plumage":"PLAID","later":[1]}"#;
         let expected = Settings { music: Volume::new(4), reduced_flashing: true, ..Settings::default() };
         assert_eq!(Settings::read(Some(stored)), expected);
         assert_eq!(Settings::read(Some(r#"{"sound":-1,"music":0}"#)).music, Volume::SILENT);
