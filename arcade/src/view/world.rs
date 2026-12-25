@@ -195,6 +195,15 @@ impl World {
         self.bursts.retain(|burst| age - burst.born < RING_BURST_TICKS as f64);
     }
 
+    pub fn islands(&self) -> &Islands {
+        &self.islands
+    }
+
+    /// The moon by itself, on a clear ground, as it stands now.
+    pub fn moon(&self) -> Surface {
+        self.backdrop.moon(self.moon_turn)
+    }
+
     /// Draws the world of `state` over the playfield.
     pub fn draw(&mut self, frame: &mut Surface, state: &State, shot: &Shot) {
         let moment = Moment {
@@ -264,6 +273,9 @@ impl World {
 
     /// The rings there to be taken, each in its light, and those just taken flying apart.
     fn draw_rings(&self, frame: &mut Surface, state: &State, shot: &Shot) {
+        let lay = |frame: &mut Surface, placed: Vec<Placed>| {
+            placed.iter().for_each(|placed| placed.draw(frame, shot.playfield));
+        };
         let light = (RING_LIGHT + RING_LIGHT_ON_THE_BEAT * shot.beat.clamp(0.0, 1.0)) as u8;
         let waiting = state.rules().rings.iter().zip(0..).filter(|(_, order)| state.climb.ring_mask >> order & 1 == 0);
         for (&at, order) in waiting {
@@ -275,7 +287,7 @@ impl World {
                     state.tick + RING_STAGGER_TICKS * order,
                     self.ticks_since(self.rings_born),
                 );
-                live.iter().for_each(|placed| lay(frame, placed));
+                lay(frame, live);
             }
         }
         if state.climb.gold_open()
@@ -284,14 +296,11 @@ impl World {
             // A ring whose arrival nobody saw (a replay, a run continued) is simply there.
             let age = self.gold_born.map_or(-1, |born| self.ticks_since(born));
             self.draw_light(frame, centre, RING_GOLD, light, shot.playfield);
-            self.rings.live(RingKind::Gold, centre, state.tick, age).iter().for_each(|placed| lay(frame, placed));
+            lay(frame, self.rings.live(RingKind::Gold, centre, state.tick, age));
         }
         for burst in &self.bursts {
             if let Some(centre) = ring_centre(burst.at, shot) {
-                self.rings
-                    .burst(burst.kind, centre, self.ticks_since(burst.born))
-                    .iter()
-                    .for_each(|placed| lay(frame, placed));
+                lay(frame, self.rings.burst(burst.kind, centre, self.ticks_since(burst.born)));
             }
         }
     }
@@ -306,7 +315,7 @@ impl World {
         let Some(at) = shot.places.actor(actor.id) else { return };
         for cell in riders::places(at, shot.places.view) {
             let corner = (cell.left as i32 + shot.playfield.x, cell.top as i32 + shot.playfield.y);
-            self.props.shown_for(actor, corner, tick).iter().for_each(|placed| lay(frame, placed));
+            self.props.shown_for(actor, corner, tick).iter().for_each(|placed| placed.draw(frame, shot.playfield));
         }
     }
 
@@ -360,13 +369,4 @@ fn ring_centre([x, y]: [i64; 2], shot: &Shot) -> Option<(i32, i32)> {
     (-RING_REACH..shot.playfield.h + RING_REACH)
         .contains(&down)
         .then_some((column(x * 256) as i32 + shot.playfield.x, down + shot.playfield.y))
-}
-
-/// Lays one placed picture on the frame.
-fn lay(frame: &mut Surface, placed: &Placed) {
-    if placed.is_stretched() {
-        frame.stamp_stretched(placed.picture, Rect::of(placed.picture), placed.onto, placed.how);
-    } else {
-        frame.stamp(placed.picture, placed.onto.x, placed.onto.y, placed.how);
-    }
 }

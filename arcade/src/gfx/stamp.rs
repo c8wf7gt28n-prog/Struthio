@@ -72,20 +72,20 @@ impl Surface {
         }
     }
 
-    /// Stamps the rectangle `part` of `picture` stretched or squeezed to fill
-    /// `onto`, taking for each pixel the nearest one of the picture.
-    pub fn stamp_stretched(&mut self, picture: &Surface, part: Rect, onto: Rect, how: Stamp) {
-        let part = part.intersection(Rect::of(picture));
-        let seen = onto.intersection(Rect::of(self));
-        if seen.is_empty() || part.is_empty() {
+    /// Stamps `picture` stretched or squeezed to fill `onto`, taking for each
+    /// pixel the nearest one of the picture. Only what falls `within` is drawn.
+    pub fn stamp_stretched(&mut self, picture: &Surface, onto: Rect, how: Stamp, within: Rect) {
+        let whole = Rect::of(picture);
+        let seen = onto.intersection(within).intersection(Rect::of(self));
+        if seen.is_empty() || whole.is_empty() {
             return;
         }
         let column = |x: i32| {
-            let across = ((x - onto.x) as i64 * part.w as i64 / onto.w as i64) as i32;
-            (part.x + if how.mirror { part.w - 1 - across } else { across }) as usize
+            let across = ((x - onto.x) as i64 * whole.w as i64 / onto.w as i64) as i32;
+            (if how.mirror { whole.w - 1 - across } else { across }) as usize
         };
         for y in seen.y..seen.bottom() {
-            let from = picture.row((part.y as i64 + (y - onto.y) as i64 * part.h as i64 / onto.h as i64) as usize);
+            let from = picture.row(((y - onto.y) as i64 * whole.h as i64 / onto.h as i64) as usize);
             let row = &mut self.row_mut(y as usize)[seen.x as usize..seen.right() as usize];
             meet(row, (seen.x..seen.right()).map(|x| tinted_if(from[column(x)], how.tint)), how.blend);
         }
@@ -196,16 +196,17 @@ mod tests {
     #[test]
     fn a_stretched_stamp_fills_its_rectangle_and_clips() {
         let mut frame = Surface::filled(8, 4, BLACK);
-        frame.stamp_stretched(&chart(), Rect::of(&chart()), Rect::new(-2, 0, 12, 4), Stamp::REPLACE);
+        let whole = Rect::of(&frame);
+        frame.stamp_stretched(&chart(), Rect::new(-2, 0, 12, 4), Stamp::REPLACE, whole);
         assert_eq!(frame.at(0, 0), chart().at(0, 0), "columns 0 to 3 of the stretch are the first column");
         assert_eq!(frame.at(2, 0), chart().at(1, 0));
         assert_eq!(frame.at(7, 3), chart().at(2, 1));
-        frame.stamp_stretched(
-            &chart(),
-            Rect::of(&chart()),
-            Rect::new(0, 0, 6, 2),
-            Stamp { mirror: true, ..Stamp::REPLACE },
-        );
+        frame.stamp_stretched(&chart(), Rect::new(0, 0, 6, 2), Stamp { mirror: true, ..Stamp::REPLACE }, whole);
         assert_eq!(frame.at(0, 0), chart().at(2, 0));
+
+        let mut frame = Surface::filled(8, 4, BLACK);
+        frame.stamp_stretched(&chart(), Rect::new(-2, 0, 12, 4), Stamp::REPLACE, Rect::new(0, 1, 8, 2));
+        assert_eq!((frame.at(2, 0), frame.at(2, 3)), (BLACK, BLACK), "nothing is drawn outside the bounds");
+        assert_eq!(frame.at(2, 1), chart().at(1, 0), "and what is within them stays where it was");
     }
 }

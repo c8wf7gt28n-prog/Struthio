@@ -35,13 +35,10 @@ fn main() {
     }
 }
 
-/// Lays a placed picture on a frame, stretching it only if it must be.
-fn lay(frame: &mut Surface, placed: &Placed) {
-    if placed.is_stretched() {
-        frame.stamp_stretched(placed.picture, Rect::of(placed.picture), placed.onto, placed.how);
-    } else {
-        frame.stamp(placed.picture, placed.onto.x, placed.onto.y, placed.how);
-    }
+/// Lays placed pictures on a sheet, one over the other.
+fn lay(sheet: &mut Surface, placed: &[Placed]) {
+    let whole = Rect::of(sheet);
+    placed.iter().for_each(|placed| placed.draw(sheet, whole));
 }
 
 /// Every picture, in rows, each under its name. The smallest are shown again four times larger.
@@ -135,7 +132,8 @@ impl Row<'_> {
         }
         self.sheet.write(label, self.x, self.y, Align::Left, &LABEL);
         let onto = Rect::new(self.x, self.y + LABEL_ROWS, width, height);
-        self.sheet.stamp_stretched(picture, Rect::of(picture), onto, Stamp::OVER);
+        let whole = Rect::of(&self.sheet);
+        self.sheet.stamp_stretched(picture, onto, Stamp::OVER, whole);
         (self.x, self.height) = (self.x + across, self.height.max(height + LABEL_ROWS));
     }
 }
@@ -179,7 +177,7 @@ fn lives(props: &Props, rings: &Rings) -> Surface {
             }
         };
         strip.write(&label, x + 8, y + 4, Align::Left, &LABEL);
-        placed.iter().for_each(|placed| lay(&mut strip, placed));
+        lay(&mut strip, &placed);
     }
     for (cell, (life, timer)) in EGG_LIFE.into_iter().enumerate() {
         let (x, y) = corner(4 * CELLS_ACROSS + cell as i32);
@@ -187,13 +185,9 @@ fn lives(props: &Props, rings: &Rings) -> Surface {
         // The rider's cell at its own size, then shown three times larger.
         let mut rider_cell = Surface::filled(96, 96, GROUND);
         let tick = EGG_LIFE[0].1 - timer;
-        props.shown_for(&actor(life, timer), (0, 0), tick).iter().for_each(|placed| lay(&mut rider_cell, placed));
-        strip.stamp_stretched(
-            &rider_cell,
-            Rect::of(&rider_cell),
-            Rect::new(x, y + LABEL_ROWS, CELL, CELL),
-            Stamp::REPLACE,
-        );
+        lay(&mut rider_cell, &props.shown_for(&actor(life, timer), (0, 0), tick));
+        let whole = Rect::of(&strip);
+        strip.stamp_stretched(&rider_cell, Rect::new(x, y + LABEL_ROWS, CELL, CELL), Stamp::REPLACE, whole);
     }
     strip
 }

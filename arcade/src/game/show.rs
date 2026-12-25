@@ -116,3 +116,45 @@ fn buzz_ms(event: &Event) -> u16 {
         _ => 0,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audio::Instrument;
+    use crate::gfx::Pixel;
+    use crate::gfx::colour::rgb;
+    use crate::pilot::{Pilot, Skill};
+    use crate::sim::step;
+    use crate::view::camera::Camera;
+    use crate::view::places::Places;
+    use crate::view::world::Loading;
+
+    /// The HUD and the deck are drawn only when they change, so a pixel of the world laid over either would stay.
+    #[test]
+    fn the_show_keeps_to_the_playfield() {
+        const BARE: Pixel = rgb(0x123456);
+        let mut loading = Loading::default();
+        (0..Loading::STEPS).for_each(|_| loading.step());
+        let world = loading.finish().expect("every piece is loaded");
+        let mut show = Show::new(world, Director::new(&Instrument::build()), Plumage::Blue);
+        let (mut state, mut pilot) = (State::new(11), Pilot::new(Skill::Clumsy, 11));
+        let mut camera = Camera::on(&state);
+        let playfield = Rect::new(0, 200, 768, 1152);
+        let mut frame = Surface::filled(768, 1600, BARE);
+        for _ in 0..2400 {
+            let input = pilot.fly(&state);
+            let events = step(&mut state, &input);
+            show.tick(&state, &events, 0.5, 1.0, Audience::EmptyRoom);
+            let view = camera.follow(&state);
+            let places = Places::of(&state, None, view);
+            let shot =
+                Shot { places: &places, share: 1.0, ghost: None, playfield, beat: 0.5, lively: true, scanlines: false };
+            show.draw(&mut frame, &state, &shot, &Settings::default());
+            let (above, below) = (0..playfield.y, playfield.bottom()..frame.height() as i32);
+            for y in above.chain(below) {
+                let row = frame.row(y as usize);
+                assert!(row.iter().all(|pixel| *pixel == BARE), "tick {}: something is drawn on row {y}", state.tick);
+            }
+        }
+    }
+}

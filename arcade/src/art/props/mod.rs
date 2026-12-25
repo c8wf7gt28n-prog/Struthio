@@ -81,7 +81,7 @@ pub const SHIMMER_FLICKERS: usize = 4;
 pub struct Placed<'a> {
     pub picture: &'a Surface,
     /// The frame pixels it fills. Where this is not the size of the picture,
-    /// the picture is stretched to fit (`Surface::stamp_stretched`).
+    /// the picture is stretched to fit.
     pub onto: Rect,
     /// How it meets what is beneath it, and how opaque it is. The old game
     /// laid every one of the small things over the last, at its full
@@ -95,9 +95,13 @@ impl<'a> Placed<'a> {
         Placed { picture, onto: Rect::new(x, y, picture.width() as i32, picture.height() as i32), how: Stamp::OVER }
     }
 
-    /// Whether the picture must be stretched to fill `onto`.
-    pub fn is_stretched(&self) -> bool {
-        self.onto.w != self.picture.width() as i32 || self.onto.h != self.picture.height() as i32
+    /// Draws as much of it as falls `within`, stretching the picture only if it must be.
+    pub fn draw(&self, frame: &mut Surface, within: Rect) {
+        if (self.onto.w, self.onto.h) != (self.picture.width() as i32, self.picture.height() as i32) {
+            return frame.stamp_stretched(self.picture, self.onto, self.how, within);
+        }
+        let seen = self.onto.intersection(within);
+        frame.stamp_part(self.picture, seen.moved(-self.onto.x, -self.onto.y), seen.x, seen.y, self.how);
     }
 }
 
