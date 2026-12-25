@@ -76,12 +76,14 @@ pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &FilmNot
     let foot = Rect::new(playfield.x, playfield.bottom() - FILM_BAR_ROWS, playfield.w, FILM_BAR_ROWS);
     frame.fill(top, BLACK);
     frame.fill(foot, BLACK);
+    // The HUD's medallion hangs into the top bar: the words are below it.
+    let level = top.y + FILM_BAR_ROWS * 5 / 8;
     let blinking = film.age % BLINK_TICKS < BLINK_SHOWN_TICKS;
     if blinking {
-        frame.diamond(top.x + 40, top.y + FILM_BAR_ROWS / 2, 9, LAVA);
+        frame.diamond(top.x + 40, level, 9, LAVA);
     }
     let name = Lettering::plain(5, GOLD).shaded(GOLD_PALE, GOLD_DEEP).chiselled();
-    frame.write("LAST FLIGHT", top.x + 64, top.y + (FILM_BAR_ROWS - name.height()) / 2, Align::Left, &name);
+    frame.write("LAST FLIGHT", top.x + 64, level - name.height() / 2, Align::Left, &name);
     let run = (film.progress.clamp(0.0, 1.0) * top.w as f32) as i32;
     frame.fill(Rect::new(top.x, top.bottom() - 4, top.w, 4), rgba(0x7C8AA8, 90));
     frame.fill(Rect::new(top.x, top.bottom() - 4, run, 4), GOLD);

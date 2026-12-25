@@ -251,18 +251,16 @@ fn paused(facts: &Facts) -> Card {
 
 fn over(facts: &Facts) -> Laid {
     let standing = match facts.ending {
-        Ending::NewHighScore => ("NEW HIGH SCORE".to_string(), Tone::Gold),
-        Ending::Practice => ("SECOND CHANCE · NOT RANKED".to_string(), Tone::Quiet),
-        Ending::Plain => (format!("HI {}", grouped(facts.best)), Tone::Quiet),
+        Ending::NewHighScore => Some(("NEW HIGH SCORE".to_string(), Tone::Gold)),
+        Ending::Practice => Some(("SECOND CHANCE · NOT RANKED".to_string(), Tone::Quiet)),
+        Ending::Plain => (facts.best > 0).then(|| (format!("HI {}", grouped(facts.best)), Tone::Quiet)),
     };
+    let final_score = (format!("FINAL {}", grouped(facts.score)), Tone::Plain);
+    let reached = (format!("REACHED ROUND {}", facts.round), Tone::Cyan);
     let card = Card {
         heading: "GAME OVER".into(),
         mood: Mood::Grave,
-        lines: vec![
-            (format!("FINAL {}", grouped(facts.score)), Tone::Plain),
-            standing,
-            (format!("REACHED ROUND {}", facts.round), Tone::Cyan),
-        ],
+        lines: [Some(final_score), standing, Some(reached)].into_iter().flatten().collect(),
         note: facts
             .last_flight
             .then(|| small_print("LAST FLIGHT: WATCH THE END AGAIN, AND TAKE THE WINGS BACK"))
@@ -312,6 +310,7 @@ mod tests {
         assert_eq!(says(Ending::Plain), "HI 900");
         assert_eq!(says(Ending::NewHighScore), "NEW HIGH SCORE");
         assert_eq!(says(Ending::Practice), "SECOND CHANCE · NOT RANKED");
+        assert_eq!(over(&Facts::default()).0.lines.len(), 2, "no score to beat, no word of one");
     }
 
     #[test]
