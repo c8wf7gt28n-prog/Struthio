@@ -12,9 +12,11 @@
 //! | `gfx`    | pixels: the surface everything is drawn on, and the ways of drawing |
 //! | `art`    | the pictures: the islands and the riders, ready to draw            |
 //! | `view`   | the world drawn: what a moment of the game looks like              |
+//! | `ui`     | the HUD, the wings and the words drawn around and over the world   |
 //! | `audio`  | the sounds, synthesised, and when to play them                     |
 //! | `input`  | fingers, keys and pads turned into wing beats                      |
 //! | `save`   | what outlives the tab: records, settings and the run in progress   |
+//! | `game`   | the game as a player meets it: screens, runs, sixty ticks a second |
 //! | `host`   | the boundary: what a host tells the game and what the game asks    |
 //! | `web`    | the one host there is today: a browser page                        |
 //!
@@ -23,11 +25,13 @@
 pub mod art;
 pub mod audio;
 pub mod flight;
+pub mod game;
 pub mod gfx;
 pub mod host;
 pub mod input;
 pub mod pilot;
 pub mod save;
 pub mod sim;
+pub mod ui;
 pub mod view;
 pub mod web;
