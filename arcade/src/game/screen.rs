@@ -1,14 +1,19 @@
 //! The screens of the game and what is on each one's card: the words, the
 //! choices, and what picking a choice does.
 use crate::gfx::text::grouped;
+use crate::save::{Run as Entry, Settings};
 use crate::ui::card::{Card, Choice, Mood, Tone};
 
 /// Where the player is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
     Title,
+    Records,
+    Settings,
     Flying,
     Paused,
+    /// The run has ended and its last moments are being shown again.
+    LastFlight,
     /// The run has ended.
     Over,
 }
@@ -18,24 +23,117 @@ pub enum Screen {
 pub enum Act {
     /// A new run on a tower nobody has seen.
     Start,
-    /// A new run on today's tower: the same for everyone, all day.
+    /// A new run on today's tower.
     Daily,
+    /// The saved run, from where it was left.
+    Continue,
     Resume,
     /// Give the run up and see how it ended.
     EndRun,
+    /// Watch the end of the run again, and perhaps take the wings back.
+    LastFlight,
     ToTitle,
+    ToRecords,
+    ToSettings,
+    /// Back to the screen the player came from.
+    Back,
+    Turn(Setting),
 }
 
-/// What a card needs to know about the run and the records.
+/// Something the player can set.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Setting {
+    Sound,
+    Music,
+    Shake,
+    Flashes,
+    Scanlines,
+    Ghost,
+    Vibration,
+}
+
+impl Setting {
+    const ALL: [Setting; 7] = [
+        Setting::Sound,
+        Setting::Music,
+        Setting::Shake,
+        Setting::Flashes,
+        Setting::Scanlines,
+        Setting::Ghost,
+        Setting::Vibration,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Setting::Sound => "SOUND",
+            Setting::Music => "MUSIC",
+            Setting::Shake => "SCREEN SHAKE",
+            Setting::Flashes => "FLASHES",
+            Setting::Scanlines => "SCANLINES",
+            Setting::Ghost => "GHOST OF YOUR BEST",
+            Setting::Vibration => "VIBRATION",
+        }
+    }
+
+    fn shown(self, settings: &Settings) -> String {
+        let switch = |on: bool| if on { "ON" } else { "OFF" }.to_string();
+        match self {
+            Setting::Sound => settings.sound.level().to_string(),
+            Setting::Music => settings.music.level().to_string(),
+            Setting::Shake => switch(settings.shake),
+            Setting::Flashes => switch(!settings.reduced_flashing),
+            Setting::Scanlines => switch(settings.scanlines),
+            Setting::Ghost => switch(settings.ghost),
+            Setting::Vibration => switch(settings.vibration),
+        }
+    }
+
+    /// The settings with this one turned: a volume a step `up` or down, a switch thrown.
+    pub fn turned(self, mut settings: Settings, up: bool) -> Settings {
+        let stepped = |volume: crate::save::Volume| if up { volume.louder() } else { volume.quieter() };
+        match self {
+            Setting::Sound => settings.sound = stepped(settings.sound),
+            Setting::Music => settings.music = stepped(settings.music),
+            Setting::Shake => settings.shake ^= true,
+            Setting::Flashes => settings.reduced_flashing ^= true,
+            Setting::Scanlines => settings.scanlines ^= true,
+            Setting::Ghost => settings.ghost ^= true,
+            Setting::Vibration => settings.vibration ^= true,
+        }
+        settings
+    }
+}
+
+/// How a run that is over stands.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Ending {
+    /// It did not beat the best.
+    #[default]
+    Plain,
+    NewHighScore,
+    /// It was a second chance: it counts for nothing.
+    Practice,
+}
+
+/// What the cards need to know.
+#[derive(Clone, PartialEq, Debug, Default)]
 pub struct Facts {
     pub score: i64,
     pub round: i64,
-    /// The best score before this run.
+    /// The best score on record.
     pub best: i64,
+    pub ending: Ending,
     pub daily: bool,
     /// Keys or a pad are in use: say which key does what.
     pub keys: bool,
+    /// The round of a saved run that can be continued.
+    pub saved_round: Option<i64>,
+    /// There is an end of the run to watch again.
+    pub last_flight: bool,
+    /// Nothing can be stored here: records last only as long as the visit.
+    pub forgetful: bool,
+    pub settings: Settings,
+    pub table: Vec<Entry>,
 }
 
 /// A screen's card, the act of each of its choices, and what Back does.
@@ -46,31 +144,87 @@ pub struct Menu {
 }
 
 impl Screen {
-    /// The menu this screen shows; none while the bird is flying.
+    /// The menu this screen shows; none while a bird is in the air.
     pub fn menu(self, facts: &Facts) -> Option<Menu> {
         let (card, acts, back) = match self {
-            Screen::Flying => return None,
-            Screen::Title => (title(facts), vec![Act::Start, Act::Daily], None),
-            Screen::Paused => (paused(facts), vec![Act::Resume, Act::EndRun], Some(Act::Resume)),
-            Screen::Over => {
-                (over(facts), vec![if facts.daily { Act::Daily } else { Act::Start }, Act::ToTitle], Some(Act::ToTitle))
-            }
+            Screen::Flying | Screen::LastFlight => return None,
+            Screen::Title => title(facts),
+            Screen::Records => (records(facts), vec![Act::Back], Some(Act::Back)),
+            Screen::Settings => settings(facts),
+            Screen::Paused => (paused(facts), vec![Act::Resume, Act::ToSettings, Act::EndRun], Some(Act::Resume)),
+            Screen::Over => over(facts),
         };
         Some(Menu { card, acts, back })
     }
 }
 
-fn title(facts: &Facts) -> Card {
-    Card {
-        choices: vec![Choice::new("START"), Choice::new("DAILY TOWER")],
-        lines: if facts.best > 0 { vec![(format!("HI {}", grouped(facts.best)), Tone::Gold)] } else { Vec::new() },
-        note: if facts.keys {
-            "ARROWS FLAP · UP FLAPS HARD · DOWN DARTS".into()
-        } else {
-            "TAP A SIDE TO FLAP THAT WAY · BOTH TO RISE".into()
-        },
-        ..Card::default()
+type Laid = (Card, Vec<Act>, Option<Act>);
+
+/// A card of `choices`, each with its act.
+fn chosen_from<const N: usize>(card: Card, choices: [(Choice, Act); N], back: Option<Act>) -> Laid {
+    let (choices, acts): (Vec<Choice>, Vec<Act>) = choices.into_iter().unzip();
+    (Card { choices, ..card }, acts, back)
+}
+
+fn title(facts: &Facts) -> Laid {
+    let mut lines = Vec::new();
+    if facts.best > 0 {
+        lines.push((format!("HI {}", grouped(facts.best)), Tone::Gold));
     }
+    if facts.forgetful {
+        lines.push(("SAVES ARE OFF HERE".to_string(), Tone::Quiet));
+    }
+    let hint = if facts.keys {
+        "ARROWS FLAP · UP FLAPS STRAIGHT · DOWN DARTS"
+    } else {
+        "TAP A SIDE TO FLAP THAT WAY · BOTH TO RISE"
+    };
+    let card = Card { lines, note: hint.into(), ..Card::default() };
+    let rest = [
+        (Choice::new("DAILY TOWER"), Act::Daily),
+        (Choice::new("RECORDS"), Act::ToRecords),
+        (Choice::new("SETTINGS"), Act::ToSettings),
+    ];
+    let (mut choices, mut acts) = match facts.saved_round {
+        Some(round) => (
+            vec![Choice::new(format!("CONTINUE · ROUND {round}")), Choice::new("NEW RUN")],
+            vec![Act::Continue, Act::Start],
+        ),
+        None => (vec![Choice::new("START")], vec![Act::Start]),
+    };
+    for (choice, act) in rest {
+        choices.push(choice);
+        acts.push(act);
+    }
+    (Card { choices, ..card }, acts, None)
+}
+
+fn records(facts: &Facts) -> Card {
+    let mut lines: Vec<(String, Tone)> = facts
+        .table
+        .iter()
+        .zip(1..)
+        .map(|(run, place)| {
+            let tower = if run.daily { " · DAILY" } else { "" };
+            let tone = if place == 1 { Tone::Gold } else { Tone::Plain };
+            (format!("{place:>2}  {:>9}  ROUND {:<2}{tower}", grouped(run.score), run.round), tone)
+        })
+        .collect();
+    if lines.is_empty() {
+        lines.push(("NO FLIGHTS ON RECORD YET".to_string(), Tone::Quiet));
+    }
+    Card { heading: "RECORDS".into(), lines, choices: vec![Choice::new("BACK")], ..Card::default() }
+}
+
+fn settings(facts: &Facts) -> Laid {
+    let (mut choices, mut acts): (Vec<Choice>, Vec<Act>) = Setting::ALL
+        .into_iter()
+        .map(|setting| (Choice::set_to(setting.name(), setting.shown(&facts.settings)), Act::Turn(setting)))
+        .unzip();
+    choices.push(Choice::new("BACK"));
+    acts.push(Act::Back);
+    let note = if facts.keys { "LEFT AND RIGHT CHANGE A SETTING" } else { "TAP A SETTING TO CHANGE IT" };
+    (Card { heading: "SETTINGS".into(), choices, note: note.into(), ..Card::default() }, acts, Some(Act::Back))
 }
 
 fn paused(facts: &Facts) -> Card {
@@ -80,20 +234,19 @@ fn paused(facts: &Facts) -> Card {
             (format!("SCORE {}", grouped(facts.score)), Tone::Plain),
             (format!("ROUND {}", facts.round), Tone::Quiet),
         ],
-        choices: vec![Choice::new("RESUME"), Choice::new("END RUN")],
+        choices: vec![Choice::new("RESUME"), Choice::new("SETTINGS"), Choice::new("END RUN")],
         note: if facts.keys { "LEFT ← → RIGHT · UP FLAP · DOWN DART · ESC PAUSE".into() } else { String::new() },
         ..Card::default()
     }
 }
 
-fn over(facts: &Facts) -> Card {
-    let record = facts.score > facts.best && facts.score > 0;
-    let standing = if record {
-        ("NEW HIGH SCORE".to_string(), Tone::Gold)
-    } else {
-        (format!("HI {}", grouped(facts.best)), Tone::Quiet)
+fn over(facts: &Facts) -> Laid {
+    let standing = match facts.ending {
+        Ending::NewHighScore => ("NEW HIGH SCORE".to_string(), Tone::Gold),
+        Ending::Practice => ("SECOND CHANCE · NOT RANKED".to_string(), Tone::Quiet),
+        Ending::Plain => (format!("HI {}", grouped(facts.best)), Tone::Quiet),
     };
-    Card {
+    let card = Card {
         heading: "GAME OVER".into(),
         mood: Mood::Grave,
         lines: vec![
@@ -101,8 +254,19 @@ fn over(facts: &Facts) -> Card {
             standing,
             (format!("REACHED ROUND {}", facts.round), Tone::Cyan),
         ],
-        choices: vec![Choice::new(if facts.daily { "DAILY TOWER AGAIN" } else { "NEW RUN" }), Choice::new("TITLE")],
+        note: if facts.last_flight {
+            "LAST FLIGHT: WATCH THE END AGAIN, AND TAKE THE WINGS BACK".into()
+        } else {
+            String::new()
+        },
         ..Card::default()
+    };
+    let again =
+        if facts.daily { (Choice::new("DAILY TOWER AGAIN"), Act::Daily) } else { (Choice::new("NEW RUN"), Act::Start) };
+    let to_title = (Choice::new("TITLE"), Act::ToTitle);
+    match facts.last_flight {
+        true => chosen_from(card, [again, (Choice::new("LAST FLIGHT"), Act::LastFlight), to_title], Some(Act::ToTitle)),
+        false => chosen_from(card, [again, to_title], Some(Act::ToTitle)),
     }
 }
 
@@ -110,26 +274,62 @@ fn over(facts: &Facts) -> Card {
 mod tests {
     use super::*;
 
+    const WITH_A_MENU: [Screen; 5] = [Screen::Title, Screen::Records, Screen::Settings, Screen::Paused, Screen::Over];
+
     #[test]
     fn every_menu_has_an_act_for_each_choice() {
-        for screen in [Screen::Title, Screen::Paused, Screen::Over] {
-            let menu = screen.menu(&Facts::default()).expect("a screen that is not flying has a menu");
-            assert_eq!(menu.card.choices.len(), menu.acts.len(), "{screen:?}");
+        let busy = Facts { saved_round: Some(3), last_flight: true, ..Facts::default() };
+        for facts in [Facts::default(), busy] {
+            for screen in WITH_A_MENU {
+                let menu = screen.menu(&facts).expect("a screen with nothing in the air has a menu");
+                assert_eq!(menu.card.choices.len(), menu.acts.len(), "{screen:?}");
+            }
         }
-        assert!(Screen::Flying.menu(&Facts::default()).is_none());
+        assert!(
+            Screen::Flying.menu(&Facts::default()).is_none() && Screen::LastFlight.menu(&Facts::default()).is_none()
+        );
     }
 
     #[test]
-    fn a_record_is_a_score_that_beats_the_best_and_is_not_nothing() {
-        let says = |score, best| over(&Facts { score, best, ..Facts::default() }).lines[1].0.clone();
-        assert_eq!(says(500, 400), "NEW HIGH SCORE");
-        assert_eq!(says(400, 400), "HI 400");
-        assert_eq!(says(0, 0), "HI 0");
+    fn a_saved_run_is_offered_first() {
+        let menu =
+            Screen::Title.menu(&Facts { saved_round: Some(4), ..Facts::default() }).expect("the title has a menu");
+        assert_eq!(menu.card.choices[0].label, "CONTINUE · ROUND 4");
+        assert_eq!(menu.acts[..2], [Act::Continue, Act::Start]);
+    }
+
+    #[test]
+    fn the_end_of_a_run_says_how_it_stands() {
+        let says = |ending| over(&Facts { score: 500, best: 900, ending, ..Facts::default() }).0.lines[1].0.clone();
+        assert_eq!(says(Ending::Plain), "HI 900");
+        assert_eq!(says(Ending::NewHighScore), "NEW HIGH SCORE");
+        assert_eq!(says(Ending::Practice), "SECOND CHANCE · NOT RANKED");
     }
 
     #[test]
     fn a_daily_run_ends_with_the_daily_tower_again() {
         let menu = Screen::Over.menu(&Facts { daily: true, ..Facts::default() }).expect("the end of a run has a menu");
         assert_eq!(menu.acts[0], Act::Daily);
+    }
+
+    #[test]
+    fn every_setting_can_be_turned_and_turned_back() {
+        let made = Settings::default();
+        for setting in Setting::ALL {
+            let turned = setting.turned(made, false);
+            assert_ne!(turned, made, "{setting:?}");
+            assert_eq!(setting.turned(turned, true), made, "{setting:?}");
+            assert_ne!(setting.shown(&turned), setting.shown(&made), "{setting:?}");
+        }
+    }
+
+    #[test]
+    fn the_records_list_the_table_best_first() {
+        let run =
+            |score| Entry { score, round: 2, rivals: 5, deaths: 1, date: "2026-12-25".into(), daily: score == 700 };
+        let card = records(&Facts { table: vec![run(900), run(700)], ..Facts::default() });
+        assert!(card.lines[0].0.contains("900") && card.lines[0].1 == Tone::Gold);
+        assert!(card.lines[1].0.ends_with("· DAILY"));
+        assert_eq!(records(&Facts::default()).lines[0].0, "NO FLIGHTS ON RECORD YET");
     }
 }

@@ -1,11 +1,15 @@
 //! The game as a player meets it: it takes what the host says happened,
 //! flies the run forward sixty ticks a second, and draws each frame.
 mod arcade;
+mod cabinet;
 mod clock;
+mod run;
 mod screen;
+mod show;
 mod words;
 
 use crate::art::decode;
+use crate::audio::Instrument;
 use crate::gfx::colour::BLACK;
 use crate::gfx::{Align, Lettering, Rect, Surface};
 use crate::host::{FRAME_WIDTH, Game, Phase, Request, Signal};
@@ -13,28 +17,24 @@ use crate::input::{Controls, Device, Mode};
 use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK};
 use crate::ui::{Layout, hud};
 use crate::view::world::{Loading, World};
-use arcade::{Arcade, Seeds};
+use arcade::Arcade;
+use cabinet::Cabinet;
 use clock::Clock;
 
 const CENTRE: i32 = FRAME_WIDTH as i32 / 2;
-/// The pieces of art to load: the world's, and the title's poster.
-const LOADING_STEPS: usize = Loading::STEPS + 1;
+/// The pieces to make ready: the world's, the title's poster, and the sounds.
+const WAKING_STEPS: usize = Loading::STEPS + 2;
 /// Wing pads that no finger can find: on a menu a touch is a tap.
 const NO_WING_PAD: [f32; 4] = [-9999.0, -9999.0, 0.0, 0.0];
 
 /// STRUTHIO, ready for a host to run.
 pub struct Struthio {
-    layout: Layout,
+    cabinet: Cabinet,
     frame: Surface,
-    controls: Controls,
     clock: Clock,
     /// The time of the frame being made, on the host's clock.
     now_ms: f64,
     stage: Stage,
-    seeds: Option<Seeds>,
-    /// The player asked the device for less motion.
-    calm: bool,
-    requests: Vec<Request>,
 }
 
 enum Stage {
@@ -42,23 +42,24 @@ enum Stage {
     On(Box<Arcade>),
 }
 
-/// The art being made ready, a piece each frame.
+/// The art and the sounds being made ready, a piece each frame.
 #[derive(Default)]
 struct Waking {
     world: Loading,
     /// The title's picture, fitted to the frame.
     poster: Option<Surface>,
+    instrument: Option<Instrument>,
     /// The loading screen has been seen, so a slow step may begin.
     shown: bool,
 }
 
 impl Waking {
     fn done(&self) -> usize {
-        self.world.done() + usize::from(self.poster.is_some())
+        self.world.done() + usize::from(self.poster.is_some()) + usize::from(self.instrument.is_some())
     }
 
-    /// Loads the next piece; after the last, hands over what the arcade is made of.
-    fn step(&mut self) -> Option<(World, Surface)> {
+    /// Makes the next piece ready; after the last, hands over what the arcade is made of.
+    fn step(&mut self) -> Option<(World, Surface, Instrument)> {
         if !self.shown {
             self.shown = true;
         } else if self.poster.is_none() {
@@ -67,8 +68,10 @@ impl Waking {
             self.poster = Some(painted.resized(FRAME_WIDTH, rows));
         } else if self.world.done() < Loading::STEPS {
             self.world.step();
+        } else if self.instrument.is_none() {
+            self.instrument = Some(Instrument::build());
         } else {
-            return self.world.finish().zip(self.poster.take());
+            return Some((self.world.finish()?, self.poster.take()?, self.instrument.take()?));
         }
         None
     }
@@ -76,65 +79,53 @@ impl Waking {
 
 impl Struthio {
     pub fn new() -> Struthio {
-        let layout = Layout::default();
+        let cabinet = Cabinet::new();
         Struthio {
-            layout,
-            frame: Surface::filled(FRAME_WIDTH, layout.height, BLACK),
-            controls: Controls::new(Device::Keys),
+            frame: Surface::filled(FRAME_WIDTH, cabinet.layout.height, BLACK),
+            cabinet,
             clock: Clock::default(),
             now_ms: 0.0,
             stage: Stage::Waking(Box::default()),
-            seeds: Some(Seeds { entropy: 1, asked: None, today: String::new() }),
-            calm: false,
-            requests: Vec::new(),
         }
     }
 
     fn flag(&mut self, name: &str, value: &str) {
         match name {
-            "touch" => self.controls = Controls::new(Device::Touch),
-            "calm" => self.calm = true,
+            "touch" => self.cabinet.controls = Controls::new(Device::Touch),
+            "calm" => self.cabinet.calm = true,
+            "seed" => self.cabinet.seeds.asked = value.parse().ok(),
+            "date" => self.cabinet.seeds.today = value.to_string(),
             _ => {}
-        }
-        if let Some(seeds) = &mut self.seeds {
-            match name {
-                "seed" => seeds.asked = value.parse().ok(),
-                "date" => seeds.today = value.to_string(),
-                _ => {}
-            }
         }
     }
 
     /// The wing pads are under the thumbs in flight and out of reach on a menu.
     fn place_wing_pads(&mut self) {
-        let [left, right] = self.layout.wings.map(|wing| [wing.x, wing.y, wing.w, wing.h].map(|side| side as f32));
-        match self.controls.mode() {
-            Mode::Flying => self.controls.set_wing_pads(left, right),
-            Mode::Menu => self.controls.set_wing_pads(NO_WING_PAD, NO_WING_PAD),
+        let [left, right] =
+            self.cabinet.layout.wings.map(|wing| [wing.x, wing.y, wing.w, wing.h].map(|side| side as f32));
+        match self.cabinet.controls.mode() {
+            Mode::Flying => self.cabinet.controls.set_wing_pads(left, right),
+            Mode::Menu => self.cabinet.controls.set_wing_pads(NO_WING_PAD, NO_WING_PAD),
         }
     }
 
-    /// Loads the next piece of art, and switches the arcade on after the last.
+    /// Makes the next piece ready, and switches the arcade on after the last.
     fn wake(&mut self) {
         let Stage::Waking(waking) = &mut self.stage else { return };
-        if let Some((world, poster)) = waking.step()
-            && let Some(seeds) = self.seeds.take()
-        {
-            let mut arcade = Arcade::new(world, poster, seeds);
-            arcade.lively = !self.calm;
-            self.stage = Stage::On(Box::new(arcade));
+        if let Some((world, poster, instrument)) = waking.step() {
+            self.stage = Stage::On(Box::new(Arcade::new(world, poster, &instrument, &mut self.cabinet)));
         }
     }
 
-    fn draw_loading(&mut self, done: usize) {
-        let whole = Rect::new(0, 0, FRAME_WIDTH as i32, self.layout.height as i32);
+    fn draw_waking(&mut self, done: usize) {
+        let whole = Rect::new(0, 0, FRAME_WIDTH as i32, self.cabinet.layout.height as i32);
         self.frame.fill(whole, BLACK);
         let middle = whole.h / 2;
         let name = Lettering::plain(13, GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).chiselled();
         self.frame.write("STRUTHIO", CENTRE, middle - 110, Align::Centre, &name);
         let bar = Rect::new(CENTRE - 200, middle + 30, 400, 12);
         self.frame.outline(bar.grown(4), 2, DIM);
-        self.frame.fill(Rect::new(bar.x, bar.y, bar.w * done as i32 / LOADING_STEPS as i32, bar.h), CYAN);
+        self.frame.fill(Rect::new(bar.x, bar.y, bar.w * done as i32 / WAKING_STEPS as i32, bar.h), CYAN);
         self.frame.write("WAKING THE BIRDS", CENTRE, middle + 70, Align::Centre, &Lettering::plain(3, CYAN));
     }
 }
@@ -147,17 +138,14 @@ impl Default for Struthio {
 
 impl Game for Struthio {
     fn signal(&mut self, signal: Signal) {
+        self.cabinet.memory.hear(&signal);
         match &signal {
             Signal::Flag { name, value } => self.flag(name, value),
-            Signal::Entropy(entropy) => {
-                if let Some(seeds) = &mut self.seeds {
-                    seeds.entropy = (*entropy).max(1);
-                }
-            }
+            Signal::Entropy(entropy) => self.cabinet.seeds.entropy = (*entropy).max(1),
             Signal::Viewport { width, height } => {
-                self.layout = Layout::fit(*width, *height);
-                if self.frame.height() != self.layout.height {
-                    self.frame = Surface::filled(FRAME_WIDTH, self.layout.height, BLACK);
+                self.cabinet.layout = Layout::fit(*width, *height);
+                if self.frame.height() != self.cabinet.layout.height {
+                    self.frame = Surface::filled(FRAME_WIDTH, self.cabinet.layout.height, BLACK);
                 }
             }
             Signal::MusicAt(at_ms) => {
@@ -167,21 +155,21 @@ impl Game for Struthio {
             }
             Signal::Focus(false) => {
                 if let Stage::On(arcade) = &mut self.stage {
-                    arcade.look_away(&mut self.controls, &mut self.requests);
+                    arcade.look_away(&mut self.cabinet);
                 }
             }
             Signal::Pointer { phase: Phase::Down, x, y, .. }
-                if hud::pause_spot(&self.layout).contains(*x as i32, *y as i32) =>
+                if hud::pause_spot(&self.cabinet.layout).contains(*x as i32, *y as i32) =>
             {
                 if let Stage::On(arcade) = &mut self.stage
-                    && arcade.press_pause(&mut self.controls, &mut self.requests)
+                    && arcade.press_pause(&mut self.cabinet)
                 {
                     return;
                 }
             }
             _ => {}
         }
-        self.controls.signal(&signal, self.now_ms);
+        self.cabinet.controls.signal(&signal, self.now_ms);
     }
 
     fn frame(&mut self, now_ms: f64) -> Option<&Surface> {
@@ -190,14 +178,16 @@ impl Game for Struthio {
         match &mut self.stage {
             Stage::Waking(waking) => {
                 let done = waking.done();
-                self.draw_loading(done);
+                self.draw_waking(done);
                 self.wake();
             }
             Stage::On(arcade) => {
+                arcade.begin_frame(now_ms);
                 for _ in 0..ticks {
-                    arcade.tick(&mut self.controls, &self.layout, &mut self.requests);
+                    arcade.tick(&mut self.cabinet);
                 }
-                arcade.draw(&mut self.frame, &self.layout, &self.controls);
+                arcade.draw(&mut self.frame, &self.cabinet);
+                arcade.leave_requests(&mut self.cabinet);
             }
         }
         self.place_wing_pads();
@@ -205,6 +195,6 @@ impl Game for Struthio {
     }
 
     fn requests(&mut self) -> Vec<Request> {
-        std::mem::take(&mut self.requests)
+        std::mem::take(&mut self.cabinet.requests)
     }
 }

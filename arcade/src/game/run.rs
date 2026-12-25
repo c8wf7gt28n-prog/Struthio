@@ -1,0 +1,156 @@
+//! One climb of the tower: the rules' state, the camera on it, the record
+//! being kept of it, and the ghost of the best flight flying beside it.
+use crate::flight::{Flight, Ghost, Recorder, Replay, SecondChance};
+use crate::sim::event::Event;
+use crate::sim::state::Shell;
+use crate::sim::{Input, State};
+use crate::view::camera::{Camera, View};
+
+/// How much of a run LAST FLIGHT shows: its last twelve seconds.
+const LAST_FLIGHT_TICKS: usize = 12 * 60;
+
+/// Which tower a run climbs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tower {
+    /// One nobody has seen.
+    Fresh,
+    /// Today's: the same for everyone, all day.
+    Daily,
+}
+
+/// How a run stands with the records.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Standing {
+    /// Flown from its first tick: it counts for everything.
+    Ranked,
+    /// Picked up from a save: its score counts, but there is no flight of it to keep.
+    Continued,
+    /// A second chance taken in LAST FLIGHT: it counts for nothing.
+    Practice,
+}
+
+pub struct Run {
+    pub state: State,
+    pub view: View,
+    pub tower: Tower,
+    pub standing: Standing,
+    camera: Camera,
+    recorder: Recorder,
+    ghost: Option<Ghost>,
+}
+
+impl Run {
+    /// A new run on the tower of `seed`, with the ghost of `best` beside it.
+    pub fn new(seed: u32, tower: Tower, best: Option<&Flight>) -> Run {
+        let seed = seed.max(1);
+        Run::of(State::new(seed), tower, Standing::Ranked, Recorder::new(seed), best.map(Ghost::of))
+    }
+
+    /// A run picked up where a save left it.
+    pub fn continued(mut state: State) -> Run {
+        if state.shell == Shell::Pause {
+            state.shell = Shell::Play;
+        }
+        Run::of(state, Tower::Fresh, Standing::Continued, Recorder::joining(), None)
+    }
+
+    /// A run taken over from a replay of this one.
+    pub fn second_chance(chance: SecondChance, tower: Tower) -> Run {
+        Run::of(chance.state, tower, Standing::Practice, chance.recorder, None)
+    }
+
+    fn of(state: State, tower: Tower, standing: Standing, recorder: Recorder, ghost: Option<Ghost>) -> Run {
+        let mut camera = Camera::new();
+        let view = camera.follow(&state);
+        Run { state, view, tower, standing, camera, recorder, ghost }
+    }
+
+    /// Flies one tick, and says what happened in it.
+    pub fn fly(&mut self, input: &Input) -> Vec<Event> {
+        let events = self.recorder.step(&mut self.state, input);
+        if let Some(ghost) = &mut self.ghost {
+            ghost.step();
+        }
+        self.view = self.camera.follow(&self.state);
+        events
+    }
+
+    pub fn over(&self) -> bool {
+        self.state.shell == Shell::GameOver
+    }
+
+    /// The ghost's world at this tick, while its bird is there to be seen.
+    pub fn ghost(&self) -> Option<&State> {
+        self.ghost.as_ref().filter(|ghost| ghost.bird().is_some()).and_then(Ghost::state)
+    }
+
+    /// The whole flight so far, if this run may stand as a best flight.
+    pub fn flight(&self) -> Option<Flight> {
+        (self.standing == Standing::Ranked && self.recorder.ranked()).then(|| self.recorder.flight()).flatten()
+    }
+
+    /// The last of this run, to watch again.
+    pub fn last_flight(&self) -> Option<Replay> {
+        Replay::last(&self.recorder, LAST_FLIGHT_TICKS)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::state::Flap;
+
+    fn flown(run: &mut Run, ticks: usize) {
+        let (flap, glide) = (Input { flap: Some(Flap::Straight), ..Input::default() }, Input::default());
+        for tick in 0..ticks {
+            run.fly(if tick % 9 == 0 { &flap } else { &glide });
+        }
+    }
+
+    #[test]
+    fn a_new_run_is_ranked_and_keeps_its_flight() {
+        let mut run = Run::new(7, Tower::Fresh, None);
+        flown(&mut run, 300);
+        let flight = run.flight().expect("a run from its first tick has a flight");
+        assert_eq!((flight.seed(), flight.summary().ticks), (7, 300));
+        assert!(run.last_flight().is_some());
+    }
+
+    #[test]
+    fn the_ghost_of_a_flight_flies_beside_the_next_run() {
+        let mut first = Run::new(7, Tower::Fresh, None);
+        flown(&mut first, 150);
+        let where_it_was = first.state.player.body;
+        flown(&mut first, 50);
+        let best = first.flight().expect("flown from the start");
+        let mut second = Run::new(8, Tower::Fresh, Some(&best));
+        assert!(second.ghost().is_some());
+        flown(&mut second, 150);
+        assert_eq!(second.ghost().map(|ghost| ghost.player.body), Some(where_it_was));
+        flown(&mut second, 50);
+        assert!(second.ghost().is_none(), "the ghost ends with its recording");
+    }
+
+    #[test]
+    fn a_continued_run_plays_on_but_has_no_flight_to_keep() {
+        let mut saved = State::new(3);
+        saved.shell = Shell::Pause;
+        let mut run = Run::continued(saved);
+        assert_eq!(run.state.shell, Shell::Play);
+        flown(&mut run, 50);
+        assert!(run.flight().is_none());
+    }
+
+    #[test]
+    fn a_second_chance_is_practice() {
+        let mut run = Run::new(5, Tower::Daily, None);
+        flown(&mut run, 400);
+        let mut replay = run.last_flight().expect("there is a flight to watch");
+        while !replay.open_to_take_over() {
+            replay.step();
+        }
+        let chance = Run::second_chance(replay.take_over(), run.tower);
+        assert_eq!((chance.standing, chance.tower), (Standing::Practice, Tower::Daily));
+        assert!(chance.flight().is_none());
+    }
+}

@@ -4,26 +4,33 @@ use super::backdrop::{Backdrop, Moment, Motion, moon_turn_after_tick};
 use super::camera::View;
 use crate::art::islands::{Islands, glow_gain};
 use crate::art::look::Look;
+use crate::art::props::{Placed, Props};
 use crate::art::riders::{self, Gait, Livery, Pose, Riders};
-use crate::gfx::colour::{lit, rgb, rgba, scaled};
+use crate::art::rings::{RING_BURST_TICKS, RING_STAGGER_TICKS, RingKind, Rings};
+use crate::gfx::colour::{lit, rgba, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::{Align, Lettering, Rect, Stamp, Surface};
+use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::{Actor, Body, Life, Side};
 use crate::sim::tower::GOLD_RING;
-use crate::sim::{State, physics::WRAP};
 
 /// Frame pixels to each pixel across the world, and to each line down the screen.
 const SCALE: i32 = 3;
-/// The world repeats every this many frame pixels.
-const AROUND: i32 = (WRAP / 256) as i32 * SCALE;
 /// The rules count sixty ticks to the second.
 const TICKS_PER_SECOND: f64 = 60.0;
 /// How long a rider shows the jolt of a clash, in ticks.
 const HURT_TICKS: u8 = 8;
 const RING_CYAN: u32 = 0x40D6E8;
 const RING_GOLD: u32 = 0xFFC83C;
-const EGG: u32 = 0xFFE9A8;
+/// How bright the light around a ring is, of 255: at rest, and what a beat adds.
+const RING_LIGHT: f32 = 96.0;
+const RING_LIGHT_ON_THE_BEAT: f32 = 90.0;
+/// A ring further than this from the playfield, in frame pixels, is not drawn.
+const RING_REACH: i32 = 150;
+/// How dark a scanline is, of 255, and how many frame rows apart they lie.
+const SCANLINE: u8 = 22;
+const SCANLINE_ROWS: usize = 3;
 /// The ghost is its bird in moonlight, half there.
 const GHOST_TINT: u32 = 0x9FE8FF;
 const GHOSTLY: Stamp = Stamp::OVER.tinted(GHOST_TINT, 120);
@@ -35,11 +42,12 @@ pub struct Loading {
     backdrop: Option<Backdrop>,
     islands: Option<Islands>,
     riders: Option<Riders>,
+    small_things: Option<(Props, Rings)>,
 }
 
 impl Loading {
     /// The pieces there are to load.
-    pub const STEPS: usize = 3;
+    pub const STEPS: usize = 4;
 
     /// Loads the next piece. Each takes a moment: call it once a frame.
     pub fn step(&mut self) {
@@ -49,12 +57,17 @@ impl Loading {
             self.islands = Some(Islands::load_in(Look::Shown));
         } else if self.riders.is_none() {
             self.riders = Some(Riders::load_in(Look::Shown));
+        } else if self.small_things.is_none() {
+            self.small_things = Some((Props::load(), Rings::load()));
         }
     }
 
     /// How many pieces are loaded.
     pub fn done(&self) -> usize {
-        usize::from(self.backdrop.is_some()) + usize::from(self.islands.is_some()) + usize::from(self.riders.is_some())
+        [self.backdrop.is_some(), self.islands.is_some(), self.riders.is_some(), self.small_things.is_some()]
+            .into_iter()
+            .filter(|loaded| *loaded)
+            .count()
     }
 
     /// The world, once every piece is loaded.
@@ -62,18 +75,32 @@ impl Loading {
         if self.done() < Loading::STEPS {
             return None;
         }
+        let (props, rings) = self.small_things.take()?;
         Some(World {
             backdrop: self.backdrop.take()?,
             islands: self.islands.take()?,
             riders: self.riders.take()?,
+            props,
+            rings,
             light: glow(48),
             gait: Gait::new(),
             ghost_gait: Gait::new(),
             age: 0,
             moon_turn: 0.0,
             hurt: 0,
+            rings_born: 0,
+            gold_born: None,
+            bursts: Vec::new(),
         })
     }
+}
+
+/// A ring just taken, flying apart.
+struct Burst {
+    kind: RingKind,
+    /// The ring's place in the world.
+    at: [i64; 2],
+    born: i64,
 }
 
 /// The game's art, and the little that the picture remembers from tick to tick.
@@ -81,15 +108,21 @@ pub struct World {
     backdrop: Backdrop,
     islands: Islands,
     riders: Riders,
+    props: Props,
+    rings: Rings,
     light: Surface,
     gait: Gait,
     /// Ticks this world has been alive: the clock of everything that moves by itself.
-    age: u64,
+    age: i64,
     moon_turn: f32,
     /// Ticks left of the jolt of a clash.
     hurt: u8,
     /// How the ghost's bird moves: a bird of another run has a gait of its own.
     ghost_gait: Gait,
+    /// When the six rings of the round appeared, and the gold ring if it has.
+    rings_born: i64,
+    gold_born: Option<i64>,
+    bursts: Vec<Burst>,
 }
 
 /// A rider to draw: whose colours, how it stands, where, and in what ink.
@@ -113,16 +146,47 @@ pub struct Shot<'a> {
     pub beat: f32,
     /// False for a player who asked for less motion.
     pub lively: bool,
+    /// Lay the lines of an old tube over the picture.
+    pub scanlines: bool,
 }
 
 impl World {
-    /// A tick has passed: the moon turns, and what happened in the rules is taken in.
-    pub fn tick(&mut self, events: &[Event], beat: f32) {
+    /// A run, or a replay of one, begins: the rings appear afresh and nothing is left over.
+    pub fn begin(&mut self) {
+        self.rings_born = self.age;
+        self.gold_born = None;
+        self.bursts.clear();
+        self.hurt = 0;
+        self.gait = Gait::new();
+        self.ghost_gait = Gait::new();
+    }
+
+    /// A tick has passed without the rules: on a menu the moon still turns.
+    pub fn idle(&mut self, beat: f32) {
         self.age += 1;
         self.moon_turn = moon_turn_after_tick(self.moon_turn, beat);
-        let clashed =
-            events.iter().any(|event| matches!(event, Event::JoustClash { a: 0, .. } | Event::JoustClash { b: 0, .. }));
+    }
+
+    /// A tick of the rules has passed, leaving `state`: what happened in it is taken in.
+    pub fn tick(&mut self, state: &State, events: &[Event], beat: f32) {
+        self.idle(beat);
+        let mut clashed = false;
+        for event in events {
+            match *event {
+                Event::JoustClash { a: 0, .. } | Event::JoustClash { b: 0, .. } => clashed = true,
+                Event::RoundStart { .. } => self.begin(),
+                Event::GoldRingOpen { .. } => self.gold_born = Some(self.age),
+                Event::Ring { order, .. } => {
+                    let taken = usize::try_from(order).ok().and_then(|order| state.rules().rings.get(order));
+                    self.bursts.extend(taken.map(|&at| Burst { kind: RingKind::Cyan, at, born: self.age }));
+                }
+                Event::GoldRing => self.bursts.push(Burst { kind: RingKind::Gold, at: GOLD_RING, born: self.age }),
+                _ => {}
+            }
+        }
         self.hurt = if clashed { HURT_TICKS } else { self.hurt.saturating_sub(1) };
+        let age = self.age;
+        self.bursts.retain(|burst| age - burst.born < RING_BURST_TICKS);
     }
 
     /// Draws the world of `state` over the playfield.
@@ -141,17 +205,33 @@ impl World {
             self.draw_ghost(frame, ghost, shot);
         }
         self.gait.watch(state, self.hurt == HURT_TICKS);
-        for actor in &state.actors {
-            self.draw_actor(frame, actor, shot);
+        let (riding, afoot): (Vec<&Actor>, Vec<&Actor>) =
+            state.actors.iter().partition(|actor| actor.life == Life::Mounted);
+        for actor in afoot {
+            self.draw_small_things(frame, actor, state.tick, shot);
+        }
+        for actor in riding {
+            if let Some(pose) = self.gait.rival(actor.id) {
+                let livery = Livery::of(actor.class);
+                self.draw_rider(
+                    frame,
+                    &Mount { livery, pose, body: &actor.body, facing: actor.facing, ink: Stamp::OVER },
+                    shot,
+                );
+            }
         }
         let flickering = state.player.invulnerable > 0 && state.tick & 2 != 0;
         if let (Some(pose), false) = (self.gait.player(), flickering) {
             let player = &state.player;
-            self.draw_rider(
-                frame,
-                &Mount { livery: Livery::Player, pose, body: &player.body, facing: player.facing, ink: Stamp::OVER },
-                shot,
-            );
+            let mount =
+                Mount { livery: Livery::Player, pose, body: &player.body, facing: player.facing, ink: Stamp::OVER };
+            self.draw_rider(frame, &mount, shot);
+        }
+        if shot.scanlines {
+            let rows = shot.playfield.y..shot.playfield.bottom();
+            for row in rows.skip(SCANLINE_ROWS - 1).step_by(SCANLINE_ROWS) {
+                frame.fill(Rect::new(shot.playfield.x, row, shot.playfield.w, 1), rgba(0x000000, SCANLINE));
+            }
         }
     }
 
@@ -183,40 +263,45 @@ impl World {
         }
     }
 
+    /// The rings there to be taken, each in its light, and those just taken flying apart.
     fn draw_rings(&self, frame: &mut Surface, state: &State, shot: &Shot) {
-        let waiting = state.rules().rings.iter().zip(0..).filter(|(_, bit)| state.climb.ring_mask >> bit & 1 == 0);
-        for (&[x, y], _) in waiting {
-            self.draw_light(frame, x, y, RING_CYAN, shot);
+        let light = (RING_LIGHT + RING_LIGHT_ON_THE_BEAT * shot.beat.clamp(0.0, 1.0)) as u8;
+        let waiting = state.rules().rings.iter().zip(0..).filter(|(_, order)| state.climb.ring_mask >> order & 1 == 0);
+        for (&at, order) in waiting {
+            if let Some(centre) = ring_centre(at, shot) {
+                self.draw_light(frame, centre, RING_CYAN, light, shot.playfield);
+                let live = self.rings.live(
+                    RingKind::Cyan,
+                    centre,
+                    state.tick + RING_STAGGER_TICKS * order,
+                    self.age - self.rings_born,
+                );
+                live.iter().for_each(|placed| lay(frame, placed));
+            }
         }
-        if state.climb.gold_open() {
-            self.draw_light(frame, GOLD_RING[0], GOLD_RING[1], RING_GOLD, shot);
+        if state.climb.gold_open()
+            && let Some(centre) = ring_centre(GOLD_RING, shot)
+        {
+            // A ring whose arrival nobody saw (a replay, a run continued) is simply there.
+            let age = self.gold_born.map_or(-1, |born| self.age - born);
+            self.draw_light(frame, centre, RING_GOLD, light, shot.playfield);
+            self.rings.live(RingKind::Gold, centre, state.tick, age).iter().for_each(|placed| lay(frame, placed));
+        }
+        for burst in &self.bursts {
+            if let Some(centre) = ring_centre(burst.at, shot) {
+                self.rings
+                    .burst(burst.kind, centre, self.age - burst.born)
+                    .iter()
+                    .for_each(|placed| lay(frame, placed));
+            }
         }
     }
 
-    fn draw_actor(&self, frame: &mut Surface, actor: &Actor, shot: &Shot) {
-        let (x, y) = (actor.body.x.div_euclid(256), actor.body.y.div_euclid(256));
-        match actor.life {
-            Life::Mounted => {
-                if let Some(pose) = self.gait.rival(actor.id) {
-                    let livery = Livery::of(actor.class);
-                    self.draw_rider(
-                        frame,
-                        &Mount { livery, pose, body: &actor.body, facing: actor.facing, ink: Stamp::OVER },
-                        shot,
-                    );
-                }
-            }
-            Life::Spawning | Life::Remounting => self.draw_light(frame, x + 14, y + 18, RING_CYAN, shot),
-            Life::Egg | Life::Hatching | Life::Dismounted => {
-                let egg =
-                    Rect::new((x as i32 + 9) * SCALE, shot.view.line(y + 14) as i32 * SCALE, 10 * SCALE, 12 * SCALE);
-                for lap in [-AROUND, 0, AROUND] {
-                    frame.fill(
-                        egg.moved(shot.playfield.x + lap, shot.playfield.y).intersection(shot.playfield),
-                        rgb(EGG),
-                    );
-                }
-            }
+    /// What stands where a rider is not riding: an egg, a fallen rider's egg rocking, the shimmer of an arrival.
+    fn draw_small_things(&self, frame: &mut Surface, actor: &Actor, tick: i64, shot: &Shot) {
+        for cell in riders::places(actor.body.x, actor.body.y, shot.view.top) {
+            let corner = (cell.left as i32 + shot.playfield.x, cell.top as i32 + shot.playfield.y);
+            self.props.shown_for(actor, corner, tick).iter().for_each(|placed| lay(frame, placed));
         }
     }
 
@@ -254,18 +339,29 @@ impl World {
         }
     }
 
-    /// A soft light centred on a point of the world.
-    fn draw_light(&self, frame: &mut Surface, x: i64, y: i64, colour: u32, shot: &Shot) {
+    /// A soft light of `strength` (of 255) centred on a point of the frame, kept to the playfield.
+    fn draw_light(&self, frame: &mut Surface, (x, y): (i32, i32), colour: u32, strength: u8, playfield: Rect) {
         let reach = self.light.width() as i32 / 2;
-        let left = x as i32 * SCALE - reach + shot.playfield.x;
-        let top = shot.view.line(y) as i32 * SCALE - reach + shot.playfield.y;
-        let shown = Rect::new(left, top, 2 * reach, 2 * reach).intersection(shot.playfield);
-        if shown.is_empty() {
-            return;
-        }
-        for lap in [-AROUND, 0, AROUND] {
-            let part = Rect::new(0, shown.y - top, 2 * reach, shown.h);
-            frame.stamp_part(&self.light, part, left + lap, shown.y, Stamp::LIGHT.tinted(colour, 255));
-        }
+        let whole = Rect::new(x - reach, y - reach, 2 * reach, 2 * reach);
+        let shown = whole.intersection(playfield);
+        let part = shown.moved(-whole.x, -whole.y);
+        frame.stamp_part(&self.light, part, shown.x, shown.y, Stamp::LIGHT.tinted(colour, strength));
+    }
+}
+
+/// Where the centre of a ring at `at` in the world is in the frame; none if it is out of sight.
+fn ring_centre([x, y]: [i64; 2], shot: &Shot) -> Option<(i32, i32)> {
+    let down = shot.view.line(y) as i32 * SCALE;
+    (-RING_REACH..shot.playfield.h + RING_REACH)
+        .contains(&down)
+        .then_some((x as i32 * SCALE + shot.playfield.x, down + shot.playfield.y))
+}
+
+/// Lays one placed picture on the frame.
+fn lay(frame: &mut Surface, placed: &Placed) {
+    if placed.is_stretched() {
+        frame.stamp_stretched(placed.picture, Rect::of(placed.picture), placed.onto, placed.how);
+    } else {
+        frame.stamp(placed.picture, placed.onto.x, placed.onto.y, placed.how);
     }
 }

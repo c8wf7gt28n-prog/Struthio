@@ -17,14 +17,14 @@ const PIP_REACH: i32 = 9;
 const PAUSE_SIDE: i32 = 80;
 
 /// What the HUD shows besides the run itself.
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Notes {
     /// The music's beat, 1 as it lands: the gold ring's pip throbs on it.
     pub beat: f32,
     /// A finger plays: show where to press to pause.
     pub touch: bool,
-    /// The tower is today's.
-    pub daily: bool,
+    /// The name over the score: SCORE, or the kind of flight this is.
+    pub flight: &'static str,
 }
 
 /// Where a finger presses to pause, when the HUD shows it.
@@ -39,7 +39,7 @@ pub fn draw(frame: &mut Surface, layout: &Layout, state: &State, notes: &Notes) 
     let label = Lettering::plain(2, DIM);
     let (labels, figures) = (strip.y + 16, strip.y + 46);
 
-    frame.write(if notes.daily { "DAILY TOWER" } else { "SCORE" }, 24, labels, Align::Left, &label);
+    frame.write(notes.flight, 24, labels, Align::Left, &label);
     let score = Lettering::plain(5, GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).chiselled();
     frame.write(&grouped(state.score), 24, figures - 4, Align::Left, &score);
 

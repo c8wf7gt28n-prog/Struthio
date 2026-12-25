@@ -1,19 +1,115 @@
-//! The words that appear over the playfield while the bird flies: how a
-//! round begins and what to do in it.
+//! The words that appear over the playfield while a bird is in the air: how
+//! a round begins, the news of the run, and the frame of LAST FLIGHT.
+use crate::gfx::colour::{BLACK, rgba};
 use crate::gfx::{Align, Lettering, Rect, Surface};
 use crate::sim::State;
-use crate::ui::palette::{CYAN, GOLD, GOLD_DEEP, GOLD_PALE, INK, WHITE};
+use crate::sim::event::Event;
+use crate::sim::state::Shell;
+use crate::ui::banner::Banner;
+use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, WHITE};
 
-/// Draws the words that the moment of the run calls for, if any.
-pub fn draw(frame: &mut Surface, playfield: Rect, state: &State) {
+/// How long the news of a round stays, and the news of one more life.
+const ROUND_NEWS_TICKS: u16 = 150;
+const LIFE_NEWS_TICKS: u16 = 100;
+/// Rows of each of the two bars that frame LAST FLIGHT.
+const FILM_BAR_ROWS: i32 = 96;
+/// Words that blink are shown for the first part of every such stretch of ticks.
+const BLINK_TICKS: u64 = 48;
+const BLINK_SHOWN_TICKS: u64 = 32;
+
+/// The news an event brings, if it is news.
+pub fn banner_for(event: &Event) -> Option<Banner> {
+    match *event {
+        Event::ExtraLife { .. } => Some(Banner::new("EXTRA JOUST MARK", LIFE_NEWS_TICKS)),
+        Event::GoldRingOpen { .. } => Some(Banner::new("6/6 · THE GOLD RING IS AT THE MOON", ROUND_NEWS_TICKS)),
+        Event::RoundClear { round, clean, .. } => {
+            let unbeaten = if clean { " · NO LOSSES" } else { "" };
+            Some(Banner::new(format!("ROUND {round} CLEAR{unbeaten}"), ROUND_NEWS_TICKS))
+        }
+        _ => None,
+    }
+}
+
+/// The news of a second chance taken.
+pub fn second_chance() -> Banner {
+    Banner::new("YOUR WINGS · SECOND CHANCE", ROUND_NEWS_TICKS)
+}
+
+/// Draws what the moment of a run calls for: how the round begins, or that the rider is on the way back.
+pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
     let centre = playfield.x + playfield.w / 2;
     let middle = playfield.y + playfield.h / 2;
     let line = |colour| Lettering::plain(3, colour).edged(INK);
     if !state.climb.go {
-        let round = format!("ROUND {}", state.climb.round);
         let title = Lettering::plain(10, GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).chiselled();
-        frame.write(&round, centre, middle - 130, Align::Centre, &title);
+        frame.write(&format!("ROUND {}", state.climb.round), centre, middle - 130, Align::Centre, &title);
         frame.write("FIND 6 RINGS", centre, middle - 28, Align::Centre, &line(WHITE));
         frame.write("THEN THE GOLD RING AT THE MOON", centre, middle + 8, Align::Centre, &line(CYAN));
+    } else if state.shell == Shell::Play && !state.player.active() {
+        frame.write("READY", centre, middle - 40, Align::Centre, &Lettering::plain(6, CYAN).edged(INK).chiselled());
+    }
+}
+
+/// What the frame of LAST FLIGHT shows.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Film {
+    /// How far through the replay is, 0 to 1.
+    pub progress: f32,
+    /// The wings can be taken back now.
+    pub open: bool,
+    /// Ticks on the cabinet's clock, for what blinks.
+    pub age: u64,
+    /// Keys are in use: say which one skips.
+    pub keys: bool,
+}
+
+/// Frames the playfield as a film of the run's end: two bars, how far it has run, and what a flap will do.
+pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &Film) {
+    let top = Rect::new(playfield.x, playfield.y, playfield.w, FILM_BAR_ROWS);
+    let foot = Rect::new(playfield.x, playfield.bottom() - FILM_BAR_ROWS, playfield.w, FILM_BAR_ROWS);
+    frame.fill(top, BLACK);
+    frame.fill(foot, BLACK);
+    let blinking = film.age % BLINK_TICKS < BLINK_SHOWN_TICKS;
+    if blinking {
+        frame.diamond(top.x + 40, top.y + FILM_BAR_ROWS / 2, 9, LAVA);
+    }
+    let name = Lettering::plain(5, GOLD).shaded(GOLD_PALE, GOLD_DEEP).chiselled();
+    frame.write("LAST FLIGHT", top.x + 64, top.y + (FILM_BAR_ROWS - name.height()) / 2, Align::Left, &name);
+    let run = (film.progress.clamp(0.0, 1.0) * top.w as f32) as i32;
+    frame.fill(Rect::new(top.x, top.bottom() - 4, top.w, 4), rgba(0x7C8AA8, 90));
+    frame.fill(Rect::new(top.x, top.bottom() - 4, run, 4), GOLD);
+    let centre = foot.x + foot.w / 2;
+    if film.open && blinking {
+        let call = Lettering::plain(4, CYAN).chiselled();
+        frame.write("FLAP TO TAKE OVER", centre, foot.y + 18, Align::Centre, &call);
+    }
+    let skip = if film.keys { "ESC SKIPS" } else { "PAUSE SKIPS" };
+    frame.write(skip, centre, foot.bottom() - 30, Align::Centre, &Lettering::plain(2, DIM));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::state::Class;
+
+    #[test]
+    fn a_round_cleared_without_a_loss_says_so() {
+        let news = |clean| {
+            banner_for(&Event::RoundClear { round: 3, blasted: 4, clean }).map(|banner| banner.words().to_string())
+        };
+        assert_eq!(news(false).as_deref(), Some("ROUND 3 CLEAR"));
+        assert_eq!(news(true).as_deref(), Some("ROUND 3 CLEAR · NO LOSSES"));
+        assert!(banner_for(&Event::JoustWin { rival: 1, class: Class::Hunter }).is_none());
+    }
+
+    #[test]
+    fn the_words_fit_a_playfield_of_any_height() {
+        let film = Film { progress: 0.4, open: true, age: 3, keys: true };
+        for rows in [60, 400, 1152] {
+            let mut frame = Surface::new(768, rows as usize);
+            let playfield = Rect::new(0, 0, 768, rows);
+            draw_for_run(&mut frame, playfield, &State::new(7));
+            draw_for_last_flight(&mut frame, playfield, &film);
+        }
     }
 }
