@@ -1,0 +1,12 @@
+[package]
+name = "probe"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+struthio = { path = "/home/user/Struthio/.claude/worktrees/wf_f380b2f0-f8c-6/arcade" }
+
+[profile.release]
+opt-level = 3
+debug-assertions = true
+overflow-checks = true

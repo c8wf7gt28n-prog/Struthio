@@ -1,0 +1,10 @@
+[package]
+name = "neon_dump"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+struthio = { path = "/home/user/Struthio/arcade" }
+
+[profile.dev]
+opt-level = 2

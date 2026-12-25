@@ -1,0 +1,11 @@
+[package]
+name = "look_dump"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+struthio = { path = "/home/user/Struthio/arcade" }
+
+[profile.dev]
+opt-level = 2

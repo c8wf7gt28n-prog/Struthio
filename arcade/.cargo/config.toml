@@ -1,3 +1,0 @@
-# The browser build draws every pixel itself; SIMD makes that fast on phones.
-[target.wasm32-unknown-unknown]
-rustflags = ["-C", "target-feature=+simd128,+bulk-memory"]

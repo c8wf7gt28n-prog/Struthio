@@ -1,0 +1,297 @@
+diff --git a/arcade/index.html b/arcade/index.html
+index 591b602..ceb2d52 100644
+--- a/arcade/index.html
++++ b/arcade/index.html
+@@ -4,7 +4,7 @@
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#050505">
+-<meta name="build" content="STRUTHIO-ARCADE-1.9.0">
++<meta name="build" content="STRUTHIO-ARCADE-1.10.0">
+ <meta name="description" content="STRUTHIO arcade adventure: joust your way up a tower of floating islands to the moon.">
+ <meta name="author" content="R.A. Peddycoart">
+ <meta property="og:type" content="website">
+diff --git a/arcade/src/app/boot.mjs b/arcade/src/app/boot.mjs
+index 4ce8764..a019ee6 100644
+--- a/arcade/src/app/boot.mjs
++++ b/arcade/src/app/boot.mjs
+@@ -9,7 +9,7 @@ import{createSession}from './session.mjs';
+ import{memoryStorage}from '../save/checkpoint.mjs';
+ import{deskMode,deskStorage,DESK_LABEL}from './desk.mjs';
+ 
+-export const BUILD_ID='STRUTHIO-ARCADE-1.9.0';
++export const BUILD_ID='STRUTHIO-ARCADE-1.10.0';
+ const FATAL_HINT={
+ FATAL_SECURE_CONTEXT:'Open the game over https or from localhost.',
+ FATAL_WEBGPU_UNAVAILABLE:'This browser does not support WebGPU, which the game needs. Play in a current Chrome or Edge (desktop or Android), or Safari on iPhone, iPad or Mac running version 26 or later.',
+diff --git a/arcade/src/app/session.mjs b/arcade/src/app/session.mjs
+index 37e8c53..70fc9fc 100644
+--- a/arcade/src/app/session.mjs
++++ b/arcade/src/app/session.mjs
+@@ -22,12 +22,16 @@ import{createHud,hudModel}from '../ui/hud.mjs';
+ import{ART,ARCADE_REAR_HORIZON,MOON_TURN_PER_TICK,MOON_BEAT_SURGE,buildArcadeGlobe}from './art.mjs';
+ import{primeAudioContext,freshFeelState,resetFeelState,triggerFeel,sampleFeelState,pulseHaptic}from './feel.mjs';
+ import{startPaused}from './desk.mjs';
++import{FlightRecorder,replaySpeed}from './flight.mjs';
++import{Fx}from '../render/fx.mjs';
+ 
+ export const TICK_MS=1000/60;
+ const SCORE_POPUP=Object.freeze({EGG:'GOLD',JOUST:'WHITE',RING:'CYAN'});
+ const BANNER_TICKS=150;
+ const HIDDEN_SAVE_BUDGET_MS=120;
+ const GAMEOVER_ITEMS=Object.freeze(['NEW RUN','TITLE']),DESK_GAMEOVER_ITEMS=Object.freeze(['NEW RUN']);
++const REPLAY_GAMEOVER_ITEMS=Object.freeze(['NEW RUN','LAST FLIGHT','TITLE']);
++const REPLAY_GUARD_TICKS=30;   // the wings that chose LAST FLIGHT must not take it over
+ const fmtScore=(n)=>Math.max(0,Math.trunc(n||0)).toLocaleString('en-US');
+ 
+ function canAcceptBufferedFlap(s){
+@@ -49,13 +53,18 @@ let cameraOverride=null;
+ const popups=[];
+ let gameOverInfo=null,gameOverIndex=0;
+ const feel=freshFeelState();
+-const overItems=app.desk?DESK_GAMEOVER_ITEMS:GAMEOVER_ITEMS;
++let overItems=app.desk?DESK_GAMEOVER_ITEMS:GAMEOVER_ITEMS;
++// LAST FLIGHT: `replay` while it plays; `practice` once the player took one over
++// (that run is not saved and sets no record).
++const recorder=new FlightRecorder(),fx=new Fx();
++let flight=null,replay=null,practice=false,fxTime=0;
+ 
+ // ---- records ----------------------------------------------------------------
+ function readRecords(){try{const r=JSON.parse(storage.getItem(KEYS.RECORDS)||'{}');return r&&typeof r==='object'?r:{};}catch{return{};}}
+ function writeRecords(r){try{storage.setItem(KEYS.RECORDS,JSON.stringify(r));}catch{}}
+ function recordRun(s){
+ const recs=readRecords(),prevBest=recs.best||null;
++if (practice) return{final:s.sim.score,round:s.tower.round,best:prevBest,isNew:false,practice:true};
+ const run={score:s.sim.score,round:s.tower.round,kills:s.tower.kills,deaths:s.run.deaths,build:app.buildId,date:new Date().toISOString().slice(0,10)};
+ // A run is a record only if it scored and beats the best (0 never counts).
+ const isNew=run.score>0&&(!prevBest||run.score>prevBest.score);
+@@ -72,7 +81,7 @@ const p=r.status==='RESTORE'?r.record.payload:null;
+ return{...r,active:!!p&&p.sim.shell!=='GAMEOVER',round:p?.tower?.round||1};
+ }
+ function checkpoint(reason){
+-if (!game) return null;
++if (!game||replay||practice) return null;
+ const hidden=document.visibilityState==='hidden';
+ const r=writeCheckpoint(storage,SAVE_SCHEMA,payloadOf(game.state),{hidden,budgetMs:HIDDEN_SAVE_BUDGET_MS,now:()=>performance.now()});
+ if (!r.committed) saveWarning=true;
+@@ -169,6 +178,7 @@ renderer.setArcadeFx(app.flags.arcadeFx==='off'?null:ARCADE_REAR_HORIZON);
+ function beginGame(g){
+ const held=g.state.sim.shell==='PAUSE';
+ holdMusic(held);
++replay=null;practice=false;flight=null;recorder.clear();fx.clear();
+ game=g;
+ camera.reset();
+ resetFeelState(feel);
+@@ -199,6 +209,7 @@ function toTitle(){
+ holdMusic(false);
+ if (music) music.stop();
+ musicWanted=false;
++replay=null;practice=false;
+ game=null;app.game=null;
+ camera.reset();
+ resetFeelState(feel);
+@@ -212,13 +223,39 @@ function confirmGameOver(){
+ const choice=overItems[gameOverIndex];
+ gameOverIndex=0;
+ if (choice==='TITLE'){toTitle();return 'TITLE';}
++if (choice==='LAST FLIGHT'){startReplay();return 'LAST_FLIGHT';}
+ startNewGame();
+ return 'NEW_RUN';
+ }
++// ---- LAST FLIGHT --------------------------------------------------------------
++function showFlight(state,mode){
++game=new Game(R,{state});app.game=game;
++camera.reset();resetFeelState(feel);popups.length=0;banner=null;fx.clear();
++input.setMode(mode);
++if (controlDeck) controlDeck.sync();
++}
++function startReplay(){
++if (!flight) return;
++replay={flight,i:0,over:game,info:gameOverInfo,practice};
++showFlight(structuredClone(flight.start),'PLAY');
++}
++// Back to the result the replay came from (its end, Escape or Start).
++function endReplay(){
++const r=replay;
++replay=null;
++showFlight(r.over.state,'PLAY');
++gameOverInfo=r.info;gameOverIndex=0;practice=r.practice;
++}
++function takeOver(){
++recorder.branch(replay.flight,replay.i);
++replay=null;practice=true;gameOverInfo=null;
++banner={text:'YOUR WINGS · SECOND CHANCE',until:renderTick+BANNER_TICKS};
++}
+ const isGameOver=()=>!!game&&game.state.sim.shell==='GAMEOVER';
+ const isPaused=()=>!!game&&game.state.sim.shell==='PAUSE';
+ function pause(why){
+ if (!game||game.state.sim.shell!=='PLAY') return;
++if (replay&&(why==='KEY'||why==='PAD')){endReplay();return;}
+ game.state.sim.shell='PAUSE';
+ input.setMode('PAUSE');
+ if (controlDeck) controlDeck.cleanup();
+@@ -238,7 +275,13 @@ return true;
+ }
+ 
+ // ---- the tick ---------------------------------------------------------------
+-function stepGame(){return stepGameWith(input.frame({acceptFlap:canAcceptBufferedFlap(game.state)}));}
++function stepGame(){
++const frame=input.frame({acceptFlap:canAcceptBufferedFlap(game.state)});
++if (!replay||game.state.sim.shell==='PAUSE') return stepGameWith(frame);
++if (replay.i>=replay.flight.frames.length){endReplay();return null;}
++if (replay.i>=REPLAY_GUARD_TICKS&&(frame.flapEdge||frame.dartEdge)){takeOver();return stepGameWith(frame);}
++return stepGameWith(replay.flight.frames[replay.i++]);
++}
+ function stepGameWith(frame){
+ const s=game.state;
+ prev=new Map(s.actors.map((a)=>[a.id,{x:a.x,y:a.y}]));prevPlayer={x:s.player.x,y:s.player.y};
+@@ -246,7 +289,10 @@ if (s.sim.shell==='PAUSE'){if (frame.flapEdge) resume('FLAP');return null;}
+ if (s.sim.shell==='GAMEOVER'){if (frame.flapEdge) confirmGameOver();return null;}
+ const contentBefore=towerContent(s);
+ const wasGrounded=!!s.player.groundedPlatformId;
++const recording=!app.desk&&!replay;
++if (recording) recorder.push(s,frame);
+ const r=game.tick(frame);
++if (recording) recorder.note(r.events);
+ if (conductor) conductor.onEvents(r.events);
+ const st=game.state;
+ const playerX=Math.floor(st.player.x/256)+14,playerTop=Math.floor(st.player.y/256);
+@@ -268,7 +314,12 @@ popups.push({text:String(e.amount),tone:SCORE_POPUP[e.kind],x:ring?ring.center[0
+ if (popups.length>12) popups.shift();
+ }
+ if (e.type==='PLAYER_DEATH'||e.type==='GAMEOVER') input.cleanup();
+-if (e.type==='GAMEOVER'){gameOverIndex=0;gameOverInfo=recordRun(st);}
++if (e.type==='GAMEOVER'){
++gameOverIndex=0;
++if (replay) gameOverInfo=replay.info;
++else{gameOverInfo=recordRun(st);flight=app.desk?null:recorder.flight();overItems=app.desk?DESK_GAMEOVER_ITEMS:flight?REPLAY_GAMEOVER_ITEMS:GAMEOVER_ITEMS;}
++}
++if (!reducedMotion.matches) emitFx(e,playerX,playerTop,contentBefore);
+ if (e.type==='FLAP') triggerFeel(feel,{kind:'FLAP',tick:renderTick,duration:5,strength:.32,priority:1,x:playerX,y:playerTop,space:'PLAYER_CENTER'});
+ if (e.type==='RING'){
+ const ring=e.gold?contentBefore.goldRing:contentBefore.rings.find((q)=>q.id===e.ringId);
+@@ -295,10 +346,26 @@ pulseHaptic([26,24,34]);
+ if (!wasGrounded&&st.player.groundedPlatformId&&!r.events.some((e)=>e.type==='PLAYER_DEATH')){
+ triggerFeel(feel,{kind:'LAND',tick:renderTick,duration:7,shake:3,strength:.58,priority:2,x:playerX,y:playerTop,space:'PLAYER_FEET'});
+ pulseHaptic(6);
++if (!reducedMotion.matches) fx.land(playerX,playerTop,fxTime);
+ }
+ if (r.checkpoint.length) checkpoint(r.checkpoint.join('+'));
+ return r;
+ }
++function emitFx(e,x,top,content){
++if (e.type==='FLAP') fx.flap(x,top,fxTime);
++else if (e.type==='DART') fx.dart(e.side,x,top,fxTime);
++else if (e.type==='JOUST_CLASH'&&(e.a===0||e.b===0)) fx.clash(x,top,fxTime);
++else if (e.type==='JOUST_WIN') fx.win(e.cls,x,top,fxTime);
++else if (e.type==='EGG') fx.egg(x,top,fxTime);
++else if (e.type==='PLAYER_DEATH') fx.death(Math.floor(prevPlayer.x/256)+14,Math.floor(prevPlayer.y/256),fxTime);
++else if (e.type==='TOWER_BLAST') fx.feathers('BOUNDER',9,Math.floor(e.x/256)+14,Math.floor(e.y/256),fxTime);
++else if (e.type==='ROUND_CLEAR') fx.rain(fxTime);
++else if (e.type==='RING'){
++const at=(e.gold?content.goldRing:content.rings.find((q)=>q.id===e.ringId))?.center;
++// a ring's centre is a point; fx places motes 13 px under a sprite top anchored at 25
++if (at) fx[e.gold?'goldRing':'ring'](at[0],at[1]-19,fxTime);
++}
++}
+ function stepTitle(){
+ const frame=input.frame();
+ if (frame.flapEdge) selectTitle();
+@@ -358,14 +425,18 @@ const reducedMotion=typeof window.matchMedia==='function'?window.matchMedia('(pr
+ const view={state:null,prev,prevPlayer,alpha:1,renderTick:0,screen,buildId:app.buildId,desk:!!app.desk};
+ const titleState=newState(1,R);
+ let moonPhase=0;
++const timeScale=()=>replay&&!reducedMotion.matches?replaySpeed(replay.flight.marks,replay.i):1;
+ const seededQuality=Number(app.flags.quality);
+ const qualityPinned=Number.isInteger(seededQuality)&&seededQuality>=0&&seededQuality<=2;
+ const frameTimes=[];let quality=qualityPinned?seededQuality:2,qualityCounter=0;
+ function render(alpha){
+ renderTick+=1;
++if (!isPaused()) fxTime+=timeScale();
+ const s=game?game.state:titleState;
+ Object.assign(view,{state:s,prev,prevPlayer,alpha,renderTick,screen,banner,saveWarning,popups,gameOverItems:overItems,gameOverIndex,gameOverInfo,reducedMotion:reducedMotion.matches});
+ syncShellUi();
++view.fx=fx;view.fxTime=fxTime;
++view.replay=replay?{progress:replay.i/replay.flight.frames.length,ready:replay.i>=REPLAY_GUARD_TICKS}:null;
+ view.musicDrive=music?music.visualState():null;
+ view.content=game?towerContent(s):null;
+ view.ascent=game?camera.resolve(s):null;
+@@ -407,7 +478,7 @@ function loop(now){
+ const dt=Math.min(250,now-last);last=now;
+ frameTimes.push(dt);if (frameTimes.length>600) frameTimes.shift();
+ qualityLadder();
+-acc+=dt;
++acc+=dt*timeScale();
+ let steps=0;
+ if (sideways&&sideways.matches&&game&&game.state.sim.shell==='PLAY') pause('ROTATE');
+ pollGamepad();
+@@ -570,7 +641,7 @@ const updateBtn=document.getElementById('update');
+ if (updateBtn) updateBtn.addEventListener('click',()=>pwa.acceptUpdate());
+ 
+ const api={
+-get game(){return game;},get updateReady(){return!!app.updateReady;},view,
++get game(){return game;},get replay(){return replay;},get practice(){return practice;},get flight(){return flight;},get updateReady(){return!!app.updateReady;},view,
+ start(){
+ resizeRenderer();
+ input.setMode('ATTRACT');
+diff --git a/arcade/src/render/scene.mjs b/arcade/src/render/scene.mjs
+index b13cf5e..babe471 100644
+--- a/arcade/src/render/scene.mjs
++++ b/arcade/src/render/scene.mjs
+@@ -125,8 +125,10 @@ drawActors(scene,worldView,alpha);
+ drawPlayer(scene,worldView,alpha);
+ applyWorldJolt(scene,worldView);
+ drawFeelFeedback(scene,worldView);
++if (view.fx) view.fx.draw(scene,ascent,view.fxTime,Z.PLAYER-.02);
+ drawScorePopups(scene,worldView);
+ buildOverlays(scene,worldView,content);
++if (view.replay) drawReplayFrame(scene,view.replay,view.renderTick);
+ return scene.list;
+ }
+ function islandPlan(scene,platform,content,ascent){
+@@ -421,9 +423,10 @@ scene.textCentered('GAME OVER',150,Z.TOP,2,128,'LAVA');
+ const info=view.gameOverInfo;
+ scene.textCentered(`FINAL ${fmt(s.sim.score)}`,118,Z.TOP,1,128,'WHITE');
+ if (info&&info.isNew){if ((view.renderTick>>4)&1) scene.textCentered('NEW HIGH SCORE',130,Z.TOP,1,128,'GOLD');}
++else if (info&&info.practice) scene.textCentered('SECOND CHANCE - NOT RANKED',130,Z.TOP,1,128,'GOLD');
+ else if (info&&info.best) scene.textCentered(`HI ${fmt(info.best.score)}`,130,Z.TOP,1,128,'DIM');
+-if (info&&info.round) scene.textCentered(`REACHED ROUND ${info.round}`,240,Z.TOP,1,128,'CYAN');
+-const items=view.gameOverItems||['NEW RUN'];
++const items=view.gameOverItems||['NEW RUN'],more=Math.max(0,items.length-2)*12;
++if (info&&info.round) scene.textCentered(`REACHED ROUND ${info.round}`,240+more,Z.TOP,1,128,'CYAN');
+ const sel=view.gameOverIndex|0;
+ items.forEach((label,i)=>{
+ const y=180+i*16,on=i===sel;
+@@ -436,9 +439,18 @@ drawChevron(scene,179-blink,y+3,-1,'gold',Z.TOP);
+ }
+ scene.textCentered(label,y,Z.TOP,1,128,on?'WHITE':'DIM');
+ });
+-scene.textCentered(items.length>1?'WINGS CHOOSE  BOTH SELECTS':view.desk?'SPACE OR ENTER: NEW RUN':'BOTH WINGS CONTINUE',222,Z.TOP,1,128,'DIM');
++scene.textCentered(items.length>1?'WINGS CHOOSE  BOTH SELECTS':view.desk?'SPACE OR ENTER: NEW RUN':'BOTH WINGS CONTINUE',222+more,Z.TOP,1,128,'DIM');
+ }
+ }
++// LAST FLIGHT: film bars, how to take over, and how much of the flight is left.
++function drawReplayFrame(scene,replay,tick){
++scene.swatch('black',0,0,256,20,Z.OVERLAY+.004);
++scene.swatch('black',0,364,256,20,Z.OVERLAY+.004);
++scene.textCentered('LAST FLIGHT',7,Z.OVERLAY,1,128,'GOLD');
++if (replay.ready&&(tick>>4)%3) scene.textCentered('FLAP TO TAKE OVER',371,Z.OVERLAY,1,128,'CYAN');
++scene.swatch('cyanDark',0,363,256,1,Z.OVERLAY+.002);
++scene.swatch('goldLight',0,363,256*replay.progress,1,Z.OVERLAY);
++}
+ function shade(scene){scene.swatch('shade',0,0,256,384,Z.TOP+0.01);}
+ const POPUP_TICKS=48;
+ function drawScorePopups(scene,view){
+diff --git a/arcade/tests/run-all.mjs b/arcade/tests/run-all.mjs
+index 8e55ab4..f60a484 100644
+--- a/arcade/tests/run-all.mjs
++++ b/arcade/tests/run-all.mjs
+@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ const here = path.dirname(fileURLToPath(import.meta.url));
+-const suites = ['tower-rings.mjs', 'rules.mjs', 'tower-report.mjs', 'save.mjs', 'desk.mjs', 'tower-sim.mjs'];
++const suites = ['tower-rings.mjs', 'rules.mjs', 'tower-report.mjs', 'save.mjs', 'desk.mjs', 'flight.mjs', 'tower-sim.mjs'];
+ let failed = 0;
+ for (const f of suites) {
+   const t0 = Date.now();
