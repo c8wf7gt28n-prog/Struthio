@@ -1,17 +1,18 @@
 //! The arcade once it is switched on: the screens, the run on the cabinet,
 //! and what each tick and each frame do with them.
 use super::cabinet::Cabinet;
+use super::demo::Demo;
 use super::film::Film;
 use super::run::{Run, Standing, Tower};
 use super::screen::{Act, Ending, Facts, Menu, Screen, Setting};
-use super::show::Show;
+use super::show::{Audience, Show};
 use super::words::{self, FilmNotes};
 use crate::audio::{Director, Instrument, Moment};
 use crate::flight::{self, Flight, Verdict, Verification};
 use crate::gfx::colour::rgba;
 use crate::gfx::{Rect, Surface};
 use crate::host::{FRAME_WIDTH, Request};
-use crate::input::{Bird, Mode, Move};
+use crate::input::{Bird, Device, Mode, Move};
 use crate::save::{Run as Entry, Settings};
 use crate::sim::event::Event;
 use crate::sim::rules::WING_MAX;
@@ -38,6 +39,8 @@ const SETTLING_TICKS: u32 = 48;
 const SETTLING_PACE: f64 = 0.4;
 /// The end of a run comes under busy thumbs: for this many ticks its card takes no moves.
 const HUSH_TICKS: u64 = 24;
+/// When nobody has touched the title for this long, the cabinet plays to itself.
+const IDLE_TICKS: u64 = 20 * 60;
 /// Ticks of a stored flight flown again each tick, until it is proven.
 const PROOF_TICKS: usize = 1500;
 /// A menu over the world that nobody is touching is drawn once in so many ticks: only its lit choice moves.
@@ -59,6 +62,8 @@ pub struct Arcade {
     chosen: usize,
     /// The end of the run being shown again.
     film: Option<Film>,
+    /// What the cabinet plays to an empty room.
+    demo: Option<Demo>,
     ending: Ending,
     /// The best flights on record, whose ghosts fly beside new runs: on fresh towers, and on today's.
     best: Option<Flight>,
@@ -67,8 +72,9 @@ pub struct Arcade {
     unproven: Option<Verification>,
     /// Ticks since switching on: the clock of the menus.
     age: u64,
-    /// The clock when this screen opened.
+    /// The clock when this screen opened, and when the player last did something on it.
     opened: u64,
+    touched: u64,
     /// Ticks since the last bird of this run fell.
     settled: u32,
     /// How dark the curtain is: a screen opens from black.
@@ -93,12 +99,14 @@ impl Arcade {
             came_from: Screen::Title,
             chosen: 0,
             film: None,
+            demo: None,
             ending: Ending::Plain,
             best: None,
             best_today: None,
             unproven: cabinet.memory.best_flight().and_then(|text| flight::read(text).ok()),
             age: 0,
             opened: 0,
+            touched: 0,
             settled: 0,
             curtain: 255,
             stirred: true,
@@ -152,6 +160,7 @@ impl Arcade {
         match self.screen {
             Screen::Flying => self.fly(cabinet),
             Screen::LastFlight => self.watch(cabinet),
+            Screen::Demo => self.demonstrate(cabinet),
             _ => self.listen(cabinet),
         }
     }
@@ -180,7 +189,7 @@ impl Arcade {
         let events = self.run.fly(input);
         let beat = self.beat();
         let buzzes = cabinet.memory.settings().vibration.then_some(&mut cabinet.requests);
-        self.show.tick(&self.run.state, &events, beat, 1.0, buzzes);
+        self.show.tick(&self.run.state, &events, beat, 1.0, Audience::Player(buzzes));
         if events.iter().any(|event| matches!(event, Event::PlayerDeath(_))) {
             cabinet.controls.let_go();
         }
@@ -197,12 +206,12 @@ impl Arcade {
         }
         self.run.rest();
         let beat = self.beat();
-        self.show.tick(&self.run.state, &[], beat, SETTLING_PACE, None);
+        self.show.tick(&self.run.state, &[], beat, SETTLING_PACE, Audience::Onlooker);
     }
 
-    /// A second chance is never saved: it would be continued as if it were the run.
+    /// A run that counts for nothing is never saved: it would be continued as if it did.
     fn remember_run(&self, cabinet: &mut Cabinet) {
-        if self.run.standing != Standing::Practice {
+        if self.run.standing.counts() {
             cabinet.memory.save_run(&self.run.state);
         }
     }
@@ -279,7 +288,35 @@ impl Arcade {
             return self.end_film(cabinet);
         }
         let events = film.roll();
-        self.show.tick(film.state(), &events, beat, film.pace(), None);
+        self.show.tick(film.state(), &events, beat, film.pace(), Audience::Onlooker);
+    }
+
+    /// Nobody is there: the cabinet begins a run of its own.
+    fn begin_demo(&mut self, cabinet: &mut Cabinet) {
+        let seed = cabinet.seeds.fresh();
+        self.run = Run::demo(seed);
+        self.demo = Some(Demo::new(seed));
+        self.show.begin(&self.run.state);
+        self.curtain = 255;
+        self.open(Screen::Demo, cabinet);
+    }
+
+    /// The demonstration goes on until its time is up or somebody comes.
+    fn demonstrate(&mut self, cabinet: &mut Cabinet) {
+        let somebody_came = !cabinet.controls.moves().is_empty();
+        let beat = self.beat();
+        match &mut self.demo {
+            Some(demo) if !somebody_came && !demo.over(&self.run.state) => {
+                let input = demo.fly(&self.run.state);
+                let events = self.run.fly(&input);
+                self.show.tick(&self.run.state, &events, beat, 1.0, Audience::EmptyRoom);
+            }
+            _ => {
+                self.demo = None;
+                self.curtain = 255;
+                self.open(Screen::Title, cabinet);
+            }
+        }
     }
 
     fn end_film(&mut self, cabinet: &mut Cabinet) {
@@ -309,6 +346,7 @@ impl Arcade {
         }
         for made in moves {
             self.stirred = true;
+            self.touched = self.age;
             let act = match made {
                 Move::Up => self.step_choice(&menu, 0, -1, cabinet),
                 Move::Down => self.step_choice(&menu, 0, 1, cabinet),
@@ -328,6 +366,9 @@ impl Arcade {
             if let Some(act) = act {
                 return self.perform(act, cabinet);
             }
+        }
+        if self.screen == Screen::Title && self.age - self.touched > IDLE_TICKS && !cabinet.calm {
+            self.begin_demo(cabinet);
         }
     }
 
@@ -435,13 +476,14 @@ impl Arcade {
 
     fn open(&mut self, screen: Screen, cabinet: &mut Cabinet) {
         self.screen = screen;
-        self.opened = self.age;
+        (self.opened, self.touched) = (self.age, self.age);
         self.chosen = 0;
         self.stirred = true;
         cabinet.controls.set_mode(if screen == Screen::Flying { Mode::Flying } else { Mode::Menu });
         if let Some(Menu { card, .. }) = screen.menu(&self.facts(cabinet)) {
-            let lines: Vec<&str> = card.lines.iter().map(|(line, _)| line.as_str()).collect();
-            cabinet.requests.push(Request::Announce(format!("{}. {}", card.heading, lines.join(". "))));
+            let name = if screen == Screen::Title { "STRUTHIO" } else { card.heading.as_str() };
+            let words: Vec<&str> = [name].into_iter().chain(card.lines.iter().map(|(line, _)| line.as_str())).collect();
+            cabinet.requests.push(Request::Announce(words.join(". ")));
         }
     }
 
@@ -553,9 +595,15 @@ impl Arcade {
         if self.behind_the_card() == Backdrop::Box && !choosing {
             return false;
         }
+        let (held, darting) = match &self.demo {
+            Some(demo) => (demo.wings_held(), demo.darting()),
+            None => {
+                ([Side::Left, Side::Right].map(|side| cabinet.controls.wing_held(side)), cabinet.controls.darting())
+            }
+        };
         let hands = Hands {
-            held: [Side::Left, Side::Right].map(|side| cabinet.controls.wing_held(side)),
-            darting: cabinet.controls.darting(),
+            held,
+            darting,
             strength: if choosing { 1.0 } else { self.flyer().player.wing as f32 / WING_MAX as f32 },
             resting: menu_up && !choosing,
             beat: self.beat(),
@@ -591,9 +639,18 @@ impl Arcade {
                 keys: !cabinet.touched(),
             };
             words::draw_for_last_flight(frame, playfield, &notes);
-        } else if self.screen == Screen::Flying {
+        } else if matches!(self.screen, Screen::Flying | Screen::Demo) {
             self.show.draw_news(frame, playfield);
             words::draw_for_run(frame, playfield, state);
+        }
+        if let Some(demo) = &self.demo {
+            let device = cabinet.controls.device();
+            let call = match device {
+                Device::Touch => "TAP TO PLAY",
+                Device::Keys => "PRESS ENTER",
+                Device::Pad => "PRESS START",
+            };
+            words::draw_for_demo(frame, playfield, demo.tip(state, device), call, self.age);
         }
     }
 
@@ -605,11 +662,13 @@ impl Arcade {
             pausable: self.film.is_some() || (self.screen == Screen::Flying && !self.run.over()),
             flight: match (&self.film, self.run.standing, self.run.tower) {
                 (Some(_), ..) => "LAST FLIGHT",
+                (_, Standing::Demo, _) => "DEMO",
                 (_, Standing::Practice, _) => "SECOND CHANCE",
                 (_, _, Tower::Daily) => "DAILY TOWER",
                 _ => "SCORE",
             },
             best: cabinet.memory.records().best().map_or(0, |run| run.score),
+            counts: self.film.is_none() && self.run.standing.counts(),
         };
         self.show.hud.draw(frame, &cabinet.layout, self.flyer(), &notes);
     }

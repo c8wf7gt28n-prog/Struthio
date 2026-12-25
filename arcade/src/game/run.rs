@@ -28,6 +28,15 @@ pub enum Standing {
     Continued,
     /// A second chance taken in LAST FLIGHT: it counts for nothing.
     Practice,
+    /// Flown by the cabinet itself, to be watched: it counts for nothing and is never saved.
+    Demo,
+}
+
+impl Standing {
+    /// Whether the run's score may go on record.
+    pub fn counts(self) -> bool {
+        matches!(self, Standing::Ranked | Standing::Continued)
+    }
 }
 
 pub struct Run {
@@ -53,6 +62,11 @@ impl Run {
             state.shell = Shell::Play;
         }
         Run::of(state, Tower::Fresh, Standing::Continued, Recorder::joining(), None)
+    }
+
+    /// A run for the cabinet to fly.
+    pub fn demo(seed: u32) -> Run {
+        Run { standing: Standing::Demo, ..Run::new(seed, Tower::Fresh, None) }
     }
 
     /// A run taken over from a replay of this one.

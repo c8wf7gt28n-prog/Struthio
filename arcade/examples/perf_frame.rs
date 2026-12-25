@@ -103,7 +103,7 @@ fn main() {
     let mut deck = Deck::new(Plumage::Blue);
     let mut hud = Hud::new(Plumage::Blue);
     hud.begin(&state);
-    let notes = Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE", best: 20_000 };
+    let notes = Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE", best: 20_000, counts: true };
     let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false, beat: 0.5, age: 0 };
     let layers = vec![
         layer("the world, at the floor", |frame| {

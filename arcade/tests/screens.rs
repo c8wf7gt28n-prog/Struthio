@@ -7,6 +7,9 @@ use struthio::sim::State;
 use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
 
 const FRAME_MS: f64 = 1000.0 / 60.0;
+/// The title gives up waiting within so many seconds, and no demonstration is longer than this.
+const IDLE_SECONDS: usize = 21;
+const LONGEST_DEMO_SECONDS: usize = 81;
 /// On a tall phone: a place on the left wing, and the button that pauses.
 const LEFT_WING: (f32, f32) = (190.0, 1450.0);
 const PAUSE: (f32, f32) = (720.0, 52.0);
@@ -17,6 +20,8 @@ struct Visit {
     now_ms: f64,
     said: Vec<String>,
     stored: Vec<String>,
+    /// Sounds played.
+    heard: usize,
 }
 
 impl Visit {
@@ -29,17 +34,24 @@ impl Visit {
         remembered.into_iter().for_each(|signal| game.signal(signal));
         game.signal(Signal::Entropy(5));
         game.signal(Signal::Viewport { width: 390.0, height: 844.0 });
-        let mut visit = Visit { game, now_ms: 0.0, said: Vec::new(), stored: Vec::new() };
+        let mut visit = Visit { game, now_ms: 0.0, said: Vec::new(), stored: Vec::new(), heard: 0 };
         visit.wait(30);
         visit
     }
 
     fn wait(&mut self, frames: usize) {
-        for _ in 0..frames {
-            self.now_ms += FRAME_MS;
-            self.game.frame(self.now_ms);
-            self.note();
-        }
+        (0..frames).for_each(|_| self.next_frame(FRAME_MS));
+    }
+
+    /// Lets time pass on a slow host, which draws twelve frames a second.
+    fn wait_seconds(&mut self, seconds: usize) {
+        (0..12 * seconds).for_each(|_| self.next_frame(5.0 * FRAME_MS));
+    }
+
+    fn next_frame(&mut self, after_ms: f64) {
+        self.now_ms += after_ms;
+        self.game.frame(self.now_ms);
+        self.note();
     }
 
     /// Takes down what the game asks of its host.
@@ -48,6 +60,7 @@ impl Visit {
             match request {
                 Request::Announce(words) => self.said.push(words),
                 Request::Store { key, .. } => self.stored.push(key),
+                Request::Play { .. } => self.heard += 1,
                 _ => {}
             }
         }
@@ -162,6 +175,43 @@ fn the_last_fall_is_on_record_at_once_and_its_card_waits_for_the_feathers_to_set
     visit.tap(LEFT_WING);
     visit.tap(PAUSE);
     assert_eq!(visit.screens(), ["PAUSED"], "a flap once it has been read is a new run");
+}
+
+#[test]
+fn a_title_left_alone_plays_to_itself_in_silence_until_somebody_comes() {
+    let mut visit = Visit::with(Vec::new());
+    visit.wait_seconds(IDLE_SECONDS);
+    visit.stored.clear();
+    visit.heard = 0;
+    visit.wait_seconds(10);
+    assert!(visit.stored.is_empty() && visit.heard == 0, "stored {:?}, heard {}", visit.stored, visit.heard);
+    visit.tap(LEFT_WING);
+    assert_eq!(visit.screens(), ["STRUTHIO"], "the tap calls the title back, and starts nothing");
+    visit.press("Enter");
+    visit.wait(30);
+    visit.tap(PAUSE);
+    assert_eq!(visit.screens(), ["PAUSED"]);
+}
+
+#[test]
+fn a_demonstration_ends_by_itself_and_comes_again() {
+    let mut visit = Visit::with(Vec::new());
+    visit.wait_seconds(IDLE_SECONDS + LONGEST_DEMO_SECONDS);
+    assert_eq!(visit.screens().first().map(String::as_str), Some("STRUTHIO"));
+    visit.screens();
+    visit.wait_seconds(IDLE_SECONDS);
+    visit.tap(LEFT_WING);
+    assert_eq!(visit.screens(), ["STRUTHIO"]);
+}
+
+#[test]
+fn a_player_who_wants_less_motion_is_shown_no_demonstration() {
+    let mut visit = Visit::with(vec![Signal::Flag { name: "calm".into(), value: "1".into() }]);
+    visit.wait_seconds(IDLE_SECONDS + 1);
+    visit.press("Enter");
+    visit.wait(30);
+    visit.tap(PAUSE);
+    assert_eq!(visit.screens(), ["PAUSED"], "the first press started a run: the title was still up");
 }
 
 #[test]

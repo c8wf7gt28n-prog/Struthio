@@ -71,8 +71,9 @@ pub struct Notes {
     pub pausable: bool,
     /// The name over the score: SCORE, or the kind of flight this is.
     pub flight: &'static str,
-    /// The best score on record.
+    /// The best score on record, and whether this one may go on record too.
     pub best: i64,
+    pub counts: bool,
 }
 
 /// The HUD's pictures, and what it remembers of the run so that a change is seen as it happens.
@@ -211,9 +212,9 @@ impl Hud {
         let (left, right) = (plate.x + (plate.w - reels::WIDTH) / 2, plate.x + (plate.w + reels::WIDTH) / 2);
         frame.write(notes.flight, left, strip.y + LABELS, Align::Left, &Lettering::plain(2, DIM));
 
-        let record = state.score.max(notes.best);
+        let leads = notes.counts && state.score >= notes.best;
+        let record = if leads { state.score } else { notes.best };
         if record > 0 {
-            let leads = state.score == record;
             let (words, record) = (Lettering::plain(2, if leads { GOLD } else { DIM }), record.to_string());
             frame.write(&record, right, strip.y + LABELS, Align::Right, &words);
             let crown = right - words.width(&record) - 8 - self.crown.width() as i32;
@@ -363,7 +364,7 @@ mod tests {
     use super::*;
 
     fn notes() -> Notes {
-        Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE", best: 9000 }
+        Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE", best: 9000, counts: true }
     }
 
     fn drawn(hud: &Hud, state: &State, notes: &Notes) -> Surface {
@@ -391,6 +392,8 @@ mod tests {
         state.score = 9500;
         assert_eq!(shown(&state, 9000), shown(&state, 9500), "a crown in gold over the score itself");
         assert_ne!(shown(&state, 9500), shown(&state, 9501));
+        let practice = |best| drawn(&hud, &state, &Notes { best, counts: false, ..notes() });
+        assert_ne!(practice(9000), practice(9500), "a flight that does not count beats nothing");
     }
 
     #[test]

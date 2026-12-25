@@ -3,6 +3,7 @@
 mod arcade;
 mod cabinet;
 mod clock;
+mod demo;
 mod film;
 mod run;
 mod screen;

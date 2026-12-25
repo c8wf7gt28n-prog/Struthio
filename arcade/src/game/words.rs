@@ -1,17 +1,18 @@
 //! The words that appear over the playfield while a bird is in the air: how
-//! a round begins, the news of the run, and the frame of LAST FLIGHT.
+//! a round begins, the news of the run, the frame of LAST FLIGHT, and what
+//! the demonstration has to say.
 use crate::gfx::colour::{BLACK, rgba};
 use crate::gfx::{Align, Lettering, Rect, Surface};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::Shell;
 use crate::ui::banner::Banner;
-use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA};
+use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, WHITE};
 
 /// How long the news of a round stays, and the news of one more life.
 const ROUND_NEWS_TICKS: u16 = 150;
 const LIFE_NEWS_TICKS: u16 = 100;
-/// The dusk behind the words that begin a round: its rows above and below its middle, and how dark it is there.
+/// The dusk behind words: its rows above and below its middle, and how dark it is there.
 const DUSK_ROWS: i32 = 150;
 const DUSK: u8 = 190;
 /// Rows of each of the two bars that frame LAST FLIGHT.
@@ -44,10 +45,7 @@ pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
     let middle = playfield.y + playfield.h / 2;
     let line = |colour| Lettering::plain(3, colour).edged(INK);
     if !state.climb.go {
-        // Dusk behind the words, so that they read over any scenery.
-        let dusk = Rect::new(playfield.x, middle - 50 - DUSK_ROWS, playfield.w, DUSK_ROWS);
-        frame.shade(dusk, rgba(0x000000, 0), rgba(0x000000, DUSK));
-        frame.shade(dusk.moved(0, DUSK_ROWS), rgba(0x000000, DUSK), rgba(0x000000, 0));
+        draw_dusk(frame, playfield, middle - 50);
         let title = Lettering::plain(10, GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).chiselled();
         frame.write(&format!("ROUND {}", state.climb.round), centre, middle - 130, Align::Centre, &title);
         frame.write("FIND 6 RINGS", centre, middle - 28, Align::Centre, &line(CYAN));
@@ -78,7 +76,7 @@ pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &FilmNot
     frame.fill(foot, BLACK);
     // The HUD's medallion hangs into the top bar: the words are below it.
     let level = top.y + FILM_BAR_ROWS * 5 / 8;
-    let blinking = film.age % BLINK_TICKS < BLINK_SHOWN_TICKS;
+    let blinking = blinks(film.age);
     if blinking {
         frame.diamond(top.x + 40, level, 9, LAVA);
     }
@@ -94,6 +92,30 @@ pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &FilmNot
     }
     let skip = if film.keys { "ESC SKIPS" } else { "PAUSE SKIPS" };
     frame.write(skip, centre, foot.bottom() - 30, Align::Centre, &Lettering::plain(2, DIM));
+}
+
+/// Draws the words of the demonstration over the foot of the playfield: a `tip`, and the `call` to play, which
+/// blinks by the cabinet's clock.
+pub fn draw_for_demo(frame: &mut Surface, playfield: Rect, tip: &str, call: &str, age: u64) {
+    let (centre, level) = (playfield.x + playfield.w / 2, playfield.bottom() - 240);
+    draw_dusk(frame, playfield, level + 30);
+    frame.write(tip, centre, level - 14, Align::Centre, &Lettering::plain(3, WHITE).edged(INK));
+    if blinks(age) {
+        let lettering = Lettering::plain(8, GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).chiselled();
+        frame.write(call, centre, level + 32, Align::Centre, &lettering);
+    }
+}
+
+/// Whether words that blink are to be seen now.
+fn blinks(age: u64) -> bool {
+    age % BLINK_TICKS < BLINK_SHOWN_TICKS
+}
+
+/// Dusk behind words, darkest at row `level`, so that they read over any scenery.
+fn draw_dusk(frame: &mut Surface, playfield: Rect, level: i32) {
+    let above = Rect::new(playfield.x, level - DUSK_ROWS, playfield.w, DUSK_ROWS);
+    frame.shade(above, rgba(0x000000, 0), rgba(0x000000, DUSK));
+    frame.shade(above.moved(0, DUSK_ROWS), rgba(0x000000, DUSK), rgba(0x000000, 0));
 }
 
 #[cfg(test)]
@@ -119,6 +141,7 @@ mod tests {
             let playfield = Rect::new(0, 0, 768, rows);
             draw_for_run(&mut frame, playfield, &State::new(7));
             draw_for_last_flight(&mut frame, playfield, &film);
+            draw_for_demo(&mut frame, playfield, "FIND THE SIX RINGS", "TAP TO PLAY", 0);
         }
     }
 }

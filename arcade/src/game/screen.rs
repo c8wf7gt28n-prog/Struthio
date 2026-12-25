@@ -8,6 +8,8 @@ use crate::ui::card::{Card, Choice, Mood, Tone};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
     Title,
+    /// Nobody came to the title for a while, and the cabinet plays to itself.
+    Demo,
     Records,
     Settings,
     Flying,
@@ -159,7 +161,7 @@ impl Screen {
     /// The menu this screen shows; none while a bird is in the air.
     pub fn menu(self, facts: &Facts) -> Option<Menu> {
         let (card, acts, back) = match self {
-            Screen::Flying | Screen::LastFlight => return None,
+            Screen::Demo | Screen::Flying | Screen::LastFlight => return None,
             Screen::Title => title(facts),
             Screen::Records => (records(facts), vec![Act::Back], Some(Act::Back)),
             Screen::Settings => settings(facts),

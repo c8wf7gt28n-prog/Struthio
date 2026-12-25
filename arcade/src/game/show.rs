@@ -16,6 +16,16 @@ use crate::view::world::{Shot, World};
 /// How long the cabinet buzzes in the hand when the bird lands, in milliseconds.
 const LANDING_BUZZ_MS: u16 = 6;
 
+/// Who a tick of the show is for.
+pub enum Audience<'a> {
+    /// The player flies. What their hand should feel is left here, if they want to feel it.
+    Player(Option<&'a mut Vec<Request>>),
+    /// The player watches.
+    Onlooker,
+    /// Nobody is there: it is played without a sound.
+    EmptyRoom,
+}
+
 pub struct Show {
     pub world: World,
     pub director: Director,
@@ -44,9 +54,8 @@ impl Show {
         self.banner = Some(banner);
     }
 
-    /// A tick has passed, or in slow motion the `pace` of one, leaving `state`; `buzzes` collects what the
-    /// hand should feel.
-    pub fn tick(&mut self, state: &State, events: &[Event], beat: f32, pace: f64, buzzes: Option<&mut Vec<Request>>) {
+    /// A tick has passed, or in slow motion the `pace` of one, leaving `state`.
+    pub fn tick(&mut self, state: &State, events: &[Event], beat: f32, pace: f64, audience: Audience) {
         self.world.tick(state, events, beat, pace);
         self.hud.tick(state);
         self.effects.tick(pace as f32);
@@ -57,14 +66,16 @@ impl Show {
         if landed {
             self.effects.land(state);
         }
-        self.director.hear(events, state);
+        if !matches!(audience, Audience::EmptyRoom) {
+            self.director.hear(events, state);
+        }
         if self.banner.as_mut().is_some_and(|banner| !banner.tick()) {
             self.banner = None;
         }
         if let Some(news) = events.iter().filter_map(words::banner_for).next_back() {
             self.banner = Some(news);
         }
-        if let Some(buzzes) = buzzes {
+        if let Audience::Player(Some(buzzes)) = audience {
             let longest = events.iter().map(buzz_ms).max().unwrap_or(0).max(if landed { LANDING_BUZZ_MS } else { 0 });
             buzzes.extend((longest > 0).then_some(Request::Buzz { ms: longest }));
         }
