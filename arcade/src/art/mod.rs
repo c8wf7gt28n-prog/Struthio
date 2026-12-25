@@ -1,11 +1,14 @@
-//! The pictures: the islands and the riders, decoded once and made ready to draw.
+//! The pictures: the islands, the riders, and the small things (eggs, rings,
+//! the shimmer of an arrival), decoded or painted once and made ready to draw.
 use crate::gfx::Surface;
 use image_webp::WebPDecoder;
 use std::io::Cursor;
 
 pub mod islands;
 pub mod look;
+pub mod props;
 pub mod riders;
+pub mod rings;
 
 /// Decodes one of the game's own WebP pictures. They are built into the game
 /// and the tests decode every one, so a picture that will not decode is a
