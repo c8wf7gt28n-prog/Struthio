@@ -1,0 +1,2 @@
+//! The world drawn: what a moment of the game looks like.
+pub mod backdrop;

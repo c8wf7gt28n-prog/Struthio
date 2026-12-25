@@ -1,0 +1,115 @@
+//! The boundary between the game and whatever runs it. A host tells the game
+//! what happened with `Signal`s, asks for a frame, shows it, and carries out
+//! the `Request`s the game leaves for it. The game never calls out, so it runs
+//! the same in a browser, in a test and in a tool that writes pictures to disk.
+use crate::gfx::Surface;
+
+/// The version the title screen and the saves carry.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Every frame is this many pixels wide: three to each of the 256 across the world.
+pub const FRAME_WIDTH: usize = 768;
+/// The shortest frame, two by three: the playfield and nothing else.
+pub const PLAYFIELD_HEIGHT: usize = 1152;
+/// The tallest frame. On a phone held upright the frame grows to fill the
+/// screen: the HUD moves above the playfield and the wings sit below it.
+pub const TALLEST_FRAME: usize = 1664;
+
+/// A game a host can run.
+pub trait Game {
+    /// Something happened outside.
+    fn signal(&mut self, signal: Signal);
+
+    /// Advances the game to `now_ms`, on any steady millisecond clock, and
+    /// returns the picture if it differs from the last one returned. Its
+    /// width is `FRAME_WIDTH`; its height follows the last `Viewport`.
+    fn frame(&mut self, now_ms: f64) -> Option<&Surface>;
+
+    /// What the host should do now, oldest first. Each request is handed over once.
+    fn requests(&mut self) -> Vec<Request>;
+}
+
+/// What a host tells the game.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Signal {
+    /// A switch from whoever launched the game, such as `desk` or `seed=7` in
+    /// a page address. All of them arrive before the first frame.
+    Flag { name: String, value: String },
+    /// Something remembered from an earlier visit. All of them arrive before the first frame.
+    Stored { key: String, value: String },
+    /// Nothing can be remembered here (private browsing, or storage is full).
+    Forgetful,
+    /// Fresh randomness, at least once before the first frame.
+    Entropy(u32),
+    /// The room the frame will be shown in, in any unit: only its shape matters.
+    Viewport { width: f32, height: f32 },
+    /// A finger, pen or mouse. The position is in frame pixels and may lie
+    /// outside the frame, where the host shows bars around it.
+    Pointer { id: u32, phase: Phase, tool: Tool, x: f32, y: f32 },
+    /// A key, by its `KeyboardEvent.code` name: "ArrowLeft", "KeyA", "Space".
+    Key { code: String, down: bool, repeat: bool },
+    /// One controller as it reads now, sent every frame while it is connected.
+    /// Bit `n` of `buttons` is button `n`; `standard` says the layout is the
+    /// W3C standard gamepad.
+    Pad { index: u8, standard: bool, buttons: u32, axes: Vec<f32> },
+    /// A controller was unplugged.
+    PadGone { index: u8 },
+    /// The game came to the front (`true`) or was hidden (`false`).
+    Focus(bool),
+    /// Where the music loop is, in milliseconds from its start, sent every frame while it plays.
+    MusicAt(f64),
+}
+
+/// The life of one touch.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Phase {
+    Down,
+    Move,
+    Up,
+    /// The system took the touch away; whatever it was doing did not happen.
+    Cancel,
+}
+
+/// What is pointing.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tool {
+    Finger,
+    Pen,
+    Mouse,
+}
+
+/// What the game asks of a host.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Request {
+    /// Keep this sound: mono samples at `rate` a second. `Play` will name it.
+    Learn { sound: u16, rate: u32, samples: Vec<f32> },
+    /// Play a learnt sound now. `gain` is 0 to 1, `pan` is -1 (left) to 1
+    /// (right) and `pitch` multiplies the playback speed.
+    Play { sound: u16, gain: f32, pan: f32, pitch: f32 },
+    /// How the music loop should sound from now on.
+    Music(Music),
+    /// Remember this for next time, replacing what `key` held.
+    Store { key: String, value: String },
+    /// Forget what `key` held.
+    Forget { key: String },
+    /// Shake the device, where it can be shaken.
+    Buzz { ms: u16 },
+    /// Words for someone who cannot see the frame.
+    Announce(String),
+    /// Offer a picture and a line of text to share or keep.
+    Share { text: String, picture: Surface },
+    /// Fill the whole screen (`true`) or stop (`false`).
+    Fullscreen(bool),
+}
+
+/// The music loop's mix. The host glides from the old mix to the new one.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Music {
+    pub playing: bool,
+    /// Loudness, 0 to 1.
+    pub gain: f32,
+    /// 1 is the loop as recorded; towards 0 it is muffled, as if heard through a wall.
+    pub brightness: f32,
+    /// How long the glide takes.
+    pub glide_ms: u16,
+}
