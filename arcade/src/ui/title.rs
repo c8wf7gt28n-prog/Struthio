@@ -76,6 +76,11 @@ impl Title {
         Title { front: painted.resized(FRAME_WIDTH, rows), glows: LAMPS.map(|lamp| glow(lamp.reach as usize)) }
     }
 
+    /// The front of the box.
+    pub fn front(&self) -> &Surface {
+        &self.front
+    }
+
     /// The panel on a frame of `rows`: below the box if there is room, else below its picture, else at the
     /// foot of the frame.
     pub fn panel(rows: i32) -> Rect {

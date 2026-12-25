@@ -31,7 +31,7 @@
 //! ```
 use crate::art::decode;
 use crate::art::look::Look;
-use crate::gfx::Surface;
+use crate::gfx::{Stamp, Surface};
 
 mod grade;
 mod light;
@@ -127,6 +127,17 @@ impl Backdrop {
         drop(rear);
         let near = graded(include_bytes!("../../../art/background-near.webp"), &grade::NEAR, look);
         Backdrop { night, moon, sky, pillars: Pillars::new(&near) }
+    }
+
+    /// The moon by itself, on a clear ground, turned by `turn` turns.
+    pub fn moon(&self, turn: f32) -> Surface {
+        let reach = moon::RADIUS.ceil() as i32 + 1;
+        let [x, y] = moon::CENTRE.map(|side| side as i32);
+        let mut night = Surface::new(WIDTH, 2 * reach as usize);
+        self.moon.draw(night.pixels_mut(), (y - reach) as usize, turn);
+        let mut moon = Surface::new(2 * reach as usize, 2 * reach as usize);
+        moon.stamp(&night, reach - x, 0, Stamp::REPLACE);
+        moon
     }
 
     /// Draws the backdrop for a moment over the playfield, which is the

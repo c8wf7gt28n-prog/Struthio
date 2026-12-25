@@ -1,14 +1,12 @@
-//! The profile of a flight: how high the bird was from moment to moment, and what befell it on the way.
+//! The profile of a flight: where the bird was from moment to moment, and what befell it on the way.
 use std::ops::Range;
 
 use crate::sim::event::Event;
 use crate::sim::rules::BIRD;
 use crate::sim::{State, tower};
 
-/// Ticks from one height on record to the next: ten a second is finer than any picture of it.
-const STEP_TICKS: usize = 6;
 /// Subpixels to a pixel of the world.
-const PIXEL: i64 = 256;
+const PIXEL: f32 = 256.0;
 
 /// Something that happened to the bird.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -23,9 +21,8 @@ pub enum Mark {
 /// A profile grows a tick at a time. Its moments are shares of the flight so far, from 0 to 1.
 #[derive(Clone, Debug, Default)]
 pub struct Profile {
-    ticks: usize,
-    /// 0 at the floor of the tower, 1 at the moon.
-    heights: Vec<f32>,
+    /// The middle of the bird at the end of each tick, across and down, in pixels of the world.
+    path: Vec<[f32; 2]>,
     /// By the tick they were made in.
     marks: Vec<(usize, Mark)>,
 }
@@ -33,37 +30,42 @@ pub struct Profile {
 impl Profile {
     /// Takes down a tick in which `events` happened and which left `state`.
     pub fn note(&mut self, state: &State, events: &[Event]) {
-        self.marks.extend(events.iter().filter_map(Mark::of).map(|mark| (self.ticks, mark)));
-        if self.ticks.is_multiple_of(STEP_TICKS) {
-            // A bird that has fallen is nowhere: the line runs on from where it was last seen.
-            let last = self.heights.last().copied().filter(|_| !state.player.active());
-            self.heights.push(last.unwrap_or_else(|| height(state)));
-        }
-        self.ticks += 1;
+        self.marks.extend(events.iter().filter_map(Mark::of).map(|mark| (self.path.len(), mark)));
+        // A bird that has fallen is nowhere: the path runs on from where it was last seen.
+        let last = self.path.last().copied().filter(|_| !state.player.active());
+        self.path.push(last.unwrap_or_else(|| middle(state)));
     }
 
     pub fn ticks(&self) -> usize {
-        self.ticks
+        self.path.len()
+    }
+
+    /// The middle of the bird at the end of each tick, across and down, in pixels of the world.
+    pub fn path(&self) -> &[[f32; 2]] {
+        &self.path
     }
 
     /// The lowest and the highest that the bird was between two moments.
     pub fn reach(&self, moments: Range<f32>) -> (f32, f32) {
-        let last = self.heights.len().saturating_sub(1);
+        let last = self.path.len().saturating_sub(1);
         let [from, to] = [moments.start, moments.end].map(|moment| ((moment * last as f32) as usize).min(last));
-        let heights = self.heights.get(from..=to).unwrap_or(&[]);
-        let (lowest, highest) = heights
+        let path = self.path.get(from..=to).unwrap_or(&[]);
+        let (lowest, highest) = path
             .iter()
-            .fold((1.0_f32, 0.0_f32), |(lowest, highest), height| (lowest.min(*height), highest.max(*height)));
+            .map(height)
+            .fold((1.0_f32, 0.0_f32), |(lowest, highest), height| (lowest.min(height), highest.max(height)));
         (lowest.min(highest), highest)
     }
 
     /// Every mark: its moment, how high the bird was, and what it is.
     pub fn marks(&self) -> impl Iterator<Item = (f32, f32, Mark)> {
-        let ticks = self.ticks.max(1) as f32;
-        self.marks.iter().map(move |(tick, mark)| {
-            let height = self.heights.get(tick / STEP_TICKS).or(self.heights.last()).copied().unwrap_or_default();
-            (*tick as f32 / ticks, height, *mark)
-        })
+        let ticks = self.ticks().max(1) as f32;
+        self.marks.iter().map(move |(tick, mark)| (*tick as f32 / ticks, height(&self.path[*tick]), *mark))
+    }
+
+    /// The marks made before a tick, each with where the bird was.
+    pub fn marks_until(&self, end: usize) -> impl Iterator<Item = ([f32; 2], Mark)> {
+        self.marks.iter().take_while(move |(tick, _)| *tick < end).map(|(tick, mark)| (self.path[*tick], *mark))
     }
 
     pub fn count(&self, wanted: Mark) -> usize {
@@ -82,9 +84,17 @@ impl Mark {
     }
 }
 
-/// How high the player's feet are.
-fn height(state: &State) -> f32 {
-    tower::altitude(state.player.body.y.div_euclid(PIXEL) + BIRD.bottom) as f32
+/// The middle of the player's bird.
+fn middle(state: &State) -> [f32; 2] {
+    let body = &state.player.body;
+    let [across, down] = [(BIRD.left + BIRD.right) as f32 / 2.0, (BIRD.top + BIRD.bottom) as f32 / 2.0];
+    [body.x as f32 / PIXEL + across, body.y as f32 / PIXEL + down]
+}
+
+/// How high the feet of a bird are whose middle is at a place on the path: 0 on the floor of the tower, 1 at the moon.
+fn height([_, y]: &[f32; 2]) -> f32 {
+    let feet = y + (BIRD.bottom - BIRD.top) as f32 / 2.0;
+    tower::altitude(feet.floor() as i64) as f32
 }
 
 #[cfg(test)]

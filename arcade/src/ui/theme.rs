@@ -16,6 +16,8 @@ pub struct Theme {
     pub rain: [Pixel; 2],
     /// The stripes on either side of the wings, from the top one down.
     pub stripes: [Pixel; 4],
+    /// The light of the bird's lamp, at the foot of the tower and at its summit.
+    pub lamp: [Pixel; 2],
 }
 
 const GOLD: [Pixel; 3] = [rgb(0xFFF0B0), rgb(0xF7C83A), rgb(0xC98F14)];
@@ -32,6 +34,7 @@ impl Theme {
                 well: rgb(0x040A18),
                 rain: [rgb(0x1A4FB8), rgb(0x0C2A66)],
                 stripes: SUNSET,
+                lamp: [rgb(0x5A5CFF), rgb(0x2CC8FF)],
             },
             Plumage::Ember => Theme {
                 feathers: [rgb(0xFFF3BE), rgb(0xFFC04A), rgb(0xF97B1C), rgb(0xC63A12)],
@@ -40,6 +43,7 @@ impl Theme {
                 well: rgb(0x140603),
                 rain: [rgb(0x7A2408), rgb(0x441206)],
                 stripes: SUNSET,
+                lamp: [rgb(0xFF2E1A), rgb(0xFFB020)],
             },
             Plumage::Violet => Theme {
                 feathers: [rgb(0xF3DEFF), rgb(0xCFA2FF), rgb(0x9F62F2), rgb(0x6A32C4)],
@@ -48,6 +52,7 @@ impl Theme {
                 well: rgb(0x0B0618),
                 rain: [rgb(0x4522A0), rgb(0x261258)],
                 stripes: [rgb(0xFF9BE0), rgb(0xD95BE0), rgb(0x9440E0), rgb(0x5A2CC8)],
+                lamp: [rgb(0x6A3CFF), rgb(0xFF6AD8)],
             },
             Plumage::Jade => Theme {
                 feathers: [rgb(0xDFFFEC), rgb(0x86F2BE), rgb(0x34CC90), rgb(0x12865F)],
@@ -56,6 +61,7 @@ impl Theme {
                 well: rgb(0x03110C),
                 rain: [rgb(0x0F5C46), rgb(0x093427)],
                 stripes: [rgb(0xF4E04A), rgb(0x8CD644), rgb(0x2CB46C), rgb(0x0E7F78)],
+                lamp: [rgb(0x0E9C8C), rgb(0x9CF04A)],
             },
             Plumage::Moon => Theme {
                 feathers: [rgb(0xFFFFFF), rgb(0xD8E4F2), rgb(0xA4B6CC), rgb(0x687C96)],
@@ -64,6 +70,7 @@ impl Theme {
                 well: rgb(0x060910),
                 rain: [rgb(0x36485E), rgb(0x1E2A3A)],
                 stripes: [rgb(0xF2F6FC), rgb(0xB4C6DC), rgb(0x7289AC), rgb(0x42567C)],
+                lamp: [rgb(0x5874B8), rgb(0xE8F0FF)],
             },
         }
     }
@@ -73,7 +80,7 @@ impl Theme {
         fn up<const N: usize>(inks: [Pixel; N], share: u32) -> [Pixel; N] {
             inks.map(|ink| mix(ink, WHITE, share))
         }
-        let Theme { feathers, metal, sparks, well, rain, stripes } = *self;
+        let Theme { feathers, metal, sparks, well, rain, stripes, lamp } = *self;
         Theme {
             feathers: up(feathers, share),
             metal: up(metal, share),
@@ -82,6 +89,7 @@ impl Theme {
             well: mix(well, rain[0], share),
             rain: up(rain, share),
             stripes: up(stripes, share),
+            lamp: up(lamp, share),
         }
     }
 }

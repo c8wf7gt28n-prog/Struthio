@@ -29,6 +29,7 @@ pub mod game;
 pub mod gfx;
 pub mod host;
 pub mod input;
+pub mod photo;
 pub mod pilot;
 pub mod save;
 pub mod sim;
