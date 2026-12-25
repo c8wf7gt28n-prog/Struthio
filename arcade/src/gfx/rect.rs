@@ -1,0 +1,79 @@
+//! A rectangle of frame pixels. It may lie partly or wholly off a surface:
+//! drawing keeps only the part that is on it.
+use super::Surface;
+
+/// `w` pixels across and `h` down from its top-left corner at (`x`, `y`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Rect {
+    pub const fn new(x: i32, y: i32, w: i32, h: i32) -> Rect {
+        Rect { x, y, w, h }
+    }
+
+    /// The whole of a surface.
+    pub fn of(surface: &Surface) -> Rect {
+        Rect::new(0, 0, surface.width() as i32, surface.height() as i32)
+    }
+
+    /// The first column to its right.
+    pub const fn right(&self) -> i32 {
+        self.x + self.w
+    }
+
+    /// The first row beneath it.
+    pub const fn bottom(&self) -> i32 {
+        self.y + self.h
+    }
+
+    pub const fn is_empty(&self) -> bool {
+        self.w <= 0 || self.h <= 0
+    }
+
+    pub const fn contains(&self, x: i32, y: i32) -> bool {
+        x >= self.x && x < self.right() && y >= self.y && y < self.bottom()
+    }
+
+    /// What two rectangles share; empty if they do not meet.
+    pub fn intersection(&self, other: Rect) -> Rect {
+        let (x, y) = (self.x.max(other.x), self.y.max(other.y));
+        let (right, bottom) = (self.right().min(other.right()), self.bottom().min(other.bottom()));
+        Rect::new(x, y, (right - x).max(0), (bottom - y).max(0))
+    }
+
+    /// The same rectangle somewhere else.
+    pub const fn moved(&self, dx: i32, dy: i32) -> Rect {
+        Rect::new(self.x + dx, self.y + dy, self.w, self.h)
+    }
+
+    /// Grown by `by` pixels on every side, or shrunk if `by` is negative.
+    pub const fn grown(&self, by: i32) -> Rect {
+        Rect::new(self.x - by, self.y - by, self.w + 2 * by, self.h + 2 * by)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rectangles_share_what_overlaps_and_nothing_otherwise() {
+        let a = Rect::new(0, 0, 10, 10);
+        assert_eq!(a.intersection(Rect::new(5, -5, 10, 10)), Rect::new(5, 0, 5, 5));
+        assert!(a.intersection(Rect::new(10, 0, 4, 4)).is_empty(), "touching edges share no pixel");
+        assert!(a.intersection(Rect::new(-9, -9, 3, 3)).is_empty());
+    }
+
+    #[test]
+    fn a_rectangle_holds_its_top_left_but_not_its_far_edges() {
+        let a = Rect::new(2, 3, 4, 5);
+        assert!(a.contains(2, 3) && a.contains(5, 7));
+        assert!(!a.contains(6, 3) && !a.contains(2, 8));
+        assert_eq!(a.grown(1), Rect::new(1, 2, 6, 7));
+    }
+}

@@ -1,0 +1,108 @@
+//! Plain shapes: filled and shaded rectangles, outlines, and soft lights.
+use super::colour::{WHITE, mix, over, scaled};
+use super::{Pixel, Rect, Surface};
+
+impl Surface {
+    /// Fills a rectangle. A solid colour replaces what was there; a
+    /// translucent one is laid over it.
+    pub fn fill(&mut self, area: Rect, colour: Pixel) {
+        self.runs_within(area).for_each(|(_, run)| paint(run, colour));
+    }
+
+    /// Fills a rectangle with a colour that runs from `top` to `bottom`.
+    pub fn shade(&mut self, area: Rect, top: Pixel, bottom: Pixel) {
+        let last = (area.h - 1).max(1);
+        self.runs_within(area).for_each(|(y, run)| paint(run, mix(top, bottom, ((y - area.y) * 255 / last) as u32)));
+    }
+
+    /// Draws the edge of a rectangle, `width` pixels thick, just inside it.
+    pub fn outline(&mut self, area: Rect, width: i32, colour: Pixel) {
+        let width = width.min(area.w / 2).min(area.h / 2).max(0);
+        self.fill(Rect::new(area.x, area.y, area.w, width), colour);
+        self.fill(Rect::new(area.x, area.bottom() - width, area.w, width), colour);
+        self.fill(Rect::new(area.x, area.y + width, width, area.h - 2 * width), colour);
+        self.fill(Rect::new(area.right() - width, area.y + width, width, area.h - 2 * width), colour);
+    }
+
+    /// The part of each row that lies inside `area`, with the row's number.
+    fn runs_within(&mut self, area: Rect) -> impl Iterator<Item = (i32, &mut [Pixel])> {
+        let seen = area.intersection(Rect::of(self));
+        let columns = if seen.is_empty() { 0..0 } else { seen.x as usize..seen.right() as usize };
+        let rows = if seen.is_empty() { 0..0 } else { seen.y..seen.bottom() };
+        self.rows_mut().skip(rows.start as usize).zip(rows).map(move |(row, y)| (y, &mut row[columns.clone()]))
+    }
+}
+
+fn paint(run: &mut [Pixel], colour: Pixel) {
+    if colour >> 24 == 255 {
+        run.fill(colour);
+    } else {
+        run.iter_mut().for_each(|under| *under = over(*under, colour));
+    }
+}
+
+/// A soft round light, `2 * radius` pixels across: white at its centre and
+/// fading to nothing at its rim. Stamp it with `Stamp::LIGHT`, tinted to
+/// colour it; make it once and keep it.
+pub fn glow(radius: usize) -> Surface {
+    let mut glow = Surface::new(2 * radius, 2 * radius);
+    let reach = radius as f32;
+    for (y, row) in glow.rows_mut().enumerate() {
+        for (x, pixel) in row.iter_mut().enumerate() {
+            let (dx, dy) = (x as f32 + 0.5 - reach, y as f32 + 0.5 - reach);
+            let nearness = (1.0 - (dx * dx + dy * dy).sqrt() / reach).max(0.0);
+            // Squared, so the light gathers at the centre and its rim is faint.
+            *pixel = scaled(WHITE, (nearness * nearness * 255.0).round() as u32);
+        }
+    }
+    glow
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gfx::colour::{BLACK, rgb, rgba};
+    use crate::gfx::surface::unpack;
+
+    #[test]
+    fn a_fill_stays_inside_its_rectangle_and_inside_the_surface() {
+        let mut frame = Surface::filled(4, 4, BLACK);
+        frame.fill(Rect::new(2, 2, 9, 9), rgb(0xFF0000));
+        frame.fill(Rect::new(-5, -5, 6, 6), rgb(0x00FF00));
+        frame.fill(Rect::new(9, 9, 2, 2), rgb(0x0000FF));
+        assert_eq!(
+            [frame.at(0, 0), frame.at(1, 1), frame.at(3, 3), frame.at(2, 1)],
+            [rgb(0x00FF00), BLACK, rgb(0xFF0000), BLACK]
+        );
+    }
+
+    #[test]
+    fn a_translucent_fill_is_laid_over() {
+        let mut frame = Surface::filled(1, 1, rgb(0xFFFFFF));
+        frame.fill(Rect::new(0, 0, 1, 1), rgba(0x000000, 128));
+        assert_eq!(frame.at(0, 0), rgb(0x7F7F7F));
+    }
+
+    #[test]
+    fn a_shade_starts_and_ends_on_its_two_colours() {
+        let mut frame = Surface::filled(1, 5, BLACK);
+        frame.shade(Rect::new(0, 0, 1, 5), rgb(0xFF0000), rgb(0x0000FF));
+        assert_eq!([frame.at(0, 0), frame.at(0, 4)], [rgb(0xFF0000), rgb(0x0000FF)]);
+        assert_eq!(unpack(frame.at(0, 2))[0], 128);
+    }
+
+    #[test]
+    fn an_outline_leaves_the_middle_alone() {
+        let mut frame = Surface::filled(5, 5, BLACK);
+        frame.outline(Rect::new(0, 0, 5, 5), 1, rgb(0xFFFFFF));
+        assert_eq!([frame.at(0, 0), frame.at(4, 2), frame.at(2, 4), frame.at(2, 2)], [WHITE, WHITE, WHITE, BLACK]);
+    }
+
+    #[test]
+    fn a_glow_is_brightest_in_the_middle_and_gone_at_the_rim() {
+        let glow = glow(16);
+        assert!(unpack(glow.at(16, 16))[3] > 220);
+        assert!(unpack(glow.at(8, 16))[3] < unpack(glow.at(12, 16))[3]);
+        assert_eq!([glow.at(0, 0), glow.at(31, 16) >> 24], [0, 0]);
+    }
+}
