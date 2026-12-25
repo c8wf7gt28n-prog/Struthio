@@ -3,6 +3,7 @@
 use crate::gfx::text::grouped;
 use crate::save::{Run as Entry, Settings};
 use crate::ui::card::{Card, Choice, Mood, Tone};
+use crate::ui::climb;
 
 /// Where the player is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -144,6 +145,8 @@ pub struct Facts {
     pub saved_round: Option<i64>,
     /// There is an end of the run to watch again.
     pub last_flight: bool,
+    /// The run was long enough for its climb to be shown.
+    pub climb: bool,
     /// Nothing can be stored here: records last only as long as the visit.
     pub forgetful: bool,
     pub settings: Settings,
@@ -263,6 +266,7 @@ fn over(facts: &Facts) -> Laid {
         heading: "GAME OVER".into(),
         mood: Mood::Grave,
         lines: [Some(final_score), standing, Some(reached)].into_iter().flatten().collect(),
+        exhibit_rows: if facts.climb { climb::HEIGHT } else { 0 },
         note: facts
             .last_flight
             .then(|| small_print("LAST FLIGHT: WATCH THE END AGAIN, AND TAKE THE WINGS BACK"))

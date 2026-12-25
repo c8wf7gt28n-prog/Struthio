@@ -33,6 +33,8 @@ pub struct Card {
     pub mood: Mood,
     /// Words under the heading, each in its own tone.
     pub lines: Vec<(String, Tone)>,
+    /// Rows kept clear between the lines and the choices, for something to be shown there.
+    pub exhibit_rows: i32,
     pub choices: Vec<Choice>,
     /// Words at the foot of the card: small print if they are quiet.
     pub note: Option<(String, Tone)>,
@@ -116,6 +118,7 @@ impl Choice {
 struct Placed {
     heading: i32,
     lines: i32,
+    exhibit: i32,
     choices: Vec<Rect>,
     note: i32,
 }
@@ -143,6 +146,11 @@ impl Card {
             let lettering = Lettering::plain(note_scale(*tone), tone.colour()).edged(INK);
             frame.write(words, centre, placed.note, Align::Centre, &lettering);
         }
+    }
+
+    /// The rows kept clear for something to be shown.
+    pub fn exhibit(&self, area: Rect) -> Rect {
+        Rect::new(area.x, self.place(area).exhibit, area.w, self.exhibit_rows)
     }
 
     /// Where the plate of each choice is.
@@ -200,10 +208,12 @@ impl Card {
         };
         let choice_rows: i32 = self.rows().map(|row| row[0].size.rows().0).sum();
         let note_rows = self.note.as_ref().map_or(0, |(_, tone)| note_scale(*tone) * 7 + NOTE_MARGIN + NOTE_GAP);
-        let spare = area.h - note_rows - heading_rows - line_rows - choice_rows;
+        let exhibit_rows = if self.exhibit_rows == 0 { 0 } else { self.exhibit_rows + GAP };
+        let spare = area.h - note_rows - heading_rows - line_rows - exhibit_rows - choice_rows;
         let top = area.y + spare.max(0) / 2;
+        let exhibit = top + heading_rows + line_rows;
         let mut choices = Vec::with_capacity(self.choices.len());
-        let mut down = top + heading_rows + line_rows;
+        let mut down = exhibit + exhibit_rows;
         for row in self.rows() {
             let (rows, plate_rows) = row[0].size.rows();
             let many = row.len() as i32;
@@ -217,7 +227,7 @@ impl Card {
             down += rows;
         }
         let note = area.bottom() - NOTE_MARGIN - self.note.as_ref().map_or(0, |(_, tone)| note_scale(*tone) * 7);
-        Placed { heading: top, lines: top + heading_rows, choices, note }
+        Placed { heading: top, lines: top + heading_rows, exhibit, choices, note }
     }
 }
 

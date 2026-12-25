@@ -54,12 +54,14 @@
 //! assert!(!is_new_best, "nothing was scored");
 //! ```
 mod ghost;
+mod profile;
 mod recorder;
 mod replay;
 mod text;
 mod verification;
 
 pub use ghost::Ghost;
+pub use profile::{Mark, Profile};
 pub use recorder::{LONGEST_REPLAY_TICKS, Recorder};
 pub use replay::{Replay, SecondChance, TAKE_OVER_GUARD_STEPS};
 pub use text::{Damage, read};

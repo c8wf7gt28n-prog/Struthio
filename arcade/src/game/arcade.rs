@@ -20,8 +20,9 @@ use crate::sim::state::{Flap, Side};
 use crate::sim::{Input, State};
 use crate::ui::deck::Hands;
 use crate::ui::hud::Notes;
+use crate::ui::theme::Theme;
 use crate::ui::title::Lights;
-use crate::ui::{Deck, Layout, Title};
+use crate::ui::{Climb, Deck, Layout, Title};
 use crate::view::world::{Shot, World};
 
 /// How dark the veil behind a card is, of 255.
@@ -39,6 +40,9 @@ const SETTLING_TICKS: u32 = 48;
 const SETTLING_PACE: f64 = 0.4;
 /// The end of a run comes under busy thumbs: for this many ticks its card takes no moves.
 const HUSH_TICKS: u64 = 24;
+/// A run shorter than this has no climb worth showing. On the card of any other it unfolds in so many ticks.
+const SHORTEST_CLIMB_TICKS: usize = 5 * 60;
+const UNFOLDING_TICKS: u64 = 100;
 /// When nobody has touched the title for this long, the cabinet plays to itself.
 const IDLE_TICKS: u64 = 20 * 60;
 /// Ticks of a stored flight flown again each tick, until it is proven.
@@ -53,6 +57,7 @@ pub struct Arcade {
     show: Show,
     deck: Deck,
     title: Title,
+    climb: Climb,
     /// The run on the cabinet. Before the first START it is one that nobody flies.
     run: Run,
     screen: Screen,
@@ -94,6 +99,7 @@ impl Arcade {
             show: Show::new(world, Director::new(instrument), cabinet.memory.settings().plumage),
             deck: Deck::new(cabinet.memory.settings().plumage),
             title,
+            climb: Climb::default(),
             run: Run::new(1, Tower::Fresh, None),
             screen: Screen::Title,
             came_from: Screen::Title,
@@ -498,6 +504,7 @@ impl Arcade {
             keys: !cabinet.touched(),
             saved_round: cabinet.memory.run_to_continue().map(|saved| saved.climb.round),
             last_flight: self.run.state.tick > 0,
+            climb: self.run.profile.ticks() >= SHORTEST_CLIMB_TICKS,
             forgetful: cabinet.memory.is_forgetful(),
             settings: cabinet.memory.settings(),
             table: if self.screen == Screen::Records { records.table().to_vec() } else { Vec::new() },
@@ -540,7 +547,9 @@ impl Arcade {
     pub fn draw(&mut self, frame: &mut Surface, cabinet: &Cabinet, share: f64) -> Option<usize> {
         let layout = &cabinet.layout;
         let menu = self.screen.menu(&self.facts(cabinet));
-        let stirred = std::mem::take(&mut self.stirred) || self.curtain > 0 || self.screen == Screen::Title;
+        let unfolding = self.screen == Screen::Over && self.age - self.opened <= UNFOLDING_TICKS;
+        let moving = unfolding || self.curtain > 0 || self.screen == Screen::Title;
+        let stirred = std::mem::take(&mut self.stirred) || moving;
         if menu.is_some() && !stirred && !self.age.is_multiple_of(RESTFUL_TICKS) {
             return None;
         }
@@ -569,7 +578,15 @@ impl Arcade {
             Some(Menu { card, .. }) if self.screen == Screen::Title => {
                 self.title.draw_panel(frame, &card, self.chosen, self.pulse());
             }
-            Some(Menu { card, .. }) => card.draw(frame, self.card_area(layout), self.chosen, self.pulse()),
+            Some(Menu { card, .. }) => {
+                let area = self.card_area(layout);
+                card.draw(frame, area, self.chosen, self.pulse());
+                if card.exhibit_rows > 0 {
+                    let shown = ((self.age - self.opened) as f32 / UNFOLDING_TICKS as f32).min(1.0);
+                    let theme = Theme::of(cabinet.memory.settings().plumage);
+                    self.climb.draw(frame, card.exhibit(area), &self.run.profile, &theme, eased(shown));
+                }
+            }
             None => {}
         }
         if self.curtain > 0 {
@@ -677,6 +694,11 @@ impl Arcade {
     fn flyer(&self) -> &State {
         self.film.as_ref().map_or(&self.run.state, Film::state)
     }
+}
+
+/// Quick at first and gentle at the end, 0 to 1.
+fn eased(share: f32) -> f32 {
+    1.0 - (1.0 - share).powi(3)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

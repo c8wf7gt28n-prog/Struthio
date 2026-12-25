@@ -1,6 +1,6 @@
 //! One climb of the tower: the rules' state, the camera on it, the record
 //! being kept of it, and the ghost of the best flight flying beside it.
-use crate::flight::{Flight, Ghost, Recorder, Replay, SecondChance};
+use crate::flight::{Flight, Ghost, Profile, Recorder, Replay, SecondChance};
 use crate::sim::event::Event;
 use crate::sim::state::Shell;
 use crate::sim::{Input, State};
@@ -47,6 +47,8 @@ pub struct Run {
     moving: Moving,
     recorder: Recorder,
     ghost: Option<Ghost>,
+    /// The climb so far, since this run was taken up.
+    pub profile: Profile,
 }
 
 impl Run {
@@ -77,7 +79,7 @@ impl Run {
     fn of(state: State, tower: Tower, standing: Standing, recorder: Recorder, ghost: Option<Ghost>) -> Run {
         let camera = Camera::on(&state);
         let moving = Moving::from(Places::of(&state, ghost.as_ref().and_then(in_sight), camera.view()));
-        Run { state, tower, standing, camera, moving, recorder, ghost }
+        Run { state, tower, standing, camera, moving, recorder, ghost, profile: Profile::default() }
     }
 
     /// Flies one tick, and says what happened in it.
@@ -85,6 +87,7 @@ impl Run {
         // A round begins with the player's first move, and the ghost waits for it as the rivals do.
         let under_way = self.state.climb.go;
         let events = self.recorder.step(&mut self.state, input);
+        self.profile.note(&self.state, &events);
         if let (Some(ghost), true) = (&mut self.ghost, under_way) {
             ghost.step();
         }
