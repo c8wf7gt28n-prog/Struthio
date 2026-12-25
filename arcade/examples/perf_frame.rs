@@ -24,13 +24,15 @@ use struthio::gfx::colour::{BLACK, lit, rgba, scaled};
 use struthio::gfx::shape::glow;
 use struthio::gfx::{Rect, Stamp, Surface};
 use struthio::host::{FRAME_WIDTH, Game, Signal};
+use struthio::save::Plumage;
 use struthio::sim::event::{Award, Death, Event};
 use struthio::sim::state::{Body, Class, Side};
 use struthio::sim::{State, step};
 use struthio::ui::card::{Card, Choice, Tone};
+use struthio::ui::deck::Hands;
 use struthio::ui::hud::{self, Notes};
 use struthio::ui::palette::INK;
-use struthio::ui::{Layout, deck};
+use struthio::ui::{Deck, Layout};
 use struthio::view::backdrop::{Backdrop, Moment, Motion};
 use struthio::view::camera::{FLOOR_TOP, SCREEN_LINES, View};
 use struthio::view::fx::Effects;
@@ -69,7 +71,7 @@ struct Cost {
 }
 
 fn main() {
-    let layout = Layout::fit(PHONE.0, PHONE.1);
+    let layout = Layout::fit(PHONE.0, PHONE.1, true);
     let mut frame = Surface::filled(FRAME_WIDTH, layout.height, BLACK);
     let mut emptier = vec![0_u8; CACHE_EMPTIER_BYTES];
 
@@ -92,7 +94,9 @@ fn main() {
 
     let clock = Clock::default();
     let first_row = playfield.y as usize;
-    let shot = |view| Shot { ghost: None, playfield, view, beat: 0.5, lively: true };
+    let shot = |view| Shot { ghost: None, playfield, view, beat: 0.5, lively: true, scanlines: false };
+    let deck = Deck::new(Plumage::Blue);
+    let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false, beat: 0.5, age: 0 };
     let layers = vec![
         layer("the world, at the floor", |frame| draw_world(&mut world.borrow_mut(), frame, &state, &shot(floor))),
         layer("the world, halfway up", |frame| draw_world(&mut world.borrow_mut(), frame, &state, &shot(halfway))),
@@ -113,8 +117,8 @@ fn main() {
         layer("lights, six rings", |frame| draw_lights(&light, frame, playfield)),
         layer("effects, sparks and points", |frame| effects.draw(frame, playfield, floor)),
         layer("effects, the flash of a hit", |frame| effects.draw_flash(frame, playfield)),
-        layer("HUD", |frame| hud::draw(frame, &layout, &state, &Notes { beat: 0.5, touch: true, daily: false })),
-        layer("deck and wings", |frame| draw_deck(frame, &layout)),
+        layer("HUD", |frame| hud::draw(frame, &layout, &state, &Notes { beat: 0.5, touch: true, flight: "SCORE" })),
+        layer("deck and wings", |frame| deck.draw(frame, &layout, &hands)),
         layer("veil over the playfield", |frame| frame.fill(playfield, rgba(0x000000, VEIL))),
         layer("card, paused", |frame| card.draw(frame, playfield, 0, 0.5)),
         layer("curtain over the frame", |frame| frame.fill(Rect::of(frame), rgba(0x000000, 128))),
@@ -256,7 +260,7 @@ fn loaded_world() -> World {
 
 /// A tick, then the world drawn: the backdrop, the islands, the rings and every rider.
 fn draw_world(world: &mut World, frame: &mut Surface, state: &State, shot: &Shot) {
-    world.tick(&[], shot.beat);
+    world.tick(state, &[], shot.beat);
     world.draw(frame, state, shot);
 }
 
@@ -325,11 +329,6 @@ fn draw_lights(light: &Surface, frame: &mut Surface, playfield: Rect) {
         let (x, y) = (playfield.x + 40 + ring * 110, playfield.y + 100 + ring * 150);
         frame.stamp(light, x, y, Stamp::LIGHT.tinted(0x40D6E8, 255));
     }
-}
-
-fn draw_deck(frame: &mut Surface, layout: &Layout) {
-    frame.shade(layout.deck, INK, BLACK);
-    deck::draw(frame, layout, [true, false]);
 }
 
 /// What is in the air two ticks after the player is unseated: sparks, points and a flash.
