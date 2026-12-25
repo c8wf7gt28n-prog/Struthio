@@ -1,17 +1,21 @@
 //! The deck under the thumbs: a wing on either side, the arrow for both
-//! between them, and the stripes of the game's box running in from the edges.
+//! between them, and the stripes of the game's box running in from the edges,
+//! all before what lies beneath the tower.
 //!
 //! The deck is a third of a phone's screen and seldom changes, so it is drawn
 //! again only when something on it looks different.
-use super::Layout;
+mod undercroft;
+
 use super::emblem::{self, Dash, WING_SIDE};
-use super::palette::{INK, LAVA};
+use super::palette::LAVA;
 use super::theme::Theme;
 use super::trim::{self, STRIPES_ROWS};
-use crate::gfx::colour::{BLACK, scaled};
+use super::{Layout, Masonry};
+use crate::gfx::colour::scaled;
 use crate::gfx::shape::glow;
 use crate::gfx::{Cutout, Pixel, Rect, Stamp, Surface};
 use crate::save::Plumage;
+use undercroft::Undercroft;
 
 /// Frame pixels to a pixel of the art.
 const WING_SCALE: i32 = 4;
@@ -37,6 +41,8 @@ const RESTING: u8 = 120;
 /// With less than this share of its strength a wing is tired: its gauge turns red and blinks.
 const TIRED: f32 = 0.2;
 const BLINK_TICKS: u64 = 13;
+/// The lava moves on once in so many ticks.
+const DRIFT_TICKS: u64 = 8;
 
 /// What the player's hands, and the wings under them, are doing.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -48,16 +54,24 @@ pub struct Hands {
     pub strength: f32,
     /// A menu is up: the wings rest until it is gone.
     pub resting: bool,
+}
+
+/// What moves the deck by itself.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Pulse {
     /// The music's beat, 1 as it lands.
     pub beat: f32,
     /// Ticks since the arcade was switched on.
     pub age: u64,
+    /// The player lets things move that need not.
+    pub lively: bool,
 }
 
 /// The deck's pictures in one plumage.
 pub struct Deck {
     plumage: Plumage,
     theme: Theme,
+    undercroft: Undercroft,
     /// The left wing at rest, held, and held in a dart; then the right one, its mirror image.
     wings: [[Cutout; 3]; 2],
     /// The light around a wing in each of those.
@@ -73,6 +87,8 @@ pub struct Deck {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Look {
     layout: Layout,
+    /// How far the lava has moved on; none if nothing may move.
+    drift: Option<u32>,
     /// The wings; none for a player who uses keys.
     wings: Option<Wings>,
 }
@@ -90,7 +106,7 @@ struct Wings {
 }
 
 impl Deck {
-    pub fn new(plumage: Plumage) -> Deck {
+    pub fn new(plumage: Plumage, masonry: &Masonry) -> Deck {
         let theme = Theme::of(plumage);
         let (lit, burning) = (theme.lit(HELD_LIGHT), Theme::of(Plumage::Ember).lit(HELD_LIGHT));
         let left = [theme, lit, burning].map(|theme| emblem::wing(&theme, WING_SCALE));
@@ -100,6 +116,7 @@ impl Deck {
         Deck {
             plumage,
             theme,
+            undercroft: Undercroft::new(masonry, &theme),
             wings: [left, right].map(|side| side.map(Cutout::of)),
             halos: lights.map(|(colour, strength)| Cutout::of(tinted(&halo, scaled(colour, strength)))),
             both: [theme, lit].map(|theme| Cutout::of(emblem::both(&theme, BOTH_SCALE))),
@@ -109,9 +126,9 @@ impl Deck {
     }
 
     /// Changes the plumage, if it is another.
-    pub fn dress(&mut self, plumage: Plumage) {
+    pub fn dress(&mut self, plumage: Plumage, masonry: &Masonry) {
         if plumage != self.plumage {
-            *self = Deck::new(plumage);
+            *self = Deck::new(plumage, masonry);
         }
     }
 
@@ -122,34 +139,38 @@ impl Deck {
 
     /// Draws the deck, if it looks any different; or, on a frame without one, the wings over the foot of
     /// the world. No `hands`, no wings: the player uses keys. True if anything was drawn.
-    pub fn draw(&mut self, frame: &mut Surface, layout: &Layout, hands: Option<&Hands>) -> bool {
-        let look = Look { layout: *layout, wings: hands.map(|hands| self.wings_in(layout, hands)) };
+    pub fn draw(&mut self, frame: &mut Surface, layout: &Layout, hands: Option<&Hands>, pulse: &Pulse) -> bool {
+        let look = Look {
+            layout: *layout,
+            drift: pulse.lively.then_some((pulse.age / DRIFT_TICKS) as u32),
+            wings: hands.map(|hands| self.wings_in(layout, hands, pulse)),
+        };
         // The world is drawn afresh for every frame, and so is whatever lies over it.
         let afresh = !layout.has_deck() && look.wings.is_some();
         if self.shown == Some(look) && !afresh {
             return false;
         }
         self.shown = Some(look);
-        match look.wings {
-            Some(wings) => {
-                if layout.has_deck() {
-                    self.draw_panel(frame, layout, &wings);
-                }
-                self.draw_wings(frame, layout, &wings);
+        if !layout.deck.is_empty() {
+            self.undercroft.draw(frame, layout, look.wings.is_some(), look.drift);
+        }
+        if let Some(wings) = look.wings {
+            if layout.has_deck() {
+                self.light_up(frame, layout, &wings);
             }
-            None => frame.shade(layout.deck, INK, BLACK),
+            self.draw_wings(frame, layout, &wings);
         }
         true
     }
 
-    fn wings_in(&self, layout: &Layout, hands: &Hands) -> Wings {
+    fn wings_in(&self, layout: &Layout, hands: &Hands, pulse: &Pulse) -> Wings {
         let tired = hands.strength < TIRED;
-        let blink = tired && (hands.age / BLINK_TICKS).is_multiple_of(2);
+        let blink = tired && (pulse.age / BLINK_TICKS).is_multiple_of(2);
         Wings {
             pictures: hands.held.map(|held| if !held { 0 } else { 1 + usize::from(hands.darting) }),
             lit: if blink { 0 } else { self.gauge.iter().filter(|dash| dash.along < hands.strength).count() },
             tired,
-            pulse: (hands.beat.clamp(0.0, 1.0) * BEAT_STEPS) as u32,
+            pulse: (pulse.beat.clamp(0.0, 1.0) * BEAT_STEPS) as u32,
             opacity: match (hands.resting, layout.has_deck()) {
                 (true, _) => RESTING,
                 (false, true) => 255,
@@ -158,20 +179,16 @@ impl Deck {
         }
     }
 
-    /// The panel itself, with a gold rail along its top.
-    fn draw_panel(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
-        let deck = layout.deck;
-        trim::draw_panel(frame, deck);
+    /// The stripes that run in to the wings, and the light the wings cast.
+    fn light_up(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
         for (side, centre) in layout.wing_centres().into_iter().enumerate() {
             let held = wings.pictures[side] > 0;
             let bright = if held { STRIPES_HELD } else { STRIPES_AT_REST + STRIPES_A_STEP * wings.pulse };
             self.draw_stripes(frame, centre, side == 1, bright);
         }
         for (centre, picture) in layout.wing_centres().into_iter().zip(wings.pictures) {
-            // The rail keeps the light of the wings on the deck.
-            lay_centred(frame, &self.halos[picture], centre, Stamp::LIGHT, deck);
+            lay_centred(frame, &self.halos[picture], centre, Stamp::LIGHT, layout.deck);
         }
-        trim::draw_rail(frame, deck);
     }
 
     /// The stripes from the edge of the frame to the ring around a wing, cut to its curve.
@@ -235,13 +252,19 @@ fn tinted(picture: &Surface, tint: Pixel) -> Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::colour::BLACK;
 
-    const RELAXED: Hands =
-        Hands { held: [false; 2], darting: false, strength: 1.0, resting: false, beat: 0.0, age: BLINK_TICKS };
+    const RELAXED: Hands = Hands { held: [false; 2], darting: false, strength: 1.0, resting: false };
+    /// Nothing moves by itself, and nothing blinks.
+    const STILL: Pulse = Pulse { beat: 0.0, age: BLINK_TICKS, lively: false };
+
+    fn deck(plumage: Plumage) -> Deck {
+        Deck::new(plumage, &Masonry::plain())
+    }
 
     fn drawn(layout: &Layout, hands: &Hands) -> Surface {
         let mut frame = Surface::filled(768, layout.height, BLACK);
-        Deck::new(Plumage::Blue).draw(&mut frame, layout, Some(hands));
+        deck(Plumage::Blue).draw(&mut frame, layout, Some(hands), &STILL);
         frame
     }
 
@@ -251,14 +274,12 @@ mod tests {
     }
 
     #[test]
-    fn the_wings_are_mirror_images_on_the_deck() {
-        let layout = Layout::fit(390.0, 844.0, true);
+    fn the_wings_are_mirror_images() {
+        // On a wide screen they lie over the world, which is black here, so there is nothing but them to compare.
+        let layout = Layout::fit(844.0, 390.0, true);
         let frame = drawn(&layout, &RELAXED);
-        for y in layout.deck.y as usize..layout.height {
-            let row = frame.row(y);
-            let half = &row[..250];
-            assert!(half.iter().eq(row[768 - 250..].iter().rev()), "row {y}");
-        }
+        assert!(frame.rows().all(|row| row[..250].iter().eq(row[768 - 250..].iter().rev())));
+        assert!(frame.pixels().iter().any(|pixel| *pixel != BLACK));
     }
 
     #[test]
@@ -293,33 +314,48 @@ mod tests {
     fn the_deck_is_drawn_again_only_when_it_looks_different() {
         let layout = Layout::fit(390.0, 844.0, true);
         let mut frame = Surface::filled(768, layout.height, BLACK);
-        let mut deck = Deck::new(Plumage::Blue);
-        let mut draw = |deck: &mut Deck, hands: Hands| deck.draw(&mut frame, &layout, Some(&hands));
-        assert!(draw(&mut deck, RELAXED));
-        assert!(!draw(&mut deck, Hands { age: 999, beat: 0.1, strength: 0.999, ..RELAXED }), "nobody could tell");
-        assert!(draw(&mut deck, Hands { beat: 0.9, ..RELAXED }), "the beat lands");
-        assert!(draw(&mut deck, Hands { held: [false, true], ..RELAXED }), "a thumb comes down");
-        assert!(draw(&mut deck, Hands { strength: 0.5, ..RELAXED }), "the wings tire");
+        let mut deck = deck(Plumage::Blue);
+        let mut draw =
+            |deck: &mut Deck, hands: Hands, pulse: Pulse| deck.draw(&mut frame, &layout, Some(&hands), &pulse);
+        assert!(draw(&mut deck, RELAXED, STILL));
+        let later = Pulse { beat: 0.1, age: 999, ..STILL };
+        assert!(!draw(&mut deck, Hands { strength: 0.999, ..RELAXED }, later), "nobody could tell");
+        assert!(draw(&mut deck, RELAXED, Pulse { beat: 0.9, ..STILL }), "the beat lands");
+        assert!(draw(&mut deck, Hands { held: [false, true], ..RELAXED }, STILL), "a thumb comes down");
+        let tired = Hands { strength: 0.5, ..RELAXED };
+        assert!(draw(&mut deck, tired, STILL), "the wings tire");
         deck.painted_over();
-        assert!(draw(&mut deck, Hands { strength: 0.5, ..RELAXED }), "something covered it");
-        deck.dress(Plumage::Jade);
-        assert!(draw(&mut deck, Hands { strength: 0.5, ..RELAXED }), "it has new colours");
+        assert!(draw(&mut deck, tired, STILL), "something covered it");
+        deck.dress(Plumage::Jade, &Masonry::plain());
+        assert!(draw(&mut deck, tired, STILL), "it has new colours");
+    }
+
+    #[test]
+    fn the_lava_moves_on_now_and_then_unless_the_player_wants_it_still() {
+        let layout = Layout::fit(390.0, 844.0, true);
+        let mut frame = Surface::filled(768, layout.height, BLACK);
+        let mut deck = deck(Plumage::Blue);
+        let mut drawn_in = |lively: bool| {
+            (0..80).filter(|age| deck.draw(&mut frame, &layout, None, &Pulse { beat: 0.0, age: *age, lively })).count()
+        };
+        assert_eq!((drawn_in(true), drawn_in(false)), (10, 1));
     }
 
     #[test]
     fn wings_that_lie_over_the_world_are_drawn_with_every_frame() {
         let layout = Layout::fit(844.0, 390.0, true);
         let mut frame = Surface::filled(768, layout.height, BLACK);
-        let mut deck = Deck::new(Plumage::Blue);
-        assert!(deck.draw(&mut frame, &layout, Some(&RELAXED)) && deck.draw(&mut frame, &layout, Some(&RELAXED)));
-        assert!(deck.draw(&mut frame, &layout, None), "the player takes up the keys");
-        assert!(!deck.draw(&mut frame, &layout, None));
+        let mut deck = deck(Plumage::Blue);
+        let mut draw = |hands: Option<&Hands>| deck.draw(&mut frame, &layout, hands, &STILL);
+        assert!(draw(Some(&RELAXED)) && draw(Some(&RELAXED)));
+        assert!(draw(None), "the player takes up the keys");
+        assert!(!draw(None));
     }
 
     #[test]
     fn a_new_plumage_is_put_on_once() {
-        let mut deck = Deck::new(Plumage::Blue);
-        deck.dress(Plumage::Moon);
+        let mut deck = deck(Plumage::Blue);
+        deck.dress(Plumage::Moon, &Masonry::plain());
         assert_eq!((deck.plumage, deck.theme), (Plumage::Moon, Theme::of(Plumage::Moon)));
     }
 }

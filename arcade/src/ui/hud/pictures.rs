@@ -8,10 +8,10 @@ use crate::ui::pixel_art::painted;
 pub const SCALE: i32 = 3;
 
 /// Gold from its brightest light to its deepest shade.
-const GOLDS: [Pixel; 5] = [rgb(0xFFF6C4), rgb(0xFFDC64), rgb(0xF2A92C), rgb(0xB86F14), rgb(0x6A3A08)];
+pub const GOLDS: [Pixel; 5] = [rgb(0xFFF6C4), rgb(0xFFDC64), rgb(0xF2A92C), rgb(0xB86F14), rgb(0x6A3A08)];
 /// The same gold, ablaze.
 const BLAZING: [Pixel; 5] = [rgb(0xFFFFFF), rgb(0xFFF6C4), rgb(0xFFDC64), rgb(0xFFAE3A), rgb(0xE2702A)];
-const CYANS: [Pixel; 5] = [rgb(0xF2FFFF), rgb(0x9CF6FF), rgb(0x40D6E8), rgb(0x168CB4), rgb(0x0B4A70)];
+pub const CYANS: [Pixel; 5] = [rgb(0xF2FFFF), rgb(0x9CF6FF), rgb(0x40D6E8), rgb(0x168CB4), rgb(0x0B4A70)];
 const DARK_CYANS: [Pixel; 5] = [rgb(0x31507A), rgb(0x24406A), rgb(0x1A3054), rgb(0x12223E), rgb(0x0B162A)];
 
 /// The rider's helmet with its plume, for the lives that are left.

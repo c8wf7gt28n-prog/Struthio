@@ -1,27 +1,38 @@
-//! The HUD: the strip above the playfield that says how the run stands, made as the front of a cabinet.
+//! The HUD: the strip above the playfield that says how the run stands. It is an island of the tower hanging over
+//! the player, and everything on it is made of what the tower is made of.
 //!
-//! In its middle hangs the gold ring of the round, with a gem in its band for each of the six rings to take. From
-//! it the bird's two wings spread to the edges, a feather for each part of their strength, which go out from the
-//! tips as it is spent. To the left are the reels of the score and the record to beat; to the right a helmet for
-//! the lives that are left and crossed lances for the rivals unseated.
+//! In its middle, on wings that beat with the player's, is the gold ring of the round, with a gem in its band for
+//! each of the six rings to take. The crystal under the island is the strength of the player's wings: it goes dark
+//! from the edges inwards as that is spent. On the left are the reels of the score and the record to beat; on the
+//! right a helmet for the lives that are left and crossed lances for the rivals unseated. At the edge of the
+//! playfield stands the altimeter.
+mod altimeter;
+mod crystals;
+mod front;
 mod pictures;
 mod reels;
+mod wings;
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-use super::Layout;
-use super::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, LAVA_PALE, NIGHT, WHITE};
+use super::palette::{CYAN, DIM, GOLD, GOLD_PALE, INK, LAVA, LAVA_PALE, WHITE};
 use super::theme::Theme;
-use super::trim;
-use crate::gfx::colour::{BLACK, mix, scaled};
+use super::{Layout, Masonry};
+use crate::gfx::colour::{mix, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
 use crate::save::Plumage;
 use crate::sim::State;
+use crate::sim::event::Event;
 use crate::sim::rules::{MAX_LIVES, WING_MAX};
+use crate::sim::state::Flap;
+use altimeter::Altimeter;
+use crystals::{Crystals, Strength};
+use front::FRAME_COLUMNS;
 use pictures::{GEM_SIDE, GEMS_AT, MEDALLION_SIDE, SCALE};
 use reels::Reels;
+use wings::Wings;
 
 const RINGS_IN_A_ROUND: usize = 6;
 /// Fewer Joust Marks than this and the count turns the colour of lava.
@@ -30,22 +41,14 @@ const FEW_LIVES: i64 = 3;
 /// The middle of the medallion. It hangs a little over the playfield.
 const MEDALLION: (i32, i32) = (FRAME_WIDTH as i32 / 2, 70);
 /// The plates: the score's, and what is counted, which makes room for a plate to pause with where a finger plays.
-const SCORE_PLATE: Rect = Rect::new(8, 8, 296, 74);
-const TALLY_PLATE: Rect = Rect::new(464, 8, 222, 74);
-const PAUSE_PLATE: Rect = Rect::new(692, 8, 68, 74);
-const WIDE_TALLY_PLATE: Rect = Rect::new(464, 8, 296, 74);
-/// Rows from the top of the strip to its labels, and to the middle of its figures.
-const LABELS: i32 = 16;
-const FIGURES: i32 = 55;
+const SCORE_PLATE: Rect = Rect::new(6, 6, 297, 72);
+const TALLY_PLATE: Rect = Rect::new(465, 6, 222, 72);
+const PAUSE_PLATE: Rect = Rect::new(693, 6, 69, 72);
+const WIDE_TALLY_PLATE: Rect = Rect::new(465, 6, 297, 72);
+/// Rows from the top of the strip to the names in the frames of the plates, and to the middle of its figures.
+const NAMES: i32 = 5;
+const FIGURES: i32 = 45;
 
-/// A wing has this many feathers, each this wide with its gap, beginning this far from the middle of the strip.
-const FEATHERS: i32 = 20;
-const FEATHER_STEP: i32 = 15;
-const FEATHER_WIDTH: i32 = 12;
-const WING_ROOT: i32 = 72;
-/// The rows of the wings: so many of the art's pixels, below this row of the strip.
-const WING_TOP: i32 = 88;
-const WING_ROWS: i32 = 5;
 /// With less than this share of its strength a wing is tired, and shows the colour of lava.
 const TIRED: f32 = 0.25;
 
@@ -79,7 +82,11 @@ pub struct Notes {
 /// The HUD's pictures, and what it remembers of the run so that a change is seen as it happens.
 pub struct Hud {
     plumage: Plumage,
-    theme: Theme,
+    /// The front with the wide plate for the tally, and with room beside it for a plate to pause with.
+    fronts: [Surface; 2],
+    crystals: Crystals,
+    wings: Wings,
+    altimeter: Altimeter,
     /// The medallion, and the medallion ablaze.
     medallions: [Surface; 2],
     /// An empty setting, and the gem that a taken ring puts there.
@@ -126,6 +133,8 @@ impl Seen {
 /// Ticks since something last changed.
 #[derive(Clone, Copy)]
 struct Since {
+    /// The left wing beat, and the right.
+    beats: [u32; 2],
     points: u32,
     life: u32,
     round: u32,
@@ -133,7 +142,8 @@ struct Since {
     rings: [u32; RINGS_IN_A_ROUND],
 }
 
-const LONG_AGO: Since = Since { points: 999, life: 999, round: 999, rival: 999, rings: [999; RINGS_IN_A_ROUND] };
+const LONG_AGO: Since =
+    Since { beats: [999; 2], points: 999, life: 999, round: 999, rival: 999, rings: [999; RINGS_IN_A_ROUND] };
 
 /// Where a finger presses to pause, when the HUD shows it.
 pub fn pause_spot(layout: &Layout) -> Rect {
@@ -141,10 +151,15 @@ pub fn pause_spot(layout: &Layout) -> Rect {
 }
 
 impl Hud {
-    pub fn new(plumage: Plumage) -> Hud {
+    pub fn new(plumage: Plumage, masonry: &Masonry) -> Hud {
+        let theme = Theme::of(plumage);
+        let plates: [&[Rect]; 2] = [&[SCORE_PLATE, WIDE_TALLY_PLATE], &[SCORE_PLATE, TALLY_PLATE, PAUSE_PLATE]];
         Hud {
             plumage,
-            theme: Theme::of(plumage),
+            fronts: plates.map(|plates| front::front(masonry, plates)),
+            crystals: Crystals::new(masonry, &theme),
+            wings: Wings::new(&theme),
+            altimeter: Altimeter::new(&theme),
             medallions: [false, true].map(pictures::medallion),
             gems: [false, true].map(pictures::gem),
             helmet: pictures::helmet(),
@@ -159,10 +174,14 @@ impl Hud {
         }
     }
 
-    /// Feathers the wings in a plumage.
-    pub fn dress(&mut self, plumage: Plumage) {
+    /// Changes the plumage, if it is another.
+    pub fn dress(&mut self, plumage: Plumage, masonry: &Masonry) {
         if plumage != self.plumage {
-            (self.plumage, self.theme) = (plumage, Theme::of(plumage));
+            let theme = Theme::of(plumage);
+            self.plumage = plumage;
+            self.crystals = Crystals::new(masonry, &theme);
+            self.wings = Wings::new(&theme);
+            self.altimeter = Altimeter::new(&theme);
         }
     }
 
@@ -175,9 +194,12 @@ impl Hud {
     }
 
     /// A tick has passed, leaving `state`.
-    pub fn tick(&mut self, state: &State) {
+    pub fn tick(&mut self, state: &State, events: &[Event]) {
         let (before, now, since) = (self.seen, Seen::of(state), &mut self.since);
-        let Since { points, life, round, rival, rings } = since;
+        let Since { beats, points, life, round, rival, rings } = since;
+        for (beat, other) in beats.iter_mut().zip([Flap::Right, Flap::Left]) {
+            note(beat, events.iter().any(|event| matches!(event, Event::Flap(flap) if *flap != other)));
+        }
         note(points, now.score != before.score);
         note(life, now.lives != before.lives);
         note(round, now.round != before.round);
@@ -194,31 +216,44 @@ impl Hud {
         self.seen = now;
     }
 
+    /// Draws the altimeter over the world, with the bird of `state` on it and the `ghost`'s, if one flies.
+    pub fn draw_altimeter(&self, frame: &mut Surface, playfield: Rect, state: &State, ghost: Option<&State>) {
+        self.altimeter.draw(frame, playfield, state, ghost);
+    }
+
     /// Draws the HUD for a run as it stands.
     pub fn draw(&self, frame: &mut Surface, layout: &Layout, state: &State, notes: &Notes) {
         let strip = layout.hud;
-        trim::draw_panel(frame, strip);
+        frame.stamp(&self.fronts[usize::from(notes.touch)], strip.x, strip.y, Stamp::REPLACE);
         self.draw_score(frame, strip, state, notes);
         self.draw_tally(frame, strip, state, notes);
-        self.draw_wings(frame, strip, notes);
-        trim::draw_rail(frame, Rect::new(strip.x, strip.bottom() - 6, strip.w, 6));
-        self.draw_medallion(frame, strip, state, notes);
+        let left = self.seen.strength;
+        let strength = Strength { left, spent: self.spent, tired: left < TIRED };
+        self.crystals.draw(frame, (strip.x, strip.y), &strength, notes.beat);
+        let middle = (strip.x + MEDALLION.0, strip.y + MEDALLION.1);
+        self.wings.draw(frame, middle, self.since.beats);
+        self.draw_medallion(frame, middle, state, notes);
     }
 
     /// The reels of the score, and over them the record to beat, or the score once it is the record.
     fn draw_score(&self, frame: &mut Surface, strip: Rect, state: &State, notes: &Notes) {
         let plate = SCORE_PLATE.moved(strip.x, strip.y);
-        draw_plate(frame, plate);
         let (left, right) = (plate.x + (plate.w - reels::WIDTH) / 2, plate.x + (plate.w + reels::WIDTH) / 2);
-        frame.write(notes.flight, left, strip.y + LABELS, Align::Left, &Lettering::plain(2, DIM));
+        let level = strip.y + NAMES;
+        write_name(frame, notes.flight, left + 2, level, GOLD_PALE);
 
         let leads = notes.counts && state.score >= notes.best;
         let record = if leads { state.score } else { notes.best };
         if record > 0 {
-            let (words, record) = (Lettering::plain(2, if leads { GOLD } else { DIM }), record.to_string());
-            frame.write(&record, right, strip.y + LABELS, Align::Right, &words);
-            let crown = right - words.width(&record) - 8 - self.crown.width() as i32;
-            frame.stamp(&self.crown, crown, strip.y + LABELS, Stamp::OVER.faded(if leads { 255 } else { 120 }));
+            let (record, colour) = (record.to_string(), if leads { GOLD } else { DIM });
+            let from = right - 2 - Lettering::plain(2, colour).width(&record);
+            write_name(frame, &record, from, level, colour);
+            // The crown stays away where the name of the flight needs its place.
+            let crown = Rect::of(&self.crown).moved(from - 8 - self.crown.width() as i32, level);
+            if crown.x - 6 > left + 2 + Lettering::plain(2, colour).width(notes.flight) + 6 {
+                frame.fill(Rect::new(crown.x - 6, level - 3, crown.w + 8, 20), INK);
+                frame.stamp(&self.crown, crown.x, crown.y, Stamp::OVER.faded(if leads { 255 } else { 150 }));
+            }
         }
 
         let flash = fresh(self.since.points, POINTS_TICKS) * POINTS_LIGHT / 255;
@@ -228,8 +263,7 @@ impl Hud {
     /// The lives that are left and the rivals unseated, and the plate to pause with.
     fn draw_tally(&self, frame: &mut Surface, strip: Rect, state: &State, notes: &Notes) {
         let plate = if notes.touch { TALLY_PLATE } else { WIDE_TALLY_PLATE }.moved(strip.x, strip.y);
-        draw_plate(frame, plate);
-        let half = plate.w / 2;
+        let half = (plate.w - 2 * FRAME_COLUMNS) / 2;
         let news = fresh(self.since.life, LIFE_TICKS);
         let throb = (notes.beat.clamp(0.0, 1.0) * 255.0) as u32;
         let resting = if state.lives < FEW_LIVES { mix(LAVA, LAVA_PALE, throb) } else { WHITE };
@@ -242,67 +276,29 @@ impl Hud {
             ("RIVALS", &self.lances, state.climb.kills, rivals, 0),
         ];
         for ((name, picture, count, colour, aside), column) in counts.into_iter().zip(0..) {
-            let middle = plate.x + half * column + half / 2;
-            frame.write(name, middle, strip.y + LABELS, Align::Centre, &Lettering::plain(2, DIM));
-            let (figure, words) = (Lettering::plain(4, colour), format!("{count:02}"));
-            let width = picture.width() as i32 + 8 + figure.width(&words);
+            let middle = plate.x + FRAME_COLUMNS + half * column + half / 2;
+            let across = Lettering::plain(2, GOLD_PALE).width(name);
+            write_name(frame, name, middle - across / 2, strip.y + NAMES, GOLD_PALE);
+            let scale = if count > 99 { 3 } else { 4 };
+            let (figure, words) = (Lettering::plain(scale, colour).shadowed(INK), format!("{count:02}"));
+            let width = picture.width() as i32 + 6 + figure.width(&words);
             let left = middle - width / 2 + aside;
             frame.stamp(picture, left, strip.y + FIGURES - picture.height() as i32 / 2, Stamp::OVER);
             frame.write(&words, left + width, strip.y + FIGURES - figure.height() / 2, Align::Right, &figure);
         }
         if notes.touch {
             let plate = PAUSE_PLATE.moved(strip.x, strip.y);
-            draw_plate(frame, plate);
-            let bars = if notes.pausable { WHITE } else { scaled(DIM, 90) };
-            for left in [plate.x + plate.w / 2 - 15, plate.x + plate.w / 2 + 5] {
-                frame.fill(Rect::new(left, plate.y + (plate.h - 32) / 2, 10, 32), bars);
+            let bars = if notes.pausable { GOLD } else { scaled(DIM, 90) };
+            for left in [plate.x + plate.w / 2 - 14, plate.x + plate.w / 2 + 5] {
+                let bar = Rect::new(left, plate.y + (plate.h - 33) / 2, 9, 33);
+                frame.fill(bar.moved(SCALE, SCALE), INK);
+                frame.shade(bar, mix(bars, WHITE, 150), bars);
             }
-        }
-    }
-
-    /// Both wings, spread from the medallion: what is left of their strength, and the glow of what was just spent.
-    fn draw_wings(&self, frame: &mut Surface, strip: Rect, notes: &Notes) {
-        let strength = self.seen.strength;
-        let feathers = strength * FEATHERS as f32;
-        let glowing = (strength + self.spent) * FEATHERS as f32;
-        let tired = strength < TIRED;
-        let throb = (notes.beat.clamp(0.0, 1.0) * 160.0) as u32;
-        let bare = mix(NIGHT, DIM, 50);
-        for feather in 0..FEATHERS {
-            let share = |of: f32| ((of - feather as f32).clamp(0.0, 1.0) * 255.0) as u32;
-            let plume = if tired { mix(LAVA, LAVA_PALE, throb) } else { self.plume(feather) };
-            let colour = mix(mix(bare, WHITE, share(glowing) * 2 / 3), plume, share(feathers));
-            for row in 0..WING_ROWS {
-                // The tips are swept up and out; each feather is lit from above.
-                let out = WING_ROOT + feather * FEATHER_STEP + (WING_ROWS - 1 - row) * SCALE;
-                let colour = match row {
-                    0 => mix(colour, WHITE, share(feathers) / 3),
-                    row if row == WING_ROWS - 1 => mix(colour, BLACK, 90),
-                    _ => colour,
-                };
-                let level = strip.y + WING_TOP + row * SCALE;
-                let middle = strip.x + strip.w / 2;
-                for left in [middle - out - FEATHER_WIDTH, middle + out] {
-                    frame.fill(Rect::new(left, level, FEATHER_WIDTH, SCALE), colour);
-                }
-            }
-        }
-    }
-
-    /// The colour of a feather: deep at the root of the wing, pale at its tip.
-    fn plume(&self, feather: i32) -> Pixel {
-        let [palest, pale, deep, deepest] = self.theme.feathers;
-        let along = feather * 3 * 255 / (FEATHERS - 1);
-        match along / 256 {
-            0 => mix(deepest, deep, along as u32),
-            1 => mix(deep, pale, (along - 256) as u32),
-            _ => mix(pale, palest, (along - 512).min(255) as u32),
         }
     }
 
     /// The gold ring of the round, the six gems in its band, and the round's number inside it.
-    fn draw_medallion(&self, frame: &mut Surface, strip: Rect, state: &State, notes: &Notes) {
-        let (x, y) = (strip.x + MEDALLION.0, strip.y + MEDALLION.1);
+    fn draw_medallion(&self, frame: &mut Surface, (x, y): (i32, i32), state: &State, notes: &Notes) {
         let beat = notes.beat.clamp(0.0, 1.0);
         let open = state.climb.gold_open();
         let mut shine = |x: i32, y: i32, colour: u32, strength: f32| {
@@ -352,16 +348,22 @@ fn note(since: &mut u32, changes: bool) {
     *since = if changes { 0 } else { since.saturating_add(1) };
 }
 
-/// A plate let into the strip: night behind glass, in a rim of gold.
-fn draw_plate(frame: &mut Surface, spot: Rect) {
-    trim::draw_plate(frame, spot, mix(GOLD, INK, 40), mix(GOLD_DEEP, INK, 120));
-    trim::draw_plate(frame, spot.grown(-2), INK, INK);
-    trim::draw_plate(frame, spot.grown(-4), mix(NIGHT, DIM, 34), INK);
+/// Writes a name into the frame of a plate, which breaks off for it, from column `left` on.
+fn write_name(frame: &mut Surface, name: &str, left: i32, level: i32, colour: Pixel) {
+    let words = Lettering::plain(2, colour);
+    frame.fill(Rect::new(left - 6, level - 3, words.width(name) + 12, words.height() + 6), INK);
+    frame.write(name, left, level, Align::Left, &words);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::colour::BLACK;
+    use crate::ui::masonry::EAVES_ROWS;
+
+    fn hud(plumage: Plumage) -> Hud {
+        Hud::new(plumage, &Masonry::plain())
+    }
 
     fn notes() -> Notes {
         Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE", best: 9000, counts: true }
@@ -374,20 +376,52 @@ mod tests {
     }
 
     #[test]
-    fn the_hud_keeps_to_its_strip_but_for_the_medallion() {
-        let frame = drawn(&Hud::new(Plumage::Blue), &State::new(7), &notes());
-        let foot = MEDALLION.1 + (GEMS_AT as i32 + GEM_SIDE / 2 + 1) * SCALE;
-        for (row, pixels) in frame.rows().enumerate().skip(112) {
-            let painted: Vec<usize> = (0..FRAME_WIDTH).filter(|x| pixels[*x] != BLACK).collect();
-            let hangs = painted.iter().all(|x| x.abs_diff(FRAME_WIDTH / 2) <= 68);
-            assert!(hangs && (painted.is_empty() || row as i32 <= foot), "row {row}");
+    fn nothing_hangs_from_the_hud_further_than_its_eaves() {
+        let (mut hud, state) = (hud(Plumage::Blue), State::new(7));
+        for flapped in 0..20 {
+            hud.tick(&state, if flapped == 0 { &[Event::Flap(Flap::Straight)] } else { &[] });
+            let frame = drawn(&hud, &state, &notes());
+            let below = &frame.pixels()[(front::LIP + EAVES_ROWS) as usize * FRAME_WIDTH..];
+            assert!(below.iter().all(|pixel| *pixel == BLACK), "{flapped} ticks after a flap");
         }
+    }
+
+    #[test]
+    fn crystal_is_lit_as_far_out_as_the_wings_are_strong() {
+        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let mut row_of_crystal = |wing| {
+            state.player.wing = wing;
+            hud.begin(&state);
+            let frame = drawn(&hud, &state, &Notes { beat: 0.0, ..notes() });
+            let row = front::LIP as usize + 30;
+            frame.pixels()[row * FRAME_WIDTH..][..FRAME_WIDTH / 2].to_vec()
+        };
+        let dark = row_of_crystal(0)[0];
+        let mut lit = |wing| row_of_crystal(wing).into_iter().filter(|pixel| *pixel != dark).count();
+        let columns = [WING_MAX, WING_MAX * 3 / 4, WING_MAX / 2].map(&mut lit);
+        assert_eq!(columns[0], FRAME_WIDTH / 2, "fresh wings light all of it");
+        assert!(columns.is_sorted_by(|more, less| more > less), "{columns:?}");
+    }
+
+    #[test]
+    fn the_wings_of_the_medallion_beat_with_the_thumbs() {
+        let (mut hud, state) = (hud(Plumage::Blue), State::new(7));
+        hud.begin(&state);
+        let at_rest = drawn(&hud, &state, &notes());
+        hud.tick(&state, &[Event::Flap(Flap::Left)]);
+        let beating = drawn(&hud, &state, &notes());
+        let changed = |columns: std::ops::Range<usize>| {
+            (80..160).any(|y| columns.clone().any(|x| at_rest.at(x, y) != beating.at(x, y)))
+        };
+        assert!(changed(200..320) && !changed(450..570), "the left thumb beats the left wing");
+        (0..20).for_each(|_| hud.tick(&state, &[]));
+        assert_eq!(drawn(&hud, &state, &notes()), at_rest);
     }
 
     #[test]
     fn the_record_is_the_score_once_it_is_beaten() {
         let mut state = State::new(7);
-        let hud = Hud::new(Plumage::Blue);
+        let hud = hud(Plumage::Blue);
         let shown = |state: &State, best| drawn(&hud, state, &Notes { best, ..notes() });
         state.score = 9500;
         assert_eq!(shown(&state, 9000), shown(&state, 9500), "a crown in gold over the score itself");
@@ -398,35 +432,42 @@ mod tests {
 
     #[test]
     fn a_ring_taken_is_news_for_a_moment_and_a_run_begun_is_none() {
-        let (mut hud, mut state) = (Hud::new(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
         state.climb.ring_mask = 0b11;
         hud.begin(&state);
         assert!(hud.since.rings.iter().all(|age| *age > RING_TICKS));
         state.climb.ring_mask = 0b111;
-        hud.tick(&state);
+        hud.tick(&state, &[]);
         assert_eq!(hud.since.rings[2], 0);
         assert!(hud.since.rings[1] > RING_TICKS);
         assert_ne!(drawn(&hud, &state, &notes()), {
-            (0..RING_TICKS).for_each(|_| hud.tick(&state));
+            (0..RING_TICKS).for_each(|_| hud.tick(&state, &[]));
             drawn(&hud, &state, &notes())
         });
     }
 
     #[test]
     fn spent_strength_glows_and_goes_out() {
-        let (mut hud, mut state) = (Hud::new(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
         hud.begin(&state);
         state.player.wing = WING_MAX / 2;
-        hud.tick(&state);
+        hud.tick(&state, &[]);
         assert!(hud.spent > 0.4);
-        (0..60).for_each(|_| hud.tick(&state));
+        (0..60).for_each(|_| hud.tick(&state, &[]));
         assert_eq!((hud.spent, hud.seen.strength), (0.0, 0.5));
     }
 
     #[test]
-    fn every_plumage_feathers_the_wings_its_own_way() {
-        let feathers = Plumage::ALL.map(|plumage| Hud::new(plumage).plume(FEATHERS - 1));
-        assert!((1..feathers.len()).all(|n| !feathers[..n].contains(&feathers[n])));
+    fn a_new_plumage_colours_the_whole_hud_at_once() {
+        let masonry = Masonry::plain();
+        let frames = Plumage::ALL.map(|plumage| {
+            let mut dressed = hud(Plumage::Blue);
+            dressed.dress(plumage, &masonry);
+            let frame = drawn(&dressed, &State::new(7), &notes());
+            assert_eq!(frame, drawn(&hud(plumage), &State::new(7), &notes()), "as if it had always worn it");
+            frame
+        });
+        assert!((1..frames.len()).all(|n| !frames[..n].contains(&frames[n])));
     }
 
     #[test]

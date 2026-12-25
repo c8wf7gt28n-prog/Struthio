@@ -17,6 +17,7 @@
 //! frame.write("11/11", 48, 8, Align::Centre, &Lettering::plain(2, rgb(0xFFFFFF)));
 //! assert_eq!(frame.at(0, 24), rgb(0xFFC040));
 //! ```
+pub mod chance;
 pub mod colour;
 pub mod cutout;
 pub mod font;

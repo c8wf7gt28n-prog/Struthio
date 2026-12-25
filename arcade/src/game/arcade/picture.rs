@@ -13,7 +13,7 @@ use crate::sim::State;
 use crate::sim::rules::WING_MAX;
 use crate::sim::state::Side;
 use crate::ui::card::Card;
-use crate::ui::deck::Hands;
+use crate::ui::deck::{Hands, Pulse};
 use crate::ui::hud::Notes;
 use crate::ui::theme::Theme;
 use crate::ui::title::Lights;
@@ -134,12 +134,11 @@ impl Arcade {
             darting,
             strength: if choosing { 1.0 } else { self.flyer().player.wing as f32 / WING_MAX as f32 },
             resting: menu_up && !choosing,
-            beat: self.beat(),
-            age: self.age,
         };
+        let pulse = Pulse { beat: self.beat(), age: self.age, lively: !cabinet.calm };
         // On a frame with no deck a card has the wings' place, unless it is choosing how they look.
         let shown = cabinet.touched() && (layout.has_deck() || choosing || !menu_up);
-        self.deck.draw(frame, layout, shown.then_some(&hands))
+        self.deck.draw(frame, layout, shown.then_some(&hands), &pulse)
     }
 
     /// The world of the run, or of the film of its end, with the words that go with it.
@@ -149,16 +148,18 @@ impl Arcade {
             Some(film) => (film.state(), film.places(share)),
             None => (&self.run.state, self.run.places(share)),
         };
+        let ghost = self.run.ghost().filter(|_| self.film.is_none() && settings.ghost);
         let shot = Shot {
             places: &places,
             share,
-            ghost: self.run.ghost().filter(|_| self.film.is_none() && settings.ghost),
+            ghost,
             playfield,
             beat: self.beat(),
             lively: !cabinet.calm,
             scanlines: settings.scanlines,
         };
         self.show.draw(frame, state, &shot, &settings);
+        self.show.hud.draw_altimeter(frame, playfield, state, ghost);
         if let Some(film) = &self.film {
             let notes = FilmNotes {
                 progress: film.progress(),

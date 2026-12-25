@@ -5,7 +5,7 @@ use super::words;
 use crate::audio::Director;
 use crate::gfx::{Rect, Surface};
 use crate::host::Request;
-use crate::save::{Plumage, Settings};
+use crate::save::Settings;
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::ui::Hud;
@@ -37,8 +37,8 @@ pub struct Show {
 }
 
 impl Show {
-    pub fn new(world: World, director: Director, plumage: Plumage) -> Show {
-        Show { world, director, hud: Hud::new(plumage), effects: Effects::new(), banner: None, aloft: false }
+    pub fn new(world: World, director: Director, hud: Hud) -> Show {
+        Show { world, director, hud, effects: Effects::new(), banner: None, aloft: false }
     }
 
     /// A run, or a replay of one, begins at `state`: nothing is left in the air.
@@ -57,7 +57,7 @@ impl Show {
     /// A tick has passed, or in slow motion the `pace` of one, leaving `state`.
     pub fn tick(&mut self, state: &State, events: &[Event], beat: f32, pace: f64, audience: Audience) {
         self.world.tick(state, events, beat, pace);
-        self.hud.tick(state);
+        self.hud.tick(state, events);
         self.effects.tick(pace as f32);
         self.effects.take_in(events, state);
         let standing = state.player.grounded.is_some();
@@ -124,7 +124,9 @@ mod tests {
     use crate::gfx::Pixel;
     use crate::gfx::colour::rgb;
     use crate::pilot::{Pilot, Skill};
+    use crate::save::Plumage;
     use crate::sim::step;
+    use crate::ui::Masonry;
     use crate::view::camera::Camera;
     use crate::view::places::Places;
     use crate::view::world::Loading;
@@ -136,7 +138,8 @@ mod tests {
         let mut loading = Loading::default();
         (0..Loading::STEPS).for_each(|_| loading.step());
         let world = loading.finish().expect("every piece is loaded");
-        let mut show = Show::new(world, Director::new(&Instrument::build()), Plumage::Blue);
+        let hud = Hud::new(Plumage::Blue, &Masonry::plain());
+        let mut show = Show::new(world, Director::new(&Instrument::build()), hud);
         let (mut state, mut pilot) = (State::new(11), Pilot::new(Skill::Clumsy, 11));
         let mut camera = Camera::on(&state);
         let playfield = Rect::new(0, 200, 768, 1152);

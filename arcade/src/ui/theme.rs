@@ -1,4 +1,5 @@
 //! The colours the controls wear, one theme for each [`Plumage`].
+use super::masonry::Crystal;
 use crate::gfx::Pixel;
 use crate::gfx::colour::{WHITE, mix, rgb};
 use crate::save::Plumage;
@@ -73,6 +74,11 @@ impl Theme {
                 lamp: [rgb(0x5874B8), rgb(0xE8F0FF)],
             },
         }
+    }
+
+    /// Crystal in these colours, from its shadows to its lights.
+    pub const fn crystal(&self) -> Crystal {
+        [self.well, self.feathers[3], self.feathers[1], self.feathers[0]]
     }
 
     /// The same colours with a light on them, `share` of 255 of the way to white.

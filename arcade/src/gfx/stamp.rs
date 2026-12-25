@@ -72,6 +72,13 @@ impl Surface {
         }
     }
 
+    /// The part of this picture inside `area`, as a picture of its own.
+    pub fn part(&self, area: Rect) -> Surface {
+        let mut part = Surface::new(area.w as usize, area.h as usize);
+        part.stamp(self, -area.x, -area.y, Stamp::REPLACE);
+        part
+    }
+
     /// Stamps `picture` stretched or squeezed to fill `onto`, taking for each
     /// pixel the nearest one of the picture. Only what falls `within` is drawn.
     pub fn stamp_stretched(&mut self, picture: &Surface, onto: Rect, how: Stamp, within: Rect) {
@@ -132,6 +139,13 @@ mod tests {
         let mut frame = Surface::filled(4, 3, BLACK);
         frame.stamp(&chart(), x, y, how);
         frame
+    }
+
+    #[test]
+    fn a_part_is_what_the_picture_shows_there() {
+        let part = chart().part(Rect::new(1, 1, 2, 1));
+        assert_eq!((part.width(), part.height()), (2, 1));
+        assert_eq!([part.at(0, 0), part.at(1, 0)], [chart().at(1, 1), chart().at(2, 1)]);
     }
 
     #[test]

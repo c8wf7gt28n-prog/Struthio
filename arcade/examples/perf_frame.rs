@@ -29,10 +29,10 @@ use struthio::sim::event::{Award, Death, Event};
 use struthio::sim::state::{Class, Side};
 use struthio::sim::{State, step};
 use struthio::ui::card::{Card, Choice, Tone};
-use struthio::ui::deck::Hands;
+use struthio::ui::deck::{Hands, Pulse};
 use struthio::ui::hud::Notes;
 use struthio::ui::palette::INK;
-use struthio::ui::{Deck, Hud, Layout};
+use struthio::ui::{Deck, Hud, Layout, Masonry};
 use struthio::view::backdrop::{Backdrop, Moment, Motion};
 use struthio::view::camera::{FLOOR_TOP, SCREEN, View};
 use struthio::view::fx::Effects;
@@ -100,11 +100,13 @@ fn main() {
     fn shot(places: &Places, playfield: Rect) -> Shot<'_> {
         Shot { places, share: 1.0, ghost: None, playfield, beat: 0.5, lively: true, scanlines: false }
     }
-    let mut deck = Deck::new(Plumage::Blue);
-    let mut hud = Hud::new(Plumage::Blue);
+    let masonry = Masonry::of(world.borrow().ground());
+    let mut deck = Deck::new(Plumage::Blue, &masonry);
+    let mut hud = Hud::new(Plumage::Blue, &masonry);
     hud.begin(&state);
     let notes = Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE", best: 20_000, counts: true };
-    let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false, beat: 0.5, age: 0 };
+    let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false };
+    let pulse = Pulse { beat: 0.5, age: 0, lively: true };
     let layers = vec![
         layer("the world, at the floor", |frame| {
             draw_world(&mut world.borrow_mut(), frame, &state, &shot(&at_the_floor, playfield));
@@ -131,10 +133,11 @@ fn main() {
         layer("effects, the flash of a hit", |frame| effects.draw_flash(frame, playfield)),
         layer("HUD", |frame| {
             hud.draw(frame, &layout, &state, &notes);
+            hud.draw_altimeter(frame, playfield, &state, None);
         }),
-        layer("deck and wings", move |frame| {
+        layer("deck, lava and wings", move |frame| {
             deck.painted_over();
-            deck.draw(frame, &layout, Some(&hands));
+            deck.draw(frame, &layout, Some(&hands), &pulse);
         }),
         layer("veil over the playfield", |frame| frame.fill(playfield, rgba(0x000000, VEIL))),
         layer("card, paused", |frame| card.draw(frame, playfield, 0, 0.5)),

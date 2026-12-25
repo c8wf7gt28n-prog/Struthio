@@ -1,6 +1,7 @@
 //! The night behind the tower: stars drawn out into arcs by the long exposure, the Milky Way, and the moon.
 use super::film::Soft;
 use super::glass::Glass;
+use crate::gfx::chance::chance;
 use crate::gfx::colour::{BLACK, lit, mix, rgb, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::{Pixel, Stamp, Surface};
@@ -103,12 +104,4 @@ fn fall(night: &mut Surface, [x, y]: [f32; 2], light: Pixel) {
             }
         }
     }
-}
-
-/// A number from 0 to 1 that is always the same for the same `n` and `salt`, and like no other.
-fn chance(n: u32, salt: u32) -> f32 {
-    let mut hash = n.wrapping_mul(0x9E37_79B1) ^ salt.wrapping_mul(0x5BD1_E995);
-    hash = (hash ^ (hash >> 15)).wrapping_mul(0x85EB_CA77);
-    hash = (hash ^ (hash >> 13)).wrapping_mul(0xC2B2_AE3D);
-    (hash ^ (hash >> 16)) as f32 / u32::MAX as f32
 }

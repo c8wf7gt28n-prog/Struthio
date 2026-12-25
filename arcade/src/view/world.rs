@@ -4,7 +4,7 @@ use super::backdrop::{Backdrop, Moment, Motion, moon_turn_after_tick};
 use super::camera::column;
 use super::places::Places;
 use super::steady::Spot;
-use crate::art::islands::{Islands, glow_gain};
+use crate::art::islands::{IslandArt, Islands, glow_gain};
 use crate::art::look::Look;
 use crate::art::props::{Placed, Props};
 use crate::art::riders::{self, Gait, Livery, Pose, Riders};
@@ -15,7 +15,7 @@ use crate::gfx::{Align, Lettering, Rect, Stamp, Surface};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::{Actor, Life, Side};
-use crate::sim::tower::GOLD_RING;
+use crate::sim::tower::{GOLD_RING, GROUND};
 
 /// The rules count sixty ticks to the second.
 const TICKS_PER_SECOND: f64 = 60.0;
@@ -160,6 +160,11 @@ pub struct Shot<'a> {
 }
 
 impl World {
+    /// The art of the ground that every run begins on.
+    pub fn ground(&self) -> &IslandArt {
+        self.islands.art(GROUND)
+    }
+
     /// A run, or a replay of one, begins: the rings appear afresh and nothing is left over.
     pub fn begin(&mut self) {
         self.rings_born = self.age;

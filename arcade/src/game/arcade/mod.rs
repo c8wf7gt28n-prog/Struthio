@@ -20,7 +20,7 @@ use crate::sim::Input;
 use crate::sim::event::Event;
 use crate::sim::state::Flap;
 use crate::ui::theme::Theme;
-use crate::ui::{Climb, Deck, Title, hud};
+use crate::ui::{Climb, Deck, Hud, Masonry, Title, hud};
 use crate::view::world::World;
 
 /// What the curtain loses each tick as a screen opens from black.
@@ -49,6 +49,8 @@ const PROOF_TICKS: usize = 1500;
 pub struct Arcade {
     show: Show,
     deck: Deck,
+    /// The stone that the HUD and the deck are cut from, whenever they change their colours.
+    masonry: Masonry,
     title: Title,
     climb: Climb,
     /// The run on the cabinet. Before the first START it is one that nobody flies.
@@ -90,9 +92,11 @@ impl Arcade {
     /// Switches on: teaches the host the game's sounds and takes up what the cabinet remembers.
     pub fn new(world: World, title: Title, instrument: &Instrument, cabinet: &mut Cabinet) -> Arcade {
         cabinet.requests.extend(instrument.lessons());
+        let (masonry, plumage) = (Masonry::of(world.ground()), cabinet.memory.settings().plumage);
         let mut arcade = Arcade {
-            show: Show::new(world, Director::new(instrument), cabinet.memory.settings().plumage),
-            deck: Deck::new(cabinet.memory.settings().plumage),
+            show: Show::new(world, Director::new(instrument), Hud::new(plumage, &masonry)),
+            deck: Deck::new(plumage, &masonry),
+            masonry,
             title,
             climb: Climb::default(),
             run: Run::new(1, Tower::Fresh, None),
@@ -558,8 +562,8 @@ impl Arcade {
     fn obey(&mut self, settings: Settings) {
         self.show.director.set_sound_volume(settings.sound.level());
         self.show.director.set_music_volume(settings.music.level());
-        self.deck.dress(settings.plumage);
-        self.show.hud.dress(settings.plumage);
+        self.deck.dress(settings.plumage, &self.masonry);
+        self.show.hud.dress(settings.plumage, &self.masonry);
     }
 
     fn open(&mut self, screen: Screen, cabinet: &mut Cabinet) {
