@@ -233,17 +233,28 @@ function carryOut(memory, start, length) {
   const bytes = (count) => new Uint8Array(memory.buffer.slice(start + at, start + (at += count)));
   const line = () => said.decode(bytes(long()));
   while (at < length) {
+    const request = read();
+    if (!request) return; // a request this page does not know: the rest cannot be read
+    try {
+      request();
+    } catch (error) {
+      console.warn('STRUTHIO: a request could not be carried out', error); // a sound that fails must not stop the game
+    }
+  }
+
+  /** Reads one request and returns what carries it out. */
+  function read() {
     switch (byte()) {
-      case 0: { const id = u16(), rate = long(), count = long(); learn(id, rate, new Float32Array(bytes(count * 4).buffer)); break; }
-      case 1: play(u16(), real(), real(), real()); break;
-      case 2: setMusic({ playing: byte() === 1, gain: real(), brightness: real(), glideMs: u16() }); break;
-      case 3: { const key = line(), value = line(); try { localStorage.setItem(key, value); } catch { /* the game was told at the start */ } break; }
-      case 4: { const key = line(); try { localStorage.removeItem(key); } catch { /* nothing to forget */ } break; }
-      case 5: navigator.vibrate?.(u16()); break;
-      case 6: document.getElementById('spoken').textContent = line(); break;
-      case 7: share(line(), bytes(long())); break;
-      case 8: (byte() === 1 ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.())?.catch(() => {}); break;
-      default: return; // a request this page does not know: the rest cannot be read
+      case 0: { const id = u16(), rate = long(), samples = new Float32Array(bytes(long() * 4).buffer); return () => learn(id, rate, samples); }
+      case 1: { const id = u16(), gain = real(), pan = real(), pitch = real(); return () => play(id, gain, pan, pitch); }
+      case 2: { const wanted = { playing: byte() === 1, gain: real(), brightness: real(), glideMs: u16() }; return () => setMusic(wanted); }
+      case 3: { const key = line(), value = line(); return () => localStorage.setItem(key, value); }
+      case 4: { const key = line(); return () => localStorage.removeItem(key); }
+      case 5: { const ms = u16(); return () => navigator.vibrate?.(ms); }
+      case 6: { const words = line(); return () => { document.getElementById('spoken').textContent = words; }; }
+      case 7: { const words = line(), png = bytes(long()); return () => share(words, png); }
+      case 8: { const full = byte() === 1; return () => (full ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.())?.catch(() => {}); }
+      default: return null;
     }
   }
 }
@@ -292,7 +303,9 @@ function run(game) {
       pen.putImageData(new ImageData(new Uint8ClampedArray(memory.buffer, game.struthio_picture(), width * height * 4), width, height), 0, 0);
       document.getElementById('status').hidden = true;
     }
-    carryOut(memory, game.struthio_outbox(), game.struthio_requests());
+    // The outbox may move as it is written: ask how much first, then where.
+    const length = game.struthio_requests();
+    carryOut(memory, game.struthio_outbox(), length);
     requestAnimationFrame(guarded(frame, game));
   };
   game.struthio_start();
