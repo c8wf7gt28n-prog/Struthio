@@ -1,7 +1,9 @@
 //! The world drawn: the tower as the camera sees it, from the painted night
 //! at the back to the riders at the front.
 use super::backdrop::{Backdrop, Moment, Motion, moon_turn_after_tick};
-use super::camera::View;
+use super::camera::column;
+use super::places::Places;
+use super::steady::Spot;
 use crate::art::islands::{Islands, glow_gain};
 use crate::art::look::Look;
 use crate::art::props::{Placed, Props};
@@ -12,11 +14,9 @@ use crate::gfx::shape::glow;
 use crate::gfx::{Align, Lettering, Rect, Stamp, Surface};
 use crate::sim::State;
 use crate::sim::event::Event;
-use crate::sim::state::{Actor, Body, Life, Side};
+use crate::sim::state::{Actor, Life, Side};
 use crate::sim::tower::GOLD_RING;
 
-/// Frame pixels to each pixel across the world, and to each line down the screen.
-const SCALE: i32 = 3;
 /// The rules count sixty ticks to the second.
 const TICKS_PER_SECOND: f64 = 60.0;
 /// How long a rider shows the jolt of a clash, in ticks.
@@ -88,10 +88,11 @@ impl Loading {
             light: glow(48),
             gait: Gait::new(),
             ghost_gait: Gait::new(),
-            age: 0,
+            age: 0.0,
+            pace: 1.0,
             moon_turn: 0.0,
             hurt: 0,
-            rings_born: 0,
+            rings_born: 0.0,
             gold_born: None,
             bursts: Vec::new(),
         })
@@ -101,9 +102,9 @@ impl Loading {
 /// A ring just taken, flying apart.
 struct Burst {
     kind: RingKind,
-    /// The ring's place in the world.
+    /// The ring's place in the world, in pixels.
     at: [i64; 2],
-    born: i64,
+    born: f64,
 }
 
 /// The game's art, and the little that the picture remembers from tick to tick.
@@ -116,23 +117,25 @@ pub struct World {
     light: Surface,
     gait: Gait,
     /// Ticks this world has been alive: the clock of everything that moves by itself.
-    age: i64,
+    age: f64,
+    /// How much of a tick went by at the last one: less than the whole in slow motion.
+    pace: f64,
     moon_turn: f32,
     /// Ticks left of the jolt of a clash.
     hurt: u8,
     /// How the ghost's bird moves: a bird of another run has a gait of its own.
     ghost_gait: Gait,
     /// When the six rings of the round appeared, and the gold ring if it has.
-    rings_born: i64,
-    gold_born: Option<i64>,
+    rings_born: f64,
+    gold_born: Option<f64>,
     bursts: Vec<Burst>,
 }
 
 /// A rider to draw: whose colours, how it stands, where, and in what ink.
-struct Mount<'a> {
+struct Mount {
     livery: Livery,
     pose: Pose,
-    body: &'a Body,
+    at: Spot,
     facing: i64,
     ink: Stamp,
 }
@@ -140,11 +143,14 @@ struct Mount<'a> {
 /// What a frame is drawn from, besides the run itself.
 #[derive(Clone, Copy)]
 pub struct Shot<'a> {
+    /// Where everything is at the moment shown, and where it is seen from.
+    pub places: &'a Places,
+    /// How far that moment is from the tick before last to the last one, 0 to 1.
+    pub share: f64,
     /// The best flight on record, as it stood at this tick of its own run.
     pub ghost: Option<&'a State>,
     /// The rows of the frame the playfield fills.
     pub playfield: Rect,
-    pub view: View,
     /// The music's beat, 1 as it lands, falling to 0.
     pub beat: f32,
     /// False for a player who asked for less motion.
@@ -164,15 +170,12 @@ impl World {
         self.ghost_gait = Gait::new();
     }
 
-    /// A tick has passed without the rules: on a menu the moon still turns.
-    pub fn idle(&mut self, beat: f32) {
-        self.age += 1;
+    /// A tick has passed, leaving `state`: what happened in it is taken in. In slow motion less than a tick
+    /// has, by the `pace` of it, and the rules may not have moved at all.
+    pub fn tick(&mut self, state: &State, events: &[Event], beat: f32, pace: f64) {
+        self.pace = pace;
+        self.age += pace;
         self.moon_turn = moon_turn_after_tick(self.moon_turn, beat);
-    }
-
-    /// A tick of the rules has passed, leaving `state`: what happened in it is taken in.
-    pub fn tick(&mut self, state: &State, events: &[Event], beat: f32) {
-        self.idle(beat);
         let mut clashed = false;
         for event in events {
             match *event {
@@ -189,14 +192,14 @@ impl World {
         }
         self.hurt = if clashed { HURT_TICKS } else { self.hurt.saturating_sub(1) };
         let age = self.age;
-        self.bursts.retain(|burst| age - burst.born < RING_BURST_TICKS);
+        self.bursts.retain(|burst| age - burst.born < RING_BURST_TICKS as f64);
     }
 
     /// Draws the world of `state` over the playfield.
     pub fn draw(&mut self, frame: &mut Surface, state: &State, shot: &Shot) {
         let moment = Moment {
-            climb: shot.view.altitude(),
-            seconds: self.age as f64 / TICKS_PER_SECOND,
+            climb: shot.places.view.altitude(),
+            seconds: (self.age - self.pace * (1.0 - shot.share)) / TICKS_PER_SECOND,
             moon_turn: self.moon_turn,
             beat: shot.beat,
             motion: if shot.lively { Motion::Full } else { Motion::Reduced },
@@ -214,21 +217,15 @@ impl World {
             self.draw_small_things(frame, actor, state.tick, shot);
         }
         for actor in riding {
-            if let Some(pose) = self.gait.rival(actor.id) {
+            if let Some((pose, at)) = self.gait.rival(actor.id).zip(shot.places.actor(actor.id)) {
                 let livery = Livery::of(actor.class);
-                self.draw_rider(
-                    frame,
-                    &Mount { livery, pose, body: &actor.body, facing: actor.facing, ink: Stamp::OVER },
-                    shot,
-                );
+                self.draw_rider(frame, &Mount { livery, pose, at, facing: actor.facing, ink: Stamp::OVER }, shot);
             }
         }
         let flickering = state.player.invulnerable > 0 && state.tick & 2 != 0;
         if let (Some(pose), false) = (self.gait.player(), flickering) {
-            let player = &state.player;
-            let mount =
-                Mount { livery: Livery::Player, pose, body: &player.body, facing: player.facing, ink: Stamp::OVER };
-            self.draw_rider(frame, &mount, shot);
+            let (at, facing) = (shot.places.player, state.player.facing);
+            self.draw_rider(frame, &Mount { livery: Livery::Player, pose, at, facing, ink: Stamp::OVER }, shot);
         }
         if shot.scanlines {
             let rows = shot.playfield.y..shot.playfield.bottom();
@@ -240,9 +237,9 @@ impl World {
 
     fn draw_islands(&self, frame: &mut Surface, state: &State, shot: &Shot) {
         let gain = if shot.lively { (glow_gain(state.tick, shot.beat) * 255.0) as u32 } else { 0 };
-        for (number, platform) in state.platforms.iter().enumerate() {
+        for (number, spot) in shot.places.islands.into_iter().enumerate() {
             let art = self.islands.art(number);
-            for [left, top] in art.places(platform.rect[0], shot.view.line(platform.rect[1])) {
+            for [left, top] in art.places(spot, shot.places.view) {
                 let (left, top) = (left as i32 + shot.playfield.x, top as i32 + shot.playfield.y);
                 let shown = Rect::of(art.picture()).moved(left, top).intersection(shot.playfield);
                 if shown.is_empty() {
@@ -276,7 +273,7 @@ impl World {
                     RingKind::Cyan,
                     centre,
                     state.tick + RING_STAGGER_TICKS * order,
-                    self.age - self.rings_born,
+                    self.ticks_since(self.rings_born),
                 );
                 live.iter().for_each(|placed| lay(frame, placed));
             }
@@ -285,23 +282,29 @@ impl World {
             && let Some(centre) = ring_centre(GOLD_RING, shot)
         {
             // A ring whose arrival nobody saw (a replay, a run continued) is simply there.
-            let age = self.gold_born.map_or(-1, |born| self.age - born);
+            let age = self.gold_born.map_or(-1, |born| self.ticks_since(born));
             self.draw_light(frame, centre, RING_GOLD, light, shot.playfield);
             self.rings.live(RingKind::Gold, centre, state.tick, age).iter().for_each(|placed| lay(frame, placed));
         }
         for burst in &self.bursts {
             if let Some(centre) = ring_centre(burst.at, shot) {
                 self.rings
-                    .burst(burst.kind, centre, self.age - burst.born)
+                    .burst(burst.kind, centre, self.ticks_since(burst.born))
                     .iter()
                     .for_each(|placed| lay(frame, placed));
             }
         }
     }
 
+    /// Whole ticks of this world's clock since `born`.
+    fn ticks_since(&self, born: f64) -> i64 {
+        (self.age - born) as i64
+    }
+
     /// What stands where a rider is not riding: an egg, a fallen rider's egg rocking, the shimmer of an arrival.
     fn draw_small_things(&self, frame: &mut Surface, actor: &Actor, tick: i64, shot: &Shot) {
-        for cell in riders::places(actor.body.x, actor.body.y, shot.view.top) {
+        let Some(at) = shot.places.actor(actor.id) else { return };
+        for cell in riders::places(at, shot.places.view) {
             let corner = (cell.left as i32 + shot.playfield.x, cell.top as i32 + shot.playfield.y);
             self.props.shown_for(actor, corner, tick).iter().for_each(|placed| lay(frame, placed));
         }
@@ -311,13 +314,12 @@ impl World {
     /// or below, it is marked at the edge it left by, so that the player knows which of them leads.
     fn draw_ghost(&mut self, frame: &mut Surface, ghost: &State, shot: &Shot) {
         self.ghost_gait.watch(ghost, false);
-        let Some(pose) = self.ghost_gait.player() else { return };
-        let bird = &ghost.player;
-        let mount = Mount { livery: Livery::Player, pose, body: &bird.body, facing: bird.facing, ink: GHOSTLY };
+        let Some((pose, at)) = self.ghost_gait.player().zip(shot.places.ghost) else { return };
+        let mount = Mount { livery: Livery::Player, pose, at, facing: ghost.player.facing, ink: GHOSTLY };
         self.draw_rider(frame, &mount, shot);
         let (cell, field) = (riders::CELL as i32, shot.playfield);
         let tag = Lettering::plain(2, rgba(GHOST_TINT, 230)).edged(rgba(0x01020A, 200));
-        for place in riders::places(bird.body.x, bird.body.y, shot.view.top) {
+        for place in riders::places(at, shot.places.view) {
             let centre = place.left as i32 + cell / 2;
             let (words, down) = match place.top as i32 {
                 top if top + cell <= 0 => ("BEST ↑", GHOST_MARK_INSET),
@@ -335,7 +337,7 @@ impl World {
         let side = Side::of(mount.facing);
         let picture = self.riders.picture(mount.livery, mount.pose);
         let ink = mount.ink.mirrored(side == Side::Left);
-        for cell in riders::places(mount.body.x, mount.body.y, shot.view.top) {
+        for cell in riders::places(mount.at, shot.places.view) {
             let left = (cell.left + picture.left(side)) as i32 + shot.playfield.x;
             let top = (cell.top + picture.top()) as i32 + shot.playfield.y;
             frame.lay(picture.cutout(), left, top, ink, shot.playfield);
@@ -352,12 +354,12 @@ impl World {
     }
 }
 
-/// Where the centre of a ring at `at` in the world is in the frame; none if it is out of sight.
+/// Where the centre of a ring at pixel `at` of the world is in the frame; none if it is out of sight.
 fn ring_centre([x, y]: [i64; 2], shot: &Shot) -> Option<(i32, i32)> {
-    let down = shot.view.line(y) as i32 * SCALE;
+    let down = shot.places.view.row(y * 256) as i32;
     (-RING_REACH..shot.playfield.h + RING_REACH)
         .contains(&down)
-        .then_some((x as i32 * SCALE + shot.playfield.x, down + shot.playfield.y))
+        .then_some((column(x * 256) as i32 + shot.playfield.x, down + shot.playfield.y))
 }
 
 /// Lays one placed picture on the frame.

@@ -12,14 +12,14 @@ use struthio::art::islands::{Glow, IslandArt, Islands, glow_gain};
 use struthio::gfx::surface::{opaque, unpack};
 use struthio::gfx::{Pixel, Surface, png};
 use struthio::sim::tower::{ISLAND_COUNT, ISLANDS};
-use struthio::view::camera::{FLOOR_TOP, LINES_PER_PIXEL, SCREEN_LINES, SUMMIT_TOP};
+use struthio::view::camera::{FLOOR_TOP, SCREEN, SUMMIT_TOP, View, column};
 
 const NIGHT: Pixel = opaque(13, 15, 28);
 const FAINT: Pixel = opaque(46, 52, 78);
 const INK: Pixel = opaque(214, 220, 236);
 
-/// Frame pixels to a world pixel and to a line.
-const PIXELS: i64 = 3;
+/// The frame's width, and the world's.
+const TOWER_WIDTH: usize = 768;
 const SHEET_WIDTH: usize = 1920;
 const MARGIN: usize = 36;
 
@@ -71,19 +71,18 @@ fn sheet(islands: &Islands) -> Surface {
 /// The tower from the moon's sky down to the lava, a faint line where each
 /// screen ends.
 fn tower(islands: &Islands) -> Surface {
-    let lines = FLOOR_TOP + SCREEN_LINES - SUMMIT_TOP;
-    let mut tower = Surface::filled((256 * PIXELS) as usize, (lines * PIXELS) as usize, NIGHT);
-    for screen in 1..lines / SCREEN_LINES {
-        tower.row_mut((screen * SCREEN_LINES * PIXELS) as usize).fill(FAINT);
+    let whole = View { top: SUMMIT_TOP };
+    let mut tower = Surface::filled(TOWER_WIDTH, whole.row(FLOOR_TOP + SCREEN) as usize, NIGHT);
+    for screen in 1..(FLOOR_TOP + SCREEN - SUMMIT_TOP) / SCREEN {
+        tower.row_mut(whole.row(SUMMIT_TOP + screen * SCREEN) as usize).fill(FAINT);
     }
     for (number, island) in ISLANDS.iter().enumerate() {
         let art: &IslandArt = islands.art(number);
-        let [x, y, ..] = island.rect;
-        let line = y * LINES_PER_PIXEL - SUMMIT_TOP;
-        for place in art.places(x, line) {
+        let spot = [island.rect[0] * 256, island.rect[1] * 256];
+        for place in art.places(spot, whole) {
             blend(&mut tower, art.picture(), place);
         }
-        number_at(&mut tower, number, [x * PIXELS + 4, line * PIXELS + 30]);
+        number_at(&mut tower, number, [column(spot[0]) + 4, whole.row(spot[1]) + 30]);
     }
     tower
 }

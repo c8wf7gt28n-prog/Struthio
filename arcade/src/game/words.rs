@@ -50,9 +50,9 @@ pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
     }
 }
 
-/// What the frame of LAST FLIGHT shows.
+/// What the words around LAST FLIGHT depend on.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Film {
+pub struct FilmNotes {
     /// How far through the replay is, 0 to 1.
     pub progress: f32,
     /// The wings can be taken back now.
@@ -64,7 +64,7 @@ pub struct Film {
 }
 
 /// Frames the playfield as a film of the run's end: two bars, how far it has run, and what a flap will do.
-pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &Film) {
+pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &FilmNotes) {
     let top = Rect::new(playfield.x, playfield.y, playfield.w, FILM_BAR_ROWS);
     let foot = Rect::new(playfield.x, playfield.bottom() - FILM_BAR_ROWS, playfield.w, FILM_BAR_ROWS);
     frame.fill(top, BLACK);
@@ -104,7 +104,7 @@ mod tests {
 
     #[test]
     fn the_words_fit_a_playfield_of_any_height() {
-        let film = Film { progress: 0.4, open: true, age: 3, keys: true };
+        let film = FilmNotes { progress: 0.4, open: true, age: 3, keys: true };
         for rows in [60, 400, 1152] {
             let mut frame = Surface::new(768, rows as usize);
             let playfield = Rect::new(0, 0, 768, rows);

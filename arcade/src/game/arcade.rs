@@ -1,25 +1,25 @@
 //! The arcade once it is switched on: the screens, the run on the cabinet,
 //! and what each tick and each frame do with them.
 use super::cabinet::Cabinet;
+use super::film::Film;
 use super::run::{Run, Standing, Tower};
 use super::screen::{Act, Ending, Facts, Menu, Screen, Setting};
 use super::show::Show;
-use super::words::{self, Film};
+use super::words::{self, FilmNotes};
 use crate::audio::{Director, Instrument, Moment};
-use crate::flight::{self, Flight, Replay, Verdict, Verification};
+use crate::flight::{self, Flight, Verdict, Verification};
 use crate::gfx::colour::{BLACK, rgba};
 use crate::gfx::{Rect, Stamp, Surface};
 use crate::host::{FRAME_WIDTH, Request};
 use crate::input::{Bird, Mode, Move};
 use crate::save::{Run as Entry, Settings};
+use crate::sim::Input;
 use crate::sim::event::Event;
 use crate::sim::rules::WING_MAX;
 use crate::sim::state::{Flap, Side};
-use crate::sim::{Input, State};
 use crate::ui::deck::Hands;
 use crate::ui::hud::{self, Notes};
 use crate::ui::{Deck, Layout};
-use crate::view::camera::{Camera, View};
 use crate::view::world::{Shot, World};
 
 /// Rows at the foot of the title that its card takes, and rows over which the poster darkens into it.
@@ -54,7 +54,7 @@ pub struct Arcade {
     /// Which choice of the card is lit.
     chosen: usize,
     /// The end of the run being shown again.
-    film: Option<Showing>,
+    film: Option<Film>,
     ending: Ending,
     /// The best flights on record, whose ghosts fly beside new runs: on fresh towers, and on today's.
     best: Option<Flight>,
@@ -70,13 +70,6 @@ pub struct Arcade {
     now_ms: f64,
     /// Where the music was in its loop when the host last said, and when that was.
     music: Option<(f64, f64)>,
-}
-
-/// A replay on the screen, with a camera of its own.
-struct Showing {
-    replay: Replay,
-    camera: Camera,
-    view: View,
 }
 
 impl Arcade {
@@ -149,12 +142,7 @@ impl Arcade {
         match self.screen {
             Screen::Flying => self.fly(cabinet),
             Screen::LastFlight => self.watch(cabinet),
-            _ => {
-                if self.behind_the_card() == Backdrop::Poster {
-                    self.show.world.idle(self.beat());
-                }
-                self.listen(cabinet);
-            }
+            _ => self.listen(cabinet),
         }
     }
 
@@ -179,7 +167,7 @@ impl Arcade {
         let events = self.run.fly(input);
         let beat = self.beat();
         let buzzes = cabinet.memory.settings().vibration.then_some(&mut cabinet.requests);
-        self.show.tick(&self.run.state, &events, beat, buzzes);
+        self.show.tick(&self.run.state, &events, beat, 1.0, buzzes);
         if events.iter().any(|event| matches!(event, Event::PlayerDeath(_))) {
             cabinet.controls.let_go();
         }
@@ -253,16 +241,15 @@ impl Arcade {
         let skipped = moves.iter().any(|made| matches!(made, Move::Back | Move::Pause | Move::Down));
         let flapped = moves.iter().any(|made| !matches!(made, Move::Back | Move::Pause | Move::Down));
         let beat = self.beat();
-        let Some(showing) = &mut self.film else { return self.end_film(cabinet) };
-        if flapped && showing.replay.open_to_take_over() {
+        let Some(film) = &mut self.film else { return self.end_film(cabinet) };
+        if flapped && film.open_to_take_over() {
             return self.take_over(cabinet);
         }
-        if skipped || showing.replay.finished() {
+        if skipped || film.finished() {
             return self.end_film(cabinet);
         }
-        let events = showing.replay.step();
-        showing.view = showing.camera.follow(showing.replay.state());
-        self.show.tick(showing.replay.state(), &events, beat, None);
+        let events = film.roll();
+        self.show.tick(film.state(), &events, beat, film.pace(), None);
     }
 
     fn end_film(&mut self, cabinet: &mut Cabinet) {
@@ -273,8 +260,8 @@ impl Arcade {
 
     /// The player flapped in LAST FLIGHT: the run goes on from that moment, for practice.
     fn take_over(&mut self, cabinet: &mut Cabinet) {
-        let Some(showing) = self.film.take() else { return };
-        self.run = Run::second_chance(showing.replay.take_over(), self.run.tower);
+        let Some(film) = self.film.take() else { return };
+        self.run = Run::second_chance(film.take_over(), self.run.tower);
         self.show.director.moment(Moment::RunStart);
         self.open(Screen::Flying, cabinet);
         // The beat that took the wings back is the first of the second chance.
@@ -374,9 +361,7 @@ impl Arcade {
 
     fn roll_film(&mut self, cabinet: &mut Cabinet) {
         let Some(replay) = self.run.last_flight() else { return };
-        let mut camera = Camera::new();
-        let view = camera.follow(replay.state());
-        self.film = Some(Showing { replay, camera, view });
+        self.film = Some(Film::of(replay));
         self.show.begin();
         self.show.director.moment(Moment::Replay);
         self.curtain = 255;
@@ -458,9 +443,9 @@ impl Arcade {
         }
     }
 
-    /// Draws the frame for the screen the player is on. Answers how many of its rows, from the top, may
-    /// have changed; none if the picture would only be the last one again.
-    pub fn draw(&mut self, frame: &mut Surface, cabinet: &Cabinet) -> Option<usize> {
+    /// Draws the frame for the screen the player is on, with a `share` of the last tick gone. Answers how
+    /// many of its rows, from the top, may have changed; none if the picture would only be the last one again.
+    pub fn draw(&mut self, frame: &mut Surface, cabinet: &Cabinet, share: f64) -> Option<usize> {
         let layout = &cabinet.layout;
         let menu = self.screen.menu(&self.facts(cabinet));
         let stirred = std::mem::take(&mut self.stirred) || self.curtain > 0;
@@ -472,7 +457,8 @@ impl Arcade {
         match behind {
             Backdrop::Poster => self.draw_poster(frame, whole, layout),
             Backdrop::World => {
-                self.draw_world(frame, cabinet);
+                // Behind a card nothing moves: the world stands as its last tick left it.
+                self.draw_world(frame, cabinet, if menu.is_some() { 1.0 } else { share });
                 if menu.is_some() {
                     frame.fill(layout.playfield, rgba(0x000000, VEIL));
                 }
@@ -500,7 +486,7 @@ impl Arcade {
         if self.behind_the_card() == Backdrop::Poster && !choosing {
             return false;
         }
-        let flyer = self.film.as_ref().map_or(&self.run.state, |showing| showing.replay.state());
+        let flyer = self.film.as_ref().map_or(&self.run.state, Film::state);
         let hands = Hands {
             held: [Side::Left, Side::Right].map(|side| cabinet.controls.wing_held(side)),
             darting: cabinet.controls.darting(),
@@ -527,18 +513,19 @@ impl Arcade {
     }
 
     /// The world of the run, or of the film of its end, with the HUD and the words that go with it.
-    fn draw_world(&mut self, frame: &mut Surface, cabinet: &Cabinet) {
+    fn draw_world(&mut self, frame: &mut Surface, cabinet: &Cabinet, share: f64) {
         let (layout, settings, beat) = (&cabinet.layout, cabinet.memory.settings(), self.beat());
         let filming = self.film.as_ref().filter(|_| self.screen == Screen::LastFlight);
-        let (state, view): (&State, View) = match filming {
-            Some(showing) => (showing.replay.state(), showing.view),
-            None => (&self.run.state, self.run.view),
+        let (state, places) = match filming {
+            Some(film) => (film.state(), film.places(share)),
+            None => (&self.run.state, self.run.places(share)),
         };
         let ghost = self.run.ghost().filter(|_| filming.is_none() && settings.ghost);
         let shot = Shot {
+            places: &places,
+            share,
             ghost,
             playfield: layout.playfield,
-            view,
             beat,
             lively: !cabinet.calm,
             scanlines: settings.scanlines,
@@ -553,14 +540,14 @@ impl Arcade {
         hud::draw(frame, layout, state, &Notes { beat, touch: cabinet.touched(), flight });
         match (self.screen, filming) {
             (Screen::Flying, _) => words::draw_for_run(frame, layout.playfield, state),
-            (Screen::LastFlight, Some(showing)) => {
-                let film = Film {
-                    progress: showing.replay.progress(),
-                    open: showing.replay.open_to_take_over(),
+            (Screen::LastFlight, Some(film)) => {
+                let notes = FilmNotes {
+                    progress: film.progress(),
+                    open: film.open_to_take_over(),
                     age: self.age,
                     keys: !cabinet.touched(),
                 };
-                words::draw_for_last_flight(frame, layout.playfield, &film);
+                words::draw_for_last_flight(frame, layout.playfield, &notes);
             }
             _ => {}
         }

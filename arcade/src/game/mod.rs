@@ -3,6 +3,7 @@
 mod arcade;
 mod cabinet;
 mod clock;
+mod film;
 mod run;
 mod screen;
 mod show;
@@ -209,7 +210,7 @@ impl Game for Struthio {
                 if another_frame {
                     arcade.stir();
                 }
-                let drawn = arcade.draw(&mut self.frame, &self.cabinet);
+                let drawn = arcade.draw(&mut self.frame, &self.cabinet, self.clock.share());
                 arcade.leave_requests(&mut self.cabinet);
                 drawn?
             }

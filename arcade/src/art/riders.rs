@@ -14,6 +14,8 @@
 //! use struthio::art::riders::{Gait, Livery, Riders, places};
 //! use struthio::sim::state::Side;
 //! use struthio::sim::{Input, State, step};
+//! use struthio::view::camera::View;
+//! use struthio::view::steady;
 //!
 //! let riders = Riders::load();
 //! let mut gait = Gait::new();
@@ -22,11 +24,11 @@
 //!
 //! // Once for each frame: look, then draw whoever is in sight.
 //! gait.watch(&state, false);
-//! let camera_top = 336; // `view::camera::View::top`
+//! let view = View::centred_on(&state);
 //! if let Some(pose) = gait.player() {
-//!     let (body, facing) = (state.player.body, Side::of(state.player.facing));
+//!     let facing = Side::of(state.player.facing);
 //!     let picture = riders.picture(Livery::Player, pose);
-//!     for cell in places(body.x, body.y, camera_top) {
+//!     for cell in places(steady::player(&state), view) {
 //!         let (left, top) = (cell.left + picture.left(facing), cell.top + picture.top());
 //!         // ...lay `picture.cutout()` at (left, top), mirrored when `facing` is `Side::Left`.
 //!         assert!(left >= cell.left && top >= cell.top);
@@ -50,6 +52,8 @@ use crate::art::look::Look;
 use crate::gfx::{Cutout, Pixel, Surface};
 use crate::sim::rules::BIRD;
 use crate::sim::state::Side;
+use crate::view::camera::{ACROSS, View, column};
+use crate::view::steady::Spot;
 use sheet::{Cut, Patch, Sheet};
 use std::collections::BTreeMap;
 
@@ -131,18 +135,12 @@ impl Picture {
     }
 }
 
-/// Frame pixels to each pixel of the world.
-const SCALE: i64 = 3;
-/// The world is this many pixels round, and so is the playfield across.
-const WORLD_PX: i64 = 256;
-/// A cell is this many world pixels square.
-const CELL_PX: i64 = CELL as i64 / SCALE;
-/// The tower is drawn two lines to each pixel of the rules, but a bird keeps
-/// its shape: only where its feet stand is stretched.
-const LINES_PER_PIXEL: i64 = 2;
-/// A body's corner, which is where the rules say it is, lies this far right
-/// of and below the corner of its cell, in world pixels.
-const PAINTED_AT: [i64; 2] = [1, 4];
+/// The world is this many frame pixels round, and so is the playfield across.
+const AROUND: i64 = 256 * ACROSS;
+/// How far right of the corner of its cell a body's corner is painted, and how far below it its feet, in
+/// frame pixels. The tower is drawn twice as tall as the rules measure it, but a bird keeps its shape.
+const PAINTED_AT: i64 = ACROSS;
+const FEET_AT: i64 = (4 + BIRD.bottom) * ACROSS;
 
 /// Where a rider's cell goes, in frame pixels from the top-left corner of
 /// the playfield. It may lie partly, or wholly, off the playfield.
@@ -152,21 +150,18 @@ pub struct Place {
     pub top: i64,
 }
 
-/// Where to draw the cell of a rider whose body is at (`x`, `y`), in the
-/// rules' subpixels, when the line `camera_top` of the tower is at the top
-/// of the playfield (`view::camera::View::top`).
+/// Where to draw the cell of a rider at `spot`, seen from `view`.
 ///
 /// The world wraps, so a rider near either edge is in two places at once:
 /// draw it at each.
-pub fn places(x: i64, y: i64, camera_top: i64) -> impl Iterator<Item = Place> {
-    let feet = y.div_euclid(256) + BIRD.bottom;
-    let top = feet * LINES_PER_PIXEL - camera_top - BIRD.bottom - PAINTED_AT[1];
-    let left = x.div_euclid(256) - PAINTED_AT[0];
-    [0, -WORLD_PX, WORLD_PX]
+pub fn places([x, y]: Spot, view: View) -> impl Iterator<Item = Place> {
+    let left = column(x) - PAINTED_AT;
+    let top = view.row(y + BIRD.bottom * 256) - FEET_AT;
+    [0, -AROUND, AROUND]
         .into_iter()
         .map(move |turn| left + turn)
-        .filter(|left| (-CELL_PX + 1..WORLD_PX).contains(left))
-        .map(move |left| Place { left: left * SCALE, top: top * SCALE })
+        .filter(|left| (1 - CELL as i64..AROUND).contains(left))
+        .map(move |left| Place { left, top })
 }
 
 #[cfg(test)]
@@ -290,35 +285,28 @@ mod tests {
     #[test]
     fn a_rider_stands_with_its_feet_where_the_tower_puts_them() {
         let state = State::new(1);
-        let body = state.player.body;
-        let camera_top = 336;
-        let cells: Vec<Place> = places(body.x, body.y, camera_top).collect();
+        let view = View::centred_on(&state);
+        let cells: Vec<Place> = places([state.player.body.x, state.player.body.y], view).collect();
         assert_eq!(cells.len(), 1, "in the middle of the world it is drawn once");
-        let feet_row = cells[0].top / SCALE + PAINTED_AT[1] + BIRD.bottom;
-        assert_eq!(feet_row, GROUND_Y * LINES_PER_PIXEL - camera_top, "on the line of the grid floor");
-        assert_eq!(cells[0].left, (body.x / 256 - 1) * 3);
+        assert_eq!(cells[0].top + FEET_AT, view.row(GROUND_Y * 256), "on the grid floor");
+        assert_eq!(cells[0].left, (state.player.body.x / 256 - 1) * 3);
     }
 
     #[test]
     fn a_rider_at_the_edge_of_the_world_is_drawn_on_both_sides() {
-        let lefts = |x_px: i64| places(x_px * 256, 0, 0).map(|place| place.left / SCALE).collect::<Vec<_>>();
-        assert_eq!(lefts(100), [99]);
-        assert_eq!(lefts(240), [239, -17], "leaving on the right, arriving on the left");
-        assert_eq!(lefts(225), [224]);
-        assert_eq!(lefts(226), [225, -31]);
-        assert_eq!(lefts(0), [-1, 255], "its last empty column still shows on the right");
-        assert_eq!(lefts(1), [0]);
+        let lefts = |x: i64| places([x, 0], View { top: 0 }).map(|place| place.left).collect::<Vec<_>>();
+        assert_eq!(lefts(100 * 256), [297]);
+        assert_eq!(lefts(240 * 256), [717, -51], "leaving on the right, arriving on the left");
+        assert_eq!(lefts(0), [-3, 765], "its last empty columns still show on the right");
+        assert_eq!(lefts(256), [0]);
+        assert_eq!(lefts(100 * 256 + 86), [298], "it moves by single pixels of the frame");
     }
 
     #[test]
     fn a_bird_keeps_its_shape_while_the_tower_is_stretched() {
-        let top_at = |y_px: i64, camera_top: i64| places(0, y_px * 256, camera_top).next().map(|place| place.top);
-        assert_eq!(top_at(311, 336), Some((336 * 2 - 336 - 25 - 4) * 3));
-        assert_eq!(top_at(-500, -1000), Some(((-500 + 25) * 2 + 1000 - 25 - 4) * 3));
-        assert_eq!(
-            top_at(10, 0).zip(top_at(11, 0)).map(|(up, down)| down - up),
-            Some(6),
-            "a pixel of the rules is two lines"
-        );
+        let top_at = |y: i64| places([0, y], View { top: 0 }).next().map(|place| place.top);
+        assert_eq!(top_at(0), Some(25 * 6 - 29 * 3), "its feet are stretched to, not its height");
+        assert_eq!(top_at(11 * 256).zip(top_at(10 * 256)).map(|(down, up)| down - up), Some(6));
+        assert_eq!(top_at(43).zip(top_at(0)).map(|(down, up)| down - up), Some(1), "a frame row is the least it moves");
     }
 }

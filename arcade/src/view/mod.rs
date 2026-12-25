@@ -2,4 +2,6 @@
 pub mod backdrop;
 pub mod camera;
 pub mod fx;
+pub mod places;
+pub mod steady;
 pub mod world;

@@ -1,4 +1,11 @@
-//! The host's clock turned into whole ticks of the rules.
+//! The host's clock turned into whole ticks of the rules, and the share of a
+//! tick left over.
+//!
+//! The picture is of a moment between the last two ticks, `share` of the way
+//! from one to the other, so motion is as smooth as the screen however its
+//! frames fall among the ticks. What is left over is kept as near to a whole
+//! tick as the frames allow, so that what the player did is seen at once: on
+//! a screen of sixty frames a second each frame shows the very tick it flew.
 
 /// The rules count time in ticks, sixty to the second.
 const TICK_MS: f64 = 1000.0 / 60.0;
@@ -6,51 +13,120 @@ const TICK_MS: f64 = 1000.0 / 60.0;
 const MOST_TICKS_A_FRAME: u32 = 5;
 /// A gap longer than this was a hidden tab, not a slow frame.
 const LONGEST_GAP_MS: f64 = 250.0;
+/// Screens keep better time than the clocks that report on them, some of which know only whole
+/// milliseconds: a frame this close to a whole number of half ticks, in ticks, took exactly that.
+const UNSTEADINESS: f64 = 0.045;
+/// A tick is not due until this much of the next has passed too, or the last frame before it would
+/// show less than the whole of it.
+const PATIENCE: f64 = 0.1;
 
 /// Remembers when the last frame was and what time is still owed.
 #[derive(Default)]
 pub struct Clock {
     last_ms: Option<f64>,
-    owed_ms: f64,
+    /// Ticks that have passed since the one before last was flown: never more than one.
+    owed: f64,
 }
 
 impl Clock {
     /// The ticks that fell due by `now_ms`, on the host's steady clock.
     pub fn ticks_due(&mut self, now_ms: f64) -> u32 {
-        let passed = self.last_ms.map_or(0.0, |last| (now_ms - last).clamp(0.0, LONGEST_GAP_MS));
+        let passed_ms = self.last_ms.map_or(0.0, |last| (now_ms - last).clamp(0.0, LONGEST_GAP_MS));
         self.last_ms = Some(now_ms);
-        self.owed_ms += if passed.is_finite() { passed } else { 0.0 };
-        let due = ((self.owed_ms / TICK_MS) as u32).min(MOST_TICKS_A_FRAME);
-        self.owed_ms = if due == MOST_TICKS_A_FRAME { 0.0 } else { self.owed_ms - f64::from(due) * TICK_MS };
-        due
+        let owed = self.owed + if passed_ms.is_finite() { steadied(passed_ms / TICK_MS) } else { 0.0 };
+        let due = (owed - PATIENCE).max(0.0) as u32;
+        // Whatever is owed beyond a frame's fill is let go, and the picture is of the very last tick.
+        self.owed = (owed - f64::from(due)).min(1.0);
+        if due > MOST_TICKS_A_FRAME {
+            self.owed = 1.0;
+        }
+        due.min(MOST_TICKS_A_FRAME)
     }
+
+    /// How far the moment to draw is on the way from the tick before last to the last one, 0 to 1.
+    pub fn share(&self) -> f64 {
+        self.owed
+    }
+}
+
+fn steadied(ticks: f64) -> f64 {
+    let steady = (2.0 * ticks).round() / 2.0;
+    if steady > 0.0 && (ticks - steady).abs() < UNSTEADINESS { steady } else { ticks }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_second_of_steady_frames_is_sixty_ticks() {
-        let mut clock = Clock::default();
-        let ticks: u32 = (0..=60).map(|frame| clock.ticks_due(1000.0 + f64::from(frame) * TICK_MS)).sum();
-        assert!((59..=60).contains(&ticks), "{ticks}");
+    /// The ticks due and the share shown at each of `frames` frames, `gap_ms` apart.
+    fn shown(clock: &mut Clock, frames: usize, gap_ms: impl Fn(usize) -> f64) -> Vec<(u32, f64)> {
+        let mut now_ms = clock.last_ms.unwrap_or(1000.0);
+        let frame = |number| {
+            now_ms += gap_ms(number);
+            (clock.ticks_due(now_ms), clock.share())
+        };
+        (0..frames).map(frame).collect()
+    }
+
+    /// The moment each frame shows, in ticks.
+    fn moments(shown: &[(u32, f64)]) -> Vec<f64> {
+        let mut flown = 0;
+        shown
+            .iter()
+            .map(|(due, share)| {
+                flown += due;
+                f64::from(flown) + share
+            })
+            .collect()
     }
 
     #[test]
-    fn a_fast_screen_gets_a_tick_every_other_frame() {
+    fn a_screen_of_sixty_frames_a_second_shows_each_tick_as_it_is_flown() {
+        for hertz in [59.0, 59.94, 60.0, 60.5] {
+            let mut clock = Clock::default();
+            clock.ticks_due(1000.0);
+            let shown = shown(&mut clock, 2000, |_| 1000.0 / hertz);
+            assert!(shown[1..].iter().all(|frame| *frame == (1, 1.0)), "{hertz} Hz");
+        }
+    }
+
+    #[test]
+    fn a_clock_that_knows_only_milliseconds_is_as_good() {
         let mut clock = Clock::default();
-        let ticks: Vec<u32> = (0..9).map(|frame| clock.ticks_due(f64::from(frame) * TICK_MS / 2.0)).collect();
-        assert_eq!(ticks.iter().sum::<u32>(), 4);
-        assert!(ticks.iter().all(|due| *due <= 1));
+        clock.ticks_due(1000.0);
+        let shown = shown(&mut clock, 600, |frame| if frame % 3 == 0 { 16.0 } else { 17.0 });
+        assert!(shown[1..].iter().all(|frame| *frame == (1, 1.0)));
+    }
+
+    #[test]
+    fn a_faster_screen_shows_moments_between_the_ticks_evenly_spaced() {
+        for hertz in [75.0, 90.0, 120.0, 144.0, 165.0, 240.0] {
+            let mut clock = Clock::default();
+            clock.ticks_due(1000.0);
+            let moments = moments(&shown(&mut clock, 1000, |_| 1000.0 / hertz));
+            let steps = moments.windows(2).map(|pair| pair[1] - pair[0]);
+            let (least, most) = steps.fold((f64::MAX, 0.0), |(least, most), step| (step.min(least), step.max(most)));
+            assert!(most - least < 0.11, "{hertz} Hz: a frame moves on by {least} to {most} ticks");
+        }
+    }
+
+    #[test]
+    fn a_dropped_frame_is_caught_up_with() {
+        let mut clock = Clock::default();
+        clock.ticks_due(1000.0);
+        shown(&mut clock, 10, |_| TICK_MS);
+        assert_eq!(
+            shown(&mut clock, 2, |frame| if frame == 0 { 3.0 * TICK_MS } else { TICK_MS }),
+            [(3, 1.0), (1, 1.0)]
+        );
     }
 
     #[test]
     fn a_long_gap_is_let_go_rather_than_flown_in_a_rush() {
         let mut clock = Clock::default();
         clock.ticks_due(0.0);
-        assert_eq!(clock.ticks_due(60_000.0), MOST_TICKS_A_FRAME);
-        assert_eq!(clock.ticks_due(60_000.0 + TICK_MS * 1.5), 1, "and nothing is still owed afterwards");
+        assert_eq!((clock.ticks_due(60_000.0), clock.share()), (MOST_TICKS_A_FRAME, 1.0));
+        assert_eq!((clock.ticks_due(60_000.0 + TICK_MS), clock.share()), (1, 1.0), "nothing more is owed for it");
     }
 
     #[test]
@@ -59,5 +135,7 @@ mod tests {
         clock.ticks_due(500.0);
         assert_eq!(clock.ticks_due(100.0), 0);
         assert_eq!(clock.ticks_due(f64::NAN), 0);
+        assert_eq!(clock.ticks_due(700.0), 0);
+        assert!((0.0..=1.0).contains(&clock.share()));
     }
 }

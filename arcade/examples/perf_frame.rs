@@ -26,7 +26,7 @@ use struthio::gfx::{Rect, Stamp, Surface};
 use struthio::host::{FRAME_WIDTH, Game, Signal};
 use struthio::save::Plumage;
 use struthio::sim::event::{Award, Death, Event};
-use struthio::sim::state::{Body, Class, Side};
+use struthio::sim::state::{Class, Side};
 use struthio::sim::{State, step};
 use struthio::ui::card::{Card, Choice, Tone};
 use struthio::ui::deck::Hands;
@@ -34,8 +34,10 @@ use struthio::ui::hud::{self, Notes};
 use struthio::ui::palette::INK;
 use struthio::ui::{Deck, Layout};
 use struthio::view::backdrop::{Backdrop, Moment, Motion};
-use struthio::view::camera::{FLOOR_TOP, SCREEN_LINES, View};
+use struthio::view::camera::{FLOOR_TOP, SCREEN, View};
 use struthio::view::fx::Effects;
+use struthio::view::places::Places;
+use struthio::view::steady;
 use struthio::view::world::{Loading, Shot, World};
 
 /// The room of a tall phone and of a desktop, in CSS pixels.
@@ -85,8 +87,9 @@ fn main() {
 
     let state = flown(SEED, 240);
     let floor = View { top: FLOOR_TOP };
-    let halfway = View { top: FLOOR_TOP - 3 * SCREEN_LINES - SCREEN_LINES / 2 };
-    let summit = View { top: FLOOR_TOP - 7 * SCREEN_LINES };
+    let halfway = View { top: FLOOR_TOP - 3 * SCREEN - SCREEN / 2 };
+    let summit = View { top: FLOOR_TOP - 7 * SCREEN };
+    let [at_the_floor, up_halfway] = [floor, halfway].map(|view| Places::of(&state, None, view));
     let light = glow(48);
     let effects = effects_of_a_death(&state);
     let card = paused_card();
@@ -94,12 +97,18 @@ fn main() {
 
     let clock = Clock::default();
     let first_row = playfield.y as usize;
-    let shot = |view| Shot { ghost: None, playfield, view, beat: 0.5, lively: true, scanlines: false };
+    fn shot(places: &Places, playfield: Rect) -> Shot<'_> {
+        Shot { places, share: 1.0, ghost: None, playfield, beat: 0.5, lively: true, scanlines: false }
+    }
     let mut deck = Deck::new(Plumage::Blue);
     let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false, beat: 0.5, age: 0 };
     let layers = vec![
-        layer("the world, at the floor", |frame| draw_world(&mut world.borrow_mut(), frame, &state, &shot(floor))),
-        layer("the world, halfway up", |frame| draw_world(&mut world.borrow_mut(), frame, &state, &shot(halfway))),
+        layer("the world, at the floor", |frame| {
+            draw_world(&mut world.borrow_mut(), frame, &state, &shot(&at_the_floor, playfield));
+        }),
+        layer("the world, halfway up", |frame| {
+            draw_world(&mut world.borrow_mut(), frame, &state, &shot(&up_halfway, playfield));
+        }),
         layer("backdrop, at the floor", |frame| backdrop.draw(frame, first_row, &clock.moment(floor, Motion::Full))),
         layer("backdrop, halfway up", |frame| backdrop.draw(frame, first_row, &clock.moment(halfway, Motion::Full))),
         layer("backdrop, at the moon", |frame| backdrop.draw(frame, first_row, &clock.moment(summit, Motion::Full))),
@@ -115,7 +124,7 @@ fn main() {
         }),
         layer("riders, nine on screen", |frame| draw_riders(&riders, frame, playfield)),
         layer("lights, six rings", |frame| draw_lights(&light, frame, playfield)),
-        layer("effects, sparks and points", |frame| effects.draw(frame, playfield, floor)),
+        layer("effects, sparks and points", |frame| effects.draw(frame, playfield, floor, 0.5)),
         layer("effects, the flash of a hit", |frame| effects.draw_flash(frame, playfield)),
         layer("HUD", |frame| hud::draw(frame, &layout, &state, &Notes { beat: 0.5, touch: true, flight: "SCORE" })),
         layer("deck and wings", move |frame| {
@@ -263,7 +272,7 @@ fn loaded_world() -> World {
 
 /// A tick, then the world drawn: the backdrop, the islands, the rings and every rider.
 fn draw_world(world: &mut World, frame: &mut Surface, state: &State, shot: &Shot) {
-    world.tick(state, &[], shot.beat);
+    world.tick(state, &[], shot.beat, 1.0);
     world.draw(frame, state, shot);
 }
 
@@ -277,9 +286,9 @@ enum Glow {
 /// The islands as `view::world` draws them: each painted, then its glow added run by run.
 fn draw_islands(islands: &Islands, frame: &mut Surface, state: &State, playfield: Rect, view: View, glow: Glow) {
     let gain = (glow_gain(state.tick, 0.5) * 255.0) as u32;
-    for (number, platform) in state.platforms.iter().enumerate() {
+    for (number, spot) in steady::islands(state).into_iter().enumerate() {
         let art = islands.art(number);
-        for [left, top] in art.places(platform.rect[0], view.line(platform.rect[1])) {
+        for [left, top] in art.places(spot, view) {
             let (left, top) = (left as i32 + playfield.x, top as i32 + playfield.y);
             let shown = Rect::of(art.picture()).moved(left, top).intersection(playfield);
             if shown.is_empty() {
@@ -311,9 +320,9 @@ fn draw_riders(riders: &Riders, frame: &mut Surface, playfield: Rect) {
         let livery = Livery::ALL[rider as usize % Livery::ALL.len()];
         let pose = Pose::new(rider as usize * 20).unwrap_or(Pose::IDLE);
         let side = if rider % 2 == 0 { Side::Right } else { Side::Left };
-        let body = Body { x: (20 + rider * 26) * 256, y: (40 + rider * 16) * 256, vx: 0, vy: 0 };
+        let spot = [(20 + rider * 26) * 256, (40 + rider * 16) * 256];
         let picture = riders.picture(livery, pose);
-        for cell in riders::places(body.x, body.y, 0) {
+        for cell in riders::places(spot, View { top: 0 }) {
             let left = (cell.left + picture.left(side)) as i32 + playfield.x;
             let top = (cell.top + picture.top()) as i32 + playfield.y;
             frame.lay(picture.cutout(), left, top, Stamp::OVER.mirrored(side == Side::Left), playfield);
@@ -338,8 +347,8 @@ fn effects_of_a_death(state: &State) -> Effects {
         Event::PlayerDeath(Death::Joust),
     ];
     effects.take_in(&events, state);
-    effects.tick();
-    effects.tick();
+    effects.tick(1.0);
+    effects.tick(1.0);
     effects
 }
 

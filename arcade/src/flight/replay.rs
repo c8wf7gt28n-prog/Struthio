@@ -20,7 +20,8 @@ const EASE_STEEPNESS: f64 = 2.2;
 /// The last seconds of a recorded run, flying again.
 ///
 /// Call `step` once for each tick of the clock (wherever the session would
-/// have flown a tick of the live run), then draw `state`.
+/// have flown a tick of the live run), then draw `state`: or, for motion that
+/// stays smooth as it slows, the moment `share` of the way to it.
 #[derive(Clone, Debug)]
 pub struct Replay {
     /// The run's own record: taking over winds it back to the tick shown.
@@ -29,8 +30,8 @@ pub struct Replay {
     /// The first tick replayed, and the next one to fly.
     first: usize,
     next: usize,
-    /// Slow motion in hand: the part of a tick the clock has paid for.
-    owed_ticks: f64,
+    /// Slow motion in hand: how much of the last tick flown the clock has paid for, never more than all of it.
+    paid: f64,
     steps: usize,
 }
 
@@ -52,27 +53,32 @@ impl Replay {
         let span = ticks.min(LONGEST_REPLAY_TICKS);
         let first = recorder.ticks().saturating_sub(span).max(recorder.earliest_tick()?);
         let state = recorder.state_before(first)?;
-        Some(Replay { recorder: recorder.clone(), state, first, next: first, owed_ticks: 0.0, steps: 0 })
+        Some(Replay { recorder: recorder.clone(), state, first, next: first, paid: 1.0, steps: 0 })
     }
 
     /// Lets one tick of the clock pass. At full speed that flies one tick of
-    /// the run; in slow motion, most steps fly none. Returns what happened in
-    /// the tick flown, for sounds and effects.
-    pub fn step(&mut self) -> Vec<Event> {
-        let Some(input) = self.recorder.input(self.next) else { return Vec::new() };
+    /// the run, and what happened in it is returned, for sounds and effects;
+    /// in slow motion most steps fly none.
+    pub fn step(&mut self) -> Option<Vec<Event>> {
+        let input = self.recorder.input(self.next)?;
         self.steps += 1;
-        self.owed_ticks += self.speed();
-        if self.owed_ticks < 1.0 {
-            return Vec::new();
+        self.paid += self.speed();
+        if self.paid <= 1.0 {
+            return None;
         }
-        self.owed_ticks -= 1.0;
+        self.paid -= 1.0;
         self.next += 1;
-        step(&mut self.state, &input)
+        Some(step(&mut self.state, &input))
     }
 
     /// The run as it was at the tick the replay has reached: draw this.
     pub fn state(&self) -> &State {
         &self.state
+    }
+
+    /// How far the replay's moment is from the tick before last to the last one flown, 0 to 1.
+    pub fn share(&self) -> f64 {
+        self.paid
     }
 
     /// How far along the replay is, from 0 to 1.
@@ -191,11 +197,8 @@ mod tests {
             while !replay.finished() {
                 let before = replay.state().clone();
                 let events = replay.step();
-                if replay.state() != &before {
-                    tick += 1;
-                } else {
-                    assert!(events.is_empty(), "a step that flies no tick has no events");
-                }
+                assert_eq!(events.is_some(), replay.state() != &before);
+                tick += usize::from(events.is_some());
                 assert_eq!(replay.state(), &passed[tick], "seed {seed}, tick {tick}");
             }
             assert_eq!(tick, recorder.ticks());
@@ -214,7 +217,7 @@ mod tests {
         let mut replay = Replay::last(&recorder, usize::MAX).expect("ticks are on record");
         let mut replayed = Vec::new();
         while !replay.finished() {
-            replayed.extend(replay.step());
+            replayed.extend(replay.step().into_iter().flatten());
         }
         assert!(!happened.is_empty());
         assert_eq!(replayed, happened);

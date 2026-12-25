@@ -8,12 +8,9 @@
 //! above that row, the body hangs below it, and a little paint overhangs the
 //! lip on either side.
 //!
-//! A world pixel is three frame pixels across, and a line of the camera
-//! ([`View::line`](crate::view::camera::View::line)) is three frame pixels
-//! down, so an island at world `x` on line `line` has its top-left corner at
-//! playfield pixel (3 `x`, 3 `line`). [`IslandArt::places`] turns that into
-//! where to draw the picture. The world wraps every 256 pixels, so an island
-//! near the seam is on screen twice: `places` gives both.
+//! [`IslandArt::places`] says where on the playfield to draw the picture of an
+//! island. The world wraps, so an island near the seam is on screen twice:
+//! `places` gives both.
 //!
 //! An island's rock is still, but its red fissures and cyan cores burn with
 //! the music. That moving light is kept apart from the picture, as a [`Glow`]:
@@ -24,16 +21,16 @@
 //! use struthio::art::islands::{Islands, glow_gain};
 //! use struthio::sim::State;
 //! use struthio::view::camera::View;
+//! use struthio::view::steady;
 //!
 //! let islands = Islands::load();
 //! let state = State::new(7);
 //! let view = View::centred_on(&state);
 //! let gain = glow_gain(state.tick, 0.0);
 //! let mut drawn = 0;
-//! for (number, platform) in state.platforms.iter().enumerate() {
+//! for (number, spot) in steady::islands(&state).into_iter().enumerate() {
 //!     let art = islands.art(number);
-//!     let [x, y, ..] = platform.rect;
-//!     for [left, top] in art.places(x, view.line(y)) {
+//!     for [left, top] in art.places(spot, view) {
 //!         // Lay art.cutout over the backdrop with its corner at (left, top)
 //!         // of the playfield, leaving out what falls outside. Then for every
 //!         // run of art.glow add `gain` of run.light, channel by channel, to
@@ -56,13 +53,16 @@ use crate::art::decode;
 use crate::art::look::Look;
 use crate::gfx::{Cutout, Surface};
 use crate::sim::tower::{ISLAND_COUNT, ISLANDS, Island, Motion};
-use crate::view::camera::LINES_PER_PIXEL;
+use crate::view::camera::{ACROSS, DOWN, View, column};
+use crate::view::steady::Spot;
 use bake::{Bake, Cut, bake};
 use sheet::{GROUND_LOOK, MASTERS, Master};
 use std::ops::Range;
 
-/// Frame pixels to a world pixel across, and to a line of the camera down.
-const PIXELS: i64 = 3;
+/// Frame pixels to a world pixel across, and to a line down: islands are cut in lines, two to a pixel of the
+/// rules, so that they are painted square.
+const PIXELS: i64 = ACROSS;
+const LINES_PER_PIXEL: i64 = DOWN / PIXELS;
 /// The world wraps after this many of its own pixels.
 const WORLD_WIDTH: i64 = 256;
 /// The playfield's width in frame pixels: where a picture wraps.
@@ -150,13 +150,13 @@ impl IslandArt {
     }
 
     /// Where on the playfield to draw the picture, as the frame pixel of its
-    /// top-left corner, for an island whose rect starts at world pixel `x`
-    /// and whose top edge is on screen line `line`. An island that crosses
-    /// the seam of the world is given twice, once at each side; some of a
-    /// picture may lie outside the playfield, above, below or to a side.
-    pub fn places(&self, x: i64, line: i64) -> impl Iterator<Item = [i64; 2]> + use<> {
-        let left = (x.rem_euclid(WORLD_WIDTH)) * PIXELS + self.offset[0];
-        let top = line * PIXELS + self.offset[1];
+    /// top-left corner, for an island whose own corner is at `spot`, seen from
+    /// `view`. An island that crosses the seam of the world is given twice,
+    /// once at each side; some of a picture may lie outside the playfield,
+    /// above, below or to a side.
+    pub fn places(&self, [x, y]: Spot, view: View) -> impl Iterator<Item = [i64; 2]> + use<> {
+        let left = column(x).rem_euclid(PLAYFIELD_WIDTH) + self.offset[0];
+        let top = view.row(y) + self.offset[1];
         let width = self.picture().width() as i64;
         [-PLAYFIELD_WIDTH, 0, PLAYFIELD_WIDTH]
             .into_iter()
@@ -258,8 +258,11 @@ mod tests {
         let islands = Islands::load();
         for (number, island) in ISLANDS.iter().enumerate() {
             let art = islands.art(number);
-            let corner = [island.rect[0] * PIXELS, 7 * PIXELS];
-            let place = art.places(island.rect[0], 7).find(|place| place[0] > corner[0] - PLAYFIELD_WIDTH / 2).unwrap();
+            let corner = [island.rect[0] * PIXELS, 7 * DOWN];
+            let place = art
+                .places([island.rect[0] * 256, 7 * 256], View { top: 0 })
+                .find(|place| place[0] > corner[0] - PLAYFIELD_WIDTH / 2)
+                .unwrap();
             let (lip_column, lip_row) = ((corner[0] - place[0]) as usize, (corner[1] - place[1]) as usize);
             let width = (island.rect[2] * PIXELS) as usize;
             let gold = |row: usize, columns: Range<usize>| {
@@ -334,14 +337,15 @@ mod tests {
         let islands = Islands::load();
         let art = islands.art(4);
         let width = art.picture().width() as i64;
-        let places: Vec<[i64; 2]> = art.places(222, 10).collect();
+        let places_at = |x: i64| art.places([x * 256, 5 * 256], View { top: 0 }).collect::<Vec<_>>();
+        let places = places_at(222);
         assert_eq!(
             places,
             [[666 + art.offset[0] - 768, 30 + art.offset[1]], [666 + art.offset[0], 30 + art.offset[1]]]
         );
         assert!(places[1][0] + width > 768, "it does cross the seam");
-        assert_eq!(art.places(222 - 256, 10).collect::<Vec<_>>(), places, "wherever the rules say it has drifted to");
-        assert_eq!(islands.art(3).places(98, 0).count(), 1);
+        assert_eq!(places_at(222 - 256), places, "wherever the rules say it has drifted to");
+        assert_eq!(islands.art(3).places([98 * 256, 0], View { top: 0 }).count(), 1);
     }
 
     #[test]

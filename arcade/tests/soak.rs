@@ -8,20 +8,22 @@ use struthio::pilot::{Pilot, Skill};
 use struthio::save;
 use struthio::sim::event::Event;
 use struthio::sim::rules::BIRD;
-use struthio::sim::state::Shell;
+use struthio::sim::state::{Body, Shell};
 use struthio::sim::tower::{DESPAWN_DISTANCE, GROUND_Y, ISLANDS, RING_SETS, TOP_Y};
 use struthio::sim::{State, digest, step};
-use struthio::view::camera::{Camera, FLOOR_TOP, LINES_PER_PIXEL, SCREEN_LINES, SUMMIT_TOP, feet_line};
+use struthio::view::camera::{Camera, FLOOR_TOP, SCREEN, SUMMIT_TOP};
 
 /// Flights are saved at every checkpoint the rules ask for, and this often besides.
 const SAVE_EVERY_TICKS: i64 = 997;
 /// After a death the player is out of sight until this much shimmer is left.
 const IN_SIGHT_BELOW_TICKS: i64 = 90;
-/// The player's feet are never shown above this line of the screen.
-const HIGHEST_FEET_LINE: i64 = 30;
-/// A bird is drawn from this many lines above its feet to this many below.
-const BIRD_LINES_ABOVE_FEET: i64 = 29;
-const BIRD_LINES_BELOW_FEET: i64 = 3;
+/// Subpixels to a pixel of the rules.
+const PIXEL: i64 = 256;
+/// The player's feet are never shown nearer to the top of the screen than this, in pixels of the rules.
+const HIGHEST_FEET: i64 = 15;
+/// A bird is drawn from this many pixels above its feet to this many below.
+const BIRD_ABOVE_FEET: i64 = 15;
+const BIRD_BELOW_FEET: i64 = 2;
 
 /// One flight to make.
 struct Flight {
@@ -56,7 +58,7 @@ struct Log {
 fn fly(flight: &Flight) -> Log {
     let mut state = State::new(flight.seed);
     let mut pilot = Pilot::new(flight.skill, flight.seed * 31 + 1);
-    let mut camera = Camera::new();
+    let mut camera = Camera::on(&state);
     let mut log = Log { chain: digest::chain_start(flight.seed), ..Log::default() };
     for tick in 0..flight.longest_ticks {
         if flight.shielded {
@@ -91,11 +93,12 @@ fn fly(flight: &Flight) -> Log {
 fn check_tick(state: &State, events: &[Event], camera: &mut Camera, log: &mut Log) {
     let mut broke = |what: String| log.broken.insert(what);
     let view = camera.follow(state);
-    let on_screen =
-        |feet: i64, above: i64, below: i64| feet + below >= view.top && feet - above <= view.top + SCREEN_LINES;
-    let feet = feet_line(&state.player.body);
+    let on_screen = |body: &Body, above: i64, below: i64| {
+        let feet = body.y + BIRD.bottom * PIXEL;
+        feet + below * PIXEL >= view.top && feet - above * PIXEL <= view.top + SCREEN
+    };
     let in_sight = state.player.invulnerable <= IN_SIGHT_BELOW_TICKS;
-    if in_sight && !on_screen(feet, HIGHEST_FEET_LINE, 0) {
+    if in_sight && !on_screen(&state.player.body, 0, -HIGHEST_FEET) {
         broke(format!("the player's feet left the screen (round {})", state.climb.round));
     }
     if !(SUMMIT_TOP..=FLOOR_TOP).contains(&view.top) {
@@ -107,7 +110,7 @@ fn check_tick(state: &State, events: &[Event], camera: &mut Camera, log: &mut Lo
             Event::Spawn { actor, .. } => {
                 log.arrivals += 1;
                 match state.actors.iter().find(|rival| rival.id == actor) {
-                    Some(rival) if on_screen(feet_line(&rival.body), BIRD_LINES_ABOVE_FEET, BIRD_LINES_BELOW_FEET) => {
+                    Some(rival) if on_screen(&rival.body, BIRD_ABOVE_FEET, BIRD_BELOW_FEET) => {
                         broke("a rival arrived on screen".into());
                     }
                     None if !cleared => {
@@ -188,7 +191,6 @@ fn assert_sound(flight: &Flight, log: &Log) {
 #[test]
 fn the_tower_is_eight_screens_of_islands_each_with_its_own_name() {
     assert_eq!(TOP_Y, 360 - 8 * 192);
-    assert_eq!(BIRD.bottom * LINES_PER_PIXEL, 50, "feet lines are counted from a bird's top");
     let names: BTreeSet<&str> = ISLANDS.iter().map(|island| island.id).collect();
     assert_eq!(names.len(), ISLANDS.len());
     for island in &ISLANDS {

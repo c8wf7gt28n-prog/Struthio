@@ -4,7 +4,8 @@ use crate::flight::{Flight, Ghost, Recorder, Replay, SecondChance};
 use crate::sim::event::Event;
 use crate::sim::state::Shell;
 use crate::sim::{Input, State};
-use crate::view::camera::{Camera, View};
+use crate::view::camera::Camera;
+use crate::view::places::{Moving, Places};
 
 /// How much of a run LAST FLIGHT shows: its last twelve seconds.
 const LAST_FLIGHT_TICKS: usize = 12 * 60;
@@ -31,10 +32,10 @@ pub enum Standing {
 
 pub struct Run {
     pub state: State,
-    pub view: View,
     pub tower: Tower,
     pub standing: Standing,
     camera: Camera,
+    moving: Moving,
     recorder: Recorder,
     ghost: Option<Ghost>,
 }
@@ -60,9 +61,9 @@ impl Run {
     }
 
     fn of(state: State, tower: Tower, standing: Standing, recorder: Recorder, ghost: Option<Ghost>) -> Run {
-        let mut camera = Camera::new();
-        let view = camera.follow(&state);
-        Run { state, view, tower, standing, camera, recorder, ghost }
+        let camera = Camera::on(&state);
+        let moving = Moving::from(Places::of(&state, ghost.as_ref().and_then(in_sight), camera.view()));
+        Run { state, tower, standing, camera, moving, recorder, ghost }
     }
 
     /// Flies one tick, and says what happened in it.
@@ -73,8 +74,14 @@ impl Run {
         if let (Some(ghost), true) = (&mut self.ghost, under_way) {
             ghost.step();
         }
-        self.view = self.camera.follow(&self.state);
+        let view = self.camera.follow(&self.state);
+        self.moving.on_to(Places::of(&self.state, self.ghost.as_ref().and_then(in_sight), view));
         events
+    }
+
+    /// Where everything is with a `share`, 0 to 1, of the last tick gone.
+    pub fn places(&self, share: f64) -> Places {
+        self.moving.at(share)
     }
 
     pub fn over(&self) -> bool {
@@ -83,7 +90,7 @@ impl Run {
 
     /// The ghost's world at this tick, while its bird is there to be seen.
     pub fn ghost(&self) -> Option<&State> {
-        self.ghost.as_ref().filter(|ghost| ghost.bird().is_some()).and_then(Ghost::state)
+        self.ghost.as_ref().and_then(in_sight)
     }
 
     /// The whole flight so far, if this run may stand as a best flight.
@@ -95,6 +102,11 @@ impl Run {
     pub fn last_flight(&self) -> Option<Replay> {
         Replay::last(&self.recorder, LAST_FLIGHT_TICKS)
     }
+}
+
+/// A ghost's world, while its bird is there to be seen.
+fn in_sight(ghost: &Ghost) -> Option<&State> {
+    ghost.state().filter(|state| state.player.active())
 }
 
 /// The ghost of a flight, wound on to the tick its own first round began: there it waits for the run

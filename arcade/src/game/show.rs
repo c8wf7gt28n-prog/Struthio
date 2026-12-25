@@ -39,10 +39,11 @@ impl Show {
         self.banner = Some(banner);
     }
 
-    /// A tick of the rules has passed, leaving `state`; `buzzes` collects what the hand should feel.
-    pub fn tick(&mut self, state: &State, events: &[Event], beat: f32, buzzes: Option<&mut Vec<Request>>) {
-        self.world.tick(state, events, beat);
-        self.effects.tick();
+    /// A tick has passed, or in slow motion the `pace` of one, leaving `state`; `buzzes` collects what the
+    /// hand should feel.
+    pub fn tick(&mut self, state: &State, events: &[Event], beat: f32, pace: f64, buzzes: Option<&mut Vec<Request>>) {
+        self.world.tick(state, events, beat, pace);
+        self.effects.tick(pace as f32);
         self.effects.take_in(events, state);
         self.director.hear(events, state);
         if self.banner.as_mut().is_some_and(|banner| !banner.tick()) {
@@ -64,7 +65,7 @@ impl Show {
     pub fn draw(&mut self, frame: &mut Surface, state: &State, shot: &Shot, settings: &Settings) {
         let playfield = shot.playfield;
         self.world.draw(frame, state, shot);
-        self.effects.draw(frame, playfield, shot.view);
+        self.effects.draw(frame, playfield, shot.places.view, shot.share);
         if settings.shake && shot.lively {
             let [across, down] = self.effects.jolt();
             if (across, down) != (0, 0) {
