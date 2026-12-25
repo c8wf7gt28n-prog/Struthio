@@ -3,6 +3,7 @@
 //! the settings are all cards; the session says what is on one, and this
 //! module says how it looks and where a finger may tap it.
 use super::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, LAVA_DEEP, LAVA_PALE, NIGHT, WHITE};
+use super::trim::draw_plate;
 use crate::gfx::colour::mix;
 use crate::gfx::{Align, Lettering, Pixel, Rect, Surface};
 
@@ -18,8 +19,7 @@ const GAP: i32 = 40;
 /// Small choices share a row of this many columns, with this many between them.
 const SMALL_ROW_WIDTH: i32 = 696;
 const SMALL_GAP: i32 = 12;
-/// The corners of a choice's plate are cut this deep, and its rim is this wide.
-const PLATE_CUT: i32 = 7;
+/// The rim of a choice's plate is this wide.
 const RIM: i32 = 3;
 /// The least columns between the letters on a plate and its edge, and between a setting's words and it.
 const LABEL_MARGIN: i32 = 10;
@@ -266,15 +266,6 @@ fn draw_choice(frame: &mut Surface, choice: &Choice, spot: Rect, lit: bool, puls
             frame.write(&choice.label, spot.x + margin, baseline, Align::Left, &letters(label_ink));
             frame.write(value, spot.right() - margin, baseline, Align::Right, &letters(value_ink));
         }
-    }
-}
-
-/// A plate with its corners cut, shaded from its top to its foot.
-fn draw_plate(frame: &mut Surface, spot: Rect, top: Pixel, foot: Pixel) {
-    for row in 0..spot.h {
-        let inset = (PLATE_CUT - row.min(spot.h - 1 - row)).max(0);
-        let colour = mix(top, foot, (row * 255 / spot.h.max(1)) as u32);
-        frame.fill(Rect::new(spot.x + inset, spot.y + row, spot.w - 2 * inset, 1), colour);
     }
 }
 

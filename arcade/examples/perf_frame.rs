@@ -30,9 +30,9 @@ use struthio::sim::state::{Class, Side};
 use struthio::sim::{State, step};
 use struthio::ui::card::{Card, Choice, Tone};
 use struthio::ui::deck::Hands;
-use struthio::ui::hud::{self, Notes};
+use struthio::ui::hud::Notes;
 use struthio::ui::palette::INK;
-use struthio::ui::{Deck, Layout};
+use struthio::ui::{Deck, Hud, Layout};
 use struthio::view::backdrop::{Backdrop, Moment, Motion};
 use struthio::view::camera::{FLOOR_TOP, SCREEN, View};
 use struthio::view::fx::Effects;
@@ -101,6 +101,9 @@ fn main() {
         Shot { places, share: 1.0, ghost: None, playfield, beat: 0.5, lively: true, scanlines: false }
     }
     let mut deck = Deck::new(Plumage::Blue);
+    let mut hud = Hud::new(Plumage::Blue);
+    hud.begin(&state);
+    let notes = Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE", best: 20_000 };
     let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false, beat: 0.5, age: 0 };
     let layers = vec![
         layer("the world, at the floor", |frame| {
@@ -127,7 +130,7 @@ fn main() {
         layer("effects, sparks and points", |frame| effects.draw(frame, playfield, floor, 0.5)),
         layer("effects, the flash of a hit", |frame| effects.draw_flash(frame, playfield)),
         layer("HUD", |frame| {
-            hud::draw(frame, &layout, &state, &Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE" })
+            hud.draw(frame, &layout, &state, &notes);
         }),
         layer("deck and wings", move |frame| {
             deck.painted_over();

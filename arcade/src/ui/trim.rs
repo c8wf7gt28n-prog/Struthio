@@ -1,11 +1,13 @@
-//! The trim of the cabinet: the gold rail along the top of a panel, and the
-//! four stripes of the game's box.
+//! The trim of the cabinet: panels and the gold rail along their edge, plates
+//! with cut corners, and the four stripes of the game's box.
 use super::palette::{GOLD, GOLD_DEEP, GOLD_PALE, INK, NIGHT};
 use crate::gfx::colour::{BLACK, mix};
 use crate::gfx::{Pixel, Rect, Surface};
 
 /// Rows of the rail.
 const RAIL_ROWS: i32 = 6;
+/// The corners of a plate are cut this deep.
+const PLATE_CUT: i32 = 7;
 /// Rows of a stripe, and of the gap below it.
 const STRIPE_ROWS: i32 = 18;
 const STRIPE_GAP: i32 = 4;
@@ -24,6 +26,15 @@ pub fn draw_rail(frame: &mut Surface, area: Rect) {
     let half = Rect::new(area.x, area.y, area.w, RAIL_ROWS / 2);
     frame.shade(half, GOLD_PALE, GOLD);
     frame.shade(half.moved(0, half.h), GOLD, GOLD_DEEP);
+}
+
+/// Draws a plate with its corners cut, shaded from its top to its foot.
+pub fn draw_plate(frame: &mut Surface, spot: Rect, top: Pixel, foot: Pixel) {
+    for row in 0..spot.h {
+        let inset = (PLATE_CUT - row.min(spot.h - 1 - row)).max(0);
+        let colour = mix(top, foot, (row * 255 / spot.h.max(1)) as u32);
+        frame.fill(Rect::new(spot.x + inset, spot.y + row, spot.w - 2 * inset, 1), colour);
+    }
 }
 
 /// Draws the four stripes with the first one's top at row `top`, as bright as `bright` of 255. `run` says

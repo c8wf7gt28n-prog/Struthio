@@ -11,8 +11,9 @@
 //! | `o`       | a dash of the gauge around the ring                       |
 use std::f32::consts::TAU;
 
+use super::pixel_art::{inked, painted};
 use super::theme::Theme;
-use crate::gfx::{Pixel, Rect, Surface};
+use crate::gfx::{Pixel, Surface};
 
 /// The left wing. The right wing is its mirror image.
 #[rustfmt::skip]
@@ -97,28 +98,12 @@ pub const BOTH_HEIGHT: i32 = BOTH.len() as i32;
 
 /// The left wing with each pixel of its art `scale` pixels square, and the dashes of its gauge dark.
 pub fn wing(theme: &Theme, scale: i32) -> Surface {
-    painted(&WING, theme, scale)
+    painted(&WING, scale, |ink| colour_of(ink, theme))
 }
 
 /// The arrow for both wings, likewise.
 pub fn both(theme: &Theme, scale: i32) -> Surface {
-    painted(&BOTH, theme, scale)
-}
-
-fn painted(art: &[&str], theme: &Theme, scale: i32) -> Surface {
-    let mut picture = Surface::new(art[0].len() * scale as usize, art.len() * scale as usize);
-    for (x, y, ink) in inked(art) {
-        picture.fill(Rect::new(x * scale, y * scale, scale, scale), colour_of(ink, theme));
-    }
-    picture
-}
-
-/// Every pixel of the art that is not clear: where it is, and its ink.
-fn inked<'a>(art: &'a [&str]) -> impl Iterator<Item = (i32, i32, u8)> + 'a {
-    (0..)
-        .zip(art)
-        .flat_map(|(y, row)| (0..).zip(row.bytes()).map(move |(x, ink)| (x, y, ink)))
-        .filter(|dot| dot.2 != b' ')
+    painted(&BOTH, scale, |ink| colour_of(ink, theme))
 }
 
 fn colour_of(ink: u8, theme: &Theme) -> Pixel {

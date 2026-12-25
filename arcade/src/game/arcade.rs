@@ -13,12 +13,12 @@ use crate::gfx::{Rect, Surface};
 use crate::host::{FRAME_WIDTH, Request};
 use crate::input::{Bird, Mode, Move};
 use crate::save::{Run as Entry, Settings};
-use crate::sim::Input;
 use crate::sim::event::Event;
 use crate::sim::rules::WING_MAX;
 use crate::sim::state::{Flap, Side};
+use crate::sim::{Input, State};
 use crate::ui::deck::Hands;
-use crate::ui::hud::{self, Notes};
+use crate::ui::hud::Notes;
 use crate::ui::title::Lights;
 use crate::ui::{Deck, Layout, Title};
 use crate::view::world::{Shot, World};
@@ -85,7 +85,7 @@ impl Arcade {
     pub fn new(world: World, title: Title, instrument: &Instrument, cabinet: &mut Cabinet) -> Arcade {
         cabinet.requests.extend(instrument.lessons());
         let mut arcade = Arcade {
-            show: Show::new(world, Director::new(instrument)),
+            show: Show::new(world, Director::new(instrument), cabinet.memory.settings().plumage),
             deck: Deck::new(cabinet.memory.settings().plumage),
             title,
             run: Run::new(1, Tower::Fresh, None),
@@ -401,7 +401,7 @@ impl Arcade {
         self.film = None;
         self.ending = Ending::Plain;
         self.settled = 0;
-        self.show.begin();
+        self.show.begin(&self.run.state);
         self.show.director.moment(Moment::RunStart);
         self.remember_run(cabinet);
         self.curtain = 255;
@@ -410,8 +410,9 @@ impl Arcade {
 
     fn roll_film(&mut self, cabinet: &mut Cabinet) {
         let Some(replay) = self.run.last_flight() else { return };
-        self.film = Some(Film::of(replay));
-        self.show.begin();
+        let film = Film::of(replay);
+        self.show.begin(film.state());
+        self.film = Some(film);
         self.show.director.moment(Moment::Replay);
         self.curtain = 255;
         self.open(Screen::LastFlight, cabinet);
@@ -429,6 +430,7 @@ impl Arcade {
         self.show.director.set_sound_volume(settings.sound.level());
         self.show.director.set_music_volume(settings.music.level());
         self.deck.dress(settings.plumage);
+        self.show.hud.dress(settings.plumage);
     }
 
     fn open(&mut self, screen: Screen, cabinet: &mut Cabinet) {
@@ -517,6 +519,7 @@ impl Arcade {
                 if menu.is_some() {
                     frame.fill(layout.playfield, rgba(0x000000, VEIL));
                 }
+                self.draw_hud(frame, cabinet);
             }
         }
         let deck_changed = self.draw_deck(frame, cabinet, menu.is_some());
@@ -550,11 +553,10 @@ impl Arcade {
         if self.behind_the_card() == Backdrop::Box && !choosing {
             return false;
         }
-        let flyer = self.film.as_ref().map_or(&self.run.state, Film::state);
         let hands = Hands {
             held: [Side::Left, Side::Right].map(|side| cabinet.controls.wing_held(side)),
             darting: cabinet.controls.darting(),
-            strength: if choosing { 1.0 } else { flyer.player.wing as f32 / WING_MAX as f32 },
+            strength: if choosing { 1.0 } else { self.flyer().player.wing as f32 / WING_MAX as f32 },
             resting: menu_up && !choosing,
             beat: self.beat(),
             age: self.age,
@@ -564,49 +566,57 @@ impl Arcade {
         self.deck.draw(frame, layout, shown.then_some(&hands))
     }
 
-    /// The world of the run, or of the film of its end, with the HUD and the words that go with it.
+    /// The world of the run, or of the film of its end, with the words that go with it.
     fn draw_world(&mut self, frame: &mut Surface, cabinet: &Cabinet, share: f64) {
-        let (layout, settings, beat) = (&cabinet.layout, cabinet.memory.settings(), self.beat());
-        let filming = self.film.as_ref().filter(|_| self.screen == Screen::LastFlight);
-        let (state, places) = match filming {
+        let (playfield, settings) = (cabinet.layout.playfield, cabinet.memory.settings());
+        let (state, places) = match &self.film {
             Some(film) => (film.state(), film.places(share)),
             None => (&self.run.state, self.run.places(share)),
         };
-        let ghost = self.run.ghost().filter(|_| filming.is_none() && settings.ghost);
         let shot = Shot {
             places: &places,
             share,
-            ghost,
-            playfield: layout.playfield,
-            beat,
+            ghost: self.run.ghost().filter(|_| self.film.is_none() && settings.ghost),
+            playfield,
+            beat: self.beat(),
             lively: !cabinet.calm,
             scanlines: settings.scanlines,
         };
         self.show.draw(frame, state, &shot, &settings);
-        let flight = match (filming.is_some(), self.run.standing, self.run.tower) {
-            (true, ..) => "LAST FLIGHT",
-            (_, Standing::Practice, _) => "SECOND CHANCE",
-            (_, _, Tower::Daily) => "DAILY TOWER",
-            _ => "SCORE",
-        };
-        let pausable = filming.is_some() || (self.screen == Screen::Flying && !self.run.over());
-        hud::draw(frame, layout, state, &Notes { beat, touch: cabinet.touched(), pausable, flight });
-        match (self.screen, filming) {
-            (Screen::Flying, _) => {
-                self.show.draw_news(frame, layout.playfield);
-                words::draw_for_run(frame, layout.playfield, state);
-            }
-            (Screen::LastFlight, Some(film)) => {
-                let notes = FilmNotes {
-                    progress: film.progress(),
-                    open: film.open_to_take_over(),
-                    age: self.age,
-                    keys: !cabinet.touched(),
-                };
-                words::draw_for_last_flight(frame, layout.playfield, &notes);
-            }
-            _ => {}
+        if let Some(film) = &self.film {
+            let notes = FilmNotes {
+                progress: film.progress(),
+                open: film.open_to_take_over(),
+                age: self.age,
+                keys: !cabinet.touched(),
+            };
+            words::draw_for_last_flight(frame, playfield, &notes);
+        } else if self.screen == Screen::Flying {
+            self.show.draw_news(frame, playfield);
+            words::draw_for_run(frame, playfield, state);
         }
+    }
+
+    /// How the run, or the film of its end, stands.
+    fn draw_hud(&self, frame: &mut Surface, cabinet: &Cabinet) {
+        let notes = Notes {
+            beat: self.beat(),
+            touch: cabinet.touched(),
+            pausable: self.film.is_some() || (self.screen == Screen::Flying && !self.run.over()),
+            flight: match (&self.film, self.run.standing, self.run.tower) {
+                (Some(_), ..) => "LAST FLIGHT",
+                (_, Standing::Practice, _) => "SECOND CHANCE",
+                (_, _, Tower::Daily) => "DAILY TOWER",
+                _ => "SCORE",
+            },
+            best: cabinet.memory.records().best().map_or(0, |run| run.score),
+        };
+        self.show.hud.draw(frame, &cabinet.layout, self.flyer(), &notes);
+    }
+
+    /// The state of the bird on the screen: the run's, or that of the film of its end.
+    fn flyer(&self) -> &State {
+        self.film.as_ref().map_or(&self.run.state, Film::state)
     }
 }
 

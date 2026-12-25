@@ -5,9 +5,10 @@ use super::words;
 use crate::audio::Director;
 use crate::gfx::{Rect, Surface};
 use crate::host::Request;
-use crate::save::Settings;
+use crate::save::{Plumage, Settings};
 use crate::sim::State;
 use crate::sim::event::Event;
+use crate::ui::Hud;
 use crate::ui::banner::Banner;
 use crate::view::fx::Effects;
 use crate::view::world::{Shot, World};
@@ -18,6 +19,7 @@ const LANDING_BUZZ_MS: u16 = 6;
 pub struct Show {
     pub world: World,
     pub director: Director,
+    pub hud: Hud,
     effects: Effects,
     banner: Option<Banner>,
     /// The player's bird was in the air at the last tick.
@@ -25,13 +27,14 @@ pub struct Show {
 }
 
 impl Show {
-    pub fn new(world: World, director: Director) -> Show {
-        Show { world, director, effects: Effects::new(), banner: None, aloft: false }
+    pub fn new(world: World, director: Director, plumage: Plumage) -> Show {
+        Show { world, director, hud: Hud::new(plumage), effects: Effects::new(), banner: None, aloft: false }
     }
 
-    /// A run, or a replay of one, begins: nothing is left in the air.
-    pub fn begin(&mut self) {
+    /// A run, or a replay of one, begins at `state`: nothing is left in the air.
+    pub fn begin(&mut self, state: &State) {
         self.world.begin();
+        self.hud.begin(state);
         self.effects.clear();
         self.banner = None;
         self.aloft = false;
@@ -45,6 +48,7 @@ impl Show {
     /// hand should feel.
     pub fn tick(&mut self, state: &State, events: &[Event], beat: f32, pace: f64, buzzes: Option<&mut Vec<Request>>) {
         self.world.tick(state, events, beat, pace);
+        self.hud.tick(state);
         self.effects.tick(pace as f32);
         self.effects.take_in(events, state);
         let standing = state.player.grounded.is_some();

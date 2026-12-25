@@ -6,11 +6,14 @@ use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::Shell;
 use crate::ui::banner::Banner;
-use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA, WHITE};
+use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK, LAVA};
 
 /// How long the news of a round stays, and the news of one more life.
 const ROUND_NEWS_TICKS: u16 = 150;
 const LIFE_NEWS_TICKS: u16 = 100;
+/// The dusk behind the words that begin a round: its rows above and below its middle, and how dark it is there.
+const DUSK_ROWS: i32 = 150;
+const DUSK: u8 = 190;
 /// Rows of each of the two bars that frame LAST FLIGHT.
 const FILM_BAR_ROWS: i32 = 96;
 /// Words that blink are shown for the first part of every such stretch of ticks.
@@ -41,10 +44,14 @@ pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
     let middle = playfield.y + playfield.h / 2;
     let line = |colour| Lettering::plain(3, colour).edged(INK);
     if !state.climb.go {
+        // Dusk behind the words, so that they read over any scenery.
+        let dusk = Rect::new(playfield.x, middle - 50 - DUSK_ROWS, playfield.w, DUSK_ROWS);
+        frame.shade(dusk, rgba(0x000000, 0), rgba(0x000000, DUSK));
+        frame.shade(dusk.moved(0, DUSK_ROWS), rgba(0x000000, DUSK), rgba(0x000000, 0));
         let title = Lettering::plain(10, GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).chiselled();
         frame.write(&format!("ROUND {}", state.climb.round), centre, middle - 130, Align::Centre, &title);
-        frame.write("FIND 6 RINGS", centre, middle - 28, Align::Centre, &line(WHITE));
-        frame.write("THEN THE GOLD RING AT THE MOON", centre, middle + 8, Align::Centre, &line(CYAN));
+        frame.write("FIND 6 RINGS", centre, middle - 28, Align::Centre, &line(CYAN));
+        frame.write("THEN THE GOLD RING AT THE MOON", centre, middle + 8, Align::Centre, &line(GOLD));
     } else if state.shell == Shell::Play && !state.player.active() {
         frame.write("READY", centre, middle - 40, Align::Centre, &Lettering::plain(6, CYAN).edged(INK).chiselled());
     }

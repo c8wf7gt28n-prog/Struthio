@@ -7,10 +7,12 @@ pub mod emblem;
 pub mod hud;
 pub mod layout;
 pub mod palette;
+mod pixel_art;
 pub mod theme;
 pub mod title;
 pub mod trim;
 
 pub use deck::Deck;
+pub use hud::Hud;
 pub use layout::Layout;
 pub use title::Title;
