@@ -4,8 +4,9 @@
 //
 // The game itself is tested in Rust. This is about what only a browser can
 // show: that the page starts without a word on the console, that it plays by
-// touch and by key, that what it stores is still there after a reload, and
-// that it plays on without a network. It needs Playwright and its Chromium.
+// touch and by key, that what it stores is still there after a reload, that it
+// plays on without a network, and that a browser too old for it says so in
+// words. It needs Playwright and its Chromium.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { serve } from '../tools/serve.mjs';
@@ -88,6 +89,13 @@ try {
     for (const path of ['/', '/?desk']) await open(page, path);
     const music = await page.evaluate(() => fetch('./assets/audio/tarmac-at-midnight-loop.mp3').then((reply) => reply.ok));
     assert.ok(music);
+  });
+
+  await visit('a browser too old to play is told so, and offered another try', DESKTOP, async (page) => {
+    await page.addInitScript(() => { WebAssembly.validate = () => false; });
+    await page.goto(address);
+    await page.locator('#trouble-again').waitFor();
+    assert.match(await page.locator('#trouble-words').textContent(), /too old/);
   });
 } finally {
   await browser.close();

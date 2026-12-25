@@ -359,10 +359,11 @@ function stopWith(trouble) {
 }
 
 async function load() {
-  if (typeof WebAssembly !== 'object') throw new Error('This browser cannot run WebAssembly.');
-  const file = await fetch(GAME_FILE);
+  const file = await fetch(GAME_FILE).catch(() => ({ ok: false, status: 'no network' }));
   if (!file.ok) throw new Error(`The game could not be fetched (${file.status}).`);
-  const { instance } = await WebAssembly.instantiate(await file.arrayBuffer(), {});
+  const code = await file.arrayBuffer();
+  if (!globalThis.WebAssembly?.validate(code)) throw new Error('This browser is too old to play. Any from 2023 or later will do.');
+  const { instance } = await WebAssembly.instantiate(code, {});
   return instance.exports;
 }
 

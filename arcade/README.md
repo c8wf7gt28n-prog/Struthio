@@ -1,64 +1,53 @@
 # STRUTHIO · ARCADE
 
-A standalone, arcade-only fork of STRUTHIO. You climb one tower of floating
-islands, eight screens tall, from the grid floor to the moon. Take the six
-rings in any order, then take the gold ring at the moon: it destroys every
-rival and starts the next, harder round. The ring placements run through ten
-fixed sets, then repeat.
+You climb one tower of floating islands, eight screens tall, from the grid
+floor to the moon. Take the six rings in any order, then take the gold ring at
+the moon: it destroys every rival and starts the next, harder round. The ring
+placements run through ten fixed sets, then repeat.
 
-This fork has no console, cartridges, episodes, story, bosses, developer
-menus or relay code. It shares no saves with the console build (its save
-namespace is `struthio.arcade.v1`).
+The game is written in Rust. It draws every pixel itself, so it asks the
+browser for no WebGPU, no WebGL and no graphics card.
 
 ## Play
 
-Serve the folder over https (or `localhost`) and open `index.html`. You need
-a WebGPU browser: current Chrome or Edge, or Safari 26 or later. Once it has
-loaded, the game installs as an app and plays offline.
+Serve the folder and open the address in any current browser:
 
-    python3 -m http.server 8000     # then open http://localhost:8000/
+    node tools/serve.mjs            # or: python3 -m http.server 8000
 
-The title screen flashes START: tap anywhere, press a wing, Enter, Space or a
-controller's Start. START continues a run you left mid-climb; otherwise it
-starts a new one.
+The browser needs WebAssembly with SIMD: Chrome or Edge 91, Firefox 89,
+Safari 16.4, or anything later. Served over https, the game installs as an app
+and plays without a network.
 
-Controls:
+| Action | Touch | Keys | Controller |
+| --- | --- | --- | --- |
+| Flap left or right | tap that wing | ← → or A D | stick or d-pad |
+| Flap straight up, hard | tap both wings | ↑, W, Space or Enter | up, or any face button |
+| Dart | flick down on a wing | ↓ or S | down |
+| Pause | the button at the top right | Esc | Start |
 
-| Action | Touch | Keys |
-| --- | --- | --- |
-| Flap left / right | tap that wing | ← / → (A / D) |
-| Strong vertical flap | tap both wings | ↑ / Space / W |
-| DART | flick down on a wing (a diagonal flick picks the side) | ↓ / S in desk mode |
-| Pause | — | Esc, or Start on a controller |
+### Besides the climb
 
-Gamepads work as well.
+- **Your ghost** is your best run, flying the tower beside you.
+- **Last flight** shows the end of a run again. Take the wings at any moment of
+  it for a second chance, which is not ranked.
+- **The daily tower** is the same for everyone, all day.
+- **Your climb** draws a finished run: how high it was when, its rings, its falls.
+- **Left alone**, the title plays to itself and gives away a tip or two.
+
+A run is saved as it goes. Close the page mid-climb and the title offers
+CONTINUE. High scores from STRUTHIO ARCADE 1.x are still there.
 
 ## Desk mode
 
 For play at a desk with a keyboard (Graphite opens the game this way), add
-`?desk` (or `?desk=1`) to the address:
+`?desk` to the address:
 
-    http://localhost:8000/?desk
+- there is no title: a new run waits, and the first wing beat begins it;
+- the screen takes no taps or clicks, and a controller still works;
+- a run that ends offers a new one at once;
+- its run is saved apart from the other, and the records are shared.
 
-- **Keyboard only:** the wing controller is not shown and the screen takes no
-  taps or clicks. ← → (A D) flap left / right, ↑ W or Space flap hard, ↓ (S)
-  darts (towards a held arrow, else the way the bird faces), Esc pauses.
-  Gamepads still work.
-- **No title screen:** the loading card shows only its status, then a new run
-  waits on the pause screen at tick 0 with the keys listed. A flap key starts
-  it, and that key flaps too (an arrow held down keeps steering); Esc does not
-  leave this start screen. During play Esc pauses, and a flap key (or Esc)
-  resumes.
-- **Game over** offers NEW RUN only (Space or Enter), again paused at tick 0.
-- **After an update:** if a browser still has the previous version installed,
-  the first desk load waits a moment for the new version to take over
-  (UPDATING), then reloads once, so desk mode never runs on the old code.
-- **Saves:** desk runs are saved in their own slots
-  (`struthio.arcade.v1.desk.*`), so a run the web game left mid-climb is never
-  touched; the high-score table is shared.
-
-Everything else (rules, physics, rendering, music, the offline install) is the
-same game. Without `?desk` nothing changes.
+`?seed=7` asks for one particular tower, with or without the desk.
 
 ## Forgiveness
 
@@ -69,56 +58,48 @@ published practice:
   after a hit (158 frames).
 - **Straight up wins:** rising straight up (a both-wings flap, no sideways
   drift) always wins a contact with a rival, whatever the heights.
-- **Joust grace:** a rival up to 2.5 px higher only bounces you; it no longer
-  knocks you off.
+- **Joust grace:** a rival up to 2.5 px higher only bounces you.
 - **Corner correction:** clipping an island's underside by up to 4 px slides
-  you round the edge instead of bonking (Celeste).
+  you round the edge instead of bonking.
 - **Ring slack:** rings are caught 2 px beyond their drawn radius.
 - **Quiet assist:** from the third death since your last ring, one fewer rival
-  is in play until you take a ring (after Nintendo's Super Guide and
-  Invincibility Leaf).
+  is in play until you take a ring.
 - **Flap buffer:** a flap pressed up to 8 ticks early is kept and fires as soon
-  as it can (already in the input layer).
+  as it can.
 
 You start with 11 Joust Marks (lives), the maximum.
 
-## Layout
+## The code
 
-    index.html             page shell (hero art title, HUD, controller)
-    assets/arcade.css      base styles
-    assets/arcade-frame.css side rails, HUD skin and the START title
-    assets/art, audio      art plates, island sheet, sprites, music loop
-    src/core               sha256, canonical JSON digests, rng, fixed-point maths
-    src/sim                deterministic 60 Hz tower sim (state, step, ai, physics, world, tower data)
-    src/data/rules.mjs     the rulebook: physics, scoring, palette, audio, font
-    src/save               A/B checkpoint slots with schema and checksum validation
-    src/render             WebGPU renderer, atlas, scene, tower camera
-    src/audio              synth worklet, SFX conductor, music loop
-    src/ui, src/input      HUD, touch controller, PWA, keyboard and gamepad
-    src/app                boot, session loop, art loading, the desk-mode switch (desk.mjs)
-    tests                  sim test suite
-    tools/build.py         service worker, checksums, release zip
+    index.html struthio.js   the page: hands the game touches and time, shows its picture
+    struthio.wasm            the game, built from src and committed
+    sw.js                    keeps a copy for when there is no network
+    src                      the game; src/lib.rs says what each module is
+    art                      the paintings, built into the game
+    assets                   what the page itself loads: the music, the icons
+    tests                    tests/golden holds what version 1.9.0 did, and this game is held to it
+    examples                 pictures, sounds and timings of single parts
+    tools                    build, serve, measure
 
-## Tests
+`src/sim` is the rules, in whole numbers, sixty ticks a second: the same inputs
+always fly the same flight, on every machine. Nothing in `src` but `src/web`
+knows that a browser exists.
 
-    node tests/run-all.mjs
+## Working on it
 
-The suite covers:
+You need Rust 1.88 or later with its browser target
+(`rustup target add wasm32-unknown-unknown`).
 
-- **tower-rings**: static ring placement rules.
-- **tower-report**: every island and ring is reachable in flight, at four points of the islands' motion cycles.
-- **save**: slots, corruption and restore.
-- **desk**: the `?desk` switch, a desk run paused at tick 0, desk saves kept apart from the web run, the keyboard dart and the starting key, one version everywhere, and the one-time reload after an update.
-- **tower-sim**: a 12-round bot soak, with the cap, zone, camera, save and determinism rules checked every tick.
-
-Test hooks (`window.__struthio`, URL flags such as `?seed=7`) exist only on a
-local server. A published host exposes none.
+    tools/build.sh              builds struthio.wasm and stamps its version
+    cargo test                  the rules, the pictures, the sounds, the saves
+    node tests/page.mjs         the page in a real browser (needs Playwright)
+    node tools/perf/run.mjs     how long a frame takes there, on a phone and slower
 
 ## Release
 
-    python3 tools/build.py
+    tools/build.sh zip
 
-The build rewrites `sw.js` (the precache list and build id) and
-`SHA256SUMS.txt`, then writes `dist/STRUTHIO_ARCADE_<version>.zip`. Deploy
-the zip contents, and keep `_headers` (or mirror it) so `sw.js` is never
-served from a cache.
+builds the game and packs `dist/STRUTHIO_ARCADE_<version>.zip`: unpack it
+wherever static files are served. `_headers` is for Cloudflare Pages and
+Netlify; elsewhere, mirror its rules, so that `sw.js` is never served from a
+cache.
