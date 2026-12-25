@@ -119,7 +119,9 @@ impl Tick<'_> {
             p.lava_ticks = (p.lava_ticks - 1).max(0);
         }
         for a in &mut self.s.actors {
-            a.timer = if a.life == Life::Mounted { (a.timer + 1).min(STALL_HUNT) } else { (a.timer - 1).max(0) };
+            // A mounted rival counts up to the stall and stops; one a save put past it stays there.
+            a.timer =
+                if a.life == Life::Mounted { a.timer + i64::from(a.timer < STALL_HUNT) } else { (a.timer - 1).max(0) };
         }
     }
 
@@ -253,6 +255,7 @@ impl Tick<'_> {
             let bounds = a.bounds();
             let on = physics::standing(&a.body, bounds, world);
             let mut accel = 0;
+            let drift = a.body.vx;
             match a.life {
                 Life::Mounted => {
                     accel = match (intent.dir, on) {
@@ -274,6 +277,10 @@ impl Tick<'_> {
             }
             let mover = Mover { bounds, accel, grounded: on, corner_px: 0 };
             let landed = integrate(&mut a.body, &mover, world);
+            if a.life == Life::Egg {
+                // An egg is steered as it falls and keeps none of that speed.
+                a.body.vx = drift;
+            }
             if physics::in_lava(&a.body, bounds) {
                 if a.life == Life::Mounted {
                     a.body.vy = LAVA_RESCUE_VY;
@@ -526,7 +533,8 @@ impl Tick<'_> {
                 self.events.push(Event::GoldRingOpen { round: self.s.climb.round });
             }
         }
-        if self.s.climb.gold_open() && me.centred_within(GOLD_RING, reach) {
+        // With all six, whether or not a save says the gold ring was taken already.
+        if self.s.climb.rings_taken() == 6 && me.centred_within(GOLD_RING, reach) {
             self.take_gold_ring();
         }
     }
