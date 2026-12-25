@@ -1,72 +1,76 @@
 //! The game as a player meets it: it takes what the host says happened,
 //! flies the run forward sixty ticks a second, and draws each frame.
-mod wings;
+mod arcade;
+mod clock;
+mod screen;
+mod words;
 
-use crate::gfx::colour::{BLACK, rgba};
+use crate::art::decode;
+use crate::gfx::colour::BLACK;
 use crate::gfx::{Align, Lettering, Rect, Surface};
-use crate::host::{FRAME_WIDTH, Game, Request, Signal};
-use crate::sim::state::Shell;
-use crate::sim::{State, step};
-use crate::ui::palette::{CYAN, GOLD, GOLD_DEEP, INK, LAVA, WHITE};
+use crate::host::{FRAME_WIDTH, Game, Phase, Request, Signal};
+use crate::input::{Controls, Device, Mode};
+use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK};
 use crate::ui::{Layout, hud};
-use crate::view::camera::Camera;
-use crate::view::world::World;
-use wings::Wings;
+use crate::view::world::{Loading, World};
+use arcade::{Arcade, Seeds};
+use clock::Clock;
 
-/// The rules count time in ticks, sixty to the second.
-const TICK_MS: f64 = 1000.0 / 60.0;
-/// A late frame catches up by this many ticks at most; time beyond that is let go.
-const MOST_TICKS_A_FRAME: u32 = 5;
-/// A gap longer than this was a hidden tab, not a slow frame.
-const LONGEST_GAP_MS: f64 = 250.0;
 const CENTRE: i32 = FRAME_WIDTH as i32 / 2;
+/// The pieces of art to load: the world's, and the title's poster.
+const LOADING_STEPS: usize = Loading::STEPS + 1;
+/// Wing pads that no finger can find: on a menu a touch is a tap.
+const NO_WING_PAD: [f32; 4] = [-9999.0, -9999.0, 0.0, 0.0];
 
 /// STRUTHIO, ready for a host to run.
 pub struct Struthio {
     layout: Layout,
     frame: Surface,
-    /// The art, once it is decoded.
-    world: Option<World>,
-    run: Run,
-    wings: Wings,
+    controls: Controls,
     clock: Clock,
-    /// Randomness from the host, stirred for each new run.
-    entropy: u32,
-    /// A seed asked for by whoever launched the game.
-    chosen_seed: Option<u32>,
+    /// The time of the frame being made, on the host's clock.
+    now_ms: f64,
+    stage: Stage,
+    seeds: Option<Seeds>,
+    /// The player asked the device for less motion.
+    calm: bool,
     requests: Vec<Request>,
-    /// The loading screen has been shown, so the art may be decoded.
-    loading_shown: bool,
 }
 
-/// One climb of the tower.
-struct Run {
-    state: State,
-    camera: Camera,
+enum Stage {
+    Waking(Box<Waking>),
+    On(Box<Arcade>),
 }
 
-impl Run {
-    fn new(seed: u32) -> Run {
-        Run { state: State::new(seed), camera: Camera::new() }
-    }
-}
-
-/// Turns the host's clock into whole ticks.
+/// The art being made ready, a piece each frame.
 #[derive(Default)]
-struct Clock {
-    last_ms: Option<f64>,
-    owed_ms: f64,
+struct Waking {
+    world: Loading,
+    /// The title's picture, fitted to the frame.
+    poster: Option<Surface>,
+    /// The loading screen has been seen, so a slow step may begin.
+    shown: bool,
 }
 
-impl Clock {
-    /// The ticks that fell due by `now_ms`.
-    fn ticks_due(&mut self, now_ms: f64) -> u32 {
-        let passed = self.last_ms.map_or(0.0, |last| (now_ms - last).clamp(0.0, LONGEST_GAP_MS));
-        self.last_ms = Some(now_ms);
-        self.owed_ms += passed;
-        let due = ((self.owed_ms / TICK_MS) as u32).min(MOST_TICKS_A_FRAME);
-        self.owed_ms = if due == MOST_TICKS_A_FRAME { 0.0 } else { self.owed_ms - due as f64 * TICK_MS };
-        due
+impl Waking {
+    fn done(&self) -> usize {
+        self.world.done() + usize::from(self.poster.is_some())
+    }
+
+    /// Loads the next piece; after the last, hands over what the arcade is made of.
+    fn step(&mut self) -> Option<(World, Surface)> {
+        if !self.shown {
+            self.shown = true;
+        } else if self.poster.is_none() {
+            let painted = decode(include_bytes!("../../assets/art/hero-art.webp"));
+            let rows = painted.height() * FRAME_WIDTH / painted.width().max(1);
+            self.poster = Some(painted.resized(FRAME_WIDTH, rows));
+        } else if self.world.done() < Loading::STEPS {
+            self.world.step();
+        } else {
+            return self.world.finish().zip(self.poster.take());
+        }
+        None
     }
 }
 
@@ -76,80 +80,62 @@ impl Struthio {
         Struthio {
             layout,
             frame: Surface::filled(FRAME_WIDTH, layout.height, BLACK),
-            world: None,
-            run: Run::new(1),
-            wings: Wings::default(),
+            controls: Controls::new(Device::Keys),
             clock: Clock::default(),
-            entropy: 1,
-            chosen_seed: None,
+            now_ms: 0.0,
+            stage: Stage::Waking(Box::default()),
+            seeds: Some(Seeds { entropy: 1, asked: None, today: String::new() }),
+            calm: false,
             requests: Vec::new(),
-            loading_shown: false,
         }
     }
 
-    fn start_run(&mut self) {
-        // One step of xorshift: every run of a visit gets its own seed.
-        self.entropy ^= self.entropy << 13;
-        self.entropy ^= self.entropy >> 17;
-        self.entropy ^= self.entropy << 5;
-        self.run = Run::new(self.chosen_seed.unwrap_or(self.entropy).max(1));
-    }
-
-    fn fly(&mut self, ticks: u32) {
-        for _ in 0..ticks {
-            let input = self.wings.beat();
-            if self.run.state.shell == Shell::GameOver {
-                if input.flap.is_some() {
-                    self.start_run();
-                }
-            } else {
-                step(&mut self.run.state, &input);
+    fn flag(&mut self, name: &str, value: &str) {
+        match name {
+            "touch" => self.controls = Controls::new(Device::Touch),
+            "calm" => self.calm = true,
+            _ => {}
+        }
+        if let Some(seeds) = &mut self.seeds {
+            match name {
+                "seed" => seeds.asked = value.parse().ok(),
+                "date" => seeds.today = value.to_string(),
+                _ => {}
             }
         }
     }
 
-    fn draw(&mut self) {
-        let Some(world) = &self.world else { return };
-        let (layout, state) = (self.layout, &self.run.state);
-        let view = self.run.camera.follow(state);
-        world.draw(&mut self.frame, layout.playfield, state, view);
-        if !layout.deck.is_empty() {
-            self.frame.shade(layout.deck, INK, BLACK);
-        }
-        if self.wings.touched() {
-            for (wing, held) in layout.wings.iter().zip(self.wings.held()) {
-                self.frame.fill(*wing, rgba(0x40D6E8, if held { 96 } else { 28 }));
-                self.frame.outline(*wing, 3, rgba(0x40D6E8, if held { 255 } else { 120 }));
-            }
-        }
-        hud::draw(&mut self.frame, &layout, state);
-        self.draw_words();
-    }
-
-    /// The words over the playfield: how a round begins and how a run ends.
-    fn draw_words(&mut self) {
-        let state = &self.run.state;
-        let middle = self.layout.playfield.y + self.layout.playfield.h / 2;
-        let title = |colour, deep| Lettering::plain(9, colour).shaded(colour, deep).edged(INK).chiselled();
-        let line = |colour| Lettering::plain(3, colour).edged(INK);
-        if state.shell == Shell::GameOver {
-            self.frame.fill(self.layout.playfield, rgba(0x000000, 150));
-            self.frame.write("GAME OVER", CENTRE, middle - 90, Align::Centre, &title(LAVA, GOLD_DEEP));
-            self.frame.write("FLAP TO FLY AGAIN", CENTRE, middle + 20, Align::Centre, &line(WHITE));
-        } else if !state.climb.go {
-            let round = format!("ROUND {}", state.climb.round);
-            self.frame.write(&round, CENTRE, middle - 120, Align::Centre, &title(GOLD, GOLD_DEEP));
-            self.frame.write("FIND 6 RINGS", CENTRE, middle - 30, Align::Centre, &line(WHITE));
-            self.frame.write("THEN THE GOLD RING AT THE MOON", CENTRE, middle + 6, Align::Centre, &line(CYAN));
+    /// The wing pads are under the thumbs in flight and out of reach on a menu.
+    fn place_wing_pads(&mut self) {
+        let [left, right] = self.layout.wings.map(|wing| [wing.x, wing.y, wing.w, wing.h].map(|side| side as f32));
+        match self.controls.mode() {
+            Mode::Flying => self.controls.set_wing_pads(left, right),
+            Mode::Menu => self.controls.set_wing_pads(NO_WING_PAD, NO_WING_PAD),
         }
     }
 
-    fn draw_loading(&mut self) {
-        self.frame.fill(Rect::of(&self.frame), BLACK);
-        let middle = self.frame.height() as i32 / 2;
-        let name = Lettering::plain(12, GOLD).shaded(GOLD, GOLD_DEEP).edged(INK).chiselled();
-        self.frame.write("STRUTHIO", CENTRE, middle - 80, Align::Centre, &name);
-        self.frame.write("WAKING THE BIRDS", CENTRE, middle + 40, Align::Centre, &Lettering::plain(3, CYAN));
+    /// Loads the next piece of art, and switches the arcade on after the last.
+    fn wake(&mut self) {
+        let Stage::Waking(waking) = &mut self.stage else { return };
+        if let Some((world, poster)) = waking.step()
+            && let Some(seeds) = self.seeds.take()
+        {
+            let mut arcade = Arcade::new(world, poster, seeds);
+            arcade.lively = !self.calm;
+            self.stage = Stage::On(Box::new(arcade));
+        }
+    }
+
+    fn draw_loading(&mut self, done: usize) {
+        let whole = Rect::new(0, 0, FRAME_WIDTH as i32, self.layout.height as i32);
+        self.frame.fill(whole, BLACK);
+        let middle = whole.h / 2;
+        let name = Lettering::plain(13, GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).chiselled();
+        self.frame.write("STRUTHIO", CENTRE, middle - 110, Align::Centre, &name);
+        let bar = Rect::new(CENTRE - 200, middle + 30, 400, 12);
+        self.frame.outline(bar.grown(4), 2, DIM);
+        self.frame.fill(Rect::new(bar.x, bar.y, bar.w * done as i32 / LOADING_STEPS as i32, bar.h), CYAN);
+        self.frame.write("WAKING THE BIRDS", CENTRE, middle + 70, Align::Centre, &Lettering::plain(3, CYAN));
     }
 }
 
@@ -161,34 +147,60 @@ impl Default for Struthio {
 
 impl Game for Struthio {
     fn signal(&mut self, signal: Signal) {
-        match signal {
-            Signal::Entropy(entropy) => self.entropy = entropy.max(1),
-            Signal::Flag { name, value } if name == "seed" => self.chosen_seed = value.parse().ok(),
+        match &signal {
+            Signal::Flag { name, value } => self.flag(name, value),
+            Signal::Entropy(entropy) => {
+                if let Some(seeds) = &mut self.seeds {
+                    seeds.entropy = (*entropy).max(1);
+                }
+            }
             Signal::Viewport { width, height } => {
-                self.layout = Layout::fit(width, height);
+                self.layout = Layout::fit(*width, *height);
                 if self.frame.height() != self.layout.height {
                     self.frame = Surface::filled(FRAME_WIDTH, self.layout.height, BLACK);
                 }
             }
-            Signal::Focus(false) => self.wings.let_go(),
-            signal => self.wings.hear(&signal, &self.layout),
+            Signal::MusicAt(at_ms) => {
+                if let Stage::On(arcade) = &mut self.stage {
+                    arcade.hear_music(*at_ms);
+                }
+            }
+            Signal::Focus(false) => {
+                if let Stage::On(arcade) = &mut self.stage {
+                    arcade.look_away(&mut self.controls, &mut self.requests);
+                }
+            }
+            Signal::Pointer { phase: Phase::Down, x, y, .. }
+                if hud::pause_spot(&self.layout).contains(*x as i32, *y as i32) =>
+            {
+                if let Stage::On(arcade) = &mut self.stage
+                    && arcade.press_pause(&mut self.controls, &mut self.requests)
+                {
+                    return;
+                }
+            }
+            _ => {}
         }
+        self.controls.signal(&signal, self.now_ms);
     }
 
     fn frame(&mut self, now_ms: f64) -> Option<&Surface> {
+        self.now_ms = now_ms;
         let ticks = self.clock.ticks_due(now_ms);
-        if self.world.is_none() {
-            if self.loading_shown {
-                self.world = Some(World::load());
-                self.start_run();
-            } else {
-                self.loading_shown = true;
-                self.draw_loading();
-                return Some(&self.frame);
+        match &mut self.stage {
+            Stage::Waking(waking) => {
+                let done = waking.done();
+                self.draw_loading(done);
+                self.wake();
+            }
+            Stage::On(arcade) => {
+                for _ in 0..ticks {
+                    arcade.tick(&mut self.controls, &self.layout, &mut self.requests);
+                }
+                arcade.draw(&mut self.frame, &self.layout, &self.controls);
             }
         }
-        self.fly(ticks);
-        self.draw();
+        self.place_wing_pads();
         Some(&self.frame)
     }
 

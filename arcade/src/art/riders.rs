@@ -46,6 +46,7 @@ pub use livery::Livery;
 pub use pose::{Move, Pose};
 pub use sheet::CELL;
 
+use crate::art::look::Look;
 use crate::gfx::{Pixel, Surface};
 use crate::sim::rules::BIRD;
 use crate::sim::state::Side;
@@ -61,14 +62,20 @@ pub struct Riders {
 }
 
 impl Riders {
-    /// Reads the sheet built into the game and dyes it in every livery. This
+    /// Reads the sheet built into the game and dyes it in every livery, in the
+    /// colours the old game painted them. This
     /// is the slow part (a few tens of milliseconds): do it once.
     pub fn load() -> Riders {
+        Riders::load_in(Look::Painted)
+    }
+
+    /// The same, in the colours of a look: `Look::Shown` is what the game draws.
+    pub fn load_in(look: Look) -> Riders {
         let sheet = Sheet::read();
         let dyed = |livery: Livery| {
             // The painter used a handful of colours, so each is dyed once.
             let mut dyes = BTreeMap::new();
-            let mut dye = |patch: Patch| *dyes.entry(patch).or_insert_with(|| livery.dye(patch));
+            let mut dye = |patch: Patch| *dyes.entry(patch).or_insert_with(|| look.of_pixel(livery.dye(patch)));
             sheet.cuts.iter().map(|cut| Picture::dyed(cut, &mut dye)).collect()
         };
         Riders { liveries: Livery::ALL.into_iter().map(dyed).collect(), picture_of: sheet.cut_of }

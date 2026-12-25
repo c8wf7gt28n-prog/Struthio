@@ -7,6 +7,7 @@
 //! from the empty sheet around a master leaks into its edges.
 use super::glow::Glow;
 use super::sheet::{CAP_ROWS, Master};
+use crate::art::look::Look;
 use crate::gfx::surface::{CLEAR, opaque, pack, unpack};
 use crate::gfx::{Pixel, Surface};
 use std::ops::Range;
@@ -50,7 +51,7 @@ type Footprint = Vec<(usize, f32)>;
 /// Bakes `master` so that its lip, the columns `lip`, is `cut.width` frame
 /// pixels wide. The whole master is kept: what is painted outside the lip
 /// becomes the picture's overhang.
-pub(super) fn bake(sheet: &Surface, master: &Master, lip: Range<usize>, cut: Cut, mirror: bool) -> Bake {
+pub(super) fn bake(sheet: &Surface, master: &Master, lip: Range<usize>, cut: Cut, mirror: bool, look: Look) -> Bake {
     let step = lip.len() as f64 / cut.width as f64;
     let before = (lip.start as f64 / step).ceil() as usize;
     let after = ((master.width - lip.end) as f64 / step).ceil() as usize;
@@ -73,7 +74,7 @@ pub(super) fn bake(sheet: &Surface, master: &Master, lip: Range<usize>, cut: Cut
             for &(source, share) in row {
                 add(&mut colour, narrowed[source * width + x], share);
             }
-            let (painted, lit) = finish(colour);
+            let (painted, lit) = finish(colour, look);
             let x = if mirror { width - 1 - x } else { x };
             picture.row_mut(y)[x] = painted;
             light.row_mut(y)[x] = lit;
@@ -139,7 +140,7 @@ fn add(sum: &mut Colour, colour: Colour, share: f32) {
 
 /// An averaged colour as the game shows it: the pixel of the island's picture,
 /// and the light that pixel gives off when the island glows.
-fn finish(colour: Colour) -> (Pixel, Pixel) {
+fn finish(colour: Colour, look: Look) -> (Pixel, Pixel) {
     let alpha = colour[3].round();
     if alpha < FAINTEST_ALPHA {
         return (CLEAR, CLEAR);
@@ -148,7 +149,7 @@ fn finish(colour: Colour) -> (Pixel, Pixel) {
     // The old game kept its bakes in whole bytes before it coloured them, and
     // the palette is steep enough for the rounding to show.
     let painted = [0, 1, 2].map(|channel| (colour[channel] / colour[3]).round().min(255.0) / 255.0);
-    let worn = island_palette(painted);
+    let worn = look.of(island_palette(painted));
     let burning = burning(painted);
     let byte = |value: f32| (value * alpha).round().min(255.0) as u8;
     (

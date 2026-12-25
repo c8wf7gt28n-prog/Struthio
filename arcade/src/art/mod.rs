@@ -4,6 +4,7 @@ use image_webp::WebPDecoder;
 use std::io::Cursor;
 
 pub mod islands;
+pub mod look;
 pub mod riders;
 
 /// Decodes one of the game's own WebP pictures. They are built into the game

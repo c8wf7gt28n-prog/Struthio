@@ -53,6 +53,7 @@ mod sheet;
 pub use glow::{Glow, GlowRun, glow_gain};
 
 use crate::art::decode;
+use crate::art::look::Look;
 use crate::gfx::Surface;
 use crate::sim::tower::{ISLAND_COUNT, ISLANDS, Island, Motion};
 use crate::view::camera::LINES_PER_PIXEL;
@@ -99,9 +100,14 @@ pub struct IslandArt {
 }
 
 impl Islands {
-    /// Decodes the sheet and bakes every island. Call it once: it takes a
-    /// tenth of a second or so.
+    /// Decodes the sheet and bakes every island, in the colours the old game
+    /// painted them. Call it once: it takes a tenth of a second or so.
     pub fn load() -> Islands {
+        Islands::load_in(Look::Painted)
+    }
+
+    /// The same, in the colours of a look: `Look::Shown` is what the game draws.
+    pub fn load_in(look: Look) -> Islands {
         let sheet = decode(include_bytes!("../../../assets/art/islands.webp"));
         let lips = MASTERS.each_ref().map(|master| master.lip(&sheet));
         let mut fits: Vec<Fit> = Vec::new();
@@ -109,7 +115,7 @@ impl Islands {
         let worn = ISLANDS.each_ref().map(|island| {
             let fit = Fit::of(island, &MASTERS[island.look], &lips[island.look]);
             fits.iter().position(|baked| *baked == fit).unwrap_or_else(|| {
-                art.push(IslandArt::baked(&sheet, &fit, lips[fit.look].clone()));
+                art.push(IslandArt::baked(&sheet, &fit, lips[fit.look].clone(), look));
                 fits.push(fit);
                 fits.len() - 1
             })
@@ -133,8 +139,8 @@ impl Islands {
 }
 
 impl IslandArt {
-    fn baked(sheet: &Surface, fit: &Fit, lip: Range<usize>) -> IslandArt {
-        let Bake { picture, glow, overhang } = bake(sheet, &MASTERS[fit.look], lip, fit.cut, fit.mirror);
+    fn baked(sheet: &Surface, fit: &Fit, lip: Range<usize>, look: Look) -> IslandArt {
+        let Bake { picture, glow, overhang } = bake(sheet, &MASTERS[fit.look], lip, fit.cut, fit.mirror, look);
         IslandArt { picture, offset: [-(overhang as i64), -(fit.cut.decoration as i64)], glow }
     }
 

@@ -3,6 +3,7 @@
 //! then the colour journey, which warms the night near the lava, cools it to
 //! cobalt in the middle of the tower and silvers it under the moon. All of it
 //! happens once, when the plates load, in linear light.
+use crate::art::look::Look;
 use crate::gfx::Surface;
 
 /// How far back a plate hangs, in the old game's own numbers.
@@ -88,7 +89,7 @@ fn mood_at(height: f32) -> Mood {
 
 /// Grades a whole plate, row after row. Its rows are heights of the tower:
 /// the last is the floor, the first the summit.
-pub(super) fn grade(plate: &Surface, depth: &Depth) -> Vec<Graded> {
+pub(super) fn grade(plate: &Surface, depth: &Depth, look: Look) -> Vec<Graded> {
     let curve = Curve::new();
     let rows = plate.height().max(2) as f32 - 1.0;
     let mut graded = Vec::with_capacity(plate.width() * plate.height());
@@ -98,7 +99,7 @@ pub(super) fn grade(plate: &Surface, depth: &Depth) -> Vec<Graded> {
             let far = depth.recede([red, green, blue].map(|channel| curve.to_linear[channel as usize]));
             let old = far.map(|light| curve.to_srgb(light));
             // Air shows where the plate does, so a pillar's edge keeps its own colour.
-            let colour = mood.colour(far).map(|light| curve.to_srgb(light));
+            let colour = look.of_bytes(mood.colour(far).map(|light| curve.to_srgb(light)));
             Graded { old, colour, alpha }
         }));
     }
@@ -179,7 +180,7 @@ mod tests {
         // Values from depthGrade in the old render/grade.mjs.
         let old = |colour: [u8; 3], depth: &Depth| {
             let [red, green, blue] = colour;
-            grade(&Surface::filled(1, 2, opaque(red, green, blue)), depth)[0].old
+            grade(&Surface::filled(1, 2, opaque(red, green, blue)), depth, Look::Painted)[0].old
         };
         assert_eq!(old([255, 128, 0], &REAR), [162, 100, 72]);
         assert_eq!(old([0, 0, 0], &REAR), [3, 5, 11]);

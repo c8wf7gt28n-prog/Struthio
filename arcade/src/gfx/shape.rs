@@ -24,6 +24,15 @@ impl Surface {
         self.fill(Rect::new(area.right() - width, area.y + width, width, area.h - 2 * width), colour);
     }
 
+    /// Fills a diamond: a square stood on its corner, `reach` pixels from its
+    /// centre to each point.
+    pub fn diamond(&mut self, centre_x: i32, centre_y: i32, reach: i32, colour: Pixel) {
+        for row in -reach..=reach {
+            let half = reach - row.abs();
+            self.fill(Rect::new(centre_x - half, centre_y + row, 2 * half + 1, 1), colour);
+        }
+    }
+
     /// The part of each row that lies inside `area`, with the row's number.
     fn runs_within(&mut self, area: Rect) -> impl Iterator<Item = (i32, &mut [Pixel])> {
         let seen = area.intersection(Rect::of(self));
@@ -96,6 +105,15 @@ mod tests {
         let mut frame = Surface::filled(5, 5, BLACK);
         frame.outline(Rect::new(0, 0, 5, 5), 1, rgb(0xFFFFFF));
         assert_eq!([frame.at(0, 0), frame.at(4, 2), frame.at(2, 4), frame.at(2, 2)], [WHITE, WHITE, WHITE, BLACK]);
+    }
+
+    #[test]
+    fn a_diamond_is_widest_at_its_middle_and_comes_to_points() {
+        let mut frame = Surface::filled(9, 9, BLACK);
+        frame.diamond(4, 4, 3, WHITE);
+        let lit = |y: usize| frame.row(y).iter().filter(|pixel| **pixel == WHITE).count();
+        assert_eq!([lit(0), lit(1), lit(2), lit(4), lit(7), lit(8)], [0, 1, 3, 7, 1, 0]);
+        frame.diamond(0, 0, 40, WHITE);
     }
 
     #[test]

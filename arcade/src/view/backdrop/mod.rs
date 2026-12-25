@@ -30,6 +30,7 @@
 //! assert_eq!(frame.at(0, 120) >> 24, 255, "the playfield is solid");
 //! ```
 use crate::art::decode;
+use crate::art::look::Look;
 use crate::gfx::Surface;
 
 mod grade;
@@ -112,14 +113,19 @@ pub struct Backdrop {
 }
 
 impl Backdrop {
-    /// Decodes and grades the two plates and finds everything in them that
-    /// moves. It takes a good part of a second: do it once.
+    /// Decodes and grades the two plates, in the colours the old game painted
+    /// them, and finds everything in them that moves. It takes a good part of a second: do it once.
     pub fn load() -> Backdrop {
-        let rear = graded(include_bytes!("../../../assets/art/background-rear.webp"), &grade::REAR);
+        Backdrop::load_in(Look::Painted)
+    }
+
+    /// The same, in the colours of a look: `Look::Shown` is what the game draws.
+    pub fn load_in(look: Look) -> Backdrop {
+        let rear = graded(include_bytes!("../../../assets/art/background-rear.webp"), &grade::REAR, look);
         let (night, moon, sky) = (Night::new(&rear), Moon::new(&rear), Sky::new(&rear));
         // The graded plates are large and only wanted while loading: one at a time.
         drop(rear);
-        let near = graded(include_bytes!("../../../assets/art/background-near.webp"), &grade::NEAR);
+        let near = graded(include_bytes!("../../../assets/art/background-near.webp"), &grade::NEAR, look);
         Backdrop { night, moon, sky, pillars: Pillars::new(&near) }
     }
 
@@ -151,10 +157,10 @@ impl Backdrop {
 
 /// Decodes and grades a plate, which the build promises is as large as a
 /// plate must be.
-fn graded(webp: &[u8], depth: &grade::Depth) -> Vec<grade::Graded> {
+fn graded(webp: &[u8], depth: &grade::Depth, look: Look) -> Vec<grade::Graded> {
     let plate = decode(webp);
     assert_eq!((plate.width(), plate.height()), (WIDTH, PLATE_ROWS), "a plate is {WIDTH} by {PLATE_ROWS}");
-    grade::grade(&plate, depth)
+    grade::grade(&plate, depth, look)
 }
 
 /// The first plate row on show when `rest` of the climb is still to come and

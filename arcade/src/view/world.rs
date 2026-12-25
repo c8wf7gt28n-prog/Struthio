@@ -1,172 +1,226 @@
 //! The world drawn: the tower as the camera sees it, from the painted night
 //! at the back to the riders at the front.
-use super::camera::{LINES_PER_PIXEL, SCREEN_LINES, View};
-use crate::art::decode;
-use crate::gfx::colour::rgb;
+use super::backdrop::{Backdrop, Moment, Motion, moon_turn_after_tick};
+use super::camera::View;
+use crate::art::islands::{Islands, glow_gain};
+use crate::art::look::Look;
+use crate::art::riders::{self, Gait, Livery, Pose, Riders};
+use crate::gfx::colour::{lit, rgb, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::{Rect, Stamp, Surface};
-use crate::sim::State;
-use crate::sim::physics::WRAP;
-use crate::sim::rules::BIRD;
-use crate::sim::state::{Actor, Body, Life};
-use crate::sim::tower::{GOLD_RING, ISLANDS};
+use crate::sim::event::Event;
+use crate::sim::state::{Actor, Body, Life, Side};
+use crate::sim::tower::GOLD_RING;
+use crate::sim::{State, physics::WRAP};
 
 /// Frame pixels to each pixel across the world, and to each line down the screen.
 const SCALE: i32 = 3;
-/// A rider's picture is this many frame pixels square.
-const CELL: i32 = 96;
-/// The rider's cell starts this many world pixels left of its body, and this
-/// many lines above where its feet put it.
-const CELL_LEFT: i32 = 1;
-const CELL_RAISED: i32 = 4;
 /// The world repeats every this many frame pixels.
 const AROUND: i32 = (WRAP / 256) as i32 * SCALE;
-/// Where each island look is on the sheet: x, y, width, height, and the row of its walkable top.
-const LOOKS: [[i32; 5]; 10] = [
-    [0, 266, 705, 212, 93],
-    [0, 0, 164, 225, 119],
-    [168, 0, 160, 205, 102],
-    [332, 0, 152, 216, 126],
-    [488, 0, 169, 224, 117],
-    [661, 0, 173, 219, 114],
-    [838, 0, 138, 193, 98],
-    [980, 0, 168, 214, 105],
-    [1152, 0, 232, 250, 133],
-    [1388, 0, 268, 262, 144],
-];
+/// The rules count sixty ticks to the second.
+const TICKS_PER_SECOND: f64 = 60.0;
+/// How long a rider shows the jolt of a clash, in ticks.
+const HURT_TICKS: u8 = 8;
 const RING_CYAN: u32 = 0x40D6E8;
 const RING_GOLD: u32 = 0xFFC83C;
 const EGG: u32 = 0xFFE9A8;
 
-/// The game's art, decoded once, and the knowledge of where it goes.
+/// The art being made ready, a piece at a time, so that a loading screen can
+/// show how far it has got.
+#[derive(Default)]
+pub struct Loading {
+    backdrop: Option<Backdrop>,
+    islands: Option<Islands>,
+    riders: Option<Riders>,
+}
+
+impl Loading {
+    /// The pieces there are to load.
+    pub const STEPS: usize = 3;
+
+    /// Loads the next piece. Each takes a moment: call it once a frame.
+    pub fn step(&mut self) {
+        if self.backdrop.is_none() {
+            self.backdrop = Some(Backdrop::load_in(Look::Shown));
+        } else if self.islands.is_none() {
+            self.islands = Some(Islands::load_in(Look::Shown));
+        } else if self.riders.is_none() {
+            self.riders = Some(Riders::load_in(Look::Shown));
+        }
+    }
+
+    /// How many pieces are loaded.
+    pub fn done(&self) -> usize {
+        usize::from(self.backdrop.is_some()) + usize::from(self.islands.is_some()) + usize::from(self.riders.is_some())
+    }
+
+    /// The world, once every piece is loaded.
+    pub fn finish(&mut self) -> Option<World> {
+        if self.done() < Loading::STEPS {
+            return None;
+        }
+        Some(World {
+            backdrop: self.backdrop.take()?,
+            islands: self.islands.take()?,
+            riders: self.riders.take()?,
+            light: glow(48),
+            gait: Gait::new(),
+            age: 0,
+            moon_turn: 0.0,
+            hurt: 0,
+        })
+    }
+}
+
+/// The game's art, and the little that the picture remembers from tick to tick.
 pub struct World {
-    rear: Surface,
-    near: Surface,
-    islands: Surface,
-    riders: Surface,
+    backdrop: Backdrop,
+    islands: Islands,
+    riders: Riders,
     light: Surface,
+    gait: Gait,
+    /// Ticks this world has been alive: the clock of everything that moves by itself.
+    age: u64,
+    moon_turn: f32,
+    /// Ticks left of the jolt of a clash.
+    hurt: u8,
+}
+
+/// What a frame is drawn from, besides the run itself.
+#[derive(Clone, Copy)]
+pub struct Shot {
+    /// The rows of the frame the playfield fills.
+    pub playfield: Rect,
+    pub view: View,
+    /// The music's beat, 1 as it lands, falling to 0.
+    pub beat: f32,
+    /// False for a player who asked for less motion.
+    pub lively: bool,
 }
 
 impl World {
-    /// Decodes the art. It takes a moment: do it behind a loading screen.
-    pub fn load() -> World {
-        World {
-            rear: decode(include_bytes!("../../assets/art/background-rear.webp")),
-            near: decode(include_bytes!("../../assets/art/background-near.webp")),
-            islands: decode(include_bytes!("../../assets/art/islands.webp")),
-            riders: decode(include_bytes!("../../assets/art/jousters.webp")),
-            light: glow(48),
+    /// A tick has passed: the moon turns, and what happened in the rules is taken in.
+    pub fn tick(&mut self, events: &[Event], beat: f32) {
+        self.age += 1;
+        self.moon_turn = moon_turn_after_tick(self.moon_turn, beat);
+        let clashed =
+            events.iter().any(|event| matches!(event, Event::JoustClash { a: 0, .. } | Event::JoustClash { b: 0, .. }));
+        self.hurt = if clashed { HURT_TICKS } else { self.hurt.saturating_sub(1) };
+    }
+
+    /// Draws the world of `state` over the playfield.
+    pub fn draw(&mut self, frame: &mut Surface, state: &State, shot: &Shot) {
+        let moment = Moment {
+            climb: shot.view.altitude(),
+            seconds: self.age as f64 / TICKS_PER_SECOND,
+            moon_turn: self.moon_turn,
+            beat: shot.beat,
+            motion: if shot.lively { Motion::Full } else { Motion::Reduced },
+        };
+        self.backdrop.draw(frame, shot.playfield.y as usize, &moment);
+        self.draw_islands(frame, state, shot);
+        self.draw_rings(frame, state, shot);
+        self.gait.watch(state, self.hurt == HURT_TICKS);
+        for actor in &state.actors {
+            self.draw_actor(frame, actor, shot);
+        }
+        let flickering = state.player.invulnerable > 0 && state.tick & 2 != 0;
+        if let (Some(pose), false) = (self.gait.player(), flickering) {
+            self.draw_rider(frame, Livery::Player, pose, &state.player.body, state.player.facing, shot);
         }
     }
 
-    /// Draws the world over the `playfield` rows of a frame.
-    pub fn draw(&self, frame: &mut Surface, playfield: Rect, state: &State, view: View) {
-        let place = Place { playfield, view };
-        self.draw_backdrop(frame, &place);
-        self.draw_islands(frame, &place, state);
-        self.draw_rings(frame, &place, state);
-        state.actors.iter().for_each(|actor| self.draw_actor(frame, &place, actor));
-        let blinking = state.player.invulnerable > 0 && state.tick & 2 != 0;
-        if state.player.active() && !blinking {
-            self.draw_rider(frame, &place, &state.player.body, state.player.facing);
-        }
-    }
-
-    fn draw_backdrop(&self, frame: &mut Surface, place: &Place) {
-        let fallen = 1.0 - place.view.altitude();
-        let field = place.playfield;
-        let rear =
-            Rect::new(0, (fallen * (self.rear.height() as f64 - field.h as f64)).round() as i32, field.w, field.h);
-        frame.stamp_part(&self.rear, rear, field.x, field.y, Stamp::REPLACE);
-        let window = field.w;
-        let near = Rect::new(0, (fallen * (self.near.height() as f64 - window as f64)).round() as i32, field.w, window);
-        frame.stamp_stretched(&self.near, near, field, Stamp::OVER);
-    }
-
-    fn draw_islands(&self, frame: &mut Surface, place: &Place, state: &State) {
-        for (island, platform) in ISLANDS.iter().zip(&state.platforms) {
-            let [sheet_x, sheet_y, width, height, cap] = LOOKS[island.look];
-            let [x, y, across, _] = platform.rect.map(|n| n as i32);
-            let (drawn_width, lift) = (across * SCALE, cap * across * SCALE / width);
-            let top = place.row(y) - lift;
-            let drawn = Rect::new(x * SCALE, top, drawn_width, height * across * SCALE / width);
-            if drawn.bottom() < place.playfield.y || drawn.y > place.playfield.bottom() {
-                continue;
+    fn draw_islands(&self, frame: &mut Surface, state: &State, shot: &Shot) {
+        let gain = if shot.lively { (glow_gain(state.tick, shot.beat) * 255.0) as u32 } else { 0 };
+        for (number, platform) in state.platforms.iter().enumerate() {
+            let art = self.islands.art(number);
+            for [left, top] in art.places(platform.rect[0], shot.view.line(platform.rect[1])) {
+                let (left, top) = (left as i32 + shot.playfield.x, top as i32 + shot.playfield.y);
+                let shown = Rect::new(left, top, art.picture.width() as i32, art.picture.height() as i32)
+                    .intersection(shot.playfield);
+                if shown.is_empty() {
+                    continue;
+                }
+                frame.stamp_part(&art.picture, shown.moved(-left, -top), shown.x, shown.y, Stamp::OVER);
+                for run in art.glow.runs() {
+                    let lights = Rect::new(left + run.x as i32, top + run.y as i32, run.light.len() as i32, 1)
+                        .intersection(shown);
+                    if lights.is_empty() {
+                        continue;
+                    }
+                    let from = (lights.x - left - run.x as i32) as usize;
+                    let row = &mut frame.row_mut(lights.y as usize)[lights.x as usize..lights.right() as usize];
+                    for (under, light) in row.iter_mut().zip(&run.light[from..]) {
+                        *under = lit(*under, scaled(*light, gain));
+                    }
+                }
             }
-            let part = Rect::new(sheet_x, sheet_y, width, height);
-            for lap in [-AROUND, 0, AROUND] {
-                frame.stamp_stretched(&self.islands, part, drawn.moved(lap, 0), Stamp::OVER.mirrored(island.mirror));
-            }
         }
     }
 
-    fn draw_rings(&self, frame: &mut Surface, place: &Place, state: &State) {
-        let rings = state.rules().rings.iter().zip(0..).filter(|(_, bit)| state.climb.ring_mask >> bit & 1 == 0);
-        for (&[x, y], _) in rings {
-            self.draw_light(frame, place, x as i32, y as i32, RING_CYAN);
+    fn draw_rings(&self, frame: &mut Surface, state: &State, shot: &Shot) {
+        let waiting = state.rules().rings.iter().zip(0..).filter(|(_, bit)| state.climb.ring_mask >> bit & 1 == 0);
+        for (&[x, y], _) in waiting {
+            self.draw_light(frame, x, y, RING_CYAN, shot);
         }
         if state.climb.gold_open() {
-            self.draw_light(frame, place, GOLD_RING[0] as i32, GOLD_RING[1] as i32, RING_GOLD);
+            self.draw_light(frame, GOLD_RING[0], GOLD_RING[1], RING_GOLD, shot);
         }
     }
 
-    fn draw_actor(&self, frame: &mut Surface, place: &Place, actor: &Actor) {
+    fn draw_actor(&self, frame: &mut Surface, actor: &Actor, shot: &Shot) {
+        let (x, y) = (actor.body.x.div_euclid(256), actor.body.y.div_euclid(256));
         match actor.life {
-            Life::Mounted => self.draw_rider(frame, place, &actor.body, actor.facing),
-            Life::Spawning | Life::Remounting => {
-                let (x, y) = (actor.body.x.div_euclid(256) as i32 + 14, actor.body.y.div_euclid(256) as i32 + 18);
-                self.draw_light(frame, place, x, y, RING_CYAN);
+            Life::Mounted => {
+                if let Some(pose) = self.gait.rival(actor.id) {
+                    self.draw_rider(frame, Livery::of(actor.class), pose, &actor.body, actor.facing, shot);
+                }
             }
+            Life::Spawning | Life::Remounting => self.draw_light(frame, x + 14, y + 18, RING_CYAN, shot),
             Life::Egg | Life::Hatching | Life::Dismounted => {
-                let (left, top) = place.cell(&actor.body);
-                frame.fill(Rect::new(left + 36, top + 54, 30, 36), rgb(EGG));
+                let egg =
+                    Rect::new((x as i32 + 9) * SCALE, shot.view.line(y + 14) as i32 * SCALE, 10 * SCALE, 12 * SCALE);
+                for lap in [-AROUND, 0, AROUND] {
+                    frame.fill(
+                        egg.moved(shot.playfield.x + lap, shot.playfield.y).intersection(shot.playfield),
+                        rgb(EGG),
+                    );
+                }
             }
         }
     }
 
-    fn draw_rider(&self, frame: &mut Surface, place: &Place, body: &Body, facing: i64) {
-        let (left, top) = place.cell(body);
-        for lap in [-AROUND, 0, AROUND] {
-            frame.stamp_part(
-                &self.riders,
-                Rect::new(0, 0, CELL, CELL),
-                left + lap,
-                top,
-                Stamp::OVER.mirrored(facing < 0),
-            );
+    fn draw_rider(&self, frame: &mut Surface, livery: Livery, pose: Pose, body: &Body, facing: i64, shot: &Shot) {
+        let picture = self.riders.picture(livery, pose);
+        let side = Side::of(facing);
+        let surface = picture.surface();
+        for cell in riders::places(body.x, body.y, shot.view.top) {
+            let left = (cell.left + picture.left(side)) as i32 + shot.playfield.x;
+            let top = (cell.top + picture.top()) as i32 + shot.playfield.y;
+            let shown =
+                Rect::new(left, top, surface.width() as i32, surface.height() as i32).intersection(shot.playfield);
+            if shown.h == surface.height() as i32 || shown.is_empty() {
+                frame.stamp(surface, left, top, Stamp::OVER.mirrored(side == Side::Left));
+            } else {
+                // Cut by the top or the foot of the playfield: only the rows that lie in it.
+                let part = Rect::new(0, shown.y - top, surface.width() as i32, shown.h);
+                frame.stamp_part(surface, part, left, shown.y, Stamp::OVER.mirrored(side == Side::Left));
+            }
         }
     }
 
-    /// A light centred on a point of the world.
-    fn draw_light(&self, frame: &mut Surface, place: &Place, x: i32, y: i32, colour: u32) {
+    /// A soft light centred on a point of the world.
+    fn draw_light(&self, frame: &mut Surface, x: i64, y: i64, colour: u32, shot: &Shot) {
         let reach = self.light.width() as i32 / 2;
-        let (centre_x, centre_y) = (x * SCALE, place.row(y));
+        let left = x as i32 * SCALE - reach + shot.playfield.x;
+        let top = shot.view.line(y) as i32 * SCALE - reach + shot.playfield.y;
+        let shown = Rect::new(left, top, 2 * reach, 2 * reach).intersection(shot.playfield);
+        if shown.is_empty() {
+            return;
+        }
         for lap in [-AROUND, 0, AROUND] {
-            frame.stamp(&self.light, centre_x - reach + lap, centre_y - reach, Stamp::LIGHT.tinted(colour, 255));
+            let part = Rect::new(0, shown.y - top, 2 * reach, shown.h);
+            frame.stamp_part(&self.light, part, left + lap, shown.y, Stamp::LIGHT.tinted(colour, 255));
         }
     }
 }
-
-/// Where the world falls on the frame.
-struct Place {
-    playfield: Rect,
-    view: View,
-}
-
-impl Place {
-    /// The frame row of a height of the world.
-    fn row(&self, y: i32) -> i32 {
-        self.playfield.y + self.view.line(y as i64) as i32 * SCALE
-    }
-
-    /// The top-left corner of a rider's picture.
-    fn cell(&self, body: &Body) -> (i32, i32) {
-        let (x, y) = (body.x.div_euclid(256) as i32, body.y.div_euclid(256));
-        let line = self.view.anchored_line(y, BIRD.bottom) as i32 - CELL_RAISED;
-        ((x - CELL_LEFT) * SCALE, self.playfield.y + line * SCALE)
-    }
-}
-
-/// The lines of the screen, as frame rows: a check that the camera and the frame agree.
-pub const PLAYFIELD_ROWS: i32 = (SCREEN_LINES as i32) * SCALE;
-const _: () = assert!(LINES_PER_PIXEL == 2 && PLAYFIELD_ROWS == crate::host::PLAYFIELD_HEIGHT as i32);
