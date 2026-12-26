@@ -97,12 +97,12 @@ impl Pillars {
     /// Adds the gold glints to one drawn row.
     fn glint(&self, out: &mut [Pixel], row: usize, ticks: f64, beat: f32) {
         let cycles_in = (row as f32 + 0.5) * GLINT_CYCLES_PER_ROW + GLINT_FIRST_COLUMN * GLINT_CYCLES_PER_COLUMN as f32;
-        let at_left = (phase(ticks, GLINT_TICKS, cycles_in) as f64 * CYCLE) as u32;
+        let at_left = (f64::from(phase(ticks, GLINT_TICKS, cycles_in)) * CYCLE) as u32;
         let per_column = (GLINT_CYCLES_PER_COLUMN * CYCLE) as u32;
         let on_the_beat = (GLINT_ON_THE_BEAT * beat.clamp(0.0, 1.0)) as u32;
         for spark in self.gold.of(row) {
-            let along = at_left.wrapping_add(spark.x as u32 * per_column);
-            let gain = on_the_beat + self.glint[(along >> (u32::BITS - GLINT_STEP_BITS)) as usize] as u32;
+            let along = at_left.wrapping_add(u32::from(spark.x) * per_column);
+            let gain = on_the_beat + u32::from(self.glint[(along >> (u32::BITS - GLINT_STEP_BITS)) as usize]);
             if gain > 0 {
                 let pixel = &mut out[spark.x as usize];
                 *pixel = lift(*pixel, spark.glow, gain);
@@ -149,7 +149,7 @@ impl Sparks {
         let mut found = Sparks { starts: vec![0], sparks: Vec::new() };
         for row in graded.as_chunks::<WIDTH>().0 {
             for (x, point) in row.iter().enumerate().filter(|(_, point)| point.alpha > 0) {
-                let glow = glow_of(point.colour, share(point) * point.alpha as f32 / 255.0);
+                let glow = glow_of(point.colour, share(point) * f32::from(point.alpha) / 255.0);
                 if glow != 0 {
                     found.sparks.push(Spark { x: x as u16, glow });
                 }

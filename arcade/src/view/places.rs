@@ -14,7 +14,7 @@ use crate::sim::tower::ISLAND_COUNT;
 const LEAP: i64 = 16 * 256;
 
 /// Where everything is at one moment.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Places {
     pub view: View,
     pub player: Spot,

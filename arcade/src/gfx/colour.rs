@@ -80,7 +80,7 @@ mod tests {
 
     fn nearly(a: Pixel, b: [f64; 4], what: &str) {
         for (got, want) in unpack(a).into_iter().zip(b) {
-            assert!((got as f64 - want).abs() <= 1.0, "{what}: {:?} is not {b:?}", unpack(a));
+            assert!((f64::from(got) - want).abs() <= 1.0, "{what}: {:?} is not {b:?}", unpack(a));
         }
     }
 
@@ -102,7 +102,7 @@ mod tests {
                 for beneath in STEPS {
                     let pixel = premultiply(colour, 255 - colour, 40, alpha);
                     let under = pack(beneath, 255 - beneath, 9, 255);
-                    let through = 1.0 - alpha as f64 / 255.0;
+                    let through = 1.0 - f64::from(alpha) / 255.0;
                     let [r, g, b, a] = unpack(pixel).map(f64::from);
                     let [ur, ug, ub, ua] = unpack(under).map(f64::from);
                     nearly(

@@ -2,7 +2,7 @@
 use super::state::{Class, Flap, Ghost, Side};
 use super::tower::ISLANDS;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Award {
     Joust { class: Class, tier: i64 },
     Egg { chain: i64 },
@@ -12,20 +12,20 @@ pub enum Award {
     RoundClear { round: i64 },
 }
 /// Moments worth saving the run at.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Checkpoint {
     Death,
     RoundStart,
     RoundClear,
     GameOver,
 }
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Death {
     Joust,
     Lava,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Event {
     Score {
         award: Award,

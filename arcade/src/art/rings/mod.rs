@@ -297,7 +297,7 @@ struct Layout<'a> {
 
 impl<'a> Layout<'a> {
     fn new(rings: &'a Rings, kind: RingKind, centre: (i32, i32)) -> Layout<'a> {
-        Layout { rings, kind, centre: (centre.0 as f64, centre.1 as f64), placed: Vec::new() }
+        Layout { rings, kind, centre: (f64::from(centre.0), f64::from(centre.1)), placed: Vec::new() }
     }
 
     /// Places a picture at its own size, its middle `offset` from the ring's centre.
@@ -343,7 +343,8 @@ impl<'a> Layout<'a> {
         let spark = RingPicture::Spark(Spark::Arriving, SHRINKING[stage(along, 3)]);
         let radius = 90.0 * (1.0 - along) + 33.0;
         for corner in 0..4 {
-            let (sin, cos) = (corner as f64 * FRAC_PI_2 + FRAC_PI_4 + tick as f64 * ARRIVAL_TURN_PER_TICK).sin_cos();
+            let (sin, cos) =
+                (f64::from(corner) * FRAC_PI_2 + FRAC_PI_4 + tick as f64 * ARRIVAL_TURN_PER_TICK).sin_cos();
             self.put(spark, (cos * radius, sin * radius));
         }
     }
@@ -367,7 +368,7 @@ impl<'a> Layout<'a> {
         let size = SHRINKING[(age / 7).min(2) as usize];
         for spoke in 0..8 {
             let askew = spoke % 2 == 1;
-            let (sin, cos) = (spoke as f64 * FRAC_PI_4 + if askew { 0.2 } else { 0.0 }).sin_cos();
+            let (sin, cos) = (f64::from(spoke) * FRAC_PI_4 + if askew { 0.2 } else { 0.0 }).sin_cos();
             let radius = 30.0 + reach * if askew { 90.0 } else { 114.0 };
             self.put(RingPicture::Spark(Spark::Bursting, size), (cos * radius, sin * radius));
         }
@@ -420,7 +421,7 @@ mod tests {
     fn the_finer_shock_is_the_same_wave() {
         let tone = Tone::live(RingKind::Cyan);
         let (old, fine) = (pictures::paint_shock(96, &tone, 1.0), pictures::paint_shock(SHOCK_ACROSS, &tone, 1.0));
-        let weight = |picture: &Surface| picture.pixels().iter().map(|&pixel| (pixel >> 24) as f64).sum::<f64>();
+        let weight = |picture: &Surface| picture.pixels().iter().map(|&pixel| f64::from(pixel >> 24)).sum::<f64>();
         let ratio = weight(&fine) / weight(&old);
         assert!((ratio - 4.0).abs() < 0.04, "twice as fine is four times the paint, not {ratio} times");
     }

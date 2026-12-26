@@ -8,9 +8,9 @@ use std::f64::consts::TAU;
 /// Canvas pixels to each of the old game's pixels.
 const SCALE: f64 = 3.0;
 /// An egg's picture is this many pixels square.
-pub const EGG_ACROSS: usize = 36;
+const EGG_ACROSS: usize = 36;
 /// A shimmer's picture is this many pixels square.
-pub const SHIMMER_ACROSS: usize = 96;
+const SHIMMER_ACROSS: usize = 96;
 
 /// The middle of the egg, in the old game's pixels of its cell.
 const EGG: [f64; 2] = [6.0, 7.6];

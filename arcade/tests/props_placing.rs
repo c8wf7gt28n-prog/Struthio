@@ -66,12 +66,12 @@ fn number(word: &str) -> i64 {
 fn assert_fills(placed: &Placed, drawn: &Drawn, origin: (i32, i32), moment: &str) {
     let [left, top, width, height] = drawn.quad.map(|old| old * SCALE);
     let onto = placed.onto;
-    let middle = |corner: i32, across: i32| corner as f64 + across as f64 / 2.0;
+    let middle = |corner: i32, across: i32| f64::from(corner) + f64::from(across) / 2.0;
     let apart = [
         middle(onto.x - origin.0, onto.w) - (left + width / 2.0),
         middle(onto.y - origin.1, onto.h) - (top + height / 2.0),
-        onto.w as f64 - width,
-        onto.h as f64 - height,
+        f64::from(onto.w) - width,
+        f64::from(onto.h) - height,
     ];
     assert!(
         apart.iter().all(|apart| apart.abs() <= NEAR_ENOUGH),

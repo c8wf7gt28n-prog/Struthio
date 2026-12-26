@@ -58,14 +58,14 @@ fn stored(bytes: &[u8]) -> Vec<u8> {
 
 fn crc32(bytes: &[u8]) -> u32 {
     !bytes.iter().fold(!0u32, |crc, &byte| {
-        (0..8).fold(crc ^ byte as u32, |crc, _| if crc & 1 == 1 { crc >> 1 ^ 0xedb8_8320 } else { crc >> 1 })
+        (0..8).fold(crc ^ u32::from(byte), |crc, _| if crc & 1 == 1 { crc >> 1 ^ 0xedb8_8320 } else { crc >> 1 })
     })
 }
 
 fn adler32(bytes: &[u8]) -> u32 {
     const MODULUS: u32 = 65521;
     let (a, b) = bytes.iter().fold((1u32, 0u32), |(a, b), &byte| {
-        let a = (a + byte as u32) % MODULUS;
+        let a = (a + u32::from(byte)) % MODULUS;
         (a, (b + a) % MODULUS)
     });
     b << 16 | a

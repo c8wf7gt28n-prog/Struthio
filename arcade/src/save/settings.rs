@@ -12,7 +12,6 @@ impl Volume {
     pub const SILENT: Volume = Volume(0);
     /// As the game was mixed: there is room above it.
     pub const USUAL: Volume = Volume(8);
-    pub const FULL: Volume = Volume(Volume::LOUDEST);
 
     /// The volume at `level`, or the loudest if `level` is beyond it.
     pub fn new(level: u8) -> Volume {
@@ -156,8 +155,8 @@ mod tests {
 
     #[test]
     fn a_volume_stays_between_silent_and_the_loudest() {
-        assert_eq!(Volume::new(200), Volume::FULL);
-        assert_eq!(Volume::FULL.louder(), Volume::FULL);
+        let loudest = Volume::new(Volume::LOUDEST);
+        assert_eq!([Volume::new(200), loudest.louder()], [loudest; 2]);
         assert_eq!(Volume::SILENT.quieter(), Volume::SILENT);
         assert_eq!(Volume::new(4).louder().level(), 5);
         assert_eq!(Volume::new(4).quieter().level(), 3);

@@ -98,7 +98,7 @@ mod tests {
         let lens = lens();
         let brightness = |flare: &Surface, dx: usize| {
             let middle = flare.width() / 2;
-            flare.at(middle + dx, middle).to_le_bytes()[..3].iter().map(|channel| *channel as u32).sum::<u32>()
+            flare.at(middle + dx, middle).to_le_bytes()[..3].iter().map(|channel| u32::from(*channel)).sum::<u32>()
         };
         assert!(brightness(&lens.ring, 5) > brightness(&lens.ring, 2), "brighter at its rim than inside it");
         assert!(brightness(&lens.fall, 0) > brightness(&lens.fall, 5));

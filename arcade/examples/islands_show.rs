@@ -114,7 +114,7 @@ fn light(onto: &mut Surface, glow: &Glow, [left, top]: [i64; 2], gain: f32) {
         for (under, &light) in row.iter_mut().zip(run.light) {
             let (lit, mut colour) = (unpack(light), unpack(*under));
             for channel in 0..3 {
-                colour[channel] = (colour[channel] as f32 + lit[channel] as f32 * gain).min(255.0) as u8;
+                colour[channel] = (f32::from(colour[channel]) + f32::from(lit[channel]) * gain).min(255.0) as u8;
             }
             *under = Pixel::from_le_bytes(colour);
         }
@@ -135,8 +135,9 @@ fn blend(onto: &mut Surface, picture: &Surface, [left, top]: [i64; 2]) {
 
 fn over(pixel: Pixel, under: Pixel) -> Pixel {
     let (top, bottom) = (unpack(pixel), unpack(under));
-    let through = 255 - top[3] as u32;
-    let channel = |index: usize| (top[index] as u32 + (bottom[index] as u32 * through + 127) / 255).min(255) as u8;
+    let through = 255 - u32::from(top[3]);
+    let channel =
+        |index: usize| (u32::from(top[index]) + (u32::from(bottom[index]) * through + 127) / 255).min(255) as u8;
     Pixel::from_le_bytes([channel(0), channel(1), channel(2), channel(3)])
 }
 

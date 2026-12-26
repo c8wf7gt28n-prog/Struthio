@@ -76,7 +76,7 @@ pub struct Standing {
 }
 
 /// The table of the best runs, best first.
-#[derive(Clone, PartialEq, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Records {
     table: Vec<Run>,
     /// Whatever else the old game's records held beside its best run. It is

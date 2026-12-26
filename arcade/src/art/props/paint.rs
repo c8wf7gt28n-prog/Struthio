@@ -80,10 +80,10 @@ impl Canvas {
         }
         let at = (y * self.width + x) * 4;
         let pixel = &mut self.rgba[at..at + 4];
-        let (beneath, paint) = (pixel[3] as f64 / 255.0, opacity.min(1.0));
+        let (beneath, paint) = (f64::from(pixel[3]) / 255.0, opacity.min(1.0));
         let alpha = paint + beneath * (1.0 - paint);
         for channel in 0..3 {
-            let blended = colour[channel] * paint + pixel[channel] as f64 * beneath * (1.0 - paint);
+            let blended = colour[channel] * paint + f64::from(pixel[channel]) * beneath * (1.0 - paint);
             pixel[channel] = byte(blended / alpha.max(1e-6));
         }
         pixel[3] = byte(alpha * 255.0);

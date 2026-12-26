@@ -198,8 +198,8 @@ struct Flight<'kind> {
 impl Falling {
     /// This kind's faller at a tick, if one is in the sky.
     fn flight(&self, ticks: f64) -> Option<Flight<'_>> {
-        let window = (ticks / self.window_ticks as f64).floor();
-        let age = (ticks - window * self.window_ticks as f64) as f32;
+        let window = (ticks / f64::from(self.window_ticks)).floor();
+        let age = (ticks - window * f64::from(self.window_ticks)) as f32;
         // Windows are told apart by chance, which only needs them to differ.
         let draw = |which: f32| chance(window.rem_euclid(65536.0) as f32, which + self.salt);
         let glow = ease(0.0, self.kindles, age) * (1.0 - ease(self.dies.start, self.dies.end, age));
@@ -294,7 +294,7 @@ mod tests {
     fn nothing_falls_outside_the_sky() {
         let mut rows = vec![opaque(0, 0, 0); WIDTH * 200];
         for tick in 0..3000 {
-            for flight in FALLING.iter().filter_map(|kind| kind.flight(tick as f64)) {
+            for flight in FALLING.iter().filter_map(|kind| kind.flight(f64::from(tick))) {
                 flight.draw(&mut rows, SKY_ROWS);
                 flight.draw(&mut rows, PLATE_ROWS - 200);
             }
@@ -307,7 +307,7 @@ mod tests {
         let lit_windows = (0..40)
             .filter(|&window| {
                 let mut rows = vec![opaque(0, 0, 0); WIDTH * SKY_ROWS];
-                if let Some(flight) = FALLING[0].flight(window as f64 * 450.0 + 20.0) {
+                if let Some(flight) = FALLING[0].flight(f64::from(window) * 450.0 + 20.0) {
                     flight.draw(&mut rows, 0);
                 }
                 rows.iter().any(|&pixel| pixel != opaque(0, 0, 0))
@@ -320,12 +320,12 @@ mod tests {
     fn whatever_falls_goes_down_and_burns_out_before_its_window_ends() {
         for kind in &FALLING {
             let window =
-                (0..100).find(|&window| kind.flight((window as f32 * kind.window_ticks + 1.0) as f64).is_some());
-            let opens = (window.expect("one falls in a hundred windows") as f32 * kind.window_ticks) as f64;
-            let early = kind.flight(opens + kind.kindles as f64).expect("it is alight once kindled");
-            let late = kind.flight(opens + kind.dies.start as f64).expect("it is alight until it starts to die");
+                (0..100).find(|&window| kind.flight(f64::from(window as f32 * kind.window_ticks + 1.0)).is_some());
+            let opens = f64::from(window.expect("one falls in a hundred windows") as f32 * kind.window_ticks);
+            let early = kind.flight(opens + f64::from(kind.kindles)).expect("it is alight once kindled");
+            let late = kind.flight(opens + f64::from(kind.dies.start)).expect("it is alight until it starts to die");
             assert!(late.head[1] > early.head[1], "it falls");
-            assert!(kind.flight(opens + kind.dies.end as f64).is_none(), "it is gone once it has died");
+            assert!(kind.flight(opens + f64::from(kind.dies.end)).is_none(), "it is gone once it has died");
             assert!(kind.dies.end < kind.window_ticks);
         }
     }

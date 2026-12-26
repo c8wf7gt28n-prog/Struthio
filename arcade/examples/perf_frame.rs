@@ -125,23 +125,23 @@ fn main() {
             draw_world(&mut world.borrow_mut(), frame, &state, &shot(&up_halfway, playfield));
         }),
         layer("backdrop, at the floor", |frame| {
-            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(floor, Motion::Full))
+            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(floor, Motion::Full));
         }),
         layer("backdrop, halfway up", |frame| {
-            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(halfway, Motion::Full))
+            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(halfway, Motion::Full));
         }),
         layer("backdrop, at the moon", |frame| {
-            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(summit, Motion::Full))
+            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(summit, Motion::Full));
         }),
         layer("backdrop, at the moon, calm", |frame| {
             backdrop.borrow_mut().draw(frame, first_row, &clock.moment(summit, Motion::Reduced));
         }),
         layer("islands, at the floor", |frame| draw_islands(&islands, frame, &state, playfield, floor, Glow::Unlit)),
         layer("islands and glow, at the floor", |frame| {
-            draw_islands(&islands, frame, &state, playfield, floor, Glow::Lit)
+            draw_islands(&islands, frame, &state, playfield, floor, Glow::Lit);
         }),
         layer("islands and glow, halfway up", |frame| {
-            draw_islands(&islands, frame, &state, playfield, halfway, Glow::Lit)
+            draw_islands(&islands, frame, &state, playfield, halfway, Glow::Lit);
         }),
         layer("riders, nine on screen", |frame| draw_riders(&riders, frame, playfield)),
         layer("lights, six rings", |frame| draw_lights(&light, frame, playfield)),
@@ -172,7 +172,7 @@ fn main() {
     let picture = mottled(playfield.w as usize, playfield.h as usize);
     for mut way in ways(&picture, playfield) {
         let cost = time(&mut frame, &mut emptier, &mut way.draw);
-        let pixels = (playfield.w * playfield.h) as f64;
+        let pixels = f64::from(playfield.w * playfield.h);
         println!("{:<34}{:>9.3}{:>9.3}{:>14.2}", way.name, cost.warm_ms, cost.cold_ms, cost.warm_ms * 1e6 / pixels);
     }
 

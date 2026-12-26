@@ -321,31 +321,35 @@ impl World {
                 self.draw_rider(frame, &Mount { livery, pose, at, facing: actor.facing, ink: Stamp::OVER }, shot);
             }
         }
-        if let Some(pose) = self.gait.player() {
-            let (at, facing) = (shot.places.player, state.player.facing);
-            let shield = shield_light(state.player.invulnerable);
-            for cell in riders::places(at, shot.places.view) {
-                let middle = |corner: i64| corner as i32 + riders::CELL as i32 / 2;
-                let centre = (middle(cell.left) + shot.playfield.x, middle(cell.top) + shot.playfield.y);
-                draw_light(frame, &self.halo, centre, Stamp::LIGHT.inked(self.halo_ink), shot.playfield);
-                if shield > 0 {
-                    let centre = [centre.0 as f32, centre.1 as f32];
-                    frame.hoop(centre, SHIELD, scaled(self.feather_light, shield), shot.playfield);
-                }
-            }
-            for passed in &self.trail {
-                let left = 1.0 - (self.age - passed.then) / TRAIL_TICKS;
-                let ink = Stamp::LIGHT.inked(scaled(self.feather_light, (TRAIL_LIGHT * left) as u32));
-                self.draw_rider(frame, &Mount { livery: Livery::Player, pose, at: passed.at, facing, ink }, shot);
-            }
-            self.draw_rider(frame, &Mount { livery: Livery::Player, pose, at, facing, ink: Stamp::OVER }, shot);
-        }
+        self.draw_player(frame, state, shot);
         if shot.scanlines {
             let rows = shot.playfield.y..shot.playfield.bottom();
             for row in rows.skip(SCANLINE_ROWS - 1).step_by(SCANLINE_ROWS) {
                 frame.fill(Rect::new(shot.playfield.x, row, shot.playfield.w, 1), rgba(0x000000, SCANLINE));
             }
         }
+    }
+
+    /// The player's bird in its light, and in its shield if it has one, with what a dart leaves behind it.
+    fn draw_player(&self, frame: &mut Surface, state: &State, shot: &Shot) {
+        let Some(pose) = self.gait.player() else { return };
+        let (at, facing) = (shot.places.player, state.player.facing);
+        let shield = shield_light(state.player.invulnerable);
+        for cell in riders::places(at, shot.places.view) {
+            let middle = |corner: i64| corner as i32 + riders::CELL as i32 / 2;
+            let centre = (middle(cell.left) + shot.playfield.x, middle(cell.top) + shot.playfield.y);
+            draw_light(frame, &self.halo, centre, Stamp::LIGHT.inked(self.halo_ink), shot.playfield);
+            if shield > 0 {
+                let centre = [centre.0 as f32, centre.1 as f32];
+                frame.hoop(centre, SHIELD, scaled(self.feather_light, shield), shot.playfield);
+            }
+        }
+        for passed in &self.trail {
+            let left = 1.0 - (self.age - passed.then) / TRAIL_TICKS;
+            let ink = Stamp::LIGHT.inked(scaled(self.feather_light, (TRAIL_LIGHT * left) as u32));
+            self.draw_rider(frame, &Mount { livery: Livery::Player, pose, at: passed.at, facing, ink }, shot);
+        }
+        self.draw_rider(frame, &Mount { livery: Livery::Player, pose, at, facing, ink: Stamp::OVER }, shot);
     }
 
     fn draw_islands(&self, frame: &mut Surface, state: &State, shot: &Shot) {

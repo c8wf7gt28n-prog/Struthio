@@ -102,7 +102,7 @@ impl Input {
 }
 
 /// Anything the physics moves.
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Body {
     pub x: i64,
     pub y: i64,
@@ -110,7 +110,7 @@ pub struct Body {
     pub vy: i64,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Player {
     pub body: Body,
     /// The island it stands on.
@@ -144,7 +144,7 @@ impl Player {
 }
 
 /// A rival, its fallen rider, or its egg.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Actor {
     pub id: i64,
     pub kind: Kind,
@@ -176,14 +176,14 @@ impl Actor {
 }
 
 /// An island where it is now.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Platform {
     pub tick: i64,
     pub rect: [i64; 4],
 }
 
 /// Progress up the tower.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Climb {
     pub round: i64,
     /// Rings taken: bits 0 to 5, and bit 6 for the gold ring.
@@ -205,7 +205,7 @@ impl Climb {
         Climb { round, ring_mask: 0, kills, check: GROUND, go: false, hold: 0, cooldown: 0, mercy: 0 }
     }
     pub fn rings_taken(&self) -> i64 {
-        (self.ring_mask & ALL_RINGS).count_ones() as i64
+        i64::from((self.ring_mask & ALL_RINGS).count_ones())
     }
     pub fn gold_open(&self) -> bool {
         self.ring_mask & (ALL_RINGS | GOLD_TAKEN) == ALL_RINGS

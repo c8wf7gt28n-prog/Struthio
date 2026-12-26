@@ -46,7 +46,7 @@ pub enum Kind {
 impl Kind {
     const ALL: [Kind; 3] = [Kind::Feather, Kind::Down, Kind::Shell];
 
-    pub fn in_air(self) -> Drift {
+    fn in_air(self) -> Drift {
         match self {
             Kind::Feather | Kind::Down => FEATHER_IN_AIR,
             Kind::Shell => SHELL_IN_AIR,
@@ -185,18 +185,6 @@ impl Scrap {
         Scrap::new(Kind::Shell, &SHELL, from, speed, luck)
     }
 
-    /// Whether it is a feather of a bird of these colours.
-    #[cfg(test)]
-    pub fn is_of(&self, feathers: &Feathers) -> bool {
-        self.inks[usize::from(FIRST_SHADE)..] == feathers[..]
-    }
-
-    /// How fast it was thrown.
-    #[cfg(test)]
-    pub fn speed(&self) -> Point {
-        self.throw.speed
-    }
-
     /// Where it is at an age, how far it is turned, and how flat it lies to the eye, 0 to 1.
     fn pose(&self, age: f32) -> (Point, f32, f32) {
         let [across, down] = self.throw.at(age);
@@ -242,6 +230,20 @@ fn paint(frame: &mut Surface, shape: &Shape, inks: &[Pixel; 6], [left, top]: [i3
         for (under, &shade) in row.iter_mut().zip(shades).filter(|(_, shade)| **shade != CLEAR) {
             *under = over(*under, inks[usize::from(shade)]);
         }
+    }
+}
+
+/// What the tests of the effects ask of a scrap.
+#[cfg(test)]
+impl Scrap {
+    /// Whether it is a feather of a bird of these colours.
+    pub fn is_of(&self, feathers: &Feathers) -> bool {
+        self.inks[usize::from(FIRST_SHADE)..] == feathers[..]
+    }
+
+    /// How fast it was thrown.
+    pub fn speed(&self) -> Point {
+        self.throw.speed
     }
 }
 

@@ -47,30 +47,58 @@ impl Arcade {
         let unfolding = self.screen == Screen::Over && self.age - self.opened <= UNFOLDING_TICKS;
         let done = |darkroom: &Darkroom| darkroom.developed(&self.run.profile, cabinet.keeps_pictures);
         let developing = self.darkroom.as_ref().is_some_and(|darkroom| !done(darkroom));
-        let on_the_box = matches!(self.screen, Screen::Title | Screen::Waiting);
-        let moving = unfolding || developing || self.curtain > 0 || on_the_box;
+        let moving = unfolding || developing || self.curtain > 0 || self.is_on_the_box();
         let stirred = std::mem::take(&mut self.stirred) || moving;
         if let (Some(menu), false) = (&menu, stirred) {
             return self.draw_at_rest(frame, cabinet, &menu.card);
         }
-        let layout = &cabinet.layout;
-        let whole = Rect::new(0, 0, FRAME_WIDTH as i32, layout.height as i32);
-        let behind = self.behind_the_card();
+        let (layout, behind) = (&cabinet.layout, self.behind_the_card());
+        self.draw_backdrop(frame, cabinet, behind, menu.as_ref().map(|menu| &menu.card), share);
+        let deck_changed = self.draw_deck(frame, cabinet, menu.is_some());
+        match menu {
+            Some(Menu { card, .. }) if !developing => self.draw_card(frame, cabinet, &card),
+            None if self.screen == Screen::Waiting => self.draw_wait(frame, cabinet),
+            _ => {}
+        }
+        if self.curtain > 0 {
+            frame.fill(Rect::of(frame), rgba(0x000000, self.curtain));
+        }
+        let covered = behind != Backdrop::World || self.curtain > 0;
+        if covered {
+            self.deck.painted_over();
+        }
+        Some(if deck_changed || covered { layout.height } else { layout.deck.y as usize })
+    }
+
+    /// Whether the box is what the screen shows, rather than what lies behind a card.
+    fn is_on_the_box(&self) -> bool {
+        matches!(self.screen, Screen::Title | Screen::Waiting)
+    }
+
+    /// Draws what is `behind` the card, if one is up, and the veil that keeps the two apart.
+    fn draw_backdrop(
+        &mut self,
+        frame: &mut Surface,
+        cabinet: &Cabinet,
+        behind: Backdrop,
+        card: Option<&Card>,
+        share: f64,
+    ) {
         match behind {
             Backdrop::Box => {
                 let seconds = (self.age as f64 - 1.0 + share) / TICKS_PER_SECOND;
-                let lively = !cabinet.calm && on_the_box;
+                let lively = !cabinet.calm && self.is_on_the_box();
                 self.title.draw_box(frame, &Lights { seconds, beat: self.beat(), lively });
-                if !on_the_box {
-                    frame.fill(whole, rgba(0x000000, VEIL));
+                if !self.is_on_the_box() {
+                    frame.fill(Rect::of(frame), rgba(0x000000, VEIL));
                 }
             }
             Backdrop::World => {
                 // Behind a card nothing moves: the world stands as its last tick left it.
-                self.draw_world(frame, cabinet, if menu.is_some() { 1.0 } else { share });
-                if let Some(Menu { card, .. }) = &menu {
+                self.draw_world(frame, cabinet, if card.is_some() { 1.0 } else { share });
+                if let Some(card) = card {
                     let veil = if card.exhibit_rows > 0 { THICK_VEIL } else { VEIL };
-                    frame.fill(layout.playfield, rgba(0x000000, veil));
+                    frame.fill(cabinet.layout.playfield, rgba(0x000000, veil));
                 }
                 self.draw_hud(frame, cabinet);
             }
@@ -80,20 +108,6 @@ impl Arcade {
                 }
             }
         }
-        let deck_changed = self.draw_deck(frame, cabinet, menu.is_some());
-        match menu {
-            Some(Menu { card, .. }) if !developing => self.draw_card(frame, cabinet, &card),
-            None if self.screen == Screen::Waiting => self.draw_wait(frame, cabinet),
-            _ => {}
-        }
-        if self.curtain > 0 {
-            frame.fill(whole, rgba(0x000000, self.curtain));
-        }
-        let covered = behind != Backdrop::World || self.curtain > 0;
-        if covered {
-            self.deck.painted_over();
-        }
-        Some(if deck_changed || covered { layout.height } else { layout.deck.y as usize })
     }
 
     /// Draws what still moves while nobody touches a card: the glow of its lit choice, and the wings beneath

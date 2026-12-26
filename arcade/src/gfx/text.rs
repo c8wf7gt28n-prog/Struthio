@@ -63,7 +63,8 @@ impl Typeface {
         self.set(words, |_, _| ())
     }
 
-    /// The first of some typefaces, largest first, in which words are no wider than `width`; or else the last.
+    /// The first of some typefaces, largest first, in which words are no wider than `width`; or else the last. Panics
+    /// if there is none to choose from.
     pub fn that_fits<'a>(faces: &'a [Typeface], words: &str, width: i32) -> &'a Typeface {
         let fits = |face: &&Typeface| face.width(words) <= width;
         faces.iter().find(fits).or(faces.last()).expect("there is a typeface to choose from")

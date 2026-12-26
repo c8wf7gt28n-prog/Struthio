@@ -202,7 +202,7 @@ impl Sound {
     }
 
     /// The sound as mono samples, `SAMPLE_RATE` a second, between -1 and 1.
-    pub fn synthesise(self) -> Vec<f32> {
+    fn synthesise(self) -> Vec<f32> {
         let mut hiss = Hiss::new();
         let mut mix = Vec::new();
         for note in self.recipe() {

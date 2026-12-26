@@ -51,7 +51,8 @@ impl Surface {
     }
 
     /// A surface from the bytes an image file holds: red, green, blue, alpha,
-    /// the colour not yet multiplied by the alpha.
+    /// the colour not yet multiplied by the alpha. Panics if there are not four
+    /// for each pixel.
     pub fn from_rgba(width: usize, height: usize, rgba: &[u8]) -> Surface {
         assert_eq!(rgba.len(), width * height * 4, "a {width} by {height} picture is {} bytes", width * height * 4);
         let pixels = rgba
@@ -63,7 +64,8 @@ impl Surface {
         Surface { width, height, pixels }
     }
 
-    /// A solid surface from red, green, blue bytes.
+    /// A solid surface from red, green, blue bytes. Panics if there are not
+    /// three for each pixel.
     pub fn from_rgb(width: usize, height: usize, rgb: &[u8]) -> Surface {
         assert_eq!(rgb.len(), width * height * 3, "a {width} by {height} picture is {} bytes", width * height * 3);
         let pixels = rgb.as_chunks::<3>().0.iter().map(|&[red, green, blue]| opaque(red, green, blue)).collect();
@@ -115,7 +117,7 @@ impl Surface {
             match alpha {
                 0 => 0,
                 255 => channel,
-                _ => ((channel as u32 * 255 + alpha as u32 / 2) / alpha as u32).min(255) as u8,
+                _ => ((u32::from(channel) * 255 + u32::from(alpha) / 2) / u32::from(alpha)).min(255) as u8,
             }
         }
         self.pixels

@@ -52,7 +52,7 @@ const STRIPED_MARGIN: i32 = 94;
 const UNLIT: Pixel = mix(NIGHT, CREAM, 196);
 
 /// Everything one menu screen says.
-#[derive(Clone, PartialEq, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Card {
     /// The large word at the top; empty for none.
     pub heading: String,

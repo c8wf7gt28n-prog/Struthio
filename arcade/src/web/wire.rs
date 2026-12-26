@@ -95,7 +95,7 @@ pub fn write(requests: Vec<Request>, out: &mut Vec<u8>) {
                 out.extend([gain, pan, pitch].iter().flat_map(|number| number.to_le_bytes()));
             }
             Request::Music(Music { playing, gain, brightness, glide_ms }) => {
-                out.extend([2, playing as u8]);
+                out.extend([2, u8::from(playing)]);
                 out.extend([gain, brightness].iter().flat_map(|number| number.to_le_bytes()));
                 out.extend(glide_ms.to_le_bytes());
             }

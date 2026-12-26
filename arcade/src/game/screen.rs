@@ -138,7 +138,7 @@ pub enum Ending {
 }
 
 /// What the cards need to know.
-#[derive(Clone, PartialEq, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Facts {
     pub score: i64,
     pub round: i64,

@@ -19,9 +19,9 @@
 use std::fmt::Write;
 
 /// Longer text than this is not read. A saved run is about twelve kilobytes.
-pub const TEXT_LIMIT_BYTES: usize = 256 * 1024;
+const TEXT_LIMIT_BYTES: usize = 256 * 1024;
 /// Lists and objects nested deeper than this are not read. A saved run nests five deep.
-pub const DEPTH_LIMIT: usize = 16;
+const DEPTH_LIMIT: usize = 16;
 /// The largest whole number the old game's JavaScript holds exactly, and so
 /// the largest a save may carry (and the smallest, negated).
 pub const LARGEST_NUMBER: i64 = 9_007_199_254_740_991;

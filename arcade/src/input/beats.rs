@@ -7,12 +7,12 @@ use std::collections::VecDeque;
 use crate::sim::state::{Flap, Side};
 
 /// No more beats (or darts) than this wait at once; further presses are lost.
-pub const QUEUE_MAX: usize = 4;
+const QUEUE_MAX: usize = 4;
 /// Two wings pressed within this many milliseconds are one straight-up chord.
-pub const CHORD_WINDOW_MS: f64 = 100.0;
+const CHORD_WINDOW_MS: f64 = 100.0;
 /// Beats the bird has not been able to take for this many ticks are dropped,
 /// so that a press never flaps long after it was made.
-pub const FLAP_BUFFER_TICKS: u32 = 8;
+const FLAP_BUFFER_TICKS: u32 = 8;
 
 /// One wing beat on its way to the rules.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

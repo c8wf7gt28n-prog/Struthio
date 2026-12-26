@@ -79,7 +79,7 @@ use crate::sim::state::Shell;
 use std::collections::BTreeMap;
 
 /// Every key the game stores under begins with this and a full stop.
-pub const NAMESPACE: &str = "struthio.arcade.v1";
+const NAMESPACE: &str = "struthio.arcade.v1";
 
 const RECORDS_KEY: &str = "struthio.arcade.v1.records";
 const TABLE_KEY: &str = "struthio.arcade.v1.table";
@@ -484,7 +484,7 @@ mod tests {
             assert_eq!(saved.next_slot(), Slot::A, "the next save goes over the torn one");
         }
 
-        let mut whole = storage.clone();
+        let mut whole = storage;
         whole.0.insert(key.clone(), value.clone());
         whole.0.insert(POINTER.into(), "A".into());
         assert_eq!(whole.visit(Seat::Web).saved().run, Some((third, Slot::A)));
@@ -497,7 +497,7 @@ mod tests {
         storage.0.insert(B.into(), "torn".into());
         let mut memory = storage.visit(Seat::Web);
         assert_eq!(memory.saved().run, Some((first.clone(), Slot::A)));
-        let mut next = first.clone();
+        let mut next = first;
         fly(&mut next, 3000..3300);
         memory.save_run(&next, None);
         let requests = memory.requests();

@@ -93,11 +93,11 @@ impl Surface {
             return;
         }
         let column = |x: i32| {
-            let across = ((x - onto.x) as i64 * whole.w as i64 / onto.w as i64) as i32;
+            let across = (i64::from(x - onto.x) * i64::from(whole.w) / i64::from(onto.w)) as i32;
             (if how.mirror { whole.w - 1 - across } else { across }) as usize
         };
         for y in seen.y..seen.bottom() {
-            let from = picture.row(((y - onto.y) as i64 * whole.h as i64 / onto.h as i64) as usize);
+            let from = picture.row((i64::from(y - onto.y) * i64::from(whole.h) / i64::from(onto.h)) as usize);
             let row = &mut self.row_mut(y as usize)[seen.x as usize..seen.right() as usize];
             meet(row, (seen.x..seen.right()).map(|x| tinted_if(from[column(x)], how.tint)), how.blend);
         }

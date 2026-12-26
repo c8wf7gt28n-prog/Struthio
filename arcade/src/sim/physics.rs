@@ -25,7 +25,7 @@ impl Area {
     fn shift_over(&self, other: &Area) -> Option<i64> {
         SHIFTS.into_iter().find(|s| self.left + s < other.right && self.right + s > other.left)
     }
-    pub fn shares_column(&self, other: &Area) -> bool {
+    fn shares_column(&self, other: &Area) -> bool {
         self.shift_over(other).is_some()
     }
     pub fn overlaps(&self, other: &Area) -> bool {
@@ -75,85 +75,83 @@ pub fn integrate(body: &mut Body, mover: &Mover, world: &[Platform]) -> Option<u
     let max_vx = if mover.grounded.is_some() { MAX_GROUND_SPEED } else { MAX_AIR_SPEED };
     body.vx = (body.vx + mover.accel).clamp(-max_vx, max_vx);
     body.vy = if mover.grounded.is_none() || body.vy < 0 { (body.vy + GRAVITY).min(MAX_FALL) } else { 0 };
+    let from = *body;
+    (body.x, body.y) = ((from.x + from.vx).rem_euclid(WRAP), from.y + from.vy);
 
-    let before = Area::of(body.x, body.y, bounds);
-    let mut x = (body.x + body.vx).rem_euclid(WRAP);
-    let mut y = body.y + body.vy;
-    let mut now = Area::of(x, y, bounds);
-    let mut landed = None;
-
-    // Walking: stay on the island while any of it is underfoot.
-    if let Some(on) = mover.grounded.filter(|_| body.vy >= 0) {
-        let island = Area::rect(world[on].rect);
-        if now.shares_column(&island) {
-            y = island.top - bounds.bottom * 256;
-            body.vy = 0;
-            landed = Some(on);
-        }
+    let landed = kept_underfoot(body, mover, world).or_else(|| first_top_crossed(&from, bounds, world));
+    if let Some(on) = landed {
+        (body.y, body.vy) = ((world[on].rect[1] - bounds.bottom) * 256, 0);
+    } else if body.vy < 0 {
+        bump_head(body, &from, mover, world);
     }
-    // Falling: land on the first top crossed on the way down.
-    if landed.is_none() && body.vy > 0 {
-        let mut first: Option<(i64, usize)> = None;
-        for (i, island) in islands_beside(world, before.bottom, now.bottom) {
-            if !(before.bottom <= island.top && now.bottom >= island.top) {
-                continue;
-            }
-            let fall = island.top - before.bottom;
-            let at = Area::of(body.x + body.vx * fall / (now.bottom - before.bottom), 0, bounds);
-            if at.shares_column(&island) && first.is_none_or(|(least, _)| fall < least) {
-                first = Some((fall, i));
-            }
-        }
-        if let Some((fall, i)) = first {
-            y = body.y + fall;
-            body.vy = 0;
-            landed = Some(i);
-        }
-    }
-    // Rising: bump into the first underside, or slide round its corner.
-    if landed.is_none() && body.vy < 0 {
-        for (_, island) in islands_beside(world, now.top, before.top) {
-            if !(before.top >= island.bottom && now.top < island.bottom) {
-                continue;
-            }
-            let Some(shift) = now.shift_over(&island) else { continue };
-            let nudge =
-                corner_nudge(now.right + shift - island.left, island.right - now.left - shift, mover.corner_px * 256);
-            if nudge != 0 {
-                x = (x + nudge).rem_euclid(WRAP);
-                now = Area::of(x, y, bounds);
-                continue;
-            }
-            y = island.bottom - bounds.top * 256;
-            body.vy = HEAD_BUMP_VY;
-            break;
-        }
-    }
-    let ceiling = CEILING_Y * 256;
-    if y + bounds.top * 256 < ceiling {
-        y = ceiling - bounds.top * 256;
+    let ceiling = (CEILING_Y - bounds.top) * 256;
+    if body.y < ceiling {
+        body.y = ceiling;
         if body.vy < 0 {
             body.vy = HEAD_BUMP_VY;
         }
     }
-    // Sideways: bounce off whatever is still in the way.
-    now = Area::of(x, y, bounds);
+    bounce(body, landed, bounds, world);
+    landed
+}
+
+/// Walking: the island a body stood on, while any of it is still underfoot.
+fn kept_underfoot(body: &Body, mover: &Mover, world: &[Platform]) -> Option<usize> {
+    let me = Area::of(body.x, body.y, mover.bounds);
+    mover.grounded.filter(|&on| body.vy >= 0 && me.shares_column(&Area::rect(world[on].rect)))
+}
+
+/// Falling: the island whose top a body moving on from `from` crosses first.
+fn first_top_crossed(from: &Body, bounds: &Bounds, world: &[Platform]) -> Option<usize> {
+    if from.vy <= 0 {
+        return None;
+    }
+    let feet = from.y + bounds.bottom * 256;
+    let crossed = islands_beside(world, feet, feet + from.vy).filter_map(|(i, island)| {
+        let fall = island.top - feet;
+        let crossing = Area::of(from.x + from.vx * fall / from.vy, 0, bounds);
+        ((0..=from.vy).contains(&fall) && crossing.shares_column(&island)).then_some((fall, i))
+    });
+    crossed.min().map(|(_, i)| i)
+}
+
+/// Rising: a body that came from `from` bumps into the first underside, or slides round its corner.
+fn bump_head(body: &mut Body, from: &Body, mover: &Mover, world: &[Platform]) {
+    let bounds = mover.bounds;
+    let before = Area::of(from.x, from.y, bounds);
+    let mut now = Area::of(body.x, body.y, bounds);
+    for (_, island) in islands_beside(world, now.top, before.top) {
+        if before.top < island.bottom || now.top >= island.bottom {
+            continue;
+        }
+        let Some(shift) = now.shift_over(&island) else { continue };
+        let nudge =
+            corner_nudge(now.right + shift - island.left, island.right - now.left - shift, mover.corner_px * 256);
+        if nudge == 0 {
+            (body.y, body.vy) = (island.bottom - bounds.top * 256, HEAD_BUMP_VY);
+            return;
+        }
+        body.x = (body.x + nudge).rem_euclid(WRAP);
+        now = Area::of(body.x, body.y, bounds);
+    }
+}
+
+/// Sideways: a body bounces off whatever is still in its way, but for the island it `landed` on.
+fn bounce(body: &mut Body, landed: Option<usize>, bounds: &Bounds, world: &[Platform]) {
+    let mut now = Area::of(body.x, body.y, bounds);
     for (i, island) in islands_beside(world, now.top, now.bottom) {
         if landed == Some(i) || now.bottom <= island.top || now.top >= island.bottom {
             continue;
         }
-        if let Some(shift) = now.shift_over(&island) {
-            if body.vx > 0 {
-                x = (island.left - bounds.right * 256 - shift).rem_euclid(WRAP);
-            } else if body.vx < 0 {
-                x = (island.right - bounds.left * 256 - shift).rem_euclid(WRAP);
-            }
-            body.vx = body.vx * WALL_BOUNCE_PERCENT / 100;
-            now = Area::of(x, y, bounds);
+        let Some(shift) = now.shift_over(&island) else { continue };
+        if body.vx > 0 {
+            body.x = (island.left - bounds.right * 256 - shift).rem_euclid(WRAP);
+        } else if body.vx < 0 {
+            body.x = (island.right - bounds.left * 256 - shift).rem_euclid(WRAP);
         }
+        body.vx = body.vx * WALL_BOUNCE_PERCENT / 100;
+        now = Area::of(body.x, body.y, bounds);
     }
-    (body.x, body.y) = (x, y);
-    landed
 }
 
 /// How far to slide sideways to clear a corner, when it is close enough.

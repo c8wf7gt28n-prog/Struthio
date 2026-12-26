@@ -43,7 +43,7 @@ struct Point {
 
 impl Globe {
     /// Wraps a map round a ball of this radius. The map's middle column faces the viewer until the globe turns, and its
-    /// rows run from pole to pole.
+    /// rows run from pole to pole. Panics if the map has too many columns to tell the parts of each one apart.
     pub fn new(map: Surface, radius: f32) -> Globe {
         assert!(map.width() as u32 * PARTS <= 1 << 16, "a map of {} columns is too fine", map.width());
         let (mut chords, mut points) = (Vec::new(), Vec::new());

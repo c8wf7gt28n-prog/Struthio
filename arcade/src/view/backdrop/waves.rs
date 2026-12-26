@@ -53,7 +53,7 @@ fn billow(x: f32, y: f32) -> f32 {
 /// `period` ticks and began `start` cycles in. The sum is done wide, so a
 /// game left running for days still moves smoothly.
 pub(super) fn phase(ticks: f64, period: f32, start: f32) -> f32 {
-    (ticks / period as f64 + start as f64).rem_euclid(1.0) as f32
+    (ticks / f64::from(period) + f64::from(start)).rem_euclid(1.0) as f32
 }
 
 #[cfg(test)]

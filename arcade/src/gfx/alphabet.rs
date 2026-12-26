@@ -19,7 +19,7 @@ pub struct Turn {
 }
 
 /// The ways of the pen, one after another, that make up a letter.
-pub type Strokes = &'static [&'static [Turn]];
+type Strokes = &'static [&'static [Turn]];
 
 pub struct Letter {
     /// How far across the middle of the pen goes.

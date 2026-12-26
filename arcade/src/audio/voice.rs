@@ -142,28 +142,66 @@ fn phase_step(midi: f64) -> f64 {
     440.0 * 2f64.powf((midi - 69.0) / 12.0) / f64::from(SAMPLE_RATE) * TURN
 }
 
+impl Voice {
+    fn attack(&self) -> f64 {
+        self.attack_samples.max(1.0)
+    }
+
+    /// How loud it is `t` samples after it was struck, while it is held.
+    fn level_held(&self, t: f64) -> f64 {
+        if t < self.attack() {
+            t / self.attack()
+        } else {
+            self.sustain + (1.0 - self.sustain) * (-(t - self.attack()) / self.decay_samples).exp()
+        }
+    }
+
+    /// How loud it is `t` samples after it was struck, if it is let go after `held` of them.
+    fn level(&self, t: f64, held: f64) -> f64 {
+        if t < held { self.level_held(t) } else { self.level_held(held) * (-(t - held) / self.release_samples).exp() }
+    }
+}
+
+/// The wave of a voice, on its way round.
+#[derive(Default)]
+struct Tone {
+    phase: f64,
+    /// A hiss is drawn afresh several times each turn, and holds its level in between.
+    hiss_phase: f64,
+    hiss_level: f64,
+}
+
+impl Tone {
+    /// The wave where it is now, -1 to 1. Then it moves on by a `step`.
+    fn next(&mut self, wave: Wave, step: f64, hiss: &mut Hiss) -> f64 {
+        let phase = self.phase;
+        self.phase = (phase + step) % TURN;
+        match wave {
+            Wave::Sine => (phase * (TAU / TURN)).sin(),
+            Wave::Triangle => 2.0 * (phase / (TURN / 2.0) - 1.0).abs() - 1.0,
+            Wave::QuarterPulse if phase < TURN / 4.0 => 1.0,
+            Wave::QuarterPulse => -1.0,
+            Wave::Hiss => {
+                let next = self.hiss_phase + step * HISS_DRAWS_A_CYCLE;
+                if next >= TURN || self.hiss_level == 0.0 {
+                    self.hiss_level = hiss.draw();
+                }
+                self.hiss_phase = next % TURN;
+                self.hiss_level
+            }
+        }
+    }
+}
+
 /// Plays one note into `mix`, which grows to hold as much of it as rings.
 pub(super) fn sing(note: &Note, hiss: &mut Hiss, mix: &mut Vec<f64>) {
     let voice = note.voice;
     let start = samples(note.starts_ms);
     let held = samples(note.held_ms).max(1);
-    let attack = voice.attack_samples.max(1.0);
-    let held_level = |t: usize| {
-        let t = t as f64;
-        if t < attack {
-            t / attack
-        } else {
-            voice.sustain + (1.0 - voice.sustain) * (-(t - attack) / voice.decay_samples).exp()
-        }
-    };
-    let let_go_level = held_level(held);
     let first_step = phase_step(f64::from(note.midi));
-    let (mut step, mut phase, mut filtered) = (first_step, 0.0, 0.0);
-    let (mut hiss_phase, mut hiss_level) = (0.0, 0.0);
-
+    let (mut step, mut tone, mut filtered) = (first_step, Tone::default(), 0.0);
     for t in 0..LONGEST_NOTE_SAMPLES {
-        let level =
-            if t < held { held_level(t) } else { let_go_level * (-((t - held) as f64) / voice.release_samples).exp() };
+        let level = voice.level(t as f64, held as f64);
         if t >= held && level < SILENCE {
             break;
         }
@@ -171,33 +209,13 @@ pub(super) fn sing(note: &Note, hiss: &mut Hiss, mix: &mut Vec<f64>) {
             let along = (t as f64 / held as f64).min(1.0);
             step = first_step * 2f64.powf(voice.glide_semitones * along / 12.0);
         }
-        let raw = match voice.wave {
-            Wave::Sine => (phase * (TAU / TURN)).sin(),
-            Wave::Triangle => 2.0 * (phase / (TURN / 2.0) - 1.0).abs() - 1.0,
-            Wave::QuarterPulse => {
-                if phase < TURN / 4.0 {
-                    1.0
-                } else {
-                    -1.0
-                }
-            }
-            Wave::Hiss => {
-                let next = hiss_phase + step * HISS_DRAWS_A_CYCLE;
-                if next >= TURN || hiss_level == 0.0 {
-                    hiss_level = hiss.draw();
-                }
-                hiss_phase = next % TURN;
-                hiss_level
-            }
-        };
-        filtered += (raw - filtered) * voice.openness;
+        filtered += (tone.next(voice.wave, step, hiss) - filtered) * voice.openness;
         if mix.len() <= start + t {
             mix.resize(start + t + 1, 0.0);
         }
         mix[start + t] += filtered * level * voice.gain * note.level;
-        phase = (phase + step) % TURN;
         // A pluck that dies while it is still held is over.
-        if t as f64 >= attack && level < SILENCE {
+        if t as f64 >= voice.attack() && level < SILENCE {
             break;
         }
     }

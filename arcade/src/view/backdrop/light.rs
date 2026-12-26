@@ -17,7 +17,7 @@ const FAINTEST_GLOW: u8 = 4;
 /// of colour and no cover for `lift` and `dim`. A glow too faint to see is 0,
 /// no glow at all.
 pub(super) fn glow_of(colour: [u8; 3], share: f32) -> Pixel {
-    let [red, green, blue] = colour.map(|channel| (channel as f32 * share).round().min(255.0) as u8);
+    let [red, green, blue] = colour.map(|channel| (f32::from(channel) * share).round().min(255.0) as u8);
     if red.max(green).max(blue) < FAINTEST_GLOW { 0 } else { pack(red, green, blue, 0) }
 }
 
@@ -38,7 +38,7 @@ pub(super) fn dim(pixel: Pixel, glow: Pixel, gain: u32) -> Pixel {
 
 /// A solid pixel with its light multiplied by `gain` 256ths, stopping at white.
 pub(super) fn scaled(pixel: Pixel, gain: u32) -> Pixel {
-    let [red, green, blue, _] = unpack(pixel).map(|channel| ((channel as u32 * gain) >> 8).min(255) as u8);
+    let [red, green, blue, _] = unpack(pixel).map(|channel| ((u32::from(channel) * gain) >> 8).min(255) as u8);
     pack(red, green, blue, 255)
 }
 

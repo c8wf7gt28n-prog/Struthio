@@ -57,12 +57,12 @@ pub(super) struct Graded {
 impl Graded {
     /// The brightest channel of the old colour, 0 to 1.
     pub fn peak(&self) -> f32 {
-        self.old.into_iter().max().unwrap_or(0) as f32 / 255.0
+        f32::from(self.old.into_iter().max().unwrap_or(0)) / 255.0
     }
 
     /// The old colour, each channel 0 to 1.
     pub fn old_unit(&self) -> Light {
-        self.old.map(|channel| channel as f32 / 255.0)
+        self.old.map(|channel| f32::from(channel) / 255.0)
     }
 }
 

@@ -12,7 +12,7 @@ fn main() {
 
     for percent in [0, 25, 50, 75, 100] {
         let moment =
-            Moment { climb: percent as f64 / 100.0, seconds: 2.4, moon_turn: 0.0, beat: 0.0, motion: Motion::Full };
+            Moment { climb: f64::from(percent) / 100.0, seconds: 2.4, moon_turn: 0.0, beat: 0.0, motion: Motion::Full };
         let mut frame = Surface::new(WIDTH, PLAYFIELD_ROWS);
         backdrop.draw(&mut frame, 0, &moment);
         write(&folder.join(format!("backdrop_{percent:03}.png")), &frame);

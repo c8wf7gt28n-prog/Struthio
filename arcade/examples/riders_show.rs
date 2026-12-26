@@ -51,7 +51,7 @@ fn main() {
             bytes += size_of_val(pixels);
         }
     }
-    println!("loaded in {load_ms:.1} ms: {} pictures, {:.2} MB", seen.len(), bytes as f64 / (1 << 20) as f64);
+    println!("loaded in {load_ms:.1} ms: {} pictures, {:.2} MB", seen.len(), bytes as f64 / f64::from(1 << 20));
 
     for livery in Livery::ALL {
         let name = format!("riders_{}.png", format!("{livery:?}").to_lowercase());

@@ -43,7 +43,7 @@ impl Spot {
     }
 
     /// How much flying it is from here to there: height costs more than width.
-    pub fn effort(self, to: Spot) -> i64 {
+    fn effort(self, to: Spot) -> i64 {
         2 * self.across(to).abs() + HEIGHT_WEIGHT_HALVES * self.below(to).abs()
     }
 
