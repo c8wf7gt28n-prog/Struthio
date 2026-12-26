@@ -2,15 +2,19 @@
 //! the player, and everything on it is made of what the tower is made of.
 //!
 //! In its middle, on wings that beat with the player's, is the gold ring of the round, with a gem in its band for
-//! each of the six rings to take. The crystal under the island is the strength of the player's wings: it goes dark
-//! from the edges inwards as that is spent. On the left are the reels of the score and the record to beat; on the
-//! right a helmet for the lives that are left and crossed lances for the rivals unseated. At the edge of the
-//! playfield stands the altimeter.
+//! each of the six rings to take. Once they are, rays turn behind it: the gold ring hangs at the moon. The crystal
+//! under the island is the strength of the player's wings: it goes dark from the edges inwards as that is spent. On
+//! the left are the reels of the score and the record to beat, and lights that run round them once it is beaten; on
+//! the right what is counted, with a lamp for every life and for every rival about. At the edge of the playfield
+//! stands the altimeter.
 mod altimeter;
 mod crystals;
 mod front;
+mod marquee;
 mod pictures;
+mod rays;
 mod reels;
+mod tally;
 mod wings;
 
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -18,7 +22,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use super::Layout;
 use super::layout::HUD_ROWS;
 use super::masonry::{EAVES_ROWS, Masonry};
-use super::palette::{CYAN, DIM, GOLD, GOLD_PALE, INK, LAVA, LAVA_PALE, WHITE};
+use super::palette::{CYAN, DIM, GOLD, GOLD_PALE, INK, WHITE};
 use super::theme::Theme;
 use crate::gfx::colour::{mix, scaled};
 use crate::gfx::shape::glow;
@@ -27,18 +31,19 @@ use crate::host::FRAME_WIDTH;
 use crate::save::Plumage;
 use crate::sim::State;
 use crate::sim::event::Event;
-use crate::sim::rules::{MAX_LIVES, WING_MAX};
+use crate::sim::rules::WING_MAX;
 use crate::sim::state::Flap;
 use altimeter::Altimeter;
-use crystals::{Crystals, Strength};
+use crystals::{Crystals, Pulse, Strength};
 use front::FRAME_COLUMNS;
+use marquee::Marquee;
 use pictures::{GEM_SIDE, GEMS_AT, MEDALLION_SIDE, SCALE};
+use rays::Rays;
 use reels::Reels;
+use tally::{News, Tally};
 use wings::Wings;
 
 const RINGS_IN_A_ROUND: usize = 6;
-/// Fewer Joust Marks than this and the count turns the colour of lava.
-const FEW_LIVES: i64 = 3;
 
 /// Rows at the top of the playfield that the HUD's crystal hangs over: nothing that must be read belongs there.
 pub const OVERHANG: i32 = front::LIP + EAVES_ROWS - HUD_ROWS;
@@ -73,6 +78,8 @@ const SPENT_FADE: f32 = 0.012;
 pub struct Notes {
     /// The music's beat, 1 as it lands.
     pub beat: f32,
+    /// Crystal may glint and rays may turn: the player has not asked for less motion.
+    pub lively: bool,
     /// A finger plays: there is a plate to pause with.
     pub touch: bool,
     /// The bird is in the air: there is something to pause.
@@ -96,11 +103,14 @@ pub struct Hud {
     medallions: [Surface; 2],
     /// An empty setting, and the gem that a taken ring puts there.
     gems: [Surface; 2],
-    helmet: Surface,
-    lances: Surface,
+    rays: Rays,
     crown: Surface,
     light: Surface,
     reels: Reels,
+    marquee: Marquee,
+    tally: Tally,
+    /// Ticks this HUD has seen.
+    age: u32,
     /// The run as it was last seen.
     seen: Seen,
     /// How much of the strength spent still glows, in parts of a whole wing.
@@ -158,20 +168,21 @@ pub fn pause_spot(layout: &Layout) -> Rect {
 impl Hud {
     pub fn new(plumage: Plumage, masonry: &Masonry) -> Hud {
         let theme = Theme::of(plumage);
-        let plates: [&[Rect]; 2] = [&[SCORE_PLATE, WIDE_TALLY_PLATE], &[SCORE_PLATE, TALLY_PLATE, PAUSE_PLATE]];
         Hud {
             plumage,
-            fronts: plates.map(|plates| front::front(masonry, plates)),
+            fronts: fronts(masonry, &theme),
             crystals: Crystals::new(masonry, &theme),
             wings: Wings::new(&theme),
             altimeter: Altimeter::new(&theme),
             medallions: [false, true].map(pictures::medallion),
             gems: [false, true].map(pictures::gem),
-            helmet: pictures::helmet(),
-            lances: pictures::lances(),
+            rays: Rays::new(),
             crown: pictures::crown(),
             light: glow(96),
             reels: Reels::new(),
+            marquee: Marquee::around(SCORE_PLATE),
+            tally: Tally::new(),
+            age: 0,
             seen: Seen { score: 0, lives: 0, round: 0, ring_mask: 0, rivals: 0, strength: 1.0 },
             spent: 0.0,
             life_lost: false,
@@ -184,6 +195,7 @@ impl Hud {
         if plumage != self.plumage {
             let theme = Theme::of(plumage);
             self.plumage = plumage;
+            self.fronts = fronts(masonry, &theme);
             self.crystals = Crystals::new(masonry, &theme);
             self.wings = Wings::new(&theme);
             self.altimeter = Altimeter::new(&theme);
@@ -219,6 +231,7 @@ impl Hud {
         self.spent = (self.spent + spent - SPENT_FADE).clamp(0.0, 1.0 - now.strength);
         self.reels.roll(now.score);
         self.seen = now;
+        self.age = self.age.wrapping_add(1);
     }
 
     /// Draws the altimeter over the world, with the bird of `state` on it and the `ghost`'s, if one flies.
@@ -234,10 +247,20 @@ impl Hud {
         self.draw_tally(frame, strip, state, notes);
         let left = self.seen.strength;
         let strength = Strength { left, spent: self.spent, tired: left < TIRED };
-        self.crystals.draw(frame, (strip.x, strip.y), &strength, notes.beat);
+        let age = self.moving(notes);
+        let pulse = Pulse { beat: notes.beat, flaps: self.since.beats, age };
         let middle = (strip.x + MEDALLION.0, strip.y + MEDALLION.1);
+        if state.climb.gold_open() {
+            self.rays.draw(frame, middle, age.unwrap_or(0), notes.beat);
+        }
+        self.crystals.draw(frame, (strip.x, strip.y), &strength, &pulse);
         self.wings.draw(frame, middle, self.since.beats);
         self.draw_medallion(frame, middle, state, notes);
+    }
+
+    /// The ticks by which whatever is never still has moved; none if it is to keep still.
+    fn moving(&self, notes: &Notes) -> Option<u32> {
+        notes.lively.then_some(self.age)
     }
 
     /// The reels of the score, and over them the record to beat, or the score once it is the record.
@@ -245,9 +268,12 @@ impl Hud {
         let plate = SCORE_PLATE.moved(strip.x, strip.y);
         let (left, right) = (plate.x + (plate.w - reels::WIDTH) / 2, plate.x + (plate.w + reels::WIDTH) / 2);
         let level = strip.y + NAMES;
+        let leads = notes.counts && state.score >= notes.best;
+        if leads && notes.best > 0 {
+            self.marquee.draw(frame, (strip.x, strip.y), self.moving(notes));
+        }
         write_name(frame, notes.flight, left + 2, level, GOLD_PALE);
 
-        let leads = notes.counts && state.score >= notes.best;
         let record = if leads { state.score } else { notes.best };
         if record > 0 {
             let (record, colour) = (record.to_string(), if leads { GOLD } else { DIM });
@@ -267,30 +293,14 @@ impl Hud {
 
     /// The lives that are left and the rivals unseated, and the plate to pause with.
     fn draw_tally(&self, frame: &mut Surface, strip: Rect, state: &State, notes: &Notes) {
-        let plate = if notes.touch { TALLY_PLATE } else { WIDE_TALLY_PLATE }.moved(strip.x, strip.y);
-        let half = (plate.w - 2 * FRAME_COLUMNS) / 2;
-        let news = fresh(self.since.life, LIFE_TICKS);
-        let throb = (notes.beat.clamp(0.0, 1.0) * 255.0) as u32;
-        let resting = if state.lives < FEW_LIVES { mix(LAVA, LAVA_PALE, throb) } else { WHITE };
-        let lives = mix(resting, if self.life_lost { LAVA } else { GOLD_PALE }, news);
-        // A life lost shakes the count.
-        let shake = if self.life_lost && news > 0 && (self.since.life / 3).is_multiple_of(2) { SCALE } else { 0 };
-        let rivals = mix(WHITE, GOLD, fresh(self.since.rival, RIVAL_TICKS));
-        let counts = [
-            ("JOUSTS", &self.helmet, state.lives.clamp(0, MAX_LIVES), lives, shake),
-            ("RIVALS", &self.lances, state.climb.kills, rivals, 0),
-        ];
-        for ((name, picture, count, colour, aside), column) in counts.into_iter().zip(0..) {
-            let middle = plate.x + FRAME_COLUMNS + half * column + half / 2;
-            let across = Lettering::plain(2, GOLD_PALE).width(name);
-            write_name(frame, name, middle - across / 2, strip.y + NAMES, GOLD_PALE);
-            let scale = if count > 99 { 3 } else { 4 };
-            let (figure, words) = (Lettering::plain(scale, colour).shadowed(INK), format!("{count:02}"));
-            let width = picture.width() as i32 + 6 + figure.width(&words);
-            let left = middle - width / 2 + aside;
-            frame.stamp(picture, left, strip.y + FIGURES - picture.height() as i32 / 2, Stamp::OVER);
-            frame.write(&words, left + width, strip.y + FIGURES - figure.height() / 2, Align::Right, &figure);
-        }
+        let plate = if notes.touch { TALLY_PLATE } else { WIDE_TALLY_PLATE };
+        let glass = plate.grown(-FRAME_COLUMNS).moved(strip.x, strip.y);
+        let news = News {
+            life: fresh(self.since.life, LIFE_TICKS),
+            lost: self.life_lost,
+            rival: fresh(self.since.rival, RIVAL_TICKS),
+        };
+        self.tally.draw(frame, glass, strip.y + NAMES, state, notes.beat, &news);
         if notes.touch {
             let plate = PAUSE_PLATE.moved(strip.x, strip.y);
             let bars = if notes.pausable { GOLD } else { scaled(DIM, 90) };
@@ -343,6 +353,12 @@ impl Hud {
     }
 }
 
+/// The front with the wide plate for the tally, and with room beside it for a plate to pause with.
+fn fronts(masonry: &Masonry, theme: &Theme) -> [Surface; 2] {
+    let plates: [&[Rect]; 2] = [&[SCORE_PLATE, WIDE_TALLY_PLATE], &[SCORE_PLATE, TALLY_PLATE, PAUSE_PLATE]];
+    plates.map(|plates| front::front(masonry, theme, plates))
+}
+
 /// How fresh the news of a change is `since` ticks after it, of 255: nothing once `ticks` have passed.
 fn fresh(since: u32, ticks: u32) -> u32 {
     ticks.saturating_sub(since) * 255 / ticks
@@ -370,7 +386,7 @@ mod tests {
     }
 
     fn notes() -> Notes {
-        Notes { beat: 0.5, touch: true, pausable: true, flight: "SCORE", best: 9000, counts: true }
+        Notes { beat: 0.5, lively: true, touch: true, pausable: true, flight: "SCORE", best: 9000, counts: true }
     }
 
     fn drawn(hud: &Hud, state: &State, notes: &Notes) -> Surface {
@@ -411,15 +427,16 @@ mod tests {
     fn the_wings_of_the_medallion_beat_with_the_thumbs() {
         let (mut hud, state) = (hud(Plumage::Blue), State::new(7));
         hud.begin(&state);
-        let at_rest = drawn(&hud, &state, &notes());
+        let calm = Notes { lively: false, ..notes() };
+        let at_rest = drawn(&hud, &state, &calm);
         hud.tick(&state, &[Event::Flap(Flap::Left)]);
-        let beating = drawn(&hud, &state, &notes());
+        let beating = drawn(&hud, &state, &calm);
         let changed = |columns: std::ops::Range<usize>| {
             (80..160).any(|y| columns.clone().any(|x| at_rest.at(x, y) != beating.at(x, y)))
         };
         assert!(changed(200..320) && !changed(450..570), "the left thumb beats the left wing");
         (0..20).for_each(|_| hud.tick(&state, &[]));
-        assert_eq!(drawn(&hud, &state, &notes()), at_rest);
+        assert_eq!(drawn(&hud, &state, &calm), at_rest);
     }
 
     #[test]
@@ -432,6 +449,23 @@ mod tests {
         assert_ne!(shown(&state, 9500), shown(&state, 9501));
         let practice = |best| drawn(&hud, &state, &Notes { best, counts: false, ..notes() });
         assert_ne!(practice(9000), practice(9500), "a flight that does not count beats nothing");
+    }
+
+    #[test]
+    fn nothing_on_the_hud_moves_by_itself_for_a_player_who_wants_it_calm() {
+        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        (state.score, state.climb.ring_mask) = (9500, 0b111111);
+        hud.begin(&state);
+        let mut frames = |lively| {
+            let notes = Notes { lively, ..notes() };
+            let first = drawn(&hud, &state, &notes);
+            (0..30).for_each(|_| hud.tick(&state, &[]));
+            (first, drawn(&hud, &state, &notes))
+        };
+        let (before, after) = frames(false);
+        assert_eq!(before, after, "the record is beaten and the gold ring is out, and all of it keeps still");
+        let (before, after) = frames(true);
+        assert_ne!(before, after);
     }
 
     #[test]

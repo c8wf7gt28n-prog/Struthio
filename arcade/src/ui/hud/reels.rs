@@ -1,8 +1,9 @@
 //! The reels of the score, as in an old pinball cabinet: a drum of figures for each place, and each drum rolls
 //! to its new figure at its own pace.
-use crate::gfx::colour::{BLACK, mix, rgba};
-use crate::gfx::{Align, Lettering, Rect, Stamp, Surface};
-use crate::ui::palette::{DIM, GOLD_DEEP, GOLD_PALE, INK, NIGHT};
+use super::pictures::GOLDS;
+use crate::gfx::colour::{rgb, rgba};
+use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
+use crate::ui::palette::{GOLD_DEEP, GOLD_PALE, INK};
 
 /// The places of the score, and the highest score there is room for.
 const PLACES: usize = 7;
@@ -17,13 +18,21 @@ pub const HEIGHT: i32 = WINDOW.h;
 const FIGURE_SCALE: i32 = 5;
 /// How far a drum turns in a tick, in figures.
 const TURN: f32 = 0.34;
-/// The rows at the top and the foot of a window where the drum curves away into the dark.
-const CURVE_ROWS: i32 = 10;
+/// The enamel of a drum, and the figures on it that are not lit.
+const ENAMEL: Pixel = rgb(0x22366E);
+const UNLIT: Pixel = rgb(0x3A5496);
+/// How dark a drum is where it curves out of sight, of 255, and the light that falls along it: the row where it is
+/// brightest, how bright, and how many rows above and below it takes to fade.
+const CURVED_AWAY: f32 = 235.0;
+const SHEEN: i32 = 11;
+const SHEEN_LIGHT: i32 = 46;
+const SHEEN_FADES: i32 = 5;
 
 pub struct Reels {
     /// The faces of a drum rolled out flat, nought to nine and nought again: unlit, and lit.
     faces: [Surface; 2],
-    curve: Surface,
+    /// The light and the dark on a drum, to lay over its window.
+    roundness: Surface,
     /// What each drum shows, from the last place of the score to the first: between two figures as it turns.
     drums: [f32; PLACES],
     score: i64,
@@ -31,9 +40,10 @@ pub struct Reels {
 
 impl Reels {
     pub fn new() -> Reels {
-        let unlit = Lettering::plain(FIGURE_SCALE, mix(NIGHT, DIM, 64)).chiselled();
+        let unlit = Lettering::plain(FIGURE_SCALE, UNLIT).chiselled();
         let lit = unlit.shaded(GOLD_PALE, GOLD_DEEP).shadowed(INK);
-        Reels { faces: [unlit, lit].map(|figures| face(&figures)), curve: curve(), drums: [0.0; PLACES], score: 0 }
+        let faces = [unlit, lit].map(|figures| face(&figures));
+        Reels { faces, roundness: roundness(), drums: [0.0; PLACES], score: 0 }
     }
 
     /// Shows a score at once.
@@ -63,7 +73,13 @@ impl Reels {
             if lit && flash > 0 {
                 frame.stamp_part(face, window, x, top, Stamp::LIGHT.faded(flash));
             }
-            frame.stamp(&self.curve, x, top, Stamp::OVER);
+            frame.stamp(&self.roundness, x, top, Stamp::OVER);
+            // A rim of gold between one drum and the next.
+            if place > 0 {
+                let rim = Rect::new(x + WINDOW.w, top, STEP - WINDOW.w, WINDOW.h / 2);
+                frame.shade(rim, GOLDS[4], GOLDS[1]);
+                frame.shade(rim.moved(0, rim.h), GOLDS[1], GOLDS[4]);
+            }
         }
     }
 }
@@ -75,7 +91,7 @@ fn figures(score: i64) -> [i64; PLACES] {
 
 /// The face of a drum rolled out flat: the ten figures one below the other, and the first of them again.
 fn face(figures: &Lettering) -> Surface {
-    let mut face = Surface::filled(WINDOW.w as usize, 11 * WINDOW.h as usize, mix(NIGHT, DIM, 30));
+    let mut face = Surface::filled(WINDOW.w as usize, 11 * WINDOW.h as usize, ENAMEL);
     for row in 0..11 {
         let top = row * WINDOW.h + (WINDOW.h - figures.height()) / 2;
         face.write(&(row % 10).to_string(), WINDOW.w / 2, top, Align::Centre, figures);
@@ -83,20 +99,23 @@ fn face(figures: &Lettering) -> Surface {
     face
 }
 
-/// The dark that a drum curves away into, to lay over its window.
-fn curve() -> Surface {
-    let mut curve = Surface::new(WINDOW.w as usize, WINDOW.h as usize);
+/// What makes a flat face look round: it is darker the further it curves away, and light runs along it.
+fn roundness() -> Surface {
+    let mut round = Surface::new(WINDOW.w as usize, WINDOW.h as usize);
     for row in 0..WINDOW.h {
-        let depth = (CURVE_ROWS - row.min(WINDOW.h - 1 - row)).max(0);
-        let dark = (depth * depth * 235 / (CURVE_ROWS * CURVE_ROWS)) as u8;
-        curve.fill(Rect::new(0, row, WINDOW.w, 1), rgba(BLACK & 0xFF_FFFF, dark));
+        let aside = (2 * row + 1 - WINDOW.h) as f32 / WINDOW.h as f32;
+        let dark = (1.0 - (1.0 - aside * aside).sqrt()) * CURVED_AWAY;
+        let light = SHEEN_LIGHT * (SHEEN_FADES - (row - SHEEN).abs()).max(0) / SHEEN_FADES;
+        round.fill(Rect::new(0, row, WINDOW.w, 1), rgba(0x000000, dark as u8));
+        round.fill(Rect::new(0, row, WINDOW.w, 1), rgba(0xFFFFFF, light as u8));
     }
-    curve
+    round
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::colour::BLACK;
 
     fn drawn(reels: &Reels) -> Surface {
         let mut frame = Surface::filled(WIDTH as usize, HEIGHT as usize, BLACK);

@@ -1,5 +1,5 @@
 //! Plain shapes: filled and shaded rectangles, outlines, and soft lights.
-use super::colour::{WHITE, mix, over, scaled};
+use super::colour::{WHITE, lit, mix, over, scaled};
 use super::{Pixel, Rect, Surface};
 
 impl Surface {
@@ -13,6 +13,11 @@ impl Surface {
     pub fn shade(&mut self, area: Rect, top: Pixel, bottom: Pixel) {
         let last = (area.h - 1).max(1);
         self.runs_within(area).for_each(|(y, run)| paint(run, mix(top, bottom, ((y - area.y) * 255 / last) as u32)));
+    }
+
+    /// Adds light to a rectangle: what is there only ever gets brighter.
+    pub fn light(&mut self, area: Rect, light: Pixel) {
+        self.runs_within(area).for_each(|(_, run)| run.iter_mut().for_each(|under| *under = lit(*under, light)));
     }
 
     /// Draws the edge of a rectangle, `width` pixels thick, just inside it.
@@ -90,6 +95,13 @@ mod tests {
         let mut frame = Surface::filled(1, 1, rgb(0xFFFFFF));
         frame.fill(Rect::new(0, 0, 1, 1), rgba(0x000000, 128));
         assert_eq!(frame.at(0, 0), rgb(0x7F7F7F));
+    }
+
+    #[test]
+    fn light_adds_up_and_stops_at_white() {
+        let mut frame = Surface::filled(2, 1, rgb(0x20F000));
+        frame.light(Rect::new(0, 0, 1, 1), rgb(0x302010));
+        assert_eq!([frame.at(0, 0), frame.at(1, 0)], [rgb(0x50FF10), rgb(0x20F000)]);
     }
 
     #[test]

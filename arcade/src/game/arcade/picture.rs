@@ -188,6 +188,7 @@ impl Arcade {
     fn draw_hud(&self, frame: &mut Surface, cabinet: &Cabinet) {
         let notes = Notes {
             beat: self.beat(),
+            lively: !cabinet.calm,
             touch: cabinet.touched(),
             pausable: self.film.is_some() || (self.screen == Screen::Flying && !self.run.over()),
             flight: match (&self.film, self.run.standing, self.run.tower) {

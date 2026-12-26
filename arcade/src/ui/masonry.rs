@@ -12,7 +12,7 @@ use crate::gfx::{Pixel, Rect, Stamp, Surface};
 /// The column of the painting that hangs in the middle of the frame: a pendant of crystal.
 const MIDDLE: usize = 396;
 /// Rows of the lip, and of the eaves: the lip and the crystal below it drawn up short.
-const LIP_ROWS: i32 = 14;
+pub const LIP_ROWS: i32 = 14;
 pub const EAVES_ROWS: i32 = 54;
 
 /// The colours of crystal, from its shadows to its lights.
