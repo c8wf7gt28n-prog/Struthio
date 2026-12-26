@@ -96,7 +96,15 @@ fn uses(input: &Input, side: Side) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::words;
     use crate::sim::step;
+
+    #[test]
+    fn every_tip_fits_across_the_playfield() {
+        for tip in TIPS_FOR_THUMBS.iter().chain(&TIPS_FOR_KEYS).chain([&TIP_FOR_GOLD]) {
+            assert!(words::fit_a_line(tip), "{tip:?}");
+        }
+    }
 
     #[test]
     fn a_demonstration_shows_both_wings_at_work_and_a_whole_round() {

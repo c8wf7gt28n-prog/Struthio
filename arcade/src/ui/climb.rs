@@ -1,5 +1,6 @@
 //! The climb: the profile of a run drawn as a line of light between the floor of the tower and the moon, with a
 //! mark wherever a ring was taken or the bird fell. A row under it counts the marks and so says what they are.
+use super::card::WIDEST;
 use super::palette::{CREAM, CYAN, GOLD, GOLD_PALE, INK, LAVA, NIGHT, QUIET};
 use super::theme::Theme;
 use crate::flight::{Mark, Profile};
@@ -12,7 +13,7 @@ static COUNTS: Typeface = Typeface::light(21);
 
 /// Frame pixels to a pixel of the chart, and the chart's size in those.
 const SCALE: i32 = 3;
-const COLUMNS: i32 = 180;
+const COLUMNS: i32 = 198;
 const ROWS: i32 = 60;
 /// The chart is this far below the top of its area; the counts are this far below the chart.
 const HEAD_ROWS: i32 = 32;
@@ -50,8 +51,9 @@ impl Default for Climb {
 impl Climb {
     /// Draws a profile at the top of `area` in the colours of `theme`, the first `shown` of it, from 0 to 1.
     pub fn draw(&self, frame: &mut Surface, area: Rect, profile: &Profile, theme: &Theme, shown: f32) {
-        let width = COLUMNS * SCALE;
-        let chart = Rect::new(area.x + (area.w - width) / 2, area.y + HEAD_ROWS, width, ROWS * SCALE);
+        // The chart ends where the plates of a card do, and the names of its two heights begin where they do.
+        let (middle, width) = (area.x + area.w / 2, COLUMNS * SCALE);
+        let chart = Rect::new(middle + WIDEST / 2 - width, area.y + HEAD_ROWS, width, ROWS * SCALE);
         frame.write("YOUR CLIMB", chart.x, area.y, Align::Left, &SMALL, QUIET);
         frame.write(&clock_time(profile.ticks()), chart.right(), area.y, Align::Right, &SMALL, QUIET);
         // The heights that everything is measured against: the moon's, dotted, and the floor's.
@@ -68,7 +70,7 @@ impl Climb {
             let (x, y) = (chart.x + (moment * chart.w as f32) as i32, level_of(chart, height));
             frame.stamp(picture, x - picture.width() as i32 / 2, y - picture.height() as i32 / 2, Stamp::OVER);
         }
-        self.draw_counts(frame, chart, profile);
+        self.draw_counts(frame, (middle, chart.bottom() + COUNTS_GAP), profile);
     }
 
     fn picture(&self, mark: Mark) -> &Surface {
@@ -79,13 +81,12 @@ impl Climb {
         }
     }
 
-    /// How many of each mark there are, with the mark itself before the words.
-    fn draw_counts(&self, frame: &mut Surface, chart: Rect, profile: &Profile) {
+    /// How many of each mark there are, with the mark itself before the words: a row around `middle`, its top at `top`.
+    fn draw_counts(&self, frame: &mut Surface, (middle, top): (i32, i32), profile: &Profile) {
         let counts = [(Mark::Ring, "RING"), (Mark::Gold, "ROUND"), (Mark::Fall, "FALL")]
             .map(|(mark, name)| (self.picture(mark), plural(profile.count(mark), name)));
         let wide = |(picture, words): &(&Surface, String)| picture.width() as i32 + MARK_GAP + COUNTS.width(words);
-        let mut left = chart.x + (chart.w - counts.iter().map(wide).sum::<i32>() - 2 * COUNT_GAP) / 2;
-        let top = chart.bottom() + COUNTS_GAP;
+        let mut left = middle - (counts.iter().map(wide).sum::<i32>() + 2 * COUNT_GAP) / 2;
         for count in &counts {
             let (picture, words) = count;
             frame.stamp(picture, left, top, Stamp::OVER);
@@ -170,7 +171,7 @@ mod tests {
         }
         let differs = |x: usize| (0..400).any(|y| begun.at(x, y) != whole.at(x, y));
         let first = (0..768).find(|x| differs(*x)).expect("they differ somewhere");
-        assert!(first >= 114 + 540 * 3 / 10 - 40, "what was drawn already stays: column {first}");
+        assert!(first >= 138 + 594 * 3 / 10 - 40, "what was drawn already stays: column {first}");
     }
 
     #[test]

@@ -21,6 +21,9 @@ pub const BOX_FOOT: i32 = 1364;
 /// The fewest rows the panel has.
 const SHALLOWEST_PANEL: i32 = 296;
 
+/// What it says while the game behind it wakes. The page says the same before there is a game: see `index.html`.
+pub(super) const WAKING: &str = "WAKING THE BIRDS";
+
 /// The rows of the box the name is painted on.
 const NAME: std::ops::Range<usize> = 80..292;
 /// The gleam crosses the name every so many seconds, at this many frame pixels a second. It is this wide,
@@ -117,7 +120,7 @@ impl Title {
         trim::draw_rail(frame, panel);
         // Laid out like the title's own card, so that nothing moves when that takes its place.
         let choices = vec![Choice::grand(""), Choice::small("")];
-        let note = Some(("WAKING THE BIRDS".into(), Tone::Quiet));
+        let note = Some((WAKING.into(), Tone::Quiet));
         let card = Card { choices, note, ..Card::default() };
         card.draw_note(frame, panel);
         plate::draw_filling(frame, card.spots(panel)[0], progress);

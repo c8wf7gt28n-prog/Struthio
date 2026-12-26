@@ -1,11 +1,12 @@
 //! The pictures on the controls: a wing in its ring, and the arrow over the
 //! word BOTH. They are pixel art and are kept as they were drawn, a letter to
-//! a pixel. Each letter is an ink, and a [`Theme`] says what colour it is:
+//! a pixel; only the word is written as every other word of the game is. Each
+//! letter is an ink, and a [`Theme`] says what colour it is:
 //!
 //! | ink       | is                                                        |
 //! |-----------|-----------------------------------------------------------|
 //! | `W A B C` | the feathers, from their lit tips to their roots          |
-//! | `Y G g`   | the metal of rings and letters: lit, plain and shaded     |
+//! | `Y G g`   | the metal of the rings: lit, plain and shaded             |
 //! | `S s`     | the sparks that cross the ring, bright and dim            |
 //! | `. R r`   | the dark inside the ring, and the rain that falls through |
 //! | `o`       | a dash of the gauge around the ring                       |
@@ -13,7 +14,7 @@ use std::f32::consts::TAU;
 
 use super::theme::Theme;
 use crate::gfx::pixel_art::{inked, painted};
-use crate::gfx::{Pixel, Surface};
+use crate::gfx::{Align, Pixel, Surface, Typeface};
 
 /// The left wing. The right wing is its mirror image.
 #[rustfmt::skip]
@@ -61,7 +62,7 @@ const WING: [&str; 41] = [
     "                  s G s                  ",
 ];
 
-/// The arrow that means both wings, beaten as one.
+/// The arrow that means both wings, beaten as one, and the line under its word.
 #[rustfmt::skip]
 const BOTH: [&str; 25] = [
     "              G              ",
@@ -77,19 +78,23 @@ const BOTH: [&str; 25] = [
     "         s  SsssS G          ",
     "         s  S   S            ",
     "                             ",
-    "   YYYY   YYY  YYYYY Y   Y   ",
-    "   Y   Y Y   Y   Y   Y   Y   ",
-    "   Y   Y Y   Y   Y   Y   Y   ",
-    "   YYYY  Y   Y   Y   YYYYY   ",
-    "   G   G G   G   G   G   G   ",
-    "   G   G G   G   G   G   G   ",
-    "   GGGG   GGG    G   G   G   ",
+    "                             ",
+    "                             ",
+    "                             ",
+    "                             ",
+    "                             ",
+    "                             ",
+    "                             ",
     "                             ",
     "                             ",
     " GG GGG GGG Ggg GGG GGG GGG  ",
     "              S              ",
     "              G              ",
 ];
+
+static WORD: Typeface = Typeface::heavy(21);
+/// The row of the art that the word begins at.
+const WORD_AT: i32 = 13;
 
 /// The width and height of the wing's picture, in pixels of the art.
 pub const WING_SIDE: i32 = WING.len() as i32;
@@ -101,9 +106,11 @@ pub fn wing(theme: &Theme, scale: i32) -> Surface {
     painted(&WING, scale, |ink| colour_of(ink, theme))
 }
 
-/// The arrow for both wings, likewise.
+/// The arrow for both wings, likewise, and its word.
 pub fn both(theme: &Theme, scale: i32) -> Surface {
-    painted(&BOTH, scale, |ink| colour_of(ink, theme))
+    let mut picture = painted(&BOTH, scale, |ink| colour_of(ink, theme));
+    picture.write("BOTH", picture.width() as i32 / 2, WORD_AT * scale, Align::Centre, &WORD, theme.metal[0]);
+    picture
 }
 
 fn colour_of(ink: u8, theme: &Theme) -> Pixel {

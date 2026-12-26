@@ -20,8 +20,9 @@ use crate::ui::title::Lights;
 use crate::ui::{Layout, Title};
 use crate::view::world::Shot;
 
-/// How dark the veil behind a card is, of 255.
-const VEIL: u8 = 205;
+/// How dark the veil behind a card is, of 255, and behind one with a picture of its own to show.
+const VEIL: u8 = 214;
+const THICK_VEIL: u8 = 236;
 /// The climb on the last card of a run unfolds in this many ticks.
 const UNFOLDING_TICKS: u64 = 100;
 /// While nobody touches a card its lit choice, which glows, is drawn once in so many ticks.
@@ -65,8 +66,9 @@ impl Arcade {
             Backdrop::World => {
                 // Behind a card nothing moves: the world stands as its last tick left it.
                 self.draw_world(frame, cabinet, if menu.is_some() { 1.0 } else { share });
-                if menu.is_some() {
-                    frame.fill(layout.playfield, rgba(0x000000, VEIL));
+                if let Some(Menu { card, .. }) = &menu {
+                    let veil = if card.exhibit_rows > 0 { THICK_VEIL } else { VEIL };
+                    frame.fill(layout.playfield, rgba(0x000000, veil));
                 }
                 self.draw_hud(frame, cabinet);
             }
@@ -193,7 +195,7 @@ impl Arcade {
             touch: cabinet.touched(),
             pausable: self.film.is_some() || (self.screen == Screen::Flying && !self.run.over()),
             flight: match (&self.film, self.run.standing, self.run.tower) {
-                (Some(_), ..) => Some("LAST FLIGHT"),
+                (Some(_), ..) => Some("SCORE"),
                 (_, Standing::Demo, _) => Some("DEMO"),
                 (_, Standing::Practice, _) => Some("SECOND CHANCE"),
                 (_, _, Tower::Daily) => Some("DAILY TOWER"),

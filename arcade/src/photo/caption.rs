@@ -4,6 +4,7 @@ use crate::gfx::colour::rgb;
 use crate::gfx::text::grouped;
 use crate::gfx::{Align, Pixel, Rect, Stamp, Surface, Typeface};
 use crate::ui::palette::{CREAM, GOLD};
+use crate::ui::trim;
 
 /// The words on the box that the caption takes the place of, on a box as wide as the frame, and how far below them
 /// the card is bare.
@@ -41,19 +42,10 @@ impl Caption {
         cover.write(&grouped(self.score), middle, words.y + sized(6), Align::Centre, &large, CREAM);
         let level = words.y + sized(82);
         cover.write(&self.facts, middle, level, Align::Centre, &small, CREAM);
-        self.draw_rules(cover, words, level + small.height() / 2, small.width(&self.facts), sized(2));
+        let thick = sized(2).max(1);
+        let column = Rect::new(words.x, level + (small.height() - thick) / 2, words.w, thick);
+        trim::draw_rules(cover, column, small.width(&self.facts), 9 * thick, CREAM);
         cover.write(&self.honour, middle, words.bottom() + sized(22), Align::Centre, &small, GOLD);
-    }
-
-    /// A rule on either side of the facts, as the box has beside its own small words.
-    fn draw_rules(&self, cover: &mut Surface, within: Rect, level: i32, facts: i32, thick: i32) {
-        let gap = 9 * thick;
-        let rule = (within.w - facts) / 2 - gap;
-        if rule > gap / 2 {
-            for left in [within.x, within.right() - rule] {
-                cover.fill(Rect::new(left, level - thick / 2, rule, thick.max(1)), CREAM);
-            }
-        }
     }
 
     /// The date as it is burnt into the lower right corner of the window, and where on the box that is.
@@ -99,7 +91,7 @@ mod tests {
         let ruled = |facts: &str| {
             let mut cover = Surface::filled(768, 1364, BLACK);
             caption(facts).print_on(&mut cover, 1.0);
-            cover.row(1216)[WORDS.x as usize..][..12].iter().all(|pixel| *pixel == CREAM)
+            cover.row(1215)[WORDS.x as usize..][..12].iter().all(|pixel| *pixel == CREAM)
         };
         assert!(ruled("ROUND 4 · 21 RINGS · 5:34"));
         assert!(!ruled("DAILY TOWER · ROUND 14 · 121 RINGS · 25:34"));

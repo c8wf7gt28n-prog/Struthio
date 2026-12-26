@@ -89,6 +89,32 @@ impl Pen {
         picture
     }
 
+    /// A letter as the strokes of an SVG path, so many columns in: for words that a page writes without the game.
+    /// Slanted strokes go on past its top and its foot, where the edge of the page's picture cuts them.
+    #[cfg(test)]
+    pub fn path(&self, letter: &Letter, column: i32) -> String {
+        let short = |number: f32| (number * 10.0).round() / 10.0;
+        let place = |[x, y]: Point| format!("{} {}", short(x + column as f32), short(y));
+        let mut path = String::new();
+        for pieces in letter.strokes.iter().map(|stroke| self.pieces(stroke)) {
+            for (piece, order) in pieces.iter().zip(0..) {
+                path += &match *piece {
+                    Piece::Line { from, way, length, .. } => {
+                        let room = if way[1] == 0.0 { 0.0..=self.width(letter) as f32 } else { f32::MIN..=f32::MAX };
+                        let [from, to] = [from, moved(from, way, length)]
+                            .map(|[x, y]| place([x.clamp(*room.start(), *room.end()), y]));
+                        if order == 0 { format!("M{from}L{to}") } else { format!("L{to}") }
+                    }
+                    Piece::Arc { centre, radius, from, to, .. } => {
+                        let clockwise = u8::from(cross(from, to) > 0.0);
+                        format!("A{0} {0} 0 0 {clockwise} {1}", short(radius), place(moved(centre, to, 1.0)))
+                    }
+                };
+            }
+        }
+        path
+    }
+
     /// The pieces of a stroke, its turns made round. A stroke that goes nowhere is a square dot.
     fn pieces(&self, stroke: &[Turn]) -> Vec<Piece> {
         let thick = self.thick as f32;

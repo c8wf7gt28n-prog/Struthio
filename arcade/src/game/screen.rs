@@ -338,6 +338,7 @@ fn photo(facts: &Facts) -> Laid {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::Layout;
 
     const WITH_A_MENU: [Screen; 7] =
         [Screen::Title, Screen::Records, Screen::Settings, Screen::Ready, Screen::Paused, Screen::Over, Screen::Photo];
@@ -354,6 +355,48 @@ mod tests {
         assert!(
             Screen::Flying.menu(&Facts::default()).is_none() && Screen::LastFlight.menu(&Facts::default()).is_none()
         );
+    }
+
+    #[test]
+    fn the_words_of_every_card_fit_whatever_there_is_to_say() {
+        let run =
+            |daily| Entry { score: 8_888_888, round: 88, rivals: 888, deaths: 88, date: "2026-12-28".into(), daily };
+        let busy = Facts {
+            score: 8_888_888,
+            round: 88,
+            best: 8_888_888,
+            saved_round: Some(88),
+            last_flight: true,
+            flown: true,
+            table: (0..10).map(|place| run(place % 2 == 0)).collect(),
+            ..Facts::default()
+        };
+        let endings = [Ending::Plain, Ending::NewHighScore, Ending::Practice];
+        let layouts = [Layout::fit(390.0, 844.0, true), Layout::fit(1280.0, 800.0, false)];
+        for facts in [Facts::default(), busy] {
+            for (which, ending) in (0..32).flat_map(|which| endings.map(|ending| (which, ending))) {
+                let [daily, keys, desk, keeps_pictures, forgetful] = [1, 2, 4, 8, 16].map(|bit| which & bit != 0);
+                let facts = Facts { ending, daily, keys, desk, keeps_pictures, forgetful, ..facts.clone() };
+                for (screen, layout) in
+                    WITH_A_MENU.into_iter().flat_map(|screen| layouts.map(|layout| (screen, layout)))
+                {
+                    let card = screen.menu(&facts).expect("a screen with nothing in the air has a menu").card;
+                    assert_eq!(card.outgrown(layout.playfield), [""; 0], "{screen:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_word_a_setting_can_be_set_to_fits() {
+        // More turns each way than any setting has steps.
+        for (setting, up) in Setting::ALL.into_iter().flat_map(|setting| [(setting, false), (setting, true)]) {
+            let turn = |settings: &Settings| Some(setting.turned(*settings, up));
+            for settings in std::iter::successors(Some(Settings::default()), turn).take(24) {
+                let card = Screen::Settings.menu(&Facts { settings, ..Facts::default() }).expect("a menu").card;
+                assert_eq!(card.outgrown(Layout::default().playfield), [""; 0]);
+            }
+        }
     }
 
     #[test]

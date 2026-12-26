@@ -78,13 +78,17 @@
     background: url(data:image/webp;base64,UklGRiACAABXRUJQVlA4IBQCAAAwCgCdASoYACsAPrVMnUunJCKhqqoA4BaJbACdMvaEtw86ZeRc9dpkG8xz43GDKf4EcV/fFYBEoflZIU0HHAYKYaPgsnjaEEfGWqri9RuuchJ4Ex4almUsZAAA/vNBG+MDVXM00MZfFTHOxiWqlOtzWmUtgKSMZIjv2KLNic7Dzcb/Vy6oub4uTATmyNHmB+Mg+jSCH0modv7OSDK7Qlbtuu6KIKhUftDiHGvnHsOIPeQJ2zXK6fJq6gRnK6kU+yOnEYoJcPESEk4ri5kfzmG73Ezlmhl0A4C7sm4ZwjLh6HBQugaKDuMnKR/tH8H1/JXfbC0ozwD3d4P8oQk8EFpzM9yeRICy8IJVuztBj188ph4JFwyLT8P07oqy69CFNNguPwltg7yLiYM6vniWyCT3ST1UY67aIcmbeurd1j3tCOLJz43GqBG9AzvPtFoZV2XJbywKB8sPxNoJMXY18pz8wM9Y6BX/VD4hNNpIGfLtkFGmXnXRo8c5SNIcOV5P3xiamZ7vV0wqsUYWj6cW6zM0H8m0a+GNPz7QVGeYFUfmigXV5nkUZIjokWkgZ5VOqbeJMEDodTW4MSuZNxh/MAGczCHQ0ufKX+4bEK1xL2bM/6SFZmkuC8mQ/rcKzyQ7zU1cv74a7mpEdgl2SwczLyE9fqpMhgvncRAEtMFSHMmii/ypSEXFBt8Acjs1KYsCP0GJoAAA) top / 100% auto no-repeat;
     filter: blur(6px);
   }
-  #waking span {
+  /* The first words, drawn as the game draws them, where it goes on to write them itself. One of its tests
+     (ui::card) keeps the two alike. */
+  #waking svg {
+    --pixel: calc(100cqw / 768);
     position: absolute;
-    inset: auto 0 8%;
-    transform: translateY(50%);
-    text-align: center;
-    font-size: 3.25cqw;
-    color: #40d6e8;
+    inset: auto 0 calc(24 * var(--pixel));
+    margin: 0 auto;
+    width: calc(313 * var(--pixel));
+    fill: none;
+    stroke: #968d82;
+    stroke-width: 3;
   }
   #waking[hidden] { display: block; opacity: 0; visibility: hidden; }
   #trouble {
@@ -122,7 +126,9 @@
 <body>
 <main id="room">
   <canvas id="game" width="768" height="1264" tabindex="0" aria-label="STRUTHIO, the game"></canvas>
-  <p id="waking" role="status"><span>WAKING THE BIRDS</span></p>
+  <p id="waking" role="status">
+    <svg viewBox="0 0 313 21" role="img" aria-label="Waking the birds"><path d="M0.5 -4.5L5.8 19.2A0.8 0.8 0 0 0 7.3 19.3L10.7 5.6A0.8 0.8 0 0 1 12.3 5.6L15.7 19.3A0.8 0.8 0 0 0 17.2 19.2L22.5 -4.5M26.5 25.5L33.4 2.1A1.1 1.1 0 0 1 35.6 2.1L42.5 25.5M30.5 14.5L39.5 14.5M51.5 -1.5L51.5 22.5M52.5 12.5L66.5 -4.5M56.5 9.5L66.5 25.5M73.5 -1.5L73.5 22.5M83.5 22.5L83.5 2.2A0.8 0.8 0 0 1 85 1.8L96 19.2A0.8 0.8 0 0 0 97.5 18.8L97.5 -1.5M122 1.5L112.7 1.5A6.2 6.2 0 0 0 106.5 7.7L106.5 13.3A6.2 6.2 0 0 0 112.7 19.5L118.7 19.5A1.8 1.8 0 0 0 120.5 17.7L120.5 11.6A1.1 1.1 0 0 0 119.4 10.5L113.5 10.5M142 1.5L158 1.5M149.5 1.5L149.5 22.5M165.5 -1.5L165.5 22.5M178.5 -1.5L178.5 22.5M165.5 10.5L178.5 10.5M200 1.5L193.7 1.5A6.2 6.2 0 0 0 187.5 7.7L187.5 13.3A6.2 6.2 0 0 0 193.7 19.5L200 19.5M187.5 10.5L200 10.5M222.5 -1.5L222.5 22.5M222.5 1.5L230.2 1.5A4.3 4.3 0 0 1 234.5 5.8L234.5 6.2A4.3 4.3 0 0 1 230.2 10.5L222.5 10.5M222.5 10.5L230.8 10.5A4.7 4.7 0 0 1 235.5 15.2L235.5 14.8A4.7 4.7 0 0 1 230.8 19.5L222.5 19.5M244.5 -1.5L244.5 22.5M254.5 -1.5L254.5 22.5M254.5 1.5L262.6 1.5A5 5 0 0 1 267.5 6.5L267.5 6.6A5 5 0 0 1 262.6 11.5L254.5 11.5M260.5 11.5L268.5 25.5M276.5 -1.5L276.5 22.5M276.5 1.5L283.5 1.5A7 7 0 0 1 290.5 8.5L290.5 12.5A7 7 0 0 1 283.5 19.5L276.5 19.5M313 1.5L303.9 1.5A4.4 4.4 0 0 0 299.5 5.9L299.5 6.1A4.4 4.4 0 0 0 303.9 10.5L307 10.5A4.5 4.5 0 0 1 311.5 15L311.5 15A4.5 4.5 0 0 1 307 19.5L298 19.5"/></svg>
+  </p>
 </main>
 <section id="trouble" role="alert" hidden>
   <h1>STRUTHIO CANNOT RUN</h1>
@@ -130,6 +136,6 @@
   <button id="trouble-again" type="button">TRY AGAIN</button>
 </section>
 <p id="spoken" class="unseen" aria-live="polite"></p>
-<script type="module" src="./struthio.js?v=269546223"></script>
+<script type="module" src="./struthio.js?v=3623308212"></script>
 </body>
 </html>

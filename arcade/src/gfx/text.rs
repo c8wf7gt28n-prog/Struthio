@@ -86,6 +86,14 @@ impl Typeface {
         column
     }
 
+    /// Words as the strokes of an SVG path, and how wide those are: for a page that writes them without the game.
+    #[cfg(test)]
+    pub(crate) fn path(&self, words: &str) -> (String, i32) {
+        let mut path = String::new();
+        self.set(words, |letter, column| path += &self.pen.path(&LETTERS[letter].1, column));
+        (path, self.pen.thick)
+    }
+
     fn picture(&self, letter: usize) -> &Surface {
         self.pictures[letter].get_or_init(|| self.pen.draw(&LETTERS[letter].1))
     }

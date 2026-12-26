@@ -5,7 +5,7 @@
 //! A card is set as the box is: what matters in heavy cream capitals, the rest in light ones, the first line of them
 //! between two rules.
 use super::palette::{CREAM, CYAN, GOLD, LAVA, NIGHT, QUIET};
-use super::plate;
+use super::{plate, trim};
 use crate::gfx::colour::mix;
 use crate::gfx::{Align, Pixel, Rect, Surface, Typeface};
 
@@ -24,27 +24,30 @@ const LOUD_ROWS: i32 = 76;
 const LINE_ROWS: i32 = 38;
 /// The gap under the heading, and between the lines and what follows them.
 const GAP: i32 = 38;
-/// The first line of words has a rule on either side of it as far as this wide a column goes, if there is room for one
-/// of any length worth having: so far from the words, and so thick.
-const RULED_COLUMN: i32 = 600;
+/// Words and plain choices keep to a column this wide.
+const COLUMN: i32 = 600;
+/// The rules on either side of the first line of words are so far from it, and so thick.
 const RULE_GAP: i32 = 24;
-const SHORTEST_RULE: i32 = 24;
 const RULE: i32 = 3;
+/// No words come nearer than this to the sides of the frame.
+const MARGIN: i32 = 24;
 /// The rows of a table, the line under each, and where in it its parts end or begin.
 const TABLE_ROWS: i32 = 48;
 const TABLE_LINE: Pixel = mix(NIGHT, CREAM, 46);
-const PLACE_ENDS: i32 = 28;
+const PLACE_ENDS: i32 = 34;
 const NUMBER_ENDS: i32 = 252;
 const DETAIL_BEGINS: i32 = 288;
 /// Rows from the foot of the card up to its note, and clear rows above it.
 const NOTE_MARGIN: i32 = 24;
 const NOTE_GAP: i32 = 14;
-/// The widest a card goes; small choices share a row of it, with so many columns between them.
-const WIDEST: i32 = 696;
+/// The widest a card goes, as a table does; small choices share a row of it, with so many columns between them.
+pub const WIDEST: i32 = 696;
 const SMALL_GAP: i32 = 12;
-/// The least columns between the words on a plate and its ends, and between a setting's words and those.
-const LABEL_MARGIN: i32 = 12;
+/// The least columns between the words on a small plate and its ends, between a setting's words and those, and between
+/// the words of any other choice and those, where the stripes need them.
+const SMALL_MARGIN: i32 = 12;
 const SETTING_MARGIN: i32 = 30;
+const STRIPED_MARGIN: i32 = 94;
 /// The words on a plate that is not lit.
 const UNLIT: Pixel = mix(NIGHT, CREAM, 196);
 
@@ -147,6 +150,20 @@ impl Choice {
     pub fn set_to(label: impl Into<String>, value: impl Into<String>) -> Choice {
         Choice { value: Some(value.into()), ..Choice::new(label) }
     }
+
+    /// The least columns between its words and the ends of its plate.
+    fn margin(&self) -> i32 {
+        match (self.size, &self.value) {
+            (_, Some(_)) => SETTING_MARGIN,
+            (Size::Small, None) => SMALL_MARGIN,
+            (Size::Grand | Size::Plain, None) => STRIPED_MARGIN,
+        }
+    }
+
+    /// Its label is set as large as fits its plate.
+    fn face(&self, spot: Rect) -> &'static Typeface {
+        Typeface::that_fits(self.size.labels(), &self.label, spot.w - 2 * self.margin())
+    }
 }
 
 /// Where the parts of a card fall within the area it is given.
@@ -241,7 +258,30 @@ impl Card {
 
     /// The heading is as large as fits the width it is given.
     fn heading_face(&self, area: Rect) -> &'static Typeface {
-        Typeface::that_fits(&HEADINGS, &self.heading, area.w - 48)
+        Typeface::that_fits(&HEADINGS, &self.heading, area.w - 2 * MARGIN)
+    }
+
+    /// The words on this card that have outgrown their places: whoever writes a card makes sure there are none.
+    #[cfg(test)]
+    pub(crate) fn outgrown(&self, area: Rect) -> Vec<&str> {
+        let across = area.w - 2 * MARGIN;
+        let heading = (self.heading.as_str(), self.heading_face(area).width(&self.heading) <= across);
+        let lines = self.lines.iter().chain(&self.note);
+        let lines = lines.map(|(words, tone)| (words.as_str(), tone.face().width(words) <= across));
+        let rows = self.table.iter().flat_map(|Row { number, detail, remark }| {
+            let to_the_right = DETAIL.width(detail) + SMALL_GAP + DETAIL.width(remark);
+            [
+                (number.as_str(), NUMBER.width(number) + SMALL_GAP <= NUMBER_ENDS - PLACE_ENDS),
+                (detail.as_str(), DETAIL_BEGINS + to_the_right <= WIDEST),
+            ]
+        });
+        let choices = self.choices.iter().zip(self.spots(area)).map(|(choice, spot)| {
+            let face = choice.face(spot);
+            let value = choice.value.as_ref().map_or(0, |value| face.width(value) + SETTING_MARGIN);
+            (choice.label.as_str(), face.width(&choice.label) + value <= spot.w - 2 * choice.margin())
+        });
+        let all = std::iter::once(heading).chain(lines).chain(rows).chain(choices);
+        all.filter(|(_, fits)| !fits).map(|(words, _)| words).collect()
     }
 
     /// The card is stacked from its heading down and centred in its area;
@@ -271,7 +311,9 @@ impl Card {
             let (rows, plate_rows) = row[0].size.rows();
             let many = row.len() as i32;
             let width = match row[0].size {
-                Size::Plain => RULED_COLUMN,
+                // As wide as the table it stands under, if there is one.
+                Size::Plain if self.table.is_empty() => COLUMN,
+                Size::Plain => WIDEST,
                 Size::Grand | Size::Small => (WIDEST - SMALL_GAP * (many - 1)) / many,
             };
             let left = area.x + (area.w - many * width - (many - 1) * SMALL_GAP) / 2;
@@ -286,13 +328,10 @@ impl Card {
     fn draw_lines(&self, frame: &mut Surface, centre: i32, mut top: i32) {
         let ruled = self.lines.iter().position(|(_, tone)| *tone != Tone::Loud);
         for ((words, tone), line) in self.lines.iter().zip(0..) {
-            frame.write(words, centre, top, Align::Centre, tone.face(), tone.colour());
-            let rule = (RULED_COLUMN - LINE.width(words)) / 2 - RULE_GAP;
-            if ruled == Some(line) && rule >= SHORTEST_RULE {
-                let level = top + (LINE.height() - RULE) / 2;
-                for left in [centre - RULED_COLUMN / 2, centre + RULED_COLUMN / 2 - rule] {
-                    frame.fill(Rect::new(left, level, rule, RULE), tone.colour());
-                }
+            if ruled == Some(line) {
+                draw_ruled(frame, words, centre, top, tone.colour());
+            } else {
+                frame.write(words, centre, top, Align::Centre, tone.face(), tone.colour());
             }
             top += tone.rows();
         }
@@ -315,6 +354,13 @@ impl Card {
             frame.write(remark, right, level(&DETAIL), Align::Right, &DETAIL, QUIET);
         }
     }
+}
+
+/// Writes a line of light words with its top at row `top`, between two rules if it leaves room for them.
+pub fn draw_ruled(frame: &mut Surface, words: &str, centre: i32, top: i32, ink: Pixel) {
+    frame.write(words, centre, top, Align::Centre, &LINE, ink);
+    let column = Rect::new(centre - COLUMN / 2, top + (LINE.height() - RULE) / 2, COLUMN, RULE);
+    trim::draw_rules(frame, column, LINE.width(words), RULE_GAP, ink);
 }
 
 impl Tone {
@@ -349,16 +395,14 @@ fn draw_choice(frame: &mut Surface, choice: &Choice, spot: Rect, glow: Option<f3
             UNLIT
         }
     };
-    let Choice { label, value, size } = choice;
-    let margin = if value.is_some() { SETTING_MARGIN } else { LABEL_MARGIN };
-    let face = Typeface::that_fits(size.labels(), label, spot.w - 2 * margin);
+    let (label, margin, face) = (&choice.label, choice.margin(), choice.face(spot));
     let level = spot.y + (spot.h - face.height()) / 2;
-    if let Some(value) = value {
+    if let Some(value) = &choice.value {
         frame.write(label, spot.x + margin, level, Align::Left, face, ink);
         frame.write(value, spot.right() - margin, level, Align::Right, face, GOLD);
         return;
     }
-    if glow.is_some() && *size != Size::Small {
+    if glow.is_some() && choice.size != Size::Small {
         plate::lay_stripes(frame, spot, face.width(label));
     }
     frame.write(label, spot.x + spot.w / 2, level, Align::Centre, face, ink);
@@ -368,6 +412,8 @@ fn draw_choice(frame: &mut Surface, choice: &Choice, spot: Rect, glow: Option<f3
 mod tests {
     use super::*;
     use crate::gfx::colour::BLACK;
+    use crate::gfx::surface::unpack;
+    use crate::ui::title::WAKING;
 
     fn menu() -> Card {
         Card {
@@ -467,8 +513,43 @@ mod tests {
         );
         assert!(placed.table > placed.heading + 80 && placed.table + 2 * TABLE_ROWS < placed.choices[0].y);
         assert_eq!(card.words().collect::<Vec<_>>(), ["12,450, ROUND 7, 25 DEC", "8,888,888, ROUND 7, 25 DEC"]);
-        let widest = NUMBER.width("8,888,888");
-        assert!(widest <= NUMBER_ENDS - PLACE_ENDS - 12, "the highest score there is leaves room for its place");
+    }
+
+    #[test]
+    fn words_that_outgrow_their_places_are_told_of() {
+        let area = Rect::new(0, 0, 768, 1100);
+        assert!(menu().outgrown(area).is_empty() && title().outgrown(area).is_empty());
+        let (long, short) = ("A LINE THAT GOES ON AND ON, AND THEN ON AND ON AGAIN".to_string(), "SO".to_string());
+        let row = |number: &str| Row { number: number.into(), detail: short.clone(), remark: short.clone() };
+        let card = Card {
+            lines: vec![(long.clone(), Tone::Plain), (short.clone(), Tone::Loud)],
+            table: vec![row("1,234,567,890"), row("1,234,567")],
+            choices: vec![
+                Choice::small("ENTIRELY TOO MUCH FOR ONE"),
+                Choice::small("SETTINGS"),
+                Choice::small("DAILY"),
+            ],
+            ..Card::default()
+        };
+        assert_eq!(card.outgrown(area), [long.as_str(), "1,234,567,890", "ENTIRELY TOO MUCH FOR ONE"]);
+    }
+
+    #[test]
+    fn the_page_writes_its_first_words_where_the_game_goes_on_to_write_them() {
+        let page = include_str!("../../index.html");
+        let ((path, thick), [red, green, blue, _]) = (LINE.path(WAKING), unpack(QUIET));
+        let (width, height) = (LINE.width(WAKING), LINE.height());
+        for part in [
+            format!(
+                r#"<svg viewBox="0 0 {width} {height}" role="img" aria-label="Waking the birds"><path d="{path}"/></svg>"#
+            ),
+            format!("inset: auto 0 calc({NOTE_MARGIN} * var(--pixel));"),
+            format!("width: calc({width} * var(--pixel));"),
+            format!("stroke: #{red:02x}{green:02x}{blue:02x};"),
+            format!("stroke-width: {thick};"),
+        ] {
+            assert!(page.contains(&part), "index.html should have this in it: {part}");
+        }
     }
 
     #[test]

@@ -25,6 +25,18 @@ pub fn draw_rail(frame: &mut Surface, area: Rect) {
     frame.shade(half.moved(0, half.h), GOLD, GOLD_DEEP);
 }
 
+/// Lays a level rule on either side of some words, as the box has beside its small print: from both ends of a
+/// `column`, which is as many rows as they are thick, to within `gap` columns of the `words` in the middle of it.
+/// Words that leave room for no more than a stub get none.
+pub fn draw_rules(frame: &mut Surface, column: Rect, words: i32, gap: i32, ink: Pixel) {
+    let run = (column.w - words) / 2 - gap;
+    if run >= 8 * column.h {
+        for left in [column.x, column.right() - run] {
+            frame.fill(Rect { x: left, w: run, ..column }, ink);
+        }
+    }
+}
+
 impl Stripes {
     /// How far into shade a stripe falls from its top to its foot, of 255.
     const SHADE: i32 = 34;
@@ -71,6 +83,18 @@ mod tests {
         let mut frame = Surface::new(1, 100);
         STRIPES.draw(&mut frame, &[rgba(0xFFC040, 100); 4], 0, |_| (0, 1));
         assert!(frame.pixels().iter().all(|pixel| [0, 100].contains(&(pixel >> 24))));
+    }
+
+    #[test]
+    fn rules_run_from_the_ends_of_their_column_to_the_words_or_not_at_all() {
+        let ruled = |words: i32| {
+            let mut frame = Surface::filled(100, 4, BLACK);
+            draw_rules(&mut frame, Rect::new(10, 1, 80, 1), words, 5, GOLD);
+            assert!(frame.row(0).iter().chain(frame.row(2)).all(|pixel| *pixel == BLACK));
+            (0..100).filter(|x| frame.at(*x, 1) == GOLD).collect::<Vec<usize>>()
+        };
+        assert_eq!(ruled(40), Vec::from_iter((10..25).chain(75..90)));
+        assert_eq!((ruled(54).len(), ruled(56).len()), (16, 0));
     }
 
     #[test]

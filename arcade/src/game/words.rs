@@ -7,6 +7,7 @@ use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::Shell;
 use crate::ui::banner::Banner;
+use crate::ui::card::draw_ruled;
 use crate::ui::hud::OVERHANG;
 use crate::ui::palette::{CREAM, CYAN, GOLD, LAVA, NIGHT, QUIET};
 
@@ -58,7 +59,7 @@ pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
     if !state.climb.go {
         draw_dusk(frame, playfield, middle - 50);
         frame.write(&format!("ROUND {}", state.climb.round), centre, middle - 146, Align::Centre, &TITLE, CREAM);
-        frame.write("FIND 6 RINGS", centre, middle - 32, Align::Centre, &LINE, CYAN);
+        draw_ruled(frame, "FIND 6 RINGS", centre, middle - 32, CYAN);
         frame.write("THEN THE GOLD RING AT THE MOON", centre, middle + 6, Align::Centre, &LINE, GOLD);
     } else if state.shell == Shell::Play && !state.player.active() {
         frame.write("READY", centre, middle - 40, Align::Centre, &CALL, CREAM);
@@ -115,6 +116,12 @@ pub fn draw_for_demo(frame: &mut Surface, playfield: Rect, tip: &str, call: &str
     }
 }
 
+/// Whether words fit across a playfield as a line of small print: whoever writes a tip makes sure they do.
+#[cfg(test)]
+pub(super) fn fit_a_line(words: &str) -> bool {
+    LINE.width(words) <= crate::host::FRAME_WIDTH as i32 - 48
+}
+
 /// Whether words that blink are to be seen now.
 fn blinks(age: u64) -> bool {
     age % BLINK_TICKS < BLINK_SHOWN_TICKS
@@ -140,6 +147,14 @@ mod tests {
         assert_eq!(news(false).as_deref(), Some("ROUND 3 CLEAR"));
         assert_eq!(news(true).as_deref(), Some("ROUND 3 CLEAR · NO LOSSES"));
         assert!(banner_for(&Event::JoustWin { rival: 1, class: Class::Hunter }).is_none());
+    }
+
+    #[test]
+    fn all_the_news_there_is_leaves_room_for_the_stripes() {
+        let cleared = Event::RoundClear { round: 88, blasted: 4, clean: true };
+        let news = [Event::ExtraLife { lives: 4 }, Event::GoldRingOpen { round: 88 }, cleared];
+        let banners = news.iter().filter_map(banner_for).chain([second_chance()]);
+        assert_eq!(banners.inspect(|banner| assert!(!banner.outgrown(768), "{:?}", banner.words())).count(), 4);
     }
 
     #[test]

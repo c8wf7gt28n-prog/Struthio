@@ -386,14 +386,19 @@ mod tests {
     }
 
     #[test]
-    fn the_longest_score_leaves_the_rings_alone() {
+    fn whatever_there_is_to_say_leaves_the_rings_alone() {
         let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
         let clear = at_once(&mut hud, &state, &notes());
-        for score in [999_999, 9_999_999] {
+        // The figures keep clear of the rings, and the words under them, in their dark line, of the number of the round.
+        let rings = Rect::new(MOON.0 - round::REACH, 0, 2 * round::REACH, WORDS_AT - 2);
+        let round = Rect::new(MOON.0 - 96, WORDS_AT, 192, HUD_ROWS - WORDS_AT);
+        (state.lives, state.climb.kills) = (88, 888);
+        let flights = [None, Some("DEMO"), Some("SECOND CHANCE"), Some("DAILY TOWER")];
+        for (score, flight) in [888_888, 8_888_888].into_iter().flat_map(|score| flights.map(|flight| (score, flight)))
+        {
             state.score = score;
-            let frame = at_once(&mut hud, &state, &notes());
-            let beyond = MOON.0 - round::REACH;
-            assert!(!differ(&clear, &frame, Rect::new(beyond, 0, FRAME_WIDTH as i32 - beyond, HUD_ROWS)), "{score}");
+            let frame = at_once(&mut hud, &state, &Notes { flight, to_beat: Some(8_888_889), ..notes() });
+            assert!([rings, round].iter().all(|part| !differ(&clear, &frame, *part)), "{score} {flight:?}");
         }
     }
 

@@ -11,6 +11,7 @@ use crate::gfx::shape::glow;
 use crate::gfx::{Align, Globe, Pixel, Rect, Stamp, Surface};
 use crate::sim::state::Climb;
 use crate::ui::palette::{CREAM, GOLD, WHITE};
+use crate::ui::trim;
 
 pub const RINGS_IN_A_ROUND: usize = 6;
 
@@ -77,9 +78,13 @@ const ROUND_TICKS: u32 = 60;
 /// The gold ring turns by a step every so many ticks.
 const BAND_TICKS: u32 = 5;
 
-/// From the middle of the moon down to the number of the round, and the thin lines on either side of it.
+/// From the middle of the moon down to the number of the round, and to the rules on either side of it: how far those
+/// are from the words, how long, how thick, and how bright, of 255.
 const WORDS_AT: i32 = 37;
-const LINE: Rect = Rect::new(12, 8, 22, 2);
+const RULES_AT: i32 = WORDS_AT + 8;
+const RULE_GAP: i32 = 12;
+const RULE: [i32; 2] = [22, 2];
+const RULE_LIGHT: u32 = 120;
 
 pub struct Round {
     moon: Globe,
@@ -147,10 +152,10 @@ impl Round {
         let ink = mix(if open { GOLD } else { CREAM }, WHITE, fresh(motion.begun, ROUND_TICKS));
         let words = format!("ROUND {}", climb.round);
         frame.write(&words, x, y + WORDS_AT, Align::Centre, &WORDS, ink);
-        let half = WORDS.width(&words) / 2;
-        for left in [x - half - LINE.x - LINE.w, x + half + LINE.x] {
-            frame.fill(Rect::new(left, y + WORDS_AT + LINE.y, LINE.w, LINE.h), scaled(ink, 120));
-        }
+        let (across, [length, thick]) = (WORDS.width(&words), RULE);
+        let column =
+            Rect::new(x - across / 2 - RULE_GAP - length, y + RULES_AT, across + 2 * (RULE_GAP + length), thick);
+        trim::draw_rules(frame, column, across, RULE_GAP, scaled(ink, RULE_LIGHT));
     }
 }
 

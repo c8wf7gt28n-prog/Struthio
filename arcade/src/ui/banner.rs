@@ -50,12 +50,23 @@ impl Banner {
         u32::from(near_an_end.min(FADE_TICKS)) * 255 / u32::from(FADE_TICKS)
     }
 
+    /// The typeface that leaves room for the stripes across so many columns, and how far those then run in.
+    fn setting(&self, across: i32) -> (&'static Typeface, i32) {
+        let face = Typeface::that_fits(&LETTERS, &self.words, across - 2 * (BESIDE + SHORTEST_STRIPE));
+        (face, (across - face.width(&self.words)) / 2 - BESIDE)
+    }
+
+    /// Whether the words have outgrown a playfield so wide: whoever writes a banner makes sure they have not.
+    #[cfg(test)]
+    pub(crate) fn outgrown(&self, across: i32) -> bool {
+        self.setting(across).1 < SHORTEST_STRIPE
+    }
+
     pub fn draw(&self, frame: &mut Surface, playfield: Rect) {
         let strength = self.strength();
         let band = Rect::new(playfield.x, playfield.y + playfield.h * HANGS_AT / 16, playfield.w, BAND_ROWS);
         frame.fill(band, scaled(INK, strength * BAND / 255));
-        let face = Typeface::that_fits(&LETTERS, &self.words, band.w - 2 * (BESIDE + SHORTEST_STRIPE));
-        let run = (band.w - face.width(&self.words)) / 2 - BESIDE;
+        let (face, run) = self.setting(band.w);
         close_in(frame, band, STRIPES, &SUNSET.map(|colour| scaled(colour, strength)), run * strength as i32 / 255);
         let (x, y) = (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
         frame.write(&self.words, x, y, Align::Centre, face, scaled(CREAM, strength));
