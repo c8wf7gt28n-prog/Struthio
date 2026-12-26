@@ -47,6 +47,8 @@ pub enum Signal {
     Stored { key: String, value: String },
     /// Nothing can be remembered here (private browsing, or storage is full).
     Forgetful,
+    /// What a `Store` asked to be remembered under `key` could not be.
+    NotStored { key: String },
     /// Fresh randomness, at least once before the first frame.
     Entropy(u32),
     /// The room the frame will be shown in, in any unit: only its shape matters.

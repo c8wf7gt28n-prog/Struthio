@@ -7,12 +7,12 @@ use super::cabinet::Cabinet;
 use super::darkroom::{Darkroom, Subject};
 use super::demo::Demo;
 use super::film::Film;
+use super::logbook::{Awaited, Logbook};
 use super::run::{Run, Standing, Tower};
 use super::screen::{Act, Ending, Facts, Menu, Screen, Setting};
 use super::show::{Audience, Show};
 use super::words;
 use crate::audio::{Director, Instrument, Moment};
-use crate::flight::{self, Flight, Verdict, Verification};
 use crate::host::{Phase, Request, Signal};
 use crate::input::{self, Bird, Mode, Move};
 use crate::save::{Run as Entry, Settings};
@@ -42,8 +42,6 @@ const HUSH_TICKS: u64 = 24;
 const SHORTEST_SHOWN_TICKS: usize = 5 * 60;
 /// When nobody has touched the title for this long, the cabinet plays to itself.
 const IDLE_TICKS: u64 = 20 * 60;
-/// Ticks of a stored flight flown again each tick, until it is proven.
-const PROOF_TICKS: usize = 1500;
 
 /// Everything that exists once the art is loaded.
 pub struct Arcade {
@@ -67,11 +65,9 @@ pub struct Arcade {
     /// What the cabinet plays to an empty room.
     demo: Option<Demo>,
     ending: Ending,
-    /// The best flights on record, whose ghosts fly beside new runs: on fresh towers, and on today's.
-    best: Option<Flight>,
-    best_today: Option<Flight>,
-    /// The stored best flight, being flown again before it is trusted.
-    unproven: Option<Verification>,
+    logbook: Logbook,
+    /// How much the logbook had left to do when the player began to wait for it, and for what.
+    waited_for: (Awaited, usize),
     /// Ticks since switching on: the clock of the menus.
     age: u64,
     /// The clock when this screen opened, and when the player last did something on it.
@@ -108,9 +104,8 @@ impl Arcade {
             darkroom: None,
             demo: None,
             ending: Ending::Plain,
-            best: None,
-            best_today: None,
-            unproven: cabinet.memory.best_flight().and_then(|text| flight::read(text).ok()),
+            logbook: Logbook::open(cabinet),
+            waited_for: (Awaited::Ghost, 0),
             age: 0,
             opened: 0,
             touched: 0,
@@ -148,6 +143,11 @@ impl Arcade {
                 if !here {
                     self.look_away(cabinet);
                 }
+            }
+            // The card that is up warns of it.
+            Signal::NotStored { .. } if self.screen == Screen::Paused => {
+                self.stir();
+                self.read_out(cabinet);
             }
             Signal::KeepsPictures(_) if self.screen == Screen::Photo => {
                 self.chosen = 0;
@@ -200,12 +200,16 @@ impl Arcade {
     pub fn tick(&mut self, cabinet: &mut Cabinet) {
         self.age += 1;
         self.curtain = self.curtain.saturating_sub(CURTAIN_LIFT);
-        self.prove_a_little();
         match self.screen {
             Screen::Flying => self.fly(cabinet),
             Screen::LastFlight => self.watch(cabinet),
             Screen::Demo => self.demonstrate(cabinet),
             Screen::Photo => self.develop(cabinet),
+            Screen::Waiting => self.wait(cabinet),
+            Screen::Title => {
+                self.logbook.read_on(false);
+                self.listen(cabinet);
+            }
             _ => self.listen(cabinet),
         }
     }
@@ -257,7 +261,8 @@ impl Arcade {
     /// A run that counts for nothing is never saved: it would be continued as if it did.
     fn remember_run(&self, cabinet: &mut Cabinet) {
         if self.run.standing.counts() {
-            cabinet.memory.save_run(&self.run.state);
+            let flight = self.run.flight().map(|flight| flight.to_text());
+            cabinet.memory.save_run(&self.run.state, flight.as_deref());
         }
     }
 
@@ -277,7 +282,7 @@ impl Arcade {
         } else {
             let daily = self.run.tower == Tower::Daily;
             let stood = cabinet.memory.record(Entry::of(&self.run.state, &cabinet.seeds.today, daily));
-            self.keep_flight(cabinet);
+            self.logbook.enter(&self.run, &mut cabinet.memory);
             if !self.run.over() {
                 cabinet.memory.clear_run();
             }
@@ -291,32 +296,6 @@ impl Arcade {
             self.show.director.moment(Moment::Record);
         }
         self.open(Screen::Over, cabinet);
-    }
-
-    /// A flight that beats the best of its tower becomes the ghost of the next run there.
-    fn keep_flight(&mut self, cabinet: &mut Cabinet) {
-        let Some(flight) = self.run.flight() else { return };
-        let best = match self.run.tower {
-            Tower::Fresh => &mut self.best,
-            Tower::Daily => &mut self.best_today,
-        };
-        if flight.summary().beats(best.as_ref().map(Flight::summary)) {
-            if self.run.tower == Tower::Fresh {
-                cabinet.memory.keep_best_flight(&flight.to_text());
-            }
-            *best = Some(flight);
-        }
-    }
-
-    /// The stored best flight is flown again, a little each tick, and trusted only if it ends as it claims.
-    fn prove_a_little(&mut self) {
-        match self.unproven.take().map(|unproven| unproven.fly(PROOF_TICKS)) {
-            Some(Verdict::Pending(rest)) => self.unproven = Some(rest),
-            Some(Verdict::Trusted(flight)) if flight.summary().beats(self.best.as_ref().map(Flight::summary)) => {
-                self.best = Some(flight);
-            }
-            _ => {}
-        }
     }
 
     /// LAST FLIGHT: the replay runs on until it ends, is skipped, or the player takes the wings back.
@@ -470,14 +449,10 @@ impl Arcade {
 
     fn perform(&mut self, act: Act, cabinet: &mut Cabinet) {
         match act {
-            Act::Start => self.begin_on(Tower::Fresh, cabinet),
+            Act::Start => self.wait_for(Awaited::Ghost, cabinet),
             Act::Daily => self.begin_on(Tower::Daily, cabinet),
-            Act::Continue => match cabinet.memory.run_to_continue().cloned() {
-                Some(saved) => self.begin(Run::continued(saved), cabinet),
-                None => self.begin_on(Tower::Fresh, cabinet),
-            },
+            Act::Continue => self.wait_for(Awaited::Run, cabinet),
             Act::Resume => {
-                cabinet.memory.dismiss_warning();
                 let begun = self.run.state.tick > 0;
                 self.show.director.moment(if begun { Moment::Resume } else { Moment::RunStart });
                 self.open(Screen::Flying, cabinet);
@@ -517,17 +492,54 @@ impl Arcade {
         }
     }
 
-    /// A new run up a tower, beside the ghost of the best flight there if the player wants one.
-    fn begin_on(&mut self, tower: Tower, cabinet: &mut Cabinet) {
-        let (seed, best) = match tower {
-            Tower::Fresh => (cabinet.seeds.fresh(), &self.best),
-            Tower::Daily => (cabinet.seeds.daily(), &self.best_today),
-        };
-        let ghost = best.as_ref().filter(|_| cabinet.memory.settings().ghost);
-        self.begin(Run::new(seed, tower, ghost), cabinet);
+    /// The player is to have what an earlier visit left: at once if it has been flown again by now, which it mostly has.
+    fn wait_for(&mut self, awaited: Awaited, cabinet: &mut Cabinet) {
+        let work = self.logbook.work_left(awaited);
+        if work > 0 {
+            self.waited_for = (awaited, work);
+            self.show.director.moment(Moment::Accept);
+            return self.open(Screen::Waiting, cabinet);
+        }
+        match awaited {
+            Awaited::Ghost => self.begin_on(Tower::Fresh, cabinet),
+            Awaited::Run => self.come_back(cabinet),
+        }
     }
 
-    fn begin(&mut self, run: Run, cabinet: &mut Cabinet) {
+    /// The player waits, and whatever they press meanwhile is not meant for what comes next.
+    fn wait(&mut self, cabinet: &mut Cabinet) {
+        drop(cabinet.controls.moves());
+        self.logbook.read_on(true);
+        let (awaited, _) = self.waited_for;
+        if self.logbook.work_left(awaited) == 0 {
+            self.wait_for(awaited, cabinet);
+        }
+    }
+
+    /// The run that was left is taken up. It waits, as a paused one does, for thumbs that have yet to find the wings.
+    fn come_back(&mut self, cabinet: &mut Cabinet) {
+        let Some(run) = self.logbook.take_up() else { return self.begin_on(Tower::Fresh, cabinet) };
+        self.put_on(run, cabinet);
+        self.show.director.moment(Moment::Pause);
+        self.open(Screen::Paused, cabinet);
+    }
+
+    /// A new run up a tower, beside the ghost of the best flight there.
+    fn begin_on(&mut self, tower: Tower, cabinet: &mut Cabinet) {
+        let seed = match tower {
+            Tower::Fresh => cabinet.seeds.fresh(),
+            Tower::Daily => cabinet.seeds.daily(),
+        };
+        self.put_on(Run::new(seed, tower, self.logbook.best(tower)), cabinet);
+        if cabinet.at_desk() {
+            return self.open(Screen::Ready, cabinet);
+        }
+        self.show.director.moment(Moment::RunStart);
+        self.open(Screen::Flying, cabinet);
+    }
+
+    /// Puts a run on the cabinet, behind the curtain.
+    fn put_on(&mut self, run: Run, cabinet: &mut Cabinet) {
         self.run = run;
         self.film = None;
         self.ending = Ending::Plain;
@@ -535,11 +547,6 @@ impl Arcade {
         self.show.begin(&self.run.state);
         self.remember_run(cabinet);
         self.curtain = 255;
-        if cabinet.at_desk() {
-            return self.open(Screen::Ready, cabinet);
-        }
-        self.show.director.moment(Moment::RunStart);
-        self.open(Screen::Flying, cabinet);
     }
 
     fn roll_film(&mut self, cabinet: &mut Cabinet) {
@@ -575,8 +582,13 @@ impl Arcade {
         self.stirred = true;
         self.darkroom = None;
         cabinet.controls.set_mode(if screen == Screen::Flying { Mode::Flying } else { Mode::Menu });
-        if let Some(Menu { card, .. }) = screen.menu(&self.facts(cabinet)) {
-            let words: Vec<String> = [screen.name(&card).to_string()].into_iter().chain(card.words()).collect();
+        self.read_out(cabinet);
+    }
+
+    /// Reads the card that is up to someone who cannot see it.
+    fn read_out(&self, cabinet: &mut Cabinet) {
+        if let Some(Menu { card, .. }) = self.screen.menu(&self.facts(cabinet)) {
+            let words: Vec<String> = [self.screen.name(&card).to_string()].into_iter().chain(card.words()).collect();
             cabinet.requests.push(Request::Announce(words.join(". ")));
         }
     }
@@ -596,6 +608,7 @@ impl Arcade {
             flown: self.run.profile.ticks() >= SHORTEST_SHOWN_TICKS,
             keeps_pictures: cabinet.keeps_pictures,
             forgetful: cabinet.memory.is_forgetful(),
+            at_risk: cabinet.memory.run_at_risk(),
             settings: cabinet.memory.settings(),
             table: if self.screen == Screen::Records { records.table().to_vec() } else { Vec::new() },
         }

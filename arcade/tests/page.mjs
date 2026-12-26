@@ -17,7 +17,8 @@ import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire('/')('playwright');
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true };
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
-/** Places on a phone's screen: the left wing, and the button that pauses. */
+/** Places on a phone's screen: the title's first choice, the left wing, and the button that pauses. */
+const FIRST_CHOICE = [195, 731];
 const LEFT_WING = [96, 736];
 const PAUSE = [365, 26];
 
@@ -85,17 +86,26 @@ try {
   await Promise.all([
     visit('a phone plays by touch, and the run is still there after a reload', PHONE, async (page) => {
       await open(page, '/');
-      await page.touchscreen.tap(195, 731); // START
+      await page.touchscreen.tap(...FIRST_CHOICE); // START
       await page.waitForTimeout(500);
       for (let beat = 0; beat < 6; beat++) await page.touchscreen.tap(...LEFT_WING);
       await page.touchscreen.tap(...PAUSE);
       await announced(page, 'PAUSED');
       assert.ok((await stored(page)).includes('struthio.arcade.v1.run.active'));
       await open(page, '/');
-      await page.touchscreen.tap(195, 731); // CONTINUE
+      await page.touchscreen.tap(...FIRST_CHOICE); // CONTINUE
+      await announced(page, 'PAUSED');
+    }),
+
+    visit('a phone with no room left says that the run is not saved', PHONE, async (page) => {
+      await page.addInitScript(() => {
+        Storage.prototype.setItem = () => { throw new DOMException('no room', 'QuotaExceededError'); };
+      });
+      await open(page, '/');
+      await page.touchscreen.tap(...FIRST_CHOICE); // START
       await page.waitForTimeout(500);
       await page.touchscreen.tap(...PAUSE);
-      await announced(page, 'PAUSED');
+      await page.waitForFunction(() => /^PAUSED.+NOT SAVED/.test(document.getElementById('spoken').textContent));
     }),
 
     visit('a desktop plays by key, and the desk opens on a run that waits', DESKTOP, async (page) => {

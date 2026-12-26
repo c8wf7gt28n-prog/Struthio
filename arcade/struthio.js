@@ -62,6 +62,7 @@ const tell = {
   focus(here) { u8(9); u8(here ? 1 : 0); },
   musicAt(ms) { u8(10); f64(ms); },
   keepsPictures(keeps) { u8(11); u8(keeps ? 1 : 0); },
+  notStored(key) { u8(12); text(key); },
 };
 
 function tellTheStart() {
@@ -266,7 +267,7 @@ function carryOut(memory, start, length) {
       case 0: { const id = u16(), rate = long(), samples = new Float32Array(bytes(long() * 4).buffer); return () => learn(id, rate, samples); }
       case 1: { const id = u16(), gain = real(), pan = real(), pitch = real(); return () => play(id, gain, pan, pitch); }
       case 2: { const wanted = { playing: byte() === 1, gain: real(), brightness: real(), glideMs: u16() }; return () => setMusic(wanted); }
-      case 3: { const key = line(), value = line(); return () => localStorage.setItem(key, value); }
+      case 3: { const key = line(), value = line(); return () => remember(key, value); }
       case 4: { const key = line(); return () => localStorage.removeItem(key); }
       case 5: { const ms = u16(); return () => navigator.vibrate?.(ms); }
       case 6: { const words = line(); return () => { document.getElementById('spoken').textContent = words; }; }
@@ -274,6 +275,15 @@ function carryOut(memory, start, length) {
       case 8: return () => keepThePicture();
       default: return null;
     }
+  }
+}
+
+/** The game is told when there was no room, so that it can tell the player. */
+function remember(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    tell.notStored(key);
   }
 }
 

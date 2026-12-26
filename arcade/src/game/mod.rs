@@ -3,9 +3,11 @@
 mod arcade;
 mod cabinet;
 mod clock;
+mod comeback;
 mod darkroom;
 mod demo;
 mod film;
+mod logbook;
 mod run;
 mod screen;
 mod show;

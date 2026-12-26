@@ -151,10 +151,10 @@ fn the_old_games_high_score_is_the_record_at_either_seat() {
 }
 
 #[test]
-fn the_old_games_desk_warning_is_shown_at_the_desk_only() {
+fn a_warning_the_old_game_left_says_nothing_of_this_ones_saves() {
     let storage = Storage::from_file("desk_flown.stored");
-    assert!(storage.visit(Seat::Desk).save_warning());
-    assert!(!storage.visit(Seat::Web).save_warning());
+    assert!(storage.0.keys().any(|key| key.ends_with(".warning")));
+    assert!(!storage.visit(Seat::Desk).run_at_risk());
 }
 
 #[test]
@@ -174,7 +174,7 @@ fn a_visit_after_the_old_game() -> (Storage, String) {
     for tick in state.tick..state.tick + 600 {
         step(&mut state, &input(tick));
     }
-    web.save_run(&state);
+    web.save_run(&state, None);
     assert_eq!(web.saved().run.as_ref().map(|(_, slot)| *slot), Some(Slot::A), "the old save in B is spared");
     let standing = web.record(Run::of(&State { score: 61_500, ..state.clone() }, "2026-12-25", true));
     assert!(standing.best);
@@ -184,12 +184,12 @@ fn a_visit_after_the_old_game() -> (Storage, String) {
 
     let mut desk = storage.visit(Seat::Desk);
     let mut desk_state = State { shell: Shell::Pause, ..State::new(7) };
-    desk.save_run(&desk_state);
+    desk.save_run(&desk_state, None);
     desk_state.shell = Shell::Play;
     for tick in 0..900 {
         step(&mut desk_state, &input(tick));
     }
-    desk.save_run(&desk_state);
+    desk.save_run(&desk_state, None);
     storage.carry_out(&mut desk);
 
     let row = |seat: &str, slot: Slot, state: &State| {

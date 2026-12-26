@@ -34,6 +34,7 @@ impl Reader<'_> {
             9 => Signal::Focus(self.flag()?),
             10 => Signal::MusicAt(self.f64()?),
             11 => Signal::KeepsPictures(self.flag()?),
+            12 => Signal::NotStored { key: self.text()? },
             _ => return None,
         })
     }

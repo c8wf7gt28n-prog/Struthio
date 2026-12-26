@@ -18,8 +18,8 @@ fn save_and_come_back(state: &State, storage: &mut BTreeMap<String, String>, sea
     for (key, value) in storage.iter() {
         memory.hear(&Signal::Stored { key: key.clone(), value: value.clone() });
     }
-    memory.save_run(state);
-    assert!(!memory.save_warning(), "the save at tick {} was not made", state.tick);
+    memory.save_run(state, None);
+    assert!(!memory.run_at_risk(), "the save at tick {} was not made", state.tick);
     for request in memory.requests() {
         match request {
             Request::Store { key, value } => storage.insert(key, value),

@@ -111,16 +111,21 @@ impl Title {
         }
     }
 
-    /// Draws the box while the game behind it wakes: as its `progress` goes from 0 to 1 the stripes close in on the
-    /// plate where the first choice will be.
+    /// Draws the box while the game behind it wakes.
     pub fn draw_waking(&self, frame: &mut Surface, progress: f32) {
         self.draw_box(frame, &Lights { seconds: 0.0, beat: 0.0, lively: false });
+        self.draw_wait(frame, WAKING, progress);
+    }
+
+    /// Draws the panel for a player who has to wait, with `words` of what for: as the `progress` goes from 0 to 1 the
+    /// stripes close in on the plate where the first choice will be.
+    pub fn draw_wait(&self, frame: &mut Surface, words: &str, progress: f32) {
         let panel = Title::panel(frame.height() as i32);
         trim::draw_panel(frame, panel);
         trim::draw_rail(frame, panel);
         // Laid out like the title's own card, so that nothing moves when that takes its place.
         let choices = vec![Choice::grand(""), Choice::small("")];
-        let note = Some((WAKING.into(), Tone::Quiet));
+        let note = Some((words.into(), Tone::Quiet));
         let card = Card { choices, note, ..Card::default() };
         card.draw_note(frame, panel);
         plate::draw_filling(frame, card.spots(panel)[0], progress);

@@ -62,16 +62,6 @@ impl Recorder {
         Recorder { seed: None, ..Recorder::new(0) }
     }
 
-    /// The recorder of a run taken up again where `flight` left it, in
-    /// `state`: a run restored from a save, whose flight so far was kept with
-    /// it. `None` if the flight did not come to that state's score and round.
-    pub fn resuming(flight: &Flight, state: &State) -> Option<Recorder> {
-        let Flight { seed, inputs, score, round, ranked } = flight.clone();
-        let snapshots = VecDeque::from([Snapshot { tick: inputs.len(), state: state.clone() }]);
-        let recorder = Recorder { seed: Some(seed), inputs, snapshots, big_moments: Vec::new(), score, round, ranked };
-        flight.lands_at(state).then_some(recorder)
-    }
-
     /// Flies one tick of the run, as `sim::step` does, and records it.
     pub fn step(&mut self, state: &mut State, input: &Input) -> Vec<Event> {
         self.snapshot_when_due(state);
@@ -161,7 +151,7 @@ fn is_big(event: &Event) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flight::tests::{flown, wander};
+    use crate::flight::tests::wander;
 
     #[test]
     fn a_new_recorder_has_nothing_on_record_and_is_ranked() {
@@ -216,34 +206,6 @@ mod tests {
         }
         assert_eq!(recorder.state_before(recorder.ticks()), Some(state));
         assert_eq!(recorder.state_before(earliest - 1), None, "older moments are let go");
-    }
-
-    #[test]
-    fn a_run_resumed_with_its_flight_so_far_is_one_whole_flight() {
-        let inputs: Vec<Input> = wander(8).take(2000).collect();
-        let (mut straight, mut recorder) = (State::new(8), Recorder::new(8));
-        for input in &inputs[..1300] {
-            recorder.step(&mut straight, input);
-        }
-        // The tab closes; the save gives back the state and the flight so far.
-        let (mut restored, kept) = (straight.clone(), recorder.flight().expect("whole"));
-        let mut resumed = Recorder::resuming(&kept, &restored).expect("the flight leads to this state");
-        for input in &inputs[1300..] {
-            recorder.step(&mut straight, input);
-            resumed.step(&mut restored, input);
-        }
-        assert_eq!(resumed.flight(), recorder.flight());
-        assert_eq!(resumed.state_before(1300 + 450), recorder.state_before(1300 + 450));
-        assert_eq!(resumed.earliest_tick(), Some(1300), "what came before the save cannot be replayed");
-    }
-
-    #[test]
-    fn a_flight_is_not_resumed_in_a_state_it_did_not_reach() {
-        let (state, recorder) = flown(8, 3000);
-        let flight = recorder.flight().expect("whole");
-        assert!(state.score > 0, "the careless flier scores in fifty seconds");
-        assert!(Recorder::resuming(&flight, &State::new(8)).is_none());
-        assert!(Recorder::resuming(&flight, &state).is_some());
     }
 
     #[test]

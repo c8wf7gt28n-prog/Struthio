@@ -655,9 +655,13 @@ fn fall_steer(body: &Body, bounds: &Bounds, world: &[Platform]) -> i64 {
     let feet = body.y + bounds.bottom * 256;
     let middle = body.x + (bounds.left + bounds.right) * 128;
     let mut best: Option<((i64, i64), i64)> = None; // ((top, distance), speed)
-    for p in world.iter().filter(|p| p.rect[1] * 256 >= feet) {
+    // From the moon down, so that the nearest island below comes early and those beneath it need no thought.
+    for p in world.iter().rev() {
         let [x, y, w, _] = p.rect;
         let top = y * 256;
+        if top < feet || best.is_some_and(|((nearest, _), _)| top > nearest) {
+            continue;
+        }
         let (mut ticks, mut fallen, mut vy) = (0, 0, body.vy);
         while fallen < top - feet && ticks < 400 {
             vy = (vy + GRAVITY).min(MAX_FALL);
@@ -676,7 +680,7 @@ fn fall_steer(body: &Body, bounds: &Bounds, world: &[Platform]) -> i64 {
             to_right
         };
         let rank = (top, dx.abs());
-        if dx.abs() <= ticks * MAX_AIR_SPEED && best.is_none_or(|(least, _)| rank < least) {
+        if dx.abs() <= ticks * MAX_AIR_SPEED && best.is_none_or(|(least, _)| rank <= least) {
             best = Some((rank, (dx / ticks).clamp(-MAX_AIR_SPEED, MAX_AIR_SPEED)));
         }
     }

@@ -209,7 +209,9 @@ impl Card {
     /// Everything it says besides its heading and its choices, line by line.
     pub fn words(&self) -> impl Iterator<Item = String> + '_ {
         let rows = self.table.iter().map(|Row { number, detail, remark }| format!("{number}, {detail}, {remark}"));
-        self.lines.iter().map(|(words, _)| words.clone()).chain(rows)
+        let [lines, note] =
+            [&self.lines[..], self.note.as_slice()].map(|said| said.iter().map(|(words, _)| words.clone()));
+        lines.chain(rows).chain(note)
     }
 
     /// The rows kept clear for something to be shown.

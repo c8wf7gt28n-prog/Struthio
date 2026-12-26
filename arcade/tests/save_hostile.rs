@@ -142,7 +142,7 @@ fn junk(dice: &mut Dice) -> String {
 
 #[test]
 fn junk_under_every_key_panics_nothing_and_the_game_carries_on() {
-    let names = ["run.A", "run.B", "run.active", "warning", "records", "table", "settings", "flight"];
+    let names = ["run.A", "run.B", "run.active", "run.flight", "records", "table", "settings", "flight"];
     let mut dice = Dice(0xBAD_5EED);
     let (state, good) = new_save();
     for round in 0..400 {
@@ -158,14 +158,13 @@ fn junk_under_every_key_panics_nothing_and_the_game_carries_on() {
             assert_eq!(run, &state, "only the good save can be read as a run");
         }
         // Whatever was there, the game can still use its memory.
-        memory.save_run(&state);
+        memory.save_run(&state, None);
         assert_eq!(memory.run_to_continue(), Some(&state));
         memory.record(Run::of(&State { score: 1000 + round, ..state.clone() }, "2026-12-25", false));
         assert!(memory.records().best().is_some_and(|best| best.score >= 1000));
         memory.set_settings(Settings { shake: !memory.settings().shake, ..memory.settings() });
         assert!(memory.keep_best_flight("a flight"));
         assert_eq!(memory.best_flight(), Some("a flight"));
-        memory.dismiss_warning();
         memory.clear_run();
         assert!(!memory.requests().is_empty());
     }

@@ -9,6 +9,8 @@ use crate::ui::climb;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
     Title,
+    /// A choice of the title is on its way: something that an earlier visit left has yet to be flown again.
+    Waiting,
     /// Nobody came to the title for a while, and the cabinet plays to itself.
     Demo,
     Records,
@@ -158,6 +160,8 @@ pub struct Facts {
     pub keeps_pictures: bool,
     /// Nothing can be stored here: records last only as long as the visit.
     pub forgetful: bool,
+    /// The run as it was last saved lasts only as long as the visit.
+    pub at_risk: bool,
     pub settings: Settings,
     pub table: Vec<Entry>,
 }
@@ -170,10 +174,10 @@ pub struct Menu {
 }
 
 impl Screen {
-    /// The menu this screen shows; none while a bird is in the air.
+    /// The menu this screen shows; none while a bird is in the air, or on its way.
     pub fn menu(self, facts: &Facts) -> Option<Menu> {
         let (card, acts, back) = match self {
-            Screen::Demo | Screen::Flying | Screen::LastFlight => return None,
+            Screen::Waiting | Screen::Demo | Screen::Flying | Screen::LastFlight => return None,
             Screen::Title => title(facts),
             Screen::Records => (records(facts), vec![Act::Back], Some(Act::Back)),
             Screen::Settings => settings(facts),
@@ -291,7 +295,11 @@ fn paused(facts: &Facts) -> Card {
         heading: "PAUSED".into(),
         lines: vec![(format!("SCORE {} · ROUND {}", grouped(facts.score), facts.round), Tone::Plain)],
         choices: vec![Choice::new("RESUME"), Choice::new("SETTINGS"), Choice::new("END RUN")],
-        note: facts.keys.then(|| small_print(KEYS)).flatten(),
+        note: match (facts.at_risk, facts.keys) {
+            (true, _) => small_print("NOT SAVED: KEEP THIS TAB OPEN"),
+            (false, true) => small_print(KEYS),
+            (false, false) => None,
+        },
         ..Card::default()
     }
 }
@@ -376,7 +384,8 @@ mod tests {
         for facts in [Facts::default(), busy] {
             for (which, ending) in (0..32).flat_map(|which| endings.map(|ending| (which, ending))) {
                 let [daily, keys, desk, keeps_pictures, forgetful] = [1, 2, 4, 8, 16].map(|bit| which & bit != 0);
-                let facts = Facts { ending, daily, keys, desk, keeps_pictures, forgetful, ..facts.clone() };
+                let at_risk = forgetful;
+                let facts = Facts { ending, daily, keys, desk, keeps_pictures, forgetful, at_risk, ..facts.clone() };
                 for (screen, layout) in
                     WITH_A_MENU.into_iter().flat_map(|screen| layouts.map(|layout| (screen, layout)))
                 {
@@ -397,6 +406,14 @@ mod tests {
                 assert_eq!(card.outgrown(Layout::default().playfield), [""; 0]);
             }
         }
+    }
+
+    #[test]
+    fn a_paused_run_that_is_not_saved_says_so_rather_than_which_key_does_what() {
+        let note = |at_risk, keys| paused(&Facts { at_risk, keys, ..Facts::default() }).note.map(|(words, _)| words);
+        assert_eq!([note(false, false), note(false, true)], [None, Some(KEYS.to_string())]);
+        assert_eq!(note(true, false).as_deref(), Some("NOT SAVED: KEEP THIS TAB OPEN"));
+        assert_eq!(note(true, false), note(true, true));
     }
 
     #[test]

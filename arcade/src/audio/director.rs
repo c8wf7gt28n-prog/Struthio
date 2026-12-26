@@ -396,6 +396,10 @@ impl Director {
                 (Some(PAUSE), Some(PAUSE_GLIDE_MS))
             }
             Moment::Resume => {
+                // A run that an earlier visit left is heard here for the first time.
+                if self.stage != Stage::Run {
+                    self.enter(Stage::Run);
+                }
                 self.paused = false;
                 (Some(RESUME), Some(RESUME_GLIDE_MS))
             }

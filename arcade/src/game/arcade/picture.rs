@@ -2,6 +2,7 @@
 use super::Arcade;
 use crate::game::cabinet::Cabinet;
 use crate::game::darkroom::{self, Darkroom};
+use crate::game::logbook::Awaited;
 use crate::game::run::{Standing, Tower};
 use crate::game::screen::{Menu, Screen};
 use crate::game::words::{self, FilmNotes};
@@ -46,7 +47,8 @@ impl Arcade {
         let unfolding = self.screen == Screen::Over && self.age - self.opened <= UNFOLDING_TICKS;
         let done = |darkroom: &Darkroom| darkroom.developed(&self.run.profile, cabinet.keeps_pictures);
         let developing = self.darkroom.as_ref().is_some_and(|darkroom| !done(darkroom));
-        let moving = unfolding || developing || self.curtain > 0 || self.screen == Screen::Title;
+        let on_the_box = matches!(self.screen, Screen::Title | Screen::Waiting);
+        let moving = unfolding || developing || self.curtain > 0 || on_the_box;
         let stirred = std::mem::take(&mut self.stirred) || moving;
         if let (Some(menu), false) = (&menu, stirred) {
             return self.draw_at_rest(frame, cabinet, &menu.card);
@@ -57,9 +59,9 @@ impl Arcade {
         match behind {
             Backdrop::Box => {
                 let seconds = (self.age as f64 - 1.0 + share) / TICKS_PER_SECOND;
-                let lively = !cabinet.calm && self.screen == Screen::Title;
+                let lively = !cabinet.calm && on_the_box;
                 self.title.draw_box(frame, &Lights { seconds, beat: self.beat(), lively });
-                if self.screen != Screen::Title {
+                if !on_the_box {
                     frame.fill(whole, rgba(0x000000, VEIL));
                 }
             }
@@ -79,8 +81,10 @@ impl Arcade {
             }
         }
         let deck_changed = self.draw_deck(frame, cabinet, menu.is_some());
-        if let (Some(Menu { card, .. }), false) = (menu, developing) {
-            self.draw_card(frame, cabinet, &card);
+        match menu {
+            Some(Menu { card, .. }) if !developing => self.draw_card(frame, cabinet, &card),
+            None if self.screen == Screen::Waiting => self.draw_wait(frame, cabinet),
+            _ => {}
         }
         if self.curtain > 0 {
             frame.fill(whole, rgba(0x000000, self.curtain));
@@ -115,6 +119,20 @@ impl Arcade {
             let theme = Theme::of(cabinet.memory.settings().plumage);
             self.climb.draw(frame, card.exhibit(area), &self.run.profile, &theme, eased(shown));
         }
+    }
+
+    /// How far the logbook has got with what the player waits for.
+    fn draw_wait(&self, frame: &mut Surface, cabinet: &Cabinet) {
+        let (awaited, work) = self.waited_for;
+        let words = match awaited {
+            Awaited::Ghost => "WAKING THE GHOST".to_string(),
+            Awaited::Run => {
+                let round = cabinet.memory.run_to_continue().map_or(1, |saved| saved.climb.round);
+                format!("FLYING BACK TO ROUND {round}")
+            }
+        };
+        let progress = 1.0 - self.logbook.work_left(awaited) as f32 / work.max(1) as f32;
+        self.title.draw_wait(frame, &words, progress);
     }
 
     /// The wings under the player's thumbs. On the settings they show the plumage being chosen.
@@ -215,7 +233,7 @@ impl Arcade {
     /// What lies behind the card of this screen: the box before a run, the world after.
     fn behind_the_card(&self) -> Backdrop {
         match self.screen {
-            Screen::Title => Backdrop::Box,
+            Screen::Title | Screen::Waiting => Backdrop::Box,
             Screen::Photo => Backdrop::Photograph,
             Screen::Records | Screen::Settings if self.came_from == Screen::Title => Backdrop::Box,
             _ => Backdrop::World,

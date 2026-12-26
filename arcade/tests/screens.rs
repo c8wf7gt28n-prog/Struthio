@@ -1,7 +1,9 @@
 //! The game from the outside, as a player meets it: fingers, keys and time go in, and out come the words of each
 //! screen and what the host is asked to remember.
+use struthio::flight::Recorder;
 use struthio::game::Struthio;
 use struthio::host::{Game, Phase, Request, Signal, Tool};
+use struthio::pilot::{Pilot, Skill};
 use struthio::save::Memory;
 use struthio::sim::State;
 use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
@@ -87,6 +89,14 @@ impl Visit {
         }
     }
 
+    /// Takes up the run that an earlier visit left: it waits on a card until it is resumed.
+    fn take_up_the_run(&mut self) {
+        self.press("Enter");
+        self.wait(2);
+        assert_eq!(self.screens(), ["PAUSED"]);
+        self.press("Enter");
+    }
+
     /// The screens announced since this was last asked, by the first of their words.
     fn screens(&mut self) -> Vec<String> {
         self.said.drain(..).map(|words| words.split('.').next().unwrap_or_default().to_string()).collect()
@@ -124,13 +134,28 @@ fn a_run_about_to_end() -> Vec<Signal> {
         awarded: Some(false),
     }];
     state.next_actor_id = 2;
+    what_a_host_keeps_of(&state, None)
+}
+
+/// What a host remembers of a saved run, whose `flight` may be on record.
+fn what_a_host_keeps_of(state: &State, flight: Option<&str>) -> Vec<Signal> {
     let mut memory = Memory::default();
-    memory.save_run(&state);
+    memory.save_run(state, flight);
     let kept = memory.requests().into_iter().filter_map(|request| match request {
         Request::Store { key, value } => Some(Signal::Stored { key, value }),
         _ => None,
     });
     kept.collect()
+}
+
+/// What a host remembers of a run that an expert flew for so many `ticks`, all of it on record.
+fn a_run_flown_for(ticks: usize) -> Vec<Signal> {
+    let (mut state, mut recorder, mut pilot) = (State::new(9), Recorder::new(9), Pilot::new(Skill::Expert, 9));
+    for _ in 0..ticks {
+        let input = pilot.fly(&state);
+        recorder.step(&mut state, &input);
+    }
+    what_a_host_keeps_of(&state, recorder.flight().map(|flight| flight.to_text()).as_deref())
 }
 
 #[test]
@@ -161,6 +186,42 @@ fn a_hidden_page_saves_the_run_without_being_given_another_frame() {
 }
 
 #[test]
+fn a_run_that_was_left_is_a_whole_run_when_it_is_taken_up() {
+    let mut visit = Visit::with(a_run_flown_for(3000));
+    visit.take_up_the_run();
+    visit.wait(10);
+    visit.press("Escape");
+    ["ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    assert_eq!(visit.screens(), ["PAUSED", "GAME OVER"]);
+    let kept = |key: &str| visit.stored.iter().any(|stored| stored == key);
+    assert!(kept("struthio.arcade.v1.flight"), "it can be the best flight: stored {:?}", visit.stored);
+    visit.wait(30);
+    ["ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+    assert_eq!(visit.screens(), ["FLIGHT PHOTO"], "and there is a photograph to be had of it");
+}
+
+#[test]
+fn a_long_run_is_waited_for_and_nothing_pressed_meanwhile_counts() {
+    let mut visit = Visit::with(a_run_flown_for(36_000));
+    visit.press("Enter");
+    visit.press("Enter");
+    assert_eq!(visit.screens(), [] as [&str; 0], "it is on its way");
+    visit.wait(60);
+    assert_eq!(visit.screens(), ["PAUSED"], "and waits in its turn");
+}
+
+#[test]
+fn a_run_that_cannot_be_saved_warns_on_the_pause_card() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press("Enter");
+    visit.press("Escape");
+    assert!(visit.said.iter().all(|words| !words.contains("NOT SAVED")), "{:?}", visit.said);
+    visit.game.signal(Signal::NotStored { key: "struthio.arcade.v1.run.A".into() });
+    visit.wait(1);
+    assert!(visit.said.last().is_some_and(|words| words.contains("NOT SAVED")), "{:?}", visit.said);
+}
+
+#[test]
 fn turning_the_phone_pauses_the_run() {
     let mut visit = Visit::with(Vec::new());
     visit.press("Enter");
@@ -173,7 +234,7 @@ fn turning_the_phone_pauses_the_run() {
 #[test]
 fn the_last_fall_is_on_record_at_once_and_its_card_waits_for_the_feathers_to_settle() {
     let mut visit = Visit::with(a_run_about_to_end());
-    visit.press("Enter");
+    visit.take_up_the_run();
     visit.wait(4);
     assert!(visit.stored_under(".table"), "stored: {:?}", visit.stored);
     assert_eq!(visit.screens(), [] as [&str; 0]);

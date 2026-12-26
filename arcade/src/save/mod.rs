@@ -15,9 +15,9 @@
 //! memory.hear(&Signal::Stored { key: "struthio.arcade.v1.run.active".into(), value: "A".into() });
 //! assert!(memory.run_to_continue().is_none(), "a pointer alone is no run");
 //!
-//! // At NEW RUN, at each `Event::Checkpoint`, and when the game is hidden:
+//! // At NEW RUN, at each `Event::Checkpoint`, and when the game is hidden, with the flight so far if it is on record:
 //! let state = State::new(7);
-//! memory.save_run(&state);
+//! memory.save_run(&state, None);
 //! assert_eq!(memory.run_to_continue(), Some(&state));
 //!
 //! // At game over:
@@ -42,15 +42,15 @@
 //! |---------------------|-----------------------------------------------------------|
 //! | `.run.A`, `.run.B`  | the run in progress, in two slots written in turn (`run`) |
 //! | `.run.active`       | `A` or `B`: the slot holding the last finished save       |
-//! | `.warning`          | set by the old game when a save did not finish            |
+//! | `.run.flight`       | new: how that run got there, from its first tick          |
 //! | `.records`          | the old game's best run                                   |
 //! | `.table`            | new: the ten best runs (`Records`)                        |
 //! | `.settings`         | new: `Settings`                                           |
 //! | `.flight`           | new: the best flight, sealed with its checksum            |
 //!
-//! At the desk (`Seat::Desk`) the run and the warning live under
-//! `struthio.arcade.v1.desk.` instead, so a run left mid-climb on the web is
-//! never touched; everything else is shared.
+//! At the desk (`Seat::Desk`) the run lives under `struthio.arcade.v1.desk.`
+//! instead, so one left mid-climb on the web is never touched; everything else
+//! is shared.
 //!
 //! # What can go wrong, and what happens then
 //!
@@ -59,8 +59,8 @@
 //! setting to its default, a bad table row is dropped, a bad flight is
 //! forgotten. Nothing that comes back can panic the game. A host that says it
 //! is `Forgetful` is asked for nothing; the game then remembers for the length
-//! of the visit, and `Memory::save_warning` says so once a run has been saved
-//! that will not outlive the tab.
+//! of the visit. `Memory::run_at_risk` tells of a run that will not outlive the
+//! tab.
 mod best_flight;
 pub mod json;
 mod records;
@@ -80,9 +80,6 @@ use std::collections::BTreeMap;
 
 /// Every key the game stores under begins with this and a full stop.
 pub const NAMESPACE: &str = "struthio.arcade.v1";
-/// What the HUD says while `Memory::save_warning` is true. It is also what
-/// the old game stored under its warning key.
-pub const SAVE_WARNING: &str = "SAVE NOT UPDATED";
 
 const RECORDS_KEY: &str = "struthio.arcade.v1.records";
 const TABLE_KEY: &str = "struthio.arcade.v1.table";
@@ -124,19 +121,20 @@ impl Seat {
 enum Part {
     Slot(Slot),
     Pointer,
-    Warning,
+    Flight,
 }
 
 impl Part {
-    const ALL: [Part; 4] = [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer, Part::Warning];
-    const RUN: [Part; 3] = [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer];
+    const ALL: [Part; 4] = [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer, Part::Flight];
+    /// What a saved run cannot do without.
+    const VITAL: [Part; 3] = [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer];
 
     fn name(self) -> &'static str {
         match self {
             Part::Slot(Slot::A) => "run.A",
             Part::Slot(Slot::B) => "run.B",
             Part::Pointer => "run.active",
-            Part::Warning => "warning",
+            Part::Flight => "run.flight",
         }
     }
 }
@@ -148,7 +146,7 @@ pub struct Memory {
     /// What the host holds, as far as the game knows: its own keys only.
     kept: BTreeMap<String, String>,
     forgetful: bool,
-    /// A save was made that the host does not hold.
+    /// The last save of the run is not with the host.
     unsaved: bool,
     saved: Saved,
     records: Records,
@@ -157,8 +155,9 @@ pub struct Memory {
 }
 
 impl Memory {
-    /// Takes in a signal from the host. `Stored` and `Forgetful` matter here;
-    /// any other signal is ignored, so the session may pass every one along.
+    /// Takes in a signal from the host. `Stored`, `NotStored` and `Forgetful`
+    /// matter here; any other signal is ignored, so the session may pass every
+    /// one along.
     pub fn hear(&mut self, signal: &Signal) {
         match signal {
             Signal::Stored { key, value } if is_ours(key) => {
@@ -168,6 +167,9 @@ impl Memory {
                 }
             }
             Signal::Forgetful => self.forgetful = true,
+            Signal::NotStored { key } => {
+                self.unsaved |= Part::VITAL.iter().any(|part| self.seat.key(*part) == *key);
+            }
             _ => {}
         }
     }
@@ -197,27 +199,38 @@ impl Memory {
         (state.shell != Shell::GameOver).then_some(state)
     }
 
-    /// Saves the run. The old game saved at NEW RUN, at every
-    /// `Event::Checkpoint` and when the page was hidden; a finished run is
-    /// saved too, and is then no longer one to continue.
-    pub fn save_run(&mut self, state: &State) {
+    /// The flight that was saved with the run, as it was given to `save_run`. A
+    /// save that was cut off may have left it older or newer than the run.
+    pub fn flight_so_far(&self) -> Option<&str> {
+        self.kept.get(&self.seat.key(Part::Flight)).map(String::as_str)
+    }
+
+    /// Saves the run, and its `flight` from the first tick if that is on record.
+    /// The old game saved at NEW RUN, at every `Event::Checkpoint` and when the
+    /// page was hidden; a finished run is saved too, and is then no longer one
+    /// to continue.
+    pub fn save_run(&mut self, state: &State, flight: Option<&str>) {
         let text = run::write(state);
         // As the old game did, read the save back before trusting it: a state
         // the reader would refuse must not take the place of a good save.
-        if run::read(&text).as_ref() != Ok(state) {
-            self.unsaved = true;
+        let good = run::read(&text).as_ref() == Ok(state);
+        self.unsaved = self.forgetful || !good;
+        if !good {
             return;
+        }
+        match flight.filter(|flight| flight.len() <= FLIGHT_LIMIT_BYTES) {
+            Some(flight) => self.store(self.seat.key(Part::Flight), flight.to_string()),
+            None => self.forget(&self.seat.key(Part::Flight)),
         }
         let slot = self.saved.next_slot();
         self.store(self.seat.key(Part::Slot(slot)), text);
         self.store(self.seat.key(Part::Pointer), slot.name().to_string());
         self.recall();
-        self.unsaved |= self.forgetful;
     }
 
     /// Forgets this seat's run in progress.
     pub fn clear_run(&mut self) {
-        for part in Part::RUN {
+        for part in Part::ALL {
             self.forget(&self.seat.key(part));
         }
         self.saved = Saved::default();
@@ -273,16 +286,9 @@ impl Memory {
         self.forgetful
     }
 
-    /// The last save may not outlive the tab: show `SAVE_WARNING`.
-    pub fn save_warning(&self) -> bool {
-        self.unsaved || self.kept.get(&self.seat.key(Part::Warning)).is_some_and(|warning| !warning.is_empty())
-    }
-
-    /// The player has seen the warning. The old game took it down when play
-    /// resumed from the pause screen.
-    pub fn dismiss_warning(&mut self) {
-        self.unsaved = false;
-        self.forget(&self.seat.key(Part::Warning));
+    /// The run as it was last saved will not outlive the tab: the player should know.
+    pub fn run_at_risk(&self) -> bool {
+        self.unsaved
     }
 
     /// What the host should store and forget, oldest first. Each request is
@@ -377,11 +383,11 @@ mod tests {
         let (mut storage, mut memory) = (Storage::default(), Memory::default());
         let mut state = State::new(5);
         fly(&mut state, 0..3000);
-        memory.save_run(&state);
+        memory.save_run(&state, None);
         storage.carry_out(&mut memory);
         let first = state.clone();
         fly(&mut state, 3000..3600);
-        memory.save_run(&state);
+        memory.save_run(&state, None);
         storage.carry_out(&mut memory);
         (storage, first, state)
     }
@@ -394,11 +400,11 @@ mod tests {
         assert_eq!(memory.saved(), &Saved::default(), "empty storage holds nothing");
         let mut state = State::new(5);
         fly(&mut state, 0..3000);
-        memory.save_run(&state);
+        memory.save_run(&state, None);
         storage.carry_out(&mut memory);
         assert_eq!(storage.key(POINTER), Some("A"), "the first save goes to slot A");
         fly(&mut state, 3000..3600);
-        memory.save_run(&state);
+        memory.save_run(&state, None);
         storage.carry_out(&mut memory);
         assert_eq!(storage.key(POINTER), Some("B"), "the second save goes to slot B");
         assert_eq!(storage.visit(Seat::Web).saved().run, Some((state, Slot::B)));
@@ -460,7 +466,7 @@ mod tests {
         let mut memory = storage.visit(Seat::Web);
         let mut third = second.clone();
         fly(&mut third, 3600..4200);
-        memory.save_run(&third);
+        memory.save_run(&third, None);
         let requests = memory.requests();
         assert_eq!(requests.len(), 2, "a save is the slot, then the pointer");
         let Request::Store { key, value } = &requests[0] else { panic!("the slot is stored first") };
@@ -493,7 +499,7 @@ mod tests {
         assert_eq!(memory.saved().run, Some((first.clone(), Slot::A)));
         let mut next = first.clone();
         fly(&mut next, 3000..3300);
-        memory.save_run(&next);
+        memory.save_run(&next, None);
         let requests = memory.requests();
         assert!(
             matches!(&requests[0], Request::Store { key, .. } if key == B),
@@ -513,11 +519,11 @@ mod tests {
     fn a_finished_run_is_saved_but_is_not_one_to_continue() {
         let mut memory = Memory::default();
         let over = State { shell: Shell::GameOver, ..State::new(3) };
-        memory.save_run(&over);
+        memory.save_run(&over, None);
         assert_eq!(memory.saved().run, Some((over, Slot::A)));
         assert_eq!(memory.run_to_continue(), None);
         let paused = State { shell: Shell::Pause, ..State::new(3) };
-        memory.save_run(&paused);
+        memory.save_run(&paused, None);
         assert_eq!(memory.run_to_continue(), Some(&paused));
     }
 
@@ -526,9 +532,9 @@ mod tests {
         let mut memory = Memory::default();
         memory.hear(&Signal::Forgetful);
         assert!(memory.is_forgetful());
-        assert!(!memory.save_warning(), "nothing has gone unsaved yet");
+        assert!(!memory.run_at_risk(), "nothing has gone unsaved yet");
         let state = State::new(9);
-        memory.save_run(&state);
+        memory.save_run(&state, None);
         memory.set_settings(Settings { scanlines: true, ..Settings::default() });
         assert!(memory.keep_best_flight("a flight"));
         memory.record(Run { score: 700, round: 1, rivals: 2, deaths: 1, date: "today".into(), daily: false });
@@ -537,38 +543,63 @@ mod tests {
         assert!(memory.settings().scanlines);
         assert_eq!(memory.best_flight(), Some("a flight"));
         assert_eq!(memory.records().best().map(|run| run.score), Some(700));
-        assert!(memory.save_warning(), "the save will not outlive the tab");
-        memory.dismiss_warning();
-        assert!(!memory.save_warning());
-        memory.save_run(&state);
-        assert!(memory.save_warning(), "and neither will the next");
+        assert!(memory.run_at_risk(), "the save will not outlive the tab");
+    }
+
+    #[test]
+    fn a_save_the_host_had_no_room_for_puts_the_run_at_risk_until_the_next_one() {
+        let mut memory = Memory::default();
+        let not_stored = |part: &str| Signal::NotStored { key: format!("{NAMESPACE}.{part}") };
+        memory.save_run(&State::new(9), Some("a flight"));
+        for spared in ["run.flight", "settings", "desk.run.A", "run.C"] {
+            memory.hear(&not_stored(spared));
+            assert!(!memory.run_at_risk(), "a run is no worse off without {spared}");
+        }
+        for part in ["run.A", "run.B", "run.active"] {
+            memory.hear(&not_stored(part));
+            assert!(memory.run_at_risk(), "{part}");
+            memory.save_run(&State::new(9), None);
+            assert!(!memory.run_at_risk());
+        }
+    }
+
+    #[test]
+    fn a_run_is_saved_with_its_flight_and_the_flight_before_the_run() {
+        let (mut storage, mut memory) = (Storage::default(), Memory::default());
+        memory.save_run(&State::new(9), Some("the way here"));
+        let requests = memory.requests();
+        let keys = requests.iter().map(|request| match request {
+            Request::Store { key, .. } => key.strip_prefix(NAMESPACE).unwrap(),
+            other => panic!("saving a run asked the host for {other:?}"),
+        });
+        // Cut off after any of them, the flight reaches as far as the run or further.
+        assert_eq!(keys.collect::<Vec<_>>(), [".run.flight", ".run.A", ".run.active"]);
+
+        memory.save_run(&State::new(9), Some("the way here"));
+        storage.carry_out(&mut memory);
+        assert_eq!(storage.visit(Seat::Web).flight_so_far(), Some("the way here"));
+        assert_eq!(storage.visit(Seat::Desk).flight_so_far(), None);
+        memory.save_run(&State::new(9), None);
+        storage.carry_out(&mut memory);
+        assert_eq!(storage.visit(Seat::Web).flight_so_far(), None, "it was not the way to this one");
+
+        memory.save_run(&State::new(9), Some(&"x".repeat(FLIGHT_LIMIT_BYTES + 1)));
+        assert_eq!(memory.flight_so_far(), None);
+        assert!(!memory.run_at_risk());
     }
 
     #[test]
     fn a_state_the_reader_would_refuse_is_not_saved_over_a_good_one() {
         let mut memory = Memory::default();
         let good = State::new(9);
-        memory.save_run(&good);
+        memory.save_run(&good, None);
         memory.requests();
         let mut impossible = good.clone();
         impossible.lives = 99;
-        memory.save_run(&impossible);
+        memory.save_run(&impossible, None);
         assert_eq!(memory.requests(), []);
         assert_eq!(memory.run_to_continue(), Some(&good));
-        assert!(memory.save_warning());
-    }
-
-    #[test]
-    fn the_old_games_warning_is_shown_until_it_is_dismissed() {
-        let mut storage = Storage::default();
-        storage.0.insert("struthio.arcade.v1.warning".into(), SAVE_WARNING.into());
-        let mut memory = storage.visit(Seat::Web);
-        assert!(memory.save_warning());
-        assert!(!storage.visit(Seat::Desk).save_warning(), "the desk has a warning of its own");
-        memory.dismiss_warning();
-        assert!(!memory.save_warning());
-        storage.carry_out(&mut memory);
-        assert_eq!(storage, Storage::default());
+        assert!(memory.run_at_risk());
     }
 
     // ---- records, settings, the best flight --------------------------------------------
@@ -670,7 +701,7 @@ mod tests {
         let mut state = State::new(7);
         for tick in 0..3 {
             step(&mut state, &input(tick));
-            desk.save_run(&state);
+            desk.save_run(&state, None);
             storage.carry_out(&mut desk);
             assert_eq!(storage.visit(Seat::Desk).run_to_continue(), Some(&state));
         }
@@ -679,10 +710,7 @@ mod tests {
         assert_eq!(desk_keys.len(), 3);
         assert!(desk_keys.iter().all(|key| key.starts_with("struthio.arcade.v1.desk.")), "{desk_keys:?}");
 
-        storage.0.insert("struthio.arcade.v1.desk.warning".into(), SAVE_WARNING.into());
         let mut desk = storage.visit(Seat::Desk);
-        assert!(desk.save_warning() && !storage.visit(Seat::Web).save_warning());
-        desk.dismiss_warning();
         desk.clear_run();
         storage.carry_out(&mut desk);
         assert_eq!(storage, web_before, "clearing the desk run leaves the web's save and the records untouched");
@@ -700,7 +728,7 @@ mod tests {
     fn sitting_down_after_the_stored_signals_reads_the_same_as_before_them() {
         let (mut storage, ..) = two_saves();
         let mut desk = storage.visit(Seat::Desk);
-        desk.save_run(&State::new(7));
+        desk.save_run(&State::new(7), None);
         storage.carry_out(&mut desk);
         for seat in Seat::BOTH {
             let mut late = storage.visit(Seat::Web);
