@@ -6,7 +6,7 @@ use std::f32::consts::{PI, TAU};
 use super::{WORDS, fresh};
 use crate::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings};
 use crate::gfx::chance::chance;
-use crate::gfx::colour::{mix, rgb, rgba, scaled};
+use crate::gfx::colour::{mix, rgb, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::{Align, Globe, Pixel, Rect, Stamp, Surface};
 use crate::sim::state::Climb;
@@ -15,27 +15,27 @@ use crate::ui::trim;
 
 pub const RINGS_IN_A_ROUND: usize = 6;
 
-/// The moon's map, once round it and from pole to pole: `#` is land. Its largest lies where the moon in the sky has
-/// its gold, so that both show it at once.
+/// The moon's map, once round it and from pole to pole: `#` is land. It lies where the moon in the sky has its own, so
+/// that both show the same face.
 const LAND: [&str; 20] = [
     "................................................",
-    "............................####................",
-    "..........................########..............",
-    ".........................####.#####.............",
-    "...............#........#####...####............",
-    "..............###.......######.#####............",
-    "...............##........##########.............",
-    "..........................#########.............",
-    "...##......................###.####.............",
-    "..#####....................##...###.............",
-    "..######...................#....###.............",
-    "...######.................##...####.............",
-    "....####..................#########.............",
-    ".....###...................#######..............",
-    "......#.....................####................",
-    "................##..........###.................",
-    "...............###..............................",
     "................................................",
+    "#..............##..............................#",
+    "###...........####............................##",
+    "###...........#####..........................###",
+    "###.........#######...........................##",
+    "##...........######.............##..........####",
+    "##............####.............###...........###",
+    "#.............#####...........................##",
+    "##.............###..............##.............#",
+    "................##.............####.............",
+    "###...........................#####.............",
+    ".#..............###...........######............",
+    ".................#...........######.............",
+    "............................#######.............",
+    "..............................#####.............",
+    "..............................####..............",
+    "...............................##...............",
     "................................................",
     "................................................",
 ];
@@ -54,9 +54,6 @@ const CRACKS: Pixel = rgb(0x0C3F86);
 const SPECKS: f32 = 0.14;
 
 const RADIUS: f32 = 28.0;
-/// The bright line around the moon in frame pixels, and how dark the moon gets towards its lower right, of 255.
-const EDGE: f32 = 1.6;
-const DUSK: f32 = 120.0;
 /// The light around the moon, at rest and for as much more as a beat gives it, and around it as the gold ring opens.
 const HALO: usize = 72;
 const MOONLIGHT: u32 = 0x1C6CE0;
@@ -88,8 +85,6 @@ const RULE_LIGHT: u32 = 120;
 
 pub struct Round {
     moon: Globe,
-    /// The night side of the moon, and its edge.
-    shadow: Surface,
     halo: Surface,
     /// A ring still to take, and one that is lit.
     rings: [Surface; 2],
@@ -118,7 +113,6 @@ impl Round {
         let small = |picture| rings.picture(RingKind::Cyan, picture).resized(RING, RING);
         Round {
             moon: Globe::new(map(), RADIUS),
-            shadow: shadow(),
             halo: glow(HALO),
             rings: [small(RingPicture::Locked), small(RingPicture::Band { step: 0 })],
             ring_light: glow(RING),
@@ -132,9 +126,8 @@ impl Round {
         let beat = motion.beat.clamp(0.0, 1.0);
         let shine = (MOONSHINE[0] + MOONSHINE[1] * beat) as u8;
         centred(frame, &self.halo, (x, y), Stamp::LIGHT.tinted(if open { GOLDLIGHT } else { MOONLIGHT }, shine));
-        let (width, corner) = (frame.width(), RADIUS as i32);
-        self.moon.draw(frame.pixels_mut(), width, ((x - corner) as usize, y - corner), motion.moon_turn);
-        centred(frame, &self.shadow, (x, y), Stamp::OVER);
+        let width = frame.width();
+        self.moon.draw(frame.pixels_mut(), width, (x, y), motion.moon_turn);
         if open {
             centred(frame, &self.gold[(motion.age / BAND_TICKS) as usize % BAND_STEPS], (x, y), Stamp::OVER);
         }
@@ -208,22 +201,6 @@ fn land_at(along: usize, down: usize) -> f32 {
     blend(above) * (1.0 - below_share) + blend(above + 1.0) * below_share
 }
 
-/// What lies over the globe to make a ball of it: dusk on its far side, and a bright line around it.
-fn shadow() -> Surface {
-    let across = 2 * RADIUS as usize + 4;
-    let mut shadow = Surface::new(across, across);
-    for (y, row) in shadow.rows_mut().enumerate() {
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let [right, down] = [x, y].map(|at| at as f32 + 0.5 - across as f32 / 2.0);
-            let away = right.hypot(down);
-            let line = ((EDGE + 1.0) / 2.0 - (away - RADIUS).abs()).clamp(0.0, 1.0);
-            let dusk = if away < RADIUS { ((right + down) / (2.0 * RADIUS)).max(0.0) * DUSK } else { 0.0 };
-            *pixel = mix(rgba(0x01030C, dusk as u8), WIRES, share(line));
-        }
-    }
-    shadow
-}
-
 fn share(part: f32) -> u32 {
     (part * 255.0) as u32
 }
@@ -232,6 +209,7 @@ fn share(part: f32) -> u32 {
 mod tests {
     use super::*;
     use crate::gfx::colour::BLACK;
+    use crate::gfx::surface::unpack;
 
     const STILL: Motion<'static> = Motion { moon_turn: 0.0, beat: 0.0, age: 0, begun: 999, taken: &[999; 6] };
     const MIDDLE: (i32, i32) = (200, 50);
@@ -269,14 +247,20 @@ mod tests {
         assert_ne!(five.at(200, top), six.at(200, top));
     }
 
+    /// Whether a pixel is land, and not sea, wire or the bright line around the moon.
+    fn is_gold(pixel: Pixel) -> bool {
+        let [red, _, blue, _] = unpack(pixel).map(u32::from);
+        red > 80 && red > 2 * blue
+    }
+
     #[test]
     fn the_moon_always_shows_some_gold_and_never_only_gold() {
         let round = Round::new(&Rings::load());
         for step in 0..24 {
-            let mut disc = Surface::new(52, 52);
-            round.moon.draw(disc.pixels_mut(), 52, (0, 0), step as f32 / 24.0);
-            let gold = disc.pixels().iter().filter(|pixel| **pixel == GOLDEN).count();
-            assert!((40..1400).contains(&gold), "{gold} pixels of gold at step {step}");
+            let mut disc = Surface::new(64, 64);
+            round.moon.draw(disc.pixels_mut(), 64, (32, 32), step as f32 / 24.0);
+            let gold = disc.pixels().iter().filter(|pixel| is_gold(**pixel)).count();
+            assert!((40..1000).contains(&gold), "{gold} pixels of gold at step {step}");
         }
     }
 

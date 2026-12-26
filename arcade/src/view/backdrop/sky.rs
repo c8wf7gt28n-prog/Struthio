@@ -28,7 +28,7 @@ const BEAT_LIGHT: f32 = 0.35;
 /// Stars this close to the moon's middle keep still, and nothing falls
 /// across the moon's face: distances squared, in pixels.
 const STILL_ROUND_THE_MOON: f32 = 20000.0;
-const CLEAR_OF_THE_MOON: f32 = 14000.0;
+const CLEAR_OF_THE_MOON: f32 = (moon::RADIUS + 3.0) * (moon::RADIUS + 3.0);
 
 /// The stars that move, found once.
 pub(super) struct Sky {
@@ -273,6 +273,21 @@ mod tests {
         let star = star(Some(Beat { ticks: 100.0, start: 0.0 }));
         assert!(star.brightness(25.0) > 2.7);
         assert!((star.brightness(75.0) - 0.4).abs() < 1e-5, "and leaves the rest of its cycle alone");
+    }
+
+    #[test]
+    fn every_star_is_brighter_as_a_beat_lands() {
+        let sky = Sky {
+            stars: vec![star(None)],
+            points: vec![StarPoint { index: 3 * WIDTH + 5, colour: opaque(100, 100, 100) }],
+        };
+        let [quiet, landing] = [0.0, 1.0].map(|beat| {
+            let mut rows = vec![opaque(0, 0, 0); WIDTH * SQUARE];
+            sky.draw(&mut rows, 0, 0.0, beat);
+            rows[3 * WIDTH + 5]
+        });
+        assert_eq!(quiet, opaque(100, 100, 100));
+        assert_eq!(landing, opaque(135, 135, 135));
     }
 
     #[test]

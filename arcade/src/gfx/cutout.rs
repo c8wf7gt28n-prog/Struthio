@@ -235,4 +235,22 @@ mod tests {
         let runs: Vec<_> = Cutout::of(row).runs.iter().map(|run| (run.from, run.to, run.solid)).collect();
         assert_eq!(runs, [(4, 6, false), (6, 26, true), (26, 31, false)], "a speck of solid joins the edge beside it");
     }
+
+    #[test]
+    fn repainting_a_row_reaches_all_of_its_paint_and_nothing_else() {
+        const FRESH: Pixel = rgb(0x40D6E8);
+        let mut cutout = Cutout::of(leaf());
+        cutout.repaint(4, |from, paint| {
+            for (at, pixel) in paint.iter_mut().enumerate() {
+                assert_eq!(*pixel, leaf().at(from + at, 4), "the brush is told where it is");
+                if *pixel >> 24 == 255 {
+                    *pixel = FRESH;
+                }
+            }
+        });
+        for (y, (row, before)) in cutout.picture().rows().zip(leaf().rows()).enumerate() {
+            let painted = |pixel: Pixel| if y == 4 && pixel >> 24 == 255 { FRESH } else { pixel };
+            assert!(row.iter().zip(before).all(|(now, before)| *now == painted(*before)), "row {y}");
+        }
+    }
 }

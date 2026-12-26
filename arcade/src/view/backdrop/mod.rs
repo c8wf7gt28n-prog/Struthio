@@ -32,7 +32,7 @@
 //! assert_eq!(frame.at(0, 120) >> 24, 255, "the playfield is solid");
 //! ```
 use crate::art::decode;
-use crate::gfx::{Stamp, Surface};
+use crate::gfx::Surface;
 
 mod air;
 mod grade;
@@ -125,8 +125,9 @@ impl Rear {
     /// Decodes and grades the plate, and finds everything in it that moves.
     pub fn load() -> Rear {
         let mut plate = graded(include_bytes!("../../../art/background-rear.webp"), &grade::REAR);
+        let moon = Moon::new(&plate);
         air::lay_over(&mut plate);
-        Rear { night: Night::new(&plate), moon: Moon::new(&plate), sky: Sky::new(&plate) }
+        Rear { night: Night::new(&plate), moon, sky: Sky::new(&plate) }
     }
 
     /// The whole backdrop: loads the near plate too, and stands it in front.
@@ -145,13 +146,7 @@ impl Backdrop {
 
     /// The moon by itself, on a clear ground, turned by `turn` turns.
     pub fn moon(&self, turn: f32) -> Surface {
-        let reach = moon::RADIUS.ceil() as i32 + 1;
-        let [x, y] = moon::CENTRE.map(|side| side as i32);
-        let mut night = Surface::new(WIDTH, 2 * reach as usize);
-        self.rear.moon.draw(night.pixels_mut(), (y - reach) as usize, turn);
-        let mut moon = Surface::new(2 * reach as usize, 2 * reach as usize);
-        moon.stamp(&night, reach - x, 0, Stamp::REPLACE);
-        moon
+        self.rear.moon.alone(turn)
     }
 
     /// Draws the backdrop for a moment over the playfield, which is the
