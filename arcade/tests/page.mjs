@@ -5,10 +5,10 @@
 // The game itself is tested in Rust. This is about what only a browser can
 // show: that the page starts without a word on the console, that the box it
 // shows meanwhile is where the game draws it, that it plays by touch and by
-// key, that what it stores is still there after a reload, that a photograph of
-// a run can be kept, that all this works inside another page too, that it plays
-// on without a network, and that a browser too old for it says so in words. It
-// needs Playwright and its Chromium.
+// key and is heard, that what it stores is still there after a reload, that a
+// photograph of a run can be kept, that all this works inside another page too,
+// that it plays on without a network, and that a browser too old for it says so
+// in words. It needs Playwright and its Chromium.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -95,6 +95,17 @@ try {
       await open(page, '/');
       await page.touchscreen.tap(...FIRST_CHOICE); // CONTINUE
       await announced(page, 'PAUSED');
+    }),
+
+    visit('sound is asked for as the finger is lifted, for a phone allows none before', PHONE, async (page) => {
+      await page.addInitScript(() => {
+        window.askedOn = [];
+        Object.defineProperty(BaseAudioContext.prototype, 'state', { get: () => 'suspended' });
+        AudioContext.prototype.resume = async () => { window.askedOn.push(window.event.type); };
+      });
+      await open(page, '/');
+      await page.touchscreen.tap(...FIRST_CHOICE);
+      assert.ok((await page.evaluate(() => window.askedOn)).includes('touchend'));
     }),
 
     visit('a phone with no room left says that the run is not saved', PHONE, async (page) => {

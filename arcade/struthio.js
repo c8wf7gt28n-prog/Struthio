@@ -98,12 +98,9 @@ function onFrame(event) {
 
 function listen() {
   const pointer = (phase) => (event) => {
-    if (phase === PHASE.down) {
-      wakeTheSound();
-      // As the browser is told below to do nothing of its own, it does not do this: and inside another page, a game
-      // without the focus hears no keys.
-      canvas.focus({ preventScroll: true });
-    }
+    // As the browser is told below to do nothing of its own, it does not do this: and inside another page, a game
+    // without the focus hears no keys.
+    if (phase === PHASE.down) canvas.focus({ preventScroll: true });
     tell.pointer(event.pointerId, phase, TOOL[event.pointerType] ?? TOOL.mouse, ...onFrame(event));
     event.preventDefault();
   };
@@ -114,8 +111,10 @@ function listen() {
   for (const kind of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick']) {
     addEventListener(kind, (event) => event.preventDefault(), { passive: false });
   }
+  // Browsers allow sound only once the player has done something. A key or a button counts when it goes down, but a
+  // finger only when it is lifted.
+  for (const kind of ['keydown', 'pointerdown', 'pointerup', 'touchend']) addEventListener(kind, wakeTheSound);
   addEventListener('keydown', (event) => {
-    wakeTheSound();
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (GAME_KEYS.has(event.code)) event.preventDefault();
     tell.key(event.code, true, event.repeat);
@@ -144,7 +143,7 @@ function tellThePads() {
 const sound = { context: null, out: null, learnt: new Map() };
 const music = { wanted: null, loading: null, buffer: null, playing: null, gain: null, tone: null, startedAt: 0 };
 
-/** Browsers allow sound only once the player has touched or pressed something. */
+/** To be called for everything the player does: makes the sound at first, and starts it whenever it is not running. */
 function wakeTheSound() {
   if (!sound.context) {
     const Context = window.AudioContext ?? window.webkitAudioContext;
