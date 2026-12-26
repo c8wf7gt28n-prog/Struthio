@@ -97,7 +97,7 @@ impl Riders {
 
     /// One pose in one livery.
     pub fn picture(&self, livery: Livery, pose: Pose) -> &Picture {
-        &self.liveries[livery as usize][usize::from(self.sheet.cut_of[pose.number()])]
+        &self.liveries[livery as usize][Sheet::number(pose)]
     }
 }
 
@@ -126,7 +126,7 @@ fn pictures(sheet: &Sheet, livery: Livery, feathers: &Feathers, look: Look) -> V
         }
         Picture { cutout: Cutout::of(bird), left: cut.left, top: cut.top }
     };
-    sheet.cuts.iter().map(picture).collect()
+    sheet.0.iter().map(picture).collect()
 }
 
 /// One pose in one livery: the picture, trimmed to what is inked, and where
@@ -269,7 +269,7 @@ mod tests {
     fn each_livery_wears_plumage_of_its_own_colour() {
         let (sheet, riders) = (Sheet::read(Look::Painted), Riders::load());
         for pose in Pose::all() {
-            let cut = &sheet.cuts[usize::from(sheet.cut_of[pose.number()])];
+            let cut = &sheet.0[Sheet::number(pose)];
             let plumage = |livery| {
                 let pixels = riders.picture(livery, pose).surface().pixels().iter().zip(&cut.patches);
                 pixels.filter(|(_, patch)| matches!(patch, Patch::Plumage { .. })).map(|(pixel, _)| unpack(*pixel))
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn as_the_game_shows_them_the_birds_are_outlined_and_lit() {
         let (sheet, riders) = (Sheet::read(Look::Shown), Riders::load_in(Look::Shown));
-        for (cut, picture) in sheet.cuts.iter().zip(&riders.liveries[Livery::Player as usize]) {
+        for (cut, picture) in sheet.0.iter().zip(&riders.liveries[Livery::Player as usize]) {
             let pixels = || picture.surface().pixels().iter().zip(&cut.patches);
             let shades = |wanted: fn(&Patch) -> bool| -> BTreeSet<u32> {
                 pixels().filter(|(_, patch)| wanted(patch)).map(|(pixel, _)| *pixel).collect()

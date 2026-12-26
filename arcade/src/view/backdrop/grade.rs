@@ -10,6 +10,7 @@
 use super::waves::ease;
 use crate::art::look::Look;
 use crate::gfx::Surface;
+use crate::gfx::surface::{CLEAR, straight};
 
 /// Red, green and blue light, each 0 to 1.
 pub(super) type Light = [f32; 3];
@@ -111,17 +112,22 @@ pub(super) fn grade(plate: &Surface, depth: &Depth) -> Vec<Graded> {
     let curve = Curve::new();
     let rows = plate.height().max(2) as f32 - 1.0;
     let mut graded = Vec::with_capacity(plate.width() * plate.height());
-    for (y, row) in plate.to_rgba().chunks_exact(plate.width().max(1) * 4).enumerate() {
+    for (y, row) in plate.rows().enumerate() {
         let mood = mood_at(1.0 - y as f32 / rows);
-        graded.extend(row.as_chunks::<4>().0.iter().map(|&[red, green, blue, alpha]| {
-            if alpha == 0 {
-                return Graded::default();
-            }
+        let grade = |[red, green, blue, alpha]: [u8; 4]| {
             let painted = [red, green, blue].map(|channel| curve.to_linear[channel as usize]);
             let old = depth.old.recede(painted).map(|light| curve.to_srgb(light));
             // Air shows where the plate does, so a pillar's edge keeps its own colour.
             let shown = mood.colour(painted.map(|light| light * depth.light));
             Graded { old, colour: Look::Shown.of_bytes(shown.map(|light| curve.to_srgb(light))), alpha }
+        };
+        // Most points are painted like the one beside them, or not at all.
+        let mut last = (CLEAR, Graded::default());
+        graded.extend(row.iter().map(|&pixel| {
+            if pixel != last.0 {
+                last = (pixel, if pixel == CLEAR { Graded::default() } else { grade(straight(pixel)) });
+            }
+            last.1
         }));
     }
     graded

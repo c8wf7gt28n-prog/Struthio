@@ -17,7 +17,10 @@ const FAINTEST_GLOW: u8 = 4;
 /// of colour and no cover for `lift` and `dim`. A glow too faint to see is 0,
 /// no glow at all.
 pub(super) fn glow_of(colour: [u8; 3], share: f32) -> Pixel {
-    let [red, green, blue] = colour.map(|channel| (f32::from(channel) * share).round().min(255.0) as u8);
+    if share <= 0.0 {
+        return 0;
+    }
+    let [red, green, blue] = colour.map(|channel| (f32::from(channel) * share + 0.5) as u8);
     if red.max(green).max(blue) < FAINTEST_GLOW { 0 } else { pack(red, green, blue, 0) }
 }
 

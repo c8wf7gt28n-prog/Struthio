@@ -16,6 +16,8 @@
 use super::pose::Pose;
 use crate::art::decode;
 use crate::art::look::Look;
+use crate::gfx::Surface;
+use crate::gfx::surface::unpack;
 
 /// The side of a pose's cell, in pixels: 32 of the world's, three to each.
 pub const CELL: usize = 96;
@@ -87,56 +89,41 @@ impl Cut {
     }
 }
 
-/// Every pose, cut out and shared.
-pub struct Sheet {
-    /// The cuts, each different from the rest.
-    pub cuts: Vec<Cut>,
-    /// Which cut each pose is, by the pose's number.
-    pub cut_of: [u8; Pose::COUNT],
-}
+/// Every pose, cut out. The sheet has each of them twice, side by side, and two such poses share a cut.
+pub struct Sheet(pub Vec<Cut>);
 
 impl Sheet {
     /// Reads the sheet built into the game, for birds in this look. It is checked by the tests, so a
     /// sheet of the wrong shape is a broken build, not something to recover from.
     pub fn read(look: Look) -> Sheet {
         let painted = Painted::decode(include_bytes!("../../../art/jousters.webp"));
-        let mut sheet = Sheet { cuts: Vec::new(), cut_of: [0; Pose::COUNT] };
-        for pose in Pose::all() {
-            let cut = Cut::of(&painted.cell(pose, look));
-            let shared = sheet.cuts.iter().position(|earlier| *earlier == cut).unwrap_or_else(|| {
-                sheet.cuts.push(cut);
-                sheet.cuts.len() - 1
-            });
-            sheet.cut_of[pose.number()] = shared as u8;
-        }
-        sheet
+        Sheet(Pose::all().step_by(2).map(|pose| Cut::of(&painted.cell(pose, look))).collect())
+    }
+
+    /// Which of the cuts a pose is.
+    pub fn number(pose: Pose) -> usize {
+        pose.number() / 2
     }
 }
 
-/// The sheet, pixel by pixel, as the painter left it.
-struct Painted {
-    width: usize,
-    height: usize,
-    /// Red, green, blue, alpha, the colour not multiplied by the alpha.
-    rgba: Vec<u8>,
-}
+/// The sheet, pixel by pixel, as the painter left it: each is wholly there, or not at all.
+struct Painted(Surface);
 
 impl Painted {
     fn decode(webp: &[u8]) -> Painted {
-        let surface = decode(webp);
-        let (width, height) = (surface.width(), surface.height());
-        assert_eq!((width, height), (COLUMNS * CELL, ROWS * CELL), "the sheet is 16 by 12 cells of 96 pixels");
-        Painted { width, height, rgba: surface.to_rgba() }
+        let sheet = decode(webp);
+        let size = (sheet.width(), sheet.height());
+        assert_eq!(size, (COLUMNS * CELL, ROWS * CELL), "the sheet is 16 by 12 cells of 96 pixels");
+        Painted(sheet)
     }
 
     fn paint(&self, x: usize, y: usize) -> [u8; 4] {
-        let at = (y * self.width + x) * 4;
-        [self.rgba[at], self.rgba[at + 1], self.rgba[at + 2], self.rgba[at + 3]]
+        unpack(self.0.at(x, y))
     }
 
     /// Nothing is inked here, or here is off the sheet.
     fn clear(&self, x: isize, y: isize) -> bool {
-        let on_the_sheet = (0..self.width as isize).contains(&x) && (0..self.height as isize).contains(&y);
+        let on_the_sheet = (0..self.0.width() as isize).contains(&x) && (0..self.0.height() as isize).contains(&y);
         !on_the_sheet || self.paint(x as usize, y as usize)[3] < INKED_ALPHA
     }
 
@@ -220,13 +207,14 @@ fn plumage_shade(brightest: u8) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::surface::CLEAR;
 
     const LOOKS: [Look; 2] = [Look::Painted, Look::Shown];
 
     #[test]
     fn the_sheet_is_cut_out_art_with_no_pixel_half_there() {
         let painted = Painted::decode(include_bytes!("../../../art/jousters.webp"));
-        assert!(painted.rgba.as_chunks::<4>().0.iter().all(|paint| paint[3] == 0 || paint[3] == 255));
+        assert!(painted.0.pixels().iter().all(|&pixel| pixel == CLEAR || unpack(pixel)[3] == 255));
     }
 
     #[test]
@@ -239,18 +227,19 @@ mod tests {
 
     #[test]
     fn every_pose_is_drawn_twice_so_the_cuts_are_shared() {
+        let painted = Painted::decode(include_bytes!("../../../art/jousters.webp"));
         for look in LOOKS {
-            let sheet = Sheet::read(look);
-            assert_eq!(sheet.cuts.len(), Pose::COUNT / 2);
+            let cuts = Sheet::read(look).0;
+            assert_eq!(cuts.len(), Pose::COUNT / 2);
             for pose in Pose::all() {
-                assert_eq!(usize::from(sheet.cut_of[pose.number()]), pose.number() / 2);
+                assert_eq!(Cut::of(&painted.cell(pose, look)), cuts[Sheet::number(pose)], "{pose:?}");
             }
         }
     }
 
     #[test]
     fn a_cut_is_as_small_as_its_ink_allows() {
-        for cut in LOOKS.into_iter().flat_map(|look| Sheet::read(look).cuts) {
+        for cut in LOOKS.into_iter().flat_map(|look| Sheet::read(look).0) {
             assert_eq!(cut.patches.len(), cut.width * cut.height);
             assert!(cut.width > 0 && cut.left + cut.width <= CELL && cut.top + cut.height <= CELL);
             let inked = |x: usize, y: usize| cut.patches[y * cut.width + x] != Patch::Clear;
@@ -263,11 +252,11 @@ mod tests {
     #[test]
     fn the_old_game_took_the_outline_off_all_round_the_bird() {
         // As painted, the bird at rest fills columns 14 to 87 and rows 24 to 91 of its cell.
-        let sheet = Sheet::read(Look::Painted);
-        let idle = &sheet.cuts[usize::from(sheet.cut_of[Pose::IDLE.number()])];
+        let cuts = Sheet::read(Look::Painted).0;
+        let idle = &cuts[Sheet::number(Pose::IDLE)];
         let cut_box = (idle.left, idle.top, idle.width, idle.height);
         assert_eq!(cut_box, (16, 26, 70, 64), "two pixels of outline are gone from every side");
-        assert!(sheet.cuts.iter().all(|cut| !cut.patches.contains(&Patch::Ink)), "what ink is left is paint");
+        assert!(cuts.iter().all(|cut| !cut.patches.contains(&Patch::Ink)), "what ink is left is paint");
     }
 
     #[test]
@@ -283,7 +272,7 @@ mod tests {
             painted.filter(|&pixel| beside(pixel).contains(&Patch::Clear)).count()
         };
         // The painter left the ink off here and there, at the tip of a lance or a wing.
-        assert!(Sheet::read(Look::Shown).cuts.iter().all(|cut| painted_right_to_its_edge(cut) < 40));
+        assert!(Sheet::read(Look::Shown).0.iter().all(|cut| painted_right_to_its_edge(cut) < 40));
     }
 
     #[test]
@@ -299,8 +288,7 @@ mod tests {
 
     #[test]
     fn the_plumage_is_marked_and_no_dark_blue_is_left_as_paint() {
-        let sheet = Sheet::read(Look::Painted);
-        for cut in &sheet.cuts {
+        for cut in Sheet::read(Look::Painted).0 {
             let plumage = cut.patches.iter().filter(|patch| matches!(patch, Patch::Plumage { .. })).count();
             assert!(plumage > 400, "wings, back and tail are plumage: {plumage}");
             let unmarked =

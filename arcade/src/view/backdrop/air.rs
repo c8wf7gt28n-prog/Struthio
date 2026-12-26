@@ -95,7 +95,10 @@ impl Air {
             for (x, point) in row.iter().enumerate() {
                 let light = point.colour.map(|channel| f32::from(channel) / 255.0);
                 let brightest = light[0].max(light[1]).max(light[2]);
-                let share = ((brightest - BRIGHT) / (1.0 - BRIGHT)).max(0.0) / (CELL * CELL) as f32;
+                if brightest <= BRIGHT {
+                    continue;
+                }
+                let share = (brightest - BRIGHT) / (1.0 - BRIGHT) / (CELL * CELL) as f32;
                 let cell = &mut air.0[y / CELL * ACROSS + x / CELL];
                 *cell = std::array::from_fn(|channel| cell[channel] + light[channel] * share);
             }

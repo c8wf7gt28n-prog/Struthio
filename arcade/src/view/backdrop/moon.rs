@@ -46,7 +46,7 @@ pub(super) struct Moon(Globe);
 impl Moon {
     /// Takes the moon off a rear plate, which should have no air in front of it yet.
     pub fn new(plate: &[Graded]) -> Moon {
-        Moon(Globe::new(wrap(plate), RADIUS))
+        Moon(Globe::new(wrap(&face(plate)), RADIUS))
     }
 
     /// Redraws the disc where it shows in `rows`, which hold the rear plate from row `top` down. `turn` counts turns
@@ -65,22 +65,31 @@ impl Moon {
     }
 }
 
-/// Wraps the painted face right round the globe.
-fn wrap(plate: &[Graded]) -> Surface {
-    let columns = FACE_COLUMNS + COAST_COLUMNS;
-    let longitude = |column: usize| FACE.start + (FACE.end - FACE.start) * (column as f32 + 0.5) / columns as f32;
-    let across: Vec<f32> = (0..columns).map(|column| longitude(column).sin()).collect();
+/// The face of the painted moon spread flat: its longitudes from left to right, with the land that goes on into the
+/// next face, and its latitudes from pole to pole.
+fn face(plate: &[Graded]) -> Surface {
+    let mut face = Surface::new(FACE_COLUMNS + COAST_COLUMNS, MAP_ROWS);
+    let step = (FACE.end - FACE.start) / face.width() as f32;
+    let across: Vec<f32> = (0..face.width()).map(|column| (FACE.start + step * (column as f32 + 0.5)).sin()).collect();
+    for (down, row) in face.rows_mut().enumerate() {
+        let (sin, cos) = (((down as f32 + 0.5) / MAP_ROWS as f32 - 0.5) * PI).sin_cos();
+        row.iter_mut().zip(&across).for_each(|(pixel, across)| *pixel = painted(plate, [across * cos, sin]));
+    }
+    face
+}
+
+/// Wraps a face right round the globe.
+fn wrap(face: &Surface) -> Surface {
     let mut map = Surface::new(FACES * FACE_COLUMNS, MAP_ROWS);
     for (down, row) in map.rows_mut().enumerate() {
-        let latitude = ((down as f32 + 0.5) / MAP_ROWS as f32 - 0.5) * PI;
+        let upright_and_not = [face.row(down), face.row(MAP_ROWS - 1 - down)];
         for (along, pixel) in row.iter_mut().enumerate() {
-            let (mut face, mut column) = (along / FACE_COLUMNS, along % FACE_COLUMNS);
+            let (mut number, mut column) = (along / FACE_COLUMNS, along % FACE_COLUMNS);
             if column < COAST_COLUMNS && (column as f32) < coast(along, down) * COAST_COLUMNS as f32 {
                 // Here it is still the land of the face before.
-                (face, column) = ((face + FACES - 1) % FACES, column + FACE_COLUMNS);
+                (number, column) = ((number + FACES - 1) % FACES, column + FACE_COLUMNS);
             }
-            let upright = if face % 2 == 0 { 1.0 } else { -1.0 };
-            *pixel = painted(plate, [across[column] * latitude.cos(), upright * latitude.sin()]);
+            *pixel = upright_and_not[number % 2][column];
         }
     }
     map
@@ -160,7 +169,7 @@ mod tests {
 
     #[test]
     fn the_map_goes_round_without_a_seam() {
-        let map = wrap(&plate());
+        let map = wrap(&face(&plate()));
         let last = map.width() - 1;
         let apart = |a: Pixel, b: Pixel| {
             unpack(a).into_iter().zip(unpack(b)).map(|(a, b)| u32::from(a.abs_diff(b))).max().unwrap_or(0)

@@ -3,6 +3,9 @@
 use super::surface::{pack, unpack};
 use super::{Pixel, Surface};
 
+/// Red, green, blue and alpha, on their way to being blended.
+type Lights = [f32; 4];
+
 impl Surface {
     /// The same picture `width` by `height`: each new pixel is the average of
     /// the part of the old picture it covers.
@@ -13,12 +16,16 @@ impl Surface {
         let across = covers(self.width(), width);
         let down = covers(self.height(), height);
         // Squeeze each row sideways, then blend the squeezed rows downwards.
-        let squeezed: Vec<Vec<[f32; 4]>> =
-            self.rows().map(|row| across.iter().map(|cover| blend(cover, |x| lights(row[x]))).collect()).collect();
+        let squeezed: Vec<Vec<Lights>> = self.rows().map(|row| squeeze(row, &across)).collect();
         let mut resized = Surface::new(width, height);
+        let mut blended = vec![[0.0; 4]; width];
         for (row, cover) in resized.rows_mut().zip(&down) {
-            for (x, pixel) in row.iter_mut().enumerate() {
-                let [r, g, b, a] = blend(cover, |y| squeezed[y][x]).map(|light| (light + 0.5) as u8);
+            blended.fill([0.0; 4]);
+            for &(y, share) in cover {
+                blended.iter_mut().zip(&squeezed[y]).for_each(|(sum, lights)| add(sum, lights, share));
+            }
+            for (pixel, sum) in row.iter_mut().zip(&blended) {
+                let [r, g, b, a] = sum.map(|light| (light + 0.5) as u8);
                 *pixel = pack(r, g, b, a);
             }
         }
@@ -43,15 +50,20 @@ fn covers(from: usize, to: usize) -> Vec<Vec<(usize, f32)>> {
         .collect()
 }
 
-fn blend(cover: &[(usize, f32)], light_at: impl Fn(usize) -> [f32; 4]) -> [f32; 4] {
-    cover.iter().fold([0.0; 4], |sum, &(at, share)| {
-        let light = light_at(at);
-        [0, 1, 2, 3].map(|channel| sum[channel] + light[channel] * share)
-    })
+/// A row of new pixels, each blended of the old ones that it covers.
+fn squeeze(row: &[Pixel], covers: &[Vec<(usize, f32)>]) -> Vec<Lights> {
+    let blended = |cover: &Vec<(usize, f32)>| {
+        let mut sum = [0.0; 4];
+        cover.iter().for_each(|&(x, share)| add(&mut sum, &unpack(row[x]).map(f32::from), share));
+        sum
+    };
+    covers.iter().map(blended).collect()
 }
 
-fn lights(pixel: Pixel) -> [f32; 4] {
-    unpack(pixel).map(f32::from)
+fn add(sum: &mut Lights, lights: &Lights, share: f32) {
+    for (channel, light) in sum.iter_mut().zip(lights) {
+        *channel += light * share;
+    }
 }
 
 #[cfg(test)]

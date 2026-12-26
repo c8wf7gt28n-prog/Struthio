@@ -68,12 +68,13 @@ pub(super) fn bake(sheet: &Surface, master: &Master, lip: Range<usize>, cut: Cut
     let narrowed = narrow(sheet, master, &columns);
     let mut picture = Surface::new(width, rows.len());
     let mut light = Surface::new(width, rows.len());
+    let mut colours = vec![[0.0; 4]; width];
     for (y, row) in rows.iter().enumerate() {
-        for x in 0..width {
-            let mut colour = [0.0; 4];
-            for &(source, share) in row {
-                add(&mut colour, narrowed[source * width + x], share);
-            }
+        colours.fill([0.0; 4]);
+        for &(source, share) in row {
+            colours.iter_mut().zip(&narrowed[source * width..]).for_each(|(sum, colour)| add(sum, *colour, share));
+        }
+        for (x, &colour) in colours.iter().enumerate() {
             let (painted, lit) = finish(colour, look);
             let x = if mirror { width - 1 - x } else { x };
             picture.row_mut(y)[x] = painted;
@@ -113,7 +114,7 @@ fn narrow(sheet: &Surface, master: &Master, columns: &[Footprint]) -> Vec<Colour
         let row = &sheet.row(master.top + y)[master.left..master.left + master.width];
         narrowed.extend(columns.iter().map(|column| {
             let mut colour = [0.0; 4];
-            for &(source, share) in column {
+            for &(source, share) in column.iter().filter(|(source, _)| row[*source] != CLEAR) {
                 add(&mut colour, weighed(row[source]), share);
             }
             colour

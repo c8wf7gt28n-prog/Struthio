@@ -156,9 +156,9 @@ impl Voice {
         }
     }
 
-    /// How loud it is `t` samples after it was struck, if it is let go after `held` of them.
-    fn level(&self, t: f64, held: f64) -> f64 {
-        if t < held { self.level_held(t) } else { self.level_held(held) * (-(t - held) / self.release_samples).exp() }
+    /// How much of its loudness is left `t` samples after it was let go.
+    fn fading(&self, t: f64) -> f64 {
+        (-t / self.release_samples).exp()
     }
 }
 
@@ -198,10 +198,11 @@ pub(super) fn sing(note: &Note, hiss: &mut Hiss, mix: &mut Vec<f64>) {
     let voice = note.voice;
     let start = samples(note.starts_ms);
     let held = samples(note.held_ms).max(1);
+    let let_go = voice.level_held(held as f64);
     let first_step = phase_step(f64::from(note.midi));
     let (mut step, mut tone, mut filtered) = (first_step, Tone::default(), 0.0);
     for t in 0..LONGEST_NOTE_SAMPLES {
-        let level = voice.level(t as f64, held as f64);
+        let level = if t < held { voice.level_held(t as f64) } else { let_go * voice.fading((t - held) as f64) };
         if t >= held && level < SILENCE {
             break;
         }

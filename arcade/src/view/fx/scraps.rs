@@ -66,17 +66,18 @@ impl Kind {
 /// A feather lies along its quill, which bends a little; its root is ahead and its tip behind.
 fn feather(along: f32, aside: f32) -> Option<u8> {
     const VANE: f32 = 13.0;
+    const BROADEST: f32 = 5.6;
     let aside = aside - 0.012 * along * along;
     let quill = (-VANE..15.5).contains(&along) && aside.abs() < 0.75;
     if quill {
         return Some(FIRST_SHADE);
     }
     let from_tip = (along + VANE) / (2.0 * VANE - 3.0);
-    if !(0.0..1.0).contains(&from_tip) {
+    if !(0.0..1.0).contains(&from_tip) || aside.abs() > BROADEST {
         return None;
     }
     // Broadest near the tip, and narrower on the side that met the wind.
-    let breadth = 5.6 * (PI * from_tip.powf(0.62)).sin().max(0.0).powf(0.7);
+    let breadth = BROADEST * (PI * from_tip.powf(0.62)).sin().max(0.0).powf(0.7);
     let breadth = if aside < 0.0 { breadth * 0.72 } else { breadth };
     let split = (along + 5.0 + aside * 0.6).abs() < 0.7 && aside > 2.0;
     if aside.abs() > breadth || split {
