@@ -33,10 +33,11 @@ impl Volume {
     }
 }
 
-/// What the wings under the player's thumbs are feathered in.
+/// What the player flies in: the feathers of their bird and of the wings under their thumbs, and the crystal of the
+/// HUD and the deck.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Plumage {
-    /// As the player's own bird.
+    /// As it was hatched.
     #[default]
     Blue,
     Ember,

@@ -32,10 +32,12 @@
 //!
 //! In the old game an egg is drawn in front of the rings and behind every
 //! rider; a fallen rider and a shimmer are drawn among the riders.
+use super::look::Look;
 use crate::gfx::colour::rgb;
 use crate::gfx::{Rect, Stamp, Surface};
 use crate::sim::state::{Actor, Life};
 
+mod light;
 pub(in crate::art) mod paint;
 mod pictures;
 
@@ -145,12 +147,28 @@ pub struct Props {
 }
 
 impl Props {
-    /// Paints every picture. It takes a few milliseconds.
+    /// Paints every picture as the old game painted it. It takes a few milliseconds.
     pub fn load() -> Props {
+        Props::load_in(Look::Painted)
+    }
+
+    /// Paints every picture in this look.
+    pub fn load_in(look: Look) -> Props {
+        let in_the_look = |mut picture: Surface| {
+            picture.pixels_mut().iter_mut().for_each(|pixel| *pixel = look.of_pixel(*pixel));
+            picture
+        };
+        let egg = |frame| {
+            let mut egg = in_the_look(pictures::paint_egg(frame));
+            if look == Look::Shown {
+                light::fall_on(&mut egg, pictures::middle_of_egg(frame));
+            }
+            egg
+        };
         Props {
-            eggs: EggFrame::ALL.map(pictures::paint_egg),
-            shimmers: std::array::from_fn(pictures::paint_shimmer),
-            glint: Surface::filled(GLINT_ACROSS, GLINT_ACROSS, rgb(GLINT_COLOUR)),
+            eggs: EggFrame::ALL.map(egg),
+            shimmers: std::array::from_fn(|flicker| in_the_look(pictures::paint_shimmer(flicker))),
+            glint: Surface::filled(GLINT_ACROSS, GLINT_ACROSS, look.of_pixel(rgb(GLINT_COLOUR))),
         }
     }
 

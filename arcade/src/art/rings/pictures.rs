@@ -8,10 +8,10 @@ use std::f64::consts::TAU;
 
 /// The colours one band is painted in.
 pub struct Tone {
-    deep: Colour,
-    main: Colour,
-    light: Colour,
-    core: Colour,
+    pub deep: Colour,
+    pub main: Colour,
+    pub light: Colour,
+    pub core: Colour,
 }
 
 impl Tone {

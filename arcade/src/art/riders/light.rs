@@ -2,17 +2,16 @@
 //! so. This one rounds it off: every stretch of paint is bright at its top and falls into shade towards its foot, the
 //! moon catches its upper edge, and from far below the lava warms its lower one.
 use super::sheet::{Cut, Patch};
-use crate::gfx::colour::{mix, rgb};
-use crate::gfx::surface::{opaque, unpack};
-use crate::gfx::{Pixel, Surface};
+use crate::art::light::{LAVALIGHT, MOONLIGHT, lit, touched};
+use crate::gfx::Surface;
 
 /// How bright a stretch of paint is at its top and at its foot, as a share of its own colour. Feathers are rounder
 /// than leather and steel.
 const FEATHERS: [f32; 2] = [1.30, 0.68];
 const ANYTHING_ELSE: [f32; 2] = [1.18, 0.76];
-/// The light on the edges, and how much of it lies there, of 255.
-const MOONLIGHT: (Pixel, u32) = (rgb(0xD6F0FF), 140);
-const LAVALIGHT: (Pixel, u32) = (rgb(0xD84818), 80);
+/// How much moonlight and lavalight lies on the edges, of 255.
+const MOONLIT: u32 = 140;
+const LAVALIT: u32 = 80;
 
 /// Lets the light fall on a bird, dyed from this cut in flat colour.
 pub(super) fn fall_on(bird: &mut Surface, cut: &Cut) {
@@ -26,11 +25,11 @@ pub(super) fn fall_on(bird: &mut Surface, cut: &Cut) {
                 let [bright, shade] = if feathers { FEATHERS } else { ANYTHING_ELSE };
                 let down = ((y - top) as f32 + 0.5) / stretch as f32;
                 let pixel = &mut bird.row_mut(y)[x];
-                *pixel = dimmed(*pixel, bright + (shade - bright) * down);
+                *pixel = lit(*pixel, bright + (shade - bright) * down);
                 if y == top {
-                    *pixel = mix(*pixel, MOONLIGHT.0, MOONLIGHT.1);
+                    *pixel = touched(*pixel, MOONLIGHT, MOONLIT);
                 } else if y + 1 == top + stretch {
-                    *pixel = mix(*pixel, LAVALIGHT.0, LAVALIGHT.1);
+                    *pixel = touched(*pixel, LAVALIGHT, LAVALIT);
                 }
             }
             top += stretch.max(1);
@@ -38,18 +37,14 @@ pub(super) fn fall_on(bird: &mut Surface, cut: &Cut) {
     }
 }
 
-/// A solid colour as bright as `light`, 1 being as bright as it is.
-fn dimmed(pixel: Pixel, light: f32) -> Pixel {
-    let [red, green, blue, _] = unpack(pixel).map(|channel| (f32::from(channel) * light).min(255.0) as u8);
-    opaque(red, green, blue)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::colour::rgb;
+    use crate::gfx::surface::unpack;
 
-    /// A stretch of feathers a pixel wide and `tall` pixels high between two dots of ink, lit.
-    fn lit(tall: usize) -> Vec<u32> {
+    /// How bright each pixel is of a stretch of feathers a pixel wide and `tall` high between two dots of ink.
+    fn feathers(tall: usize) -> Vec<u32> {
         let mut patches = vec![Patch::Plumage { shade: 255 }; tall];
         patches.insert(0, Patch::Ink);
         patches.push(Patch::Ink);
@@ -61,7 +56,7 @@ mod tests {
 
     #[test]
     fn paint_falls_from_light_into_shade_between_two_lines_of_ink() {
-        let light = lit(12);
+        let light = feathers(12);
         assert!(light[0] > light[1] + 100, "the moon on the upper edge");
         assert!(light[1..11].windows(2).all(|pair| pair[0] >= pair[1]) && light[1] > light[10] + 60, "{light:?}");
     }
@@ -77,6 +72,6 @@ mod tests {
 
     #[test]
     fn a_line_a_pixel_thin_is_moonlit() {
-        assert!(lit(1)[0] > 0x40 + 0x60 + 0x80);
+        assert!(feathers(1)[0] > 0x40 + 0x60 + 0x80);
     }
 }

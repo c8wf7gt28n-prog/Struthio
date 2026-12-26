@@ -4,9 +4,10 @@
 //! around it. It arrives in a shockwave that closes on it, and when it is
 //! taken it bursts: the band swells and is gone, two shockwaves open and
 //! sparks fly. The old game painted the pictures with code when it loaded,
-//! and `Rings::load` paints the same ones. `Rings::live` and `Rings::burst`
-//! then say what is drawn where: pictures in the order they are laid down,
-//! each with the frame pixels it fills.
+//! and `Rings::load` paints the same ones; `Rings::load_in` paints them as
+//! the game shows them now. `Rings::live` and `Rings::burst` then say what is
+//! drawn where: pictures in the order they are laid down, each with the frame
+//! pixels it fills.
 //!
 //! ```
 //! use struthio::art::rings::{RING_BURST_TICKS, RingKind, Rings};
@@ -31,12 +32,15 @@
 //!
 //! In the old game the rings are drawn behind the eggs and the riders, and a
 //! burst in front of every ring.
+use super::look::Look;
 use crate::gfx::{Rect, Stamp, Surface};
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 
+mod fire;
 mod pictures;
 
 pub use super::props::Placed;
+use fire::Light;
 use pictures::{BAND_ACROSS, HALO_ACROSS, Tone};
 
 /// The two colourings of a ring.
@@ -183,12 +187,31 @@ struct Set {
 }
 
 impl Set {
-    fn paint(kind: RingKind) -> Set {
-        let tone = Tone::live(kind);
+    fn paint(kind: RingKind, look: Look) -> Set {
+        let (bands, locked, halos, tone) = match look {
+            Look::Painted => {
+                let (tone, glow) = (Tone::live(kind), pictures::glow(kind));
+                (
+                    std::array::from_fn(|step| pictures::paint_band(&tone, step)),
+                    pictures::paint_band(&Tone::locked(kind), 0),
+                    Strength::OF_A_HALO.map(|strength| pictures::paint_halo(glow, strength)),
+                    tone,
+                )
+            }
+            Look::Shown => {
+                let light = Light::live(kind);
+                (
+                    std::array::from_fn(|step| fire::paint_band(&light, step)),
+                    fire::paint_band(&Light::locked(kind), 0),
+                    Strength::OF_A_HALO.map(|strength| fire::paint_halo(&light, strength)),
+                    light.tone(),
+                )
+            }
+        };
         Set {
-            bands: std::array::from_fn(|step| pictures::paint_band(&tone, step)),
-            locked: pictures::paint_band(&Tone::locked(kind), 0),
-            halos: Strength::OF_A_HALO.map(|strength| pictures::paint_halo(pictures::glow(kind), strength)),
+            bands,
+            locked,
+            halos,
             shocks: Strength::OF_A_SHOCK.map(|strength| pictures::paint_shock(SHOCK_ACROSS, &tone, strength)),
             sparks: Spark::ALL
                 .map(|spark| SparkSize::ALL.map(|size| pictures::paint_spark(spark.across(size), &tone, size))),
@@ -202,9 +225,14 @@ pub struct Rings {
 }
 
 impl Rings {
-    /// Paints every picture. It takes a few milliseconds.
+    /// Paints every picture as the old game painted it. It takes a few milliseconds.
     pub fn load() -> Rings {
-        Rings { sets: RingKind::ALL.map(Set::paint) }
+        Rings::load_in(Look::Painted)
+    }
+
+    /// Paints every picture in this look.
+    pub fn load_in(look: Look) -> Rings {
+        Rings { sets: RingKind::ALL.map(|kind| Set::paint(kind, look)) }
     }
 
     /// One picture of a ring.

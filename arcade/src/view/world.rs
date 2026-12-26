@@ -23,11 +23,14 @@ use crate::sim::tower::{GOLD_RING, GROUND};
 const TICKS_PER_SECOND: f64 = 60.0;
 /// How long a rider shows the jolt of a clash, in ticks.
 const HURT_TICKS: u8 = 8;
-const RING_CYAN: u32 = 0x40D6E8;
-const RING_GOLD: u32 = 0xFFC83C;
+const RING_CYAN: u32 = 0x1488F0;
+const RING_GOLD: u32 = 0xF08018;
 /// How bright the light around a ring is, of 255: at rest, and what a beat adds.
-const RING_LIGHT: f32 = 96.0;
+const RING_LIGHT: f32 = 100.0;
 const RING_LIGHT_ON_THE_BEAT: f32 = 90.0;
+/// How far the light of a ring reaches, and of the player's bird, in frame pixels.
+const RING_LIGHT_REACH: usize = 104;
+const HALO_REACH: usize = 48;
 /// How bright the light around the player's bird is, of 255.
 const HALO_LIGHT: u32 = 90;
 /// A ring further than this from the playfield, in frame pixels, is not drawn.
@@ -65,7 +68,7 @@ impl Loading {
         } else if self.riders.is_none() {
             self.riders = Some(Riders::load_in(Look::Shown));
         } else if self.small_things.is_none() {
-            self.small_things = Some((Props::load(), Rings::load()));
+            self.small_things = Some((Props::load_in(Look::Shown), Rings::load_in(Look::Shown)));
         }
     }
 
@@ -89,8 +92,9 @@ impl Loading {
             riders: self.riders.take()?,
             props,
             rings,
-            light: glow(48),
-            halo: 0,
+            ring_light: glow(RING_LIGHT_REACH),
+            halo: glow(HALO_REACH),
+            halo_ink: 0,
             gait: Gait::new(),
             ghost_gait: Gait::new(),
             age: 0.0,
@@ -119,9 +123,10 @@ pub struct World {
     riders: Riders,
     props: Props,
     rings: Rings,
-    light: Surface,
-    /// The light around the player's bird: some of the colour of its feathers.
-    halo: Pixel,
+    ring_light: Surface,
+    /// The light around the player's bird, and what it is inked in: some of the colour of its feathers.
+    halo: Surface,
+    halo_ink: Pixel,
     gait: Gait,
     /// Ticks this world has been alive: the clock of everything that moves by itself.
     age: f64,
@@ -176,7 +181,7 @@ impl World {
     /// Dresses the player's bird, and the light around it, in feathers of these colours.
     pub fn dress_player(&mut self, feathers: &Feathers) {
         self.riders.dress_player(feathers);
-        self.halo = scaled(feathers[2], HALO_LIGHT);
+        self.halo_ink = scaled(feathers[2], HALO_LIGHT);
     }
 
     /// A run, or a replay of one, begins: the rings appear afresh and nothing is left over.
@@ -256,7 +261,7 @@ impl World {
             for cell in riders::places(at, shot.places.view) {
                 let middle = |corner: i64| corner as i32 + riders::CELL as i32 / 2;
                 let centre = (middle(cell.left) + shot.playfield.x, middle(cell.top) + shot.playfield.y);
-                self.draw_light(frame, centre, Stamp::LIGHT.inked(self.halo), shot.playfield);
+                draw_light(frame, &self.halo, centre, Stamp::LIGHT.inked(self.halo_ink), shot.playfield);
             }
             self.draw_rider(frame, &Mount { livery: Livery::Player, pose, at, facing, ink: Stamp::OVER }, shot);
         }
@@ -304,7 +309,7 @@ impl World {
         let waiting = state.rules().rings.iter().zip(0..).filter(|(_, order)| state.climb.ring_mask >> order & 1 == 0);
         for (&at, order) in waiting {
             if let Some(centre) = ring_centre(at, shot) {
-                self.draw_light(frame, centre, Stamp::LIGHT.tinted(RING_CYAN, light), shot.playfield);
+                draw_light(frame, &self.ring_light, centre, Stamp::LIGHT.tinted(RING_CYAN, light), shot.playfield);
                 let live = self.rings.live(
                     RingKind::Cyan,
                     centre,
@@ -319,7 +324,7 @@ impl World {
         {
             // A ring whose arrival nobody saw (a replay, a run continued) is simply there.
             let age = self.gold_born.map_or(-1, |born| self.ticks_since(born));
-            self.draw_light(frame, centre, Stamp::LIGHT.tinted(RING_GOLD, light), shot.playfield);
+            draw_light(frame, &self.ring_light, centre, Stamp::LIGHT.tinted(RING_GOLD, light), shot.playfield);
             lay(frame, self.rings.live(RingKind::Gold, centre, state.tick, age));
         }
         for burst in &self.bursts {
@@ -373,15 +378,13 @@ impl World {
             frame.lay(picture.cutout(), left, top, ink, shot.playfield);
         }
     }
+}
 
-    /// A soft light centred on a point of the frame, kept to the playfield.
-    fn draw_light(&self, frame: &mut Surface, (x, y): (i32, i32), light: Stamp, playfield: Rect) {
-        let reach = self.light.width() as i32 / 2;
-        let whole = Rect::new(x - reach, y - reach, 2 * reach, 2 * reach);
-        let shown = whole.intersection(playfield);
-        let part = shown.moved(-whole.x, -whole.y);
-        frame.stamp_part(&self.light, part, shown.x, shown.y, light);
-    }
+/// Draws a glow centred on a point of the frame, kept to the playfield.
+fn draw_light(frame: &mut Surface, glow: &Surface, (x, y): (i32, i32), light: Stamp, playfield: Rect) {
+    let reach = glow.width() as i32 / 2;
+    let shown = Rect::new(x - reach, y - reach, 2 * reach, 2 * reach).intersection(playfield);
+    frame.stamp_part(glow, shown.moved(reach - x, reach - y), shown.x, shown.y, light);
 }
 
 /// Where the centre of a ring at pixel `at` of the world is in the frame; none if it is out of sight.

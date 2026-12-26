@@ -122,7 +122,8 @@ impl Pen {
         Pen { scale, cos: turn.cos(), sin: turn.sin(), pivot }
     }
 
-    fn on_canvas(&self, [x, y]: [f64; 2]) -> [f64; 2] {
+    /// Where a point of the old game's pixels falls on the canvas.
+    pub fn on_canvas(&self, [x, y]: [f64; 2]) -> [f64; 2] {
         let [pivot_x, pivot_y] = self.pivot;
         let (dx, dy) = (x - pivot_x, y - pivot_y);
         [(pivot_x + dx * self.cos - dy * self.sin) * self.scale, (pivot_y + dx * self.sin + dy * self.cos) * self.scale]

@@ -24,15 +24,25 @@ const fn egg(x: f64, y: f64) -> [f64; 2] {
     [EGG[0] + x, EGG[1] + y]
 }
 
-/// An egg: an ivory shell flecked with the colours of the rings.
-pub fn paint_egg(frame: EggFrame) -> Surface {
-    let mut canvas = Canvas::new(EGG_ACROSS, EGG_ACROSS);
+/// The pen an egg is drawn with, tilted if the egg is.
+fn pen_for(frame: EggFrame) -> Pen {
     let tilt = match frame {
         EggFrame::TiltLeft | EggFrame::RockLeft => -EGG_TILT,
         EggFrame::TiltRight | EggFrame::RockRight => EGG_TILT,
         _ => 0.0,
     };
-    let pen = Pen::turned(SCALE, tilt, EGG_FOOT);
+    Pen::turned(SCALE, tilt, EGG_FOOT)
+}
+
+/// Where the middle of an egg's shell is in its picture.
+pub fn middle_of_egg(frame: EggFrame) -> [f64; 2] {
+    pen_for(frame).on_canvas(EGG)
+}
+
+/// An egg: an ivory shell flecked with the colours of the rings.
+pub fn paint_egg(frame: EggFrame) -> Surface {
+    let mut canvas = Canvas::new(EGG_ACROSS, EGG_ACROSS);
+    let pen = pen_for(frame);
     let open = frame == EggFrame::Open;
     Pen::upright(SCALE).ellipse(&mut canvas, [6.0, 11.55], [3.6, 0.55], INK, 0.55);
     let shell = shell();

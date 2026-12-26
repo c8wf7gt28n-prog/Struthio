@@ -75,11 +75,6 @@ impl Setting {
         Setting::Plumage,
     ];
 
-    /// The plumage is the wings', which only show themselves to a player who touches them.
-    fn offered(self, facts: &Facts) -> bool {
-        self != Setting::Plumage || !facts.keys
-    }
-
     fn name(self) -> &'static str {
         match self {
             Setting::Sound => "SOUND",
@@ -89,7 +84,7 @@ impl Setting {
             Setting::Scanlines => "SCANLINES",
             Setting::Ghost => "GHOST OF YOUR BEST",
             Setting::Vibration => "VIBRATION",
-            Setting::Plumage => "WINGS",
+            Setting::Plumage => "PLUMAGE",
         }
     }
 
@@ -276,7 +271,6 @@ fn records(facts: &Facts) -> Card {
 fn settings(facts: &Facts) -> Laid {
     let (mut choices, mut acts): (Vec<Choice>, Vec<Act>) = Setting::ALL
         .into_iter()
-        .filter(|setting| setting.offered(facts))
         .map(|setting| (Choice::set_to(setting.name(), setting.shown(&facts.settings)), Act::Turn(setting)))
         .unzip();
     choices.push(Choice::new("BACK"));
@@ -420,12 +414,12 @@ mod tests {
     }
 
     #[test]
-    fn the_wings_are_dressed_only_by_those_who_touch_them() {
-        let offers = |keys| {
+    fn every_setting_is_offered_to_every_player() {
+        for keys in [false, true] {
             let menu = Screen::Settings.menu(&Facts { keys, ..Facts::default() }).expect("the settings are a menu");
-            menu.acts.contains(&Act::Turn(Setting::Plumage))
-        };
-        assert!(offers(false) && !offers(true));
+            let acts: Vec<Act> = Setting::ALL.into_iter().map(Act::Turn).chain([Act::Back]).collect();
+            assert_eq!(menu.acts, acts);
+        }
     }
 
     #[test]
