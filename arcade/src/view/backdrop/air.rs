@@ -35,10 +35,28 @@ struct Air(Vec<Light>);
 /// Lays the light in the air over the rear plate.
 pub(super) fn lay_over(plate: &mut [Graded]) {
     let air = Air::over(plate);
+    let columns: Vec<Between> = (0..WIDTH).map(|x| Between::cells(x, ACROSS)).collect();
     for (y, row) in plate.as_chunks_mut::<WIDTH>().0.iter_mut().enumerate() {
-        for (x, point) in row.iter_mut().enumerate() {
-            point.colour = through(point.colour, air.at(x, y), grain(x, y));
+        let light = air.across(y);
+        for (x, (point, column)) in row.iter_mut().zip(&columns).enumerate() {
+            let light = mix(light[column.first], light[column.second], column.along);
+            point.colour = through(point.colour, light, grain(x, y));
         }
+    }
+}
+
+/// Where a pixel lies between the middles of two neighbouring cells, of which there may be only one at an edge.
+struct Between {
+    first: usize,
+    second: usize,
+    along: f32,
+}
+
+impl Between {
+    fn cells(pixel: usize, count: usize) -> Between {
+        let along = ((pixel as f32 + 0.5) / CELL as f32 - 0.5).max(0.0);
+        let first = along as usize;
+        Between { first, second: (first + 1).min(count - 1), along: along - first as f32 }
     }
 }
 
@@ -97,16 +115,10 @@ impl Air {
         Air(light)
     }
 
-    /// The light over a pixel of the plate, eased between the middles of the four cells around it.
-    fn at(&self, x: usize, y: usize) -> Light {
-        let between = |pixel: usize, cells: usize| {
-            let along = ((pixel as f32 + 0.5) / CELL as f32 - 0.5).max(0.0);
-            (along as usize, (along as usize + 1).min(cells - 1), along.fract())
-        };
-        let ((left, right, across), (top, foot, down)) = (between(x, ACROSS), between(y, DOWN));
-        let [above, below] =
-            [top, foot].map(|row| mix(self.0[row * ACROSS + left], self.0[row * ACROSS + right], across));
-        mix(above, below, down)
+    /// The light over the middle of every cell's columns, at a row of the plate.
+    fn across(&self, y: usize) -> [Light; ACROSS] {
+        let Between { first, second, along } = Between::cells(y, DOWN);
+        std::array::from_fn(|column| mix(self.0[first * ACROSS + column], self.0[second * ACROSS + column], along))
     }
 }
 
@@ -123,11 +135,14 @@ fn smear(light: &mut [Light], first: usize, step: usize, count: usize, keep: f32
 
 /// The light of the cloud over a cell.
 fn cloud(column: usize, row: usize) -> Light {
+    let plate_row = (row * CELL) as f32;
+    let sky = 1.0 - ease(CLOUDS_END[0] as f32, CLOUDS_END[1] as f32, plate_row);
+    if sky <= 0.0 {
+        return [0.0; 3];
+    }
     let (x, y) = (column as f32 / BILLOW[0], row as f32 / BILLOW[1]);
     let fold = CURL * (billows(0.7 * x + 31.0, 0.7 * y + 7.0) - 0.5);
     let mist = billows(x + fold, y - LEAN * x + fold / CURL);
-    let plate_row = (row * CELL) as f32;
-    let sky = 1.0 - ease(CLOUDS_END[0] as f32, CLOUDS_END[1] as f32, plate_row);
     let thickness = ease(MIST[0], MIST[1], mist) * sky;
     mood_at(1.0 - plate_row / PLATE_ROWS as f32).cloud.map(|channel| channel * thickness)
 }

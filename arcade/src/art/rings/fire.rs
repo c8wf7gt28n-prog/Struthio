@@ -7,6 +7,7 @@ use super::{BAND_STEPS, RingKind};
 use crate::art::props::paint::*;
 use crate::gfx::Surface;
 use std::f64::consts::{FRAC_PI_4, TAU};
+use std::ops::Range;
 
 /// The colours of a ring's light, from the dark that it stands in to its fire.
 pub struct Light {
@@ -69,6 +70,8 @@ impl Light {
 
 /// The fire brightens this many times round the band, so an eighth of a turn brings it back to itself.
 const SEGMENTS: f64 = 8.0;
+/// The band and all that burns on it lie this far from the middle.
+const BAND: Range<f64> = 21.0..36.5;
 /// How far from the middle the two lines of fire run.
 const FIRE: f64 = 27.6;
 const OUTER_FIRE: f64 = 31.4;
@@ -84,9 +87,13 @@ fn bell(x: f64, middle: f64, width: f64) -> f64 {
 pub fn paint_band(light: &Light, step: usize) -> Surface {
     let (mut canvas, middle) = Canvas::square(BAND_ACROSS);
     let turn = (step as f64 / BAND_STEPS as f64) * (TAU / SEGMENTS);
+    let stars = stars(turn);
     for (x, y, right, down) in canvas.pixel_centres() {
         let (dx, dy) = (right - middle, down - middle);
         let (d, angle) = (dx.hypot(dy), dy.atan2(dx));
+        if !BAND.contains(&d) {
+            continue;
+        }
         canvas.lay(x, y, light.shadow, smooth(35.6, 34.6, d) * smooth(21.8, 22.8, d) * 0.9);
         let band = smooth(34.4, 33.4, d) * smooth(23.2, 24.2, d);
         canvas.lay(x, y, mix(light.inner, light.outer, smooth(24.0, 34.0, d)), band);
@@ -97,23 +104,35 @@ pub fn paint_band(light: &Light, step: usize) -> Surface {
         burn(bell(d, FIRE, 0.75) * (0.55 + 0.45 * brighter));
         let dash = smooth(-0.2, 0.7, (SEGMENTS * (angle + turn)).cos());
         burn(bell(d, OUTER_FIRE, 0.6) * dash * 0.8);
-        burn(star(dx, dy, turn));
+        burn(stars.iter().map(|star| star.brightness(dx, dy)).fold(0.0, f64::max));
     }
     canvas.into_surface()
 }
 
-/// How bright the stars on the fire are at a point given from the middle of the ring, 0 to 1.
-fn star(dx: f64, dy: f64, turn: f64) -> f64 {
-    (0..SEGMENTS as usize)
-        .map(|star| {
-            let angle = turn + star as f64 * (TAU / SEGMENTS);
-            let (across, down) = ((dx - angle.cos() * FIRE).abs(), (dy - angle.sin() * FIRE).abs());
-            let arm = 3.0 + 3.0 * (angle - FLARING).cos().powi(2);
-            let cross = (smooth(arm, 0.0, across) * smooth(1.2, 0.3, down))
-                .max(smooth(arm, 0.0, down) * smooth(1.2, 0.3, across));
-            cross.max(smooth(2.0, 0.3, across.hypot(down)))
-        })
-        .fold(0.0, f64::max)
+/// A star on the fire: where it is from the middle of the ring, and how long its arms are.
+struct Star {
+    at: [f64; 2],
+    arm: f64,
+}
+
+/// The stars where the main line of fire is brightest, at a turn of the band.
+fn stars(turn: f64) -> [Star; SEGMENTS as usize] {
+    std::array::from_fn(|star| {
+        let angle = turn + star as f64 * (TAU / SEGMENTS);
+        Star { at: [angle.cos() * FIRE, angle.sin() * FIRE], arm: 3.0 + 3.0 * (angle - FLARING).cos().powi(2) }
+    })
+}
+
+impl Star {
+    /// How bright it is at a point given from the middle of the ring, 0 to 1.
+    fn brightness(&self, dx: f64, dy: f64) -> f64 {
+        let (across, down) = ((dx - self.at[0]).abs(), (dy - self.at[1]).abs());
+        if across.max(down) >= self.arm {
+            return 0.0;
+        }
+        let ray = |along: f64, aside: f64| smooth(self.arm, 0.0, along) * smooth(1.2, 0.3, aside);
+        ray(across, down).max(ray(down, across)).max(smooth(2.0, 0.3, across.hypot(down)))
+    }
 }
 
 /// The halo behind a ring: the dark that its middle opens on, and the light the band sheds, farther outwards than

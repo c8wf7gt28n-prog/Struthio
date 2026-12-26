@@ -142,7 +142,7 @@ impl Sparks {
     fn find(graded: &[Graded], share: impl Fn(&Graded) -> f32) -> Sparks {
         let mut found = Sparks { starts: vec![0], sparks: Vec::new() };
         for row in graded.as_chunks::<WIDTH>().0 {
-            for (x, point) in row.iter().enumerate() {
+            for (x, point) in row.iter().enumerate().filter(|(_, point)| point.alpha > 0) {
                 let glow = glow_of(point.colour, share(point) * point.alpha as f32 / 255.0);
                 if glow != 0 {
                     found.sparks.push(Spark { x: x as u16, glow });

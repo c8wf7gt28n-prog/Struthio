@@ -43,8 +43,8 @@ pub(super) const NEAR: Depth =
 /// The weight of red, green and blue in how bright a colour looks.
 const LUMA: Light = [0.2126, 0.7152, 0.0722];
 
-/// One point of a plate, graded.
-#[derive(Clone, Copy)]
+/// One point of a plate, graded. Where nothing is painted there is no colour either.
+#[derive(Clone, Copy, Default)]
 pub(super) struct Graded {
     /// The colour the old game showed, by which what moves is chosen.
     pub old: [u8; 3],
@@ -114,6 +114,9 @@ pub(super) fn grade(plate: &Surface, depth: &Depth) -> Vec<Graded> {
     for (y, row) in plate.to_rgba().chunks_exact(plate.width().max(1) * 4).enumerate() {
         let mood = mood_at(1.0 - y as f32 / rows);
         graded.extend(row.as_chunks::<4>().0.iter().map(|&[red, green, blue, alpha]| {
+            if alpha == 0 {
+                return Graded::default();
+            }
             let painted = [red, green, blue].map(|channel| curve.to_linear[channel as usize]);
             let old = depth.old.recede(painted).map(|light| curve.to_srgb(light));
             // Air shows where the plate does, so a pillar's edge keeps its own colour.

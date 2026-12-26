@@ -113,10 +113,35 @@ fn disc_point(x: usize, row: usize) -> Option<DiscPoint> {
     })
 }
 
+/// What one column of the map shows of the painted face: the sines of the two
+/// longitudes that melt together there, and how far the first has melted into
+/// the second.
+struct Meridian {
+    this: f64,
+    next: f64,
+    melted: f64,
+}
+
+fn meridians() -> Vec<Meridian> {
+    let patches = patches();
+    let meridian = |column| {
+        let from_front = (column as f64 + 0.5) / MAP_COLUMNS as f64 * TAU - PI;
+        let longitude = (from_front - FACE.start).rem_euclid(TAU) + FACE.start;
+        let here = patches.iter().position(|patch| longitude < patch.until).unwrap_or(patches.len() - 1);
+        let next_turned = patches.get(here + 1).map_or(TAU, |patch| patch.turned);
+        Meridian {
+            this: (longitude - patches[here].turned).sin(),
+            next: (longitude - next_turned).sin(),
+            melted: ((longitude - (patches[here].until - MELT)) / MELT).clamp(0.0, 1.0),
+        }
+    };
+    (0..MAP_COLUMNS).map(meridian).collect()
+}
+
 /// Wraps the painted face of the moon right round the globe. The sums are
 /// done wide, as the old game did them, so the map is the old game's own.
 fn wrap(graded: &[Graded]) -> Vec<Pixel> {
-    let patches = patches();
+    let meridians = meridians();
     let mut map = Vec::with_capacity(MAP_COLUMNS * MAP_ROWS);
     for map_row in 0..MAP_ROWS {
         let latitude = ((map_row as f64 + 0.5) / MAP_ROWS as f64 - 0.5) * PI;
@@ -124,18 +149,13 @@ fn wrap(graded: &[Graded]) -> Vec<Pixel> {
             reach: RADIUS as f64 * latitude.cos(),
             y: (CENTRE[1] as f64 + RADIUS as f64 * latitude.sin()).floor(),
         };
-        for column in 0..MAP_COLUMNS {
-            let from_front = (column as f64 + 0.5) / MAP_COLUMNS as f64 * TAU - PI;
-            let longitude = (from_front - FACE.start).rem_euclid(TAU) + FACE.start;
-            let here = patches.iter().position(|patch| longitude < patch.until).unwrap_or(patches.len() - 1);
-            let next_turned = patches.get(here + 1).map_or(TAU, |patch| patch.turned);
-            let melted = ((longitude - (patches[here].until - MELT)) / MELT).clamp(0.0, 1.0);
-            let this = face(graded, longitude - patches[here].turned, &parallel);
-            let next = face(graded, longitude - next_turned, &parallel);
+        map.extend(meridians.iter().map(|Meridian { this, next, melted }| {
+            let this = face(graded, *this, &parallel);
+            let next = if *melted > 0.0 { face(graded, *next, &parallel) } else { this };
             let [red, green, blue] =
-                std::array::from_fn(|channel| (this[channel] * (1.0 - melted) + next[channel] * melted).round() as u8);
-            map.push(opaque(red, green, blue));
-        }
+                std::array::from_fn(|channel| (this[channel] * (1.0 - melted) + next[channel] * melted + 0.5) as u8);
+            opaque(red, green, blue)
+        }));
     }
     map
 }
@@ -161,11 +181,11 @@ struct Parallel {
     y: f64,
 }
 
-/// The colour of the painted moon where a longitude of its near side shows
-/// on a parallel; black beyond the disc's edge.
-fn face(graded: &[Graded], longitude: f64, parallel: &Parallel) -> [f64; 3] {
+/// The colour of the painted moon where a longitude of its near side, given
+/// by its sine, shows on a parallel; black beyond the disc's edge.
+fn face(graded: &[Graded], longitude_sine: f64, parallel: &Parallel) -> [f64; 3] {
     let [centre_x, centre_y] = CENTRE.map(f64::from);
-    let x = (centre_x + parallel.reach * longitude.sin()).floor();
+    let x = (centre_x + parallel.reach * longitude_sine).floor();
     let (across, down) = ((x + 0.5 - centre_x) / RADIUS as f64, (parallel.y + 0.5 - centre_y) / RADIUS as f64);
     if across * across + down * down >= 1.0 {
         return [0.0; 3];

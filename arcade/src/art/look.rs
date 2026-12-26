@@ -4,6 +4,7 @@
 //! art is given it once, as the art loads, and a frame needs no finishing pass at all.
 use crate::gfx::Pixel;
 use crate::gfx::surface::{pack, unpack};
+use std::sync::LazyLock;
 
 /// Which colours loaded art has.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -28,6 +29,9 @@ const WHITE: f32 = 1.35;
 const AZURE_HUE: f32 = 204.0;
 const GATHERING: f32 = 0.55;
 
+/// `lifted` for every byte. The art is millions of pixels, and a power takes its time.
+static LIFTED: LazyLock<[f32; 256]> = LazyLock::new(|| std::array::from_fn(|byte| lifted(byte as f32 / 255.0)));
+
 impl Look {
     /// A colour in this look; each channel is 0 to 1.
     pub fn of(self, colour: [f32; 3]) -> [f32; 3] {
@@ -39,7 +43,12 @@ impl Look {
 
     /// The same for a colour in bytes.
     pub fn of_bytes(self, colour: [u8; 3]) -> [u8; 3] {
-        self.of(colour.map(|channel| f32::from(channel) / 255.0)).map(|channel| (channel * 255.0).round() as u8)
+        match self {
+            Look::Painted => colour,
+            Look::Shown => {
+                gathered(colour.map(|channel| LIFTED[usize::from(channel)])).map(|channel| byte(channel, 255))
+            }
+        }
     }
 
     /// The same for a pixel, solid or not.
@@ -48,11 +57,19 @@ impl Look {
         if self == Look::Painted || alpha == 0 {
             return pixel;
         }
-        let cover = f32::from(alpha);
-        let [red, green, blue] = self.of([red, green, blue].map(|channel| (f32::from(channel) / cover).min(1.0)));
-        let byte = |channel: f32| (channel * cover).round() as u8;
-        pack(byte(red), byte(green), byte(blue), alpha)
+        let [red, green, blue] = if alpha == 255 {
+            self.of_bytes([red, green, blue])
+        } else {
+            let uncovered = |channel: u8| (f32::from(channel) / f32::from(alpha)).min(1.0);
+            self.of([red, green, blue].map(uncovered)).map(|channel| byte(channel, alpha))
+        };
+        pack(red, green, blue, alpha)
     }
+}
+
+/// A channel from 0 to 1 as a byte of a pixel that covers this much.
+fn byte(channel: f32, alpha: u8) -> u8 {
+    (channel * f32::from(alpha) + 0.5) as u8
 }
 
 /// The dark deepened, the exposure lifted, and the whites rolled off rather than clipped.
@@ -75,7 +92,9 @@ fn gathered([red, green, blue]: [f32; 3]) -> [f32; 3] {
         smoothstep(160.0, 178.0, hue) * (1.0 - smoothstep(228.0, 245.0, hue)) * smoothstep(0.10, 0.25, saturation);
     let hue = hue + (AZURE_HUE - hue) * blueness * GATHERING;
     [5.0, 3.0, 1.0].map(|offset| {
-        let sector = (offset + hue / 60.0) % 6.0;
+        // Six sectors go round the wheel, and a hue here is never so far round as to pass them twice.
+        let sector = offset + hue / 60.0;
+        let sector = if sector >= 6.0 { sector - 6.0 } else { sector };
         brightest - spread * sector.min(4.0 - sector).clamp(0.0, 1.0)
     })
 }
