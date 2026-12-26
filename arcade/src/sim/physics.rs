@@ -48,10 +48,17 @@ pub fn short_way(from: i64, to: i64) -> i64 {
 /// The island this box stands exactly on.
 pub fn standing(body: &Body, bounds: &Bounds, world: &[Platform]) -> Option<usize> {
     let me = Area::of(body.x, body.y, bounds);
-    world.iter().position(|p| {
-        let island = Area::rect(p.rect);
-        me.bottom == island.top && me.shares_column(&island)
-    })
+    // Islands are at whole pixels, and a body in the air hardly ever is.
+    if me.bottom % 256 != 0 {
+        return None;
+    }
+    world.iter().position(|p| p.rect[1] == me.bottom / 256 && me.shares_column(&Area::rect(p.rect)))
+}
+
+/// The islands that share a row with the stretch from `top` to `bottom` or touch it, each with its number in the world.
+fn islands_beside(world: &[Platform], top: i64, bottom: i64) -> impl Iterator<Item = (usize, Area)> {
+    let beside = move |p: &Platform| p.rect[1] * 256 <= bottom && (p.rect[1] + p.rect[3]) * 256 >= top;
+    world.iter().enumerate().filter(move |(_, p)| beside(p)).map(|(i, p)| (i, Area::rect(p.rect)))
 }
 
 /// What a body is made of, for `integrate`.
@@ -87,8 +94,7 @@ pub fn integrate(body: &mut Body, mover: &Mover, world: &[Platform]) -> Option<u
     // Falling: land on the first top crossed on the way down.
     if landed.is_none() && body.vy > 0 {
         let mut first: Option<(i64, usize)> = None;
-        for (i, p) in world.iter().enumerate() {
-            let island = Area::rect(p.rect);
+        for (i, island) in islands_beside(world, before.bottom, now.bottom) {
             if !(before.bottom <= island.top && now.bottom >= island.top) {
                 continue;
             }
@@ -106,8 +112,7 @@ pub fn integrate(body: &mut Body, mover: &Mover, world: &[Platform]) -> Option<u
     }
     // Rising: bump into the first underside, or slide round its corner.
     if landed.is_none() && body.vy < 0 {
-        for p in world {
-            let island = Area::rect(p.rect);
+        for (_, island) in islands_beside(world, now.top, before.top) {
             if !(before.top >= island.bottom && now.top < island.bottom) {
                 continue;
             }
@@ -133,8 +138,7 @@ pub fn integrate(body: &mut Body, mover: &Mover, world: &[Platform]) -> Option<u
     }
     // Sideways: bounce off whatever is still in the way.
     now = Area::of(x, y, bounds);
-    for (i, p) in world.iter().enumerate() {
-        let island = Area::rect(p.rect);
+    for (i, island) in islands_beside(world, now.top, now.bottom) {
         if landed == Some(i) || now.bottom <= island.top || now.top >= island.bottom {
             continue;
         }

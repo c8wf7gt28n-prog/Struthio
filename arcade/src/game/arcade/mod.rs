@@ -520,6 +520,7 @@ impl Arcade {
     fn come_back(&mut self, cabinet: &mut Cabinet) {
         let Some(run) = self.logbook.take_up() else { return self.begin_on(Tower::Fresh, cabinet) };
         self.put_on(run, cabinet);
+        self.show.take_up(&self.run.state);
         self.show.director.moment(Moment::Pause);
         self.open(Screen::Paused, cabinet);
     }

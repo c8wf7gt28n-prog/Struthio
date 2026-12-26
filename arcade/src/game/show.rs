@@ -14,6 +14,8 @@ use crate::ui::banner::Banner;
 use crate::view::fx::Effects;
 use crate::view::world::{Shot, World};
 
+/// Whatever arrives as a run begins is in its place after so many ticks.
+const ARRIVAL_TICKS: usize = 60;
 /// How long the cabinet buzzes in the hand when the bird lands, in milliseconds.
 const LANDING_BUZZ_MS: u16 = 6;
 
@@ -51,6 +53,12 @@ impl Show {
         self.banner = None;
         self.present = state.player.active();
         self.aloft = false;
+    }
+
+    /// A run is taken up in the middle, at `state`: whatever would arrive with a new one is there.
+    pub fn take_up(&mut self, state: &State) {
+        self.begin(state);
+        (0..ARRIVAL_TICKS).for_each(|_| self.tick(state, &[], 0.0, 1.0, Audience::EmptyRoom));
     }
 
     /// Dresses the player's bird in feathers of these colours: those it wears, and those it loses.
@@ -139,16 +147,42 @@ mod tests {
     use crate::view::camera::Camera;
     use crate::view::places::Places;
 
+    const PLAYFIELD: Rect = Rect::new(0, 200, 768, 1152);
+
+    fn show() -> Show {
+        let world = World::load();
+        let hud = Hud::new(Plumage::Blue, &Masonry::plain(), world.rings());
+        Show::new(world, Director::new(&Instrument::build()), hud)
+    }
+
+    fn shot_of(places: &Places, lively: bool) -> Shot<'_> {
+        let (beat, playfield) = (if lively { 0.5 } else { 0.0 }, PLAYFIELD);
+        Shot { places, share: 1.0, ghost: None, playfield, overhang: 0, beat, lively, scanlines: false }
+    }
+
+    #[test]
+    fn a_run_that_is_taken_up_is_shown_as_it_goes_on_to_look() {
+        let (mut show, state) = (show(), State::new(11));
+        let places = Places::of(&state, None, Camera::on(&state).view());
+        let picture = |show: &mut Show| {
+            let mut frame = Surface::filled(768, 1600, rgb(0));
+            show.draw(&mut frame, &state, &shot_of(&places, false), &Settings::default());
+            frame
+        };
+        show.take_up(&state);
+        let taken_up = picture(&mut show);
+        (0..ARRIVAL_TICKS).for_each(|_| show.tick(&state, &[], 0.0, 1.0, Audience::EmptyRoom));
+        assert!(taken_up == picture(&mut show), "something was still on its way");
+        show.begin(&state);
+        assert!(taken_up != picture(&mut show), "with a new run its rings arrive");
+    }
+
     /// The HUD and the deck are drawn only when they change, so a pixel of the world laid over either would stay.
     #[test]
     fn the_show_keeps_to_the_playfield() {
         const BARE: Pixel = rgb(0x123456);
-        let world = World::load();
-        let hud = Hud::new(Plumage::Blue, &Masonry::plain(), world.rings());
-        let mut show = Show::new(world, Director::new(&Instrument::build()), hud);
-        let (mut state, mut pilot) = (State::new(11), Pilot::new(Skill::Clumsy, 11));
+        let (mut show, mut state, mut pilot) = (show(), State::new(11), Pilot::new(Skill::Clumsy, 11));
         let mut camera = Camera::on(&state);
-        let playfield = Rect::new(0, 200, 768, 1152);
         let mut frame = Surface::filled(768, 1600, BARE);
         for _ in 0..2400 {
             let input = pilot.fly(&state);
@@ -160,18 +194,8 @@ mod tests {
                 continue;
             }
             let places = Places::of(&state, None, view);
-            let shot = Shot {
-                places: &places,
-                share: 1.0,
-                ghost: None,
-                playfield,
-                overhang: 0,
-                beat: 0.5,
-                lively: true,
-                scanlines: false,
-            };
-            show.draw(&mut frame, &state, &shot, &Settings::default());
-            let (above, below) = (0..playfield.y, playfield.bottom()..frame.height() as i32);
+            show.draw(&mut frame, &state, &shot_of(&places, true), &Settings::default());
+            let (above, below) = (0..PLAYFIELD.y, PLAYFIELD.bottom()..frame.height() as i32);
             for y in above.chain(below) {
                 let row = frame.row(y as usize);
                 assert!(row.iter().all(|pixel| *pixel == BARE), "tick {}: something is drawn on row {y}", state.tick);

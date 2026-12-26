@@ -8,9 +8,9 @@ use crate::flight::{self, Flight, Verdict, Verification};
 use crate::save::Memory;
 
 /// Ticks of a stored flight that are flown again in one while the title is up, which has to stay smooth.
-const TICKS_AT_LEISURE: usize = 500;
-/// The same while the player waits for it.
-const TICKS_IN_HASTE: usize = 3000;
+const TICKS_AT_LEISURE: usize = 600;
+/// The same while the player waits for it, and has only that to look at.
+const TICKS_IN_HASTE: usize = 5000;
 /// A tick of a run is work for two of a flight: its ghost flies too.
 const WORK_OF_A_RUN: usize = 2;
 
@@ -129,11 +129,14 @@ mod tests {
         let mut logbook = Logbook::open(&cabinet_after(&left, &best));
         assert_eq!([Awaited::Ghost, Awaited::Run].map(|awaited| logbook.work_left(awaited)), [4100, 4100 + 2 * 2300]);
         assert!(logbook.best(Tower::Fresh).is_none(), "nothing is trusted yet");
-        (0..9).for_each(|_| logbook.read_on(false));
-        assert_eq!(logbook.work_left(Awaited::Ghost), 0);
+        while logbook.work_left(Awaited::Ghost) > 0 {
+            logbook.read_on(false);
+        }
+        assert_eq!(logbook.work_left(Awaited::Run), 2 * 2300);
         assert_eq!(logbook.best(Tower::Fresh), best.flight().as_ref());
-        (0..2).for_each(|_| logbook.read_on(true));
-        assert_eq!(logbook.work_left(Awaited::Run), 0);
+        while logbook.work_left(Awaited::Run) > 0 {
+            logbook.read_on(true);
+        }
         let back = logbook.take_up().expect("the run that was left");
         assert_eq!((back.standing, back.tower, &back.state), (Standing::Ranked, Tower::Fresh, &left.state));
         assert!(back.ghost().is_some(), "the best flight goes with it");
