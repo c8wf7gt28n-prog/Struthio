@@ -102,10 +102,17 @@ fn main() {
     }
     let masonry = Masonry::of(world.borrow().ground());
     let mut deck = Deck::new(Plumage::Blue, &masonry);
-    let mut hud = Hud::new(Plumage::Blue, &masonry);
+    let mut hud = Hud::new(Plumage::Blue, &masonry, world.borrow().rings());
     hud.begin(&state);
-    let (beat, best) = (0.5, 20_000);
-    let notes = Notes { beat, lively: true, touch: true, pausable: true, flight: "SCORE", best, counts: true };
+    let notes = Notes {
+        beat: 0.5,
+        moon_turn: 0.3,
+        lively: true,
+        touch: true,
+        pausable: true,
+        flight: None,
+        to_beat: Some(20_000),
+    };
     let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false };
     let pulse = Pulse { beat: 0.5, age: 0, lively: true };
     let layers = vec![

@@ -188,18 +188,19 @@ impl Arcade {
     fn draw_hud(&self, frame: &mut Surface, cabinet: &Cabinet) {
         let notes = Notes {
             beat: self.beat(),
+            moon_turn: self.show.world.moon_turn(),
             lively: !cabinet.calm,
             touch: cabinet.touched(),
             pausable: self.film.is_some() || (self.screen == Screen::Flying && !self.run.over()),
             flight: match (&self.film, self.run.standing, self.run.tower) {
-                (Some(_), ..) => "LAST FLIGHT",
-                (_, Standing::Demo, _) => "DEMO",
-                (_, Standing::Practice, _) => "SECOND CHANCE",
-                (_, _, Tower::Daily) => "DAILY TOWER",
-                _ => "SCORE",
+                (Some(_), ..) => Some("LAST FLIGHT"),
+                (_, Standing::Demo, _) => Some("DEMO"),
+                (_, Standing::Practice, _) => Some("SECOND CHANCE"),
+                (_, _, Tower::Daily) => Some("DAILY TOWER"),
+                _ => None,
             },
-            best: cabinet.memory.records().best().map_or(0, |run| run.score),
-            counts: self.film.is_none() && self.run.standing.counts(),
+            to_beat: (self.film.is_none() && self.run.standing.counts())
+                .then(|| cabinet.memory.records().best().map_or(0, |run| run.score)),
         };
         self.show.hud.draw(frame, &cabinet.layout, self.flyer(), &notes);
     }

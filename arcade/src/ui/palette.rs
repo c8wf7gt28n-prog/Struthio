@@ -2,6 +2,8 @@
 use crate::gfx::Pixel;
 use crate::gfx::colour::rgb;
 
+/// The lettering on the box.
+pub const CREAM: Pixel = rgb(0xFBEBD3);
 pub const GOLD_PALE: Pixel = rgb(0xFFF2B0);
 pub const GOLD: Pixel = rgb(0xFFC83C);
 pub const GOLD_DEEP: Pixel = rgb(0xE2702A);

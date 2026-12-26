@@ -134,8 +134,9 @@ mod tests {
     #[test]
     fn the_show_keeps_to_the_playfield() {
         const BARE: Pixel = rgb(0x123456);
-        let hud = Hud::new(Plumage::Blue, &Masonry::plain());
-        let mut show = Show::new(World::load(), Director::new(&Instrument::build()), hud);
+        let world = World::load();
+        let hud = Hud::new(Plumage::Blue, &Masonry::plain(), world.rings());
+        let mut show = Show::new(world, Director::new(&Instrument::build()), hud);
         let (mut state, mut pilot) = (State::new(11), Pilot::new(Skill::Clumsy, 11));
         let mut camera = Camera::on(&state);
         let playfield = Rect::new(0, 200, 768, 1152);

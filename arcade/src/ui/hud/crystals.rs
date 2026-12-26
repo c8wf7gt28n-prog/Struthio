@@ -1,11 +1,11 @@
-//! The strength of the player's wings, as the crystal that hangs from the HUD: it is lit from the wings of the
-//! medallion outwards as far as their strength goes, and dark beyond.
+//! The strength of the player's wings, as the crystal that hangs from the HUD: it is lit from the middle outwards as
+//! far as their strength goes, and dark beyond.
 //!
 //! It is never quite still. It brightens as a beat lands, a flap sends a light along it to the side of the wing that
 //! beat, and now and then it glints.
 use std::ops::Range;
 
-use super::front::LIP;
+use super::horizon::LIP;
 use super::pictures::SCALE;
 use crate::gfx::chance::chance;
 use crate::gfx::colour::rgb;
@@ -18,8 +18,8 @@ use crate::ui::pixel_art::painted;
 use crate::ui::theme::Theme;
 
 const MIDDLE: i32 = FRAME_WIDTH as i32 / 2;
-/// From the middle of the strip to where the light begins to go out: the wings of the medallion reach so far.
-const ROOT: i32 = 136;
+/// Half of the pendant in the middle, which stays lit until the last of the strength is gone.
+const ROOT: i32 = 24;
 /// The light ends softly, in so many steps each so many pixels wide.
 const STEPS: i32 = 6;
 const STEP: i32 = 5;
@@ -30,7 +30,7 @@ const BEAT_LIGHT: usize = 52;
 const SPENT_LIGHT: u32 = 210;
 /// The light of a flap: how far it runs in a tick, and how bright it is from its tail to its head, each so many
 /// pixels wide.
-const FLAP_SPEED: i32 = 15;
+const FLAP_SPEED: i32 = 20;
 const FLAP_LIGHTS: [u8; 4] = [50, 110, 190, 120];
 const FLAP_COLUMNS: i32 = 12;
 /// Crystal with no light in it, and crystal that burns out.
@@ -161,7 +161,7 @@ fn brightened(eaves: &Surface) -> [Cutout; BEAT_STEPS] {
     })
 }
 
-/// The brightest facets of the crystal beyond the wings of the medallion, each at some distance from the others.
+/// The brightest facets of the crystal, each at some distance from the others.
 fn facets(eaves: &Surface) -> [(i32, i32); GLINT_PLACES] {
     let light = |&(x, y): &(i32, i32)| {
         let [red, green, blue, _] = unpack(eaves.at((MIDDLE + x) as usize, y as usize)).map(u32::from);

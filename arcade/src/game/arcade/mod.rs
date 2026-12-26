@@ -93,9 +93,10 @@ impl Arcade {
     pub fn new(world: World, title: Title, instrument: &Instrument, cabinet: &mut Cabinet) -> Arcade {
         cabinet.requests.extend(instrument.lessons());
         let (masonry, plumage) = (Masonry::of(world.ground()), cabinet.memory.settings().plumage);
+        let hud = Hud::new(plumage, &masonry, world.rings());
         let mut arcade = Arcade {
-            show: Show::new(world, Director::new(instrument), Hud::new(plumage, &masonry)),
             deck: Deck::new(plumage, &masonry),
+            show: Show::new(world, Director::new(instrument), hud),
             masonry,
             title,
             climb: Climb::default(),

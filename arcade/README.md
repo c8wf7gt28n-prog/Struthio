@@ -30,8 +30,11 @@ and plays without a network.
 - **The crystal** hanging at the top is the strength in your wings. Flapping
   spends it, from the edges inwards, and it comes back on any island. When it
   burns red, land.
-- **The medallion** counts the round. Each ring you take sets a gem in its band,
-  and when all six are in, it blazes: the gold ring is at the moon.
+- **The little moon** turns with the big one. The six rings of the round stand
+  beside it and light up as you take them. When all are lit, the gold ring
+  closes around it: that is where it hangs, at the moon.
+- **The helmet** counts the lives you have left, and the line under it the
+  rivals you have unseated.
 - **The line at the right** is the whole tower. The arrow is you, the fainter
   one your ghost, and the bright rings are those still to take.
 

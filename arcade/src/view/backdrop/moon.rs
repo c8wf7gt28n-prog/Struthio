@@ -1,11 +1,10 @@
 //! The moon: a globe of bright wire and one gold continent, painted in the
 //! top of the rear plate, that turns. The plate shows one face of it; at load
-//! that face is wrapped right round the globe as a map, and every frame each
-//! point of the disc looks up what has turned to face the player.
+//! that face is wrapped right round the globe as a map.
 use super::grade::Graded;
 use super::{PLATE_ROWS, WIDTH};
-use crate::gfx::Pixel;
 use crate::gfx::surface::opaque;
+use crate::gfx::{Globe, Pixel, Surface};
 use std::f64::consts::{PI, TAU};
 use std::ops::Range;
 
@@ -21,10 +20,6 @@ pub(super) const BEAT_SURGE: f32 = 5.0;
 /// The map of the whole globe: columns of longitude, rows of latitude.
 const MAP_COLUMNS: usize = 1536;
 const MAP_ROWS: usize = 768;
-/// A point's longitude is kept in parts of a map column this fine.
-const PARTS: u32 = 32;
-/// All the way round, in those parts.
-const AROUND: u32 = MAP_COLUMNS as u32 * PARTS;
 
 /// The painted face covers these longitudes of the globe untouched; the rest
 /// of the way round is filled with copies of it, `PATCHES` to the turn, each
@@ -35,24 +30,7 @@ const MELT: f64 = 7.0 * DEGREE;
 const DEGREE: f64 = PI / 180.0;
 
 /// The moon, ready to turn.
-pub(super) struct Moon {
-    map: Vec<Pixel>,
-    rows: Vec<DiscRow>,
-    points: Vec<DiscPoint>,
-}
-
-/// One row of the disc on the plate.
-struct DiscRow {
-    row: usize,
-    left: usize,
-    points: Range<usize>,
-}
-
-/// Where on the globe one point of the disc looks, before the moon turns.
-struct DiscPoint {
-    longitude: u16,
-    map_row: u16,
-}
+pub(super) struct Moon(Globe);
 
 /// A stretch of longitudes that shows the painted face turned back by `turned`.
 struct Patch {
@@ -62,55 +40,15 @@ struct Patch {
 
 impl Moon {
     pub fn new(graded: &[Graded]) -> Moon {
-        let mut moon = Moon { map: wrap(graded), rows: Vec::new(), points: Vec::new() };
-        let reach = RADIUS.ceil() as usize;
-        for row in CENTRE[1] as usize - reach..=CENTRE[1] as usize + reach {
-            let first = moon.points.len();
-            let mut left = None;
-            for x in (CENTRE[0] as usize - reach..=CENTRE[0] as usize + reach).filter(|&x| x < WIDTH) {
-                if let Some(point) = disc_point(x, row) {
-                    left.get_or_insert(x);
-                    moon.points.push(point);
-                }
-            }
-            if let Some(left) = left {
-                moon.rows.push(DiscRow { row, left, points: first..moon.points.len() });
-            }
-        }
-        moon
+        Moon(Globe::new(wrap(graded), RADIUS))
     }
 
-    /// Redraws the disc where it shows in `rows`, which hold the rear plate
-    /// from row `top` down. `turn` counts turns of the moon; only the part
-    /// of a turn matters.
+    /// Redraws the disc where it shows in `rows`, which hold the rear plate from row `top` down. `turn` counts turns
+    /// of the moon; only the part of a turn matters.
     pub fn draw(&self, rows: &mut [Pixel], top: usize, turn: f32) {
-        let turn = if turn.is_finite() { turn.rem_euclid(1.0) } else { 0.0 };
-        let turned = (AROUND - (turn * AROUND as f32) as u32) % AROUND;
-        let shown = top..top + rows.len() / WIDTH;
-        for disc in self.rows.iter().filter(|disc| shown.contains(&disc.row)) {
-            let out = &mut rows[(disc.row - top) * WIDTH + disc.left..][..disc.points.len()];
-            for (out, point) in out.iter_mut().zip(&self.points[disc.points.clone()]) {
-                let longitude = (point.longitude as u32 + turned) % AROUND;
-                *out = self.map[point.map_row as usize * MAP_COLUMNS + (longitude / PARTS) as usize];
-            }
-        }
+        let [left, first] = CENTRE.map(|middle| (middle - RADIUS) as usize);
+        self.0.draw(rows, WIDTH, (left, first as i32 - top as i32), turn);
     }
-}
-
-/// Where the plate point (x, row) looks on the globe, if it is on the disc.
-/// A row of the disc has no gaps: it is a chord of a circle.
-fn disc_point(x: usize, row: usize) -> Option<DiscPoint> {
-    let across = (x as f32 + 0.5 - CENTRE[0]) / RADIUS;
-    let down = (row as f32 + 0.5 - CENTRE[1]) / RADIUS;
-    if across * across + down * down >= 1.0 {
-        return None;
-    }
-    let latitude = down.asin();
-    let longitude = (across / latitude.cos().max(0.0001)).clamp(-1.0, 1.0).asin();
-    Some(DiscPoint {
-        longitude: ((longitude / std::f32::consts::TAU + 0.5) * AROUND as f32) as u16,
-        map_row: (((latitude / std::f32::consts::PI + 0.5) * MAP_ROWS as f32) as usize).min(MAP_ROWS - 1) as u16,
-    })
 }
 
 /// What one column of the map shows of the painted face: the sines of the two
@@ -140,22 +78,22 @@ fn meridians() -> Vec<Meridian> {
 
 /// Wraps the painted face of the moon right round the globe. The sums are
 /// done wide, as the old game did them, so the map is the old game's own.
-fn wrap(graded: &[Graded]) -> Vec<Pixel> {
+fn wrap(graded: &[Graded]) -> Surface {
     let meridians = meridians();
-    let mut map = Vec::with_capacity(MAP_COLUMNS * MAP_ROWS);
-    for map_row in 0..MAP_ROWS {
+    let mut map = Surface::new(MAP_COLUMNS, MAP_ROWS);
+    for (map_row, row) in map.rows_mut().enumerate() {
         let latitude = ((map_row as f64 + 0.5) / MAP_ROWS as f64 - 0.5) * PI;
         let parallel = Parallel {
             reach: RADIUS as f64 * latitude.cos(),
             y: (CENTRE[1] as f64 + RADIUS as f64 * latitude.sin()).floor(),
         };
-        map.extend(meridians.iter().map(|Meridian { this, next, melted }| {
+        for (pixel, Meridian { this, next, melted }) in row.iter_mut().zip(&meridians) {
             let this = face(graded, *this, &parallel);
             let next = if *melted > 0.0 { face(graded, *next, &parallel) } else { this };
             let [red, green, blue] =
                 std::array::from_fn(|channel| (this[channel] * (1.0 - melted) + next[channel] * melted + 0.5) as u8);
-            opaque(red, green, blue)
-        }));
+            *pixel = opaque(red, green, blue);
+        }
     }
     map
 }
@@ -208,14 +146,6 @@ mod tests {
     }
 
     #[test]
-    fn the_middle_of_the_disc_looks_at_the_middle_of_the_map() {
-        let point = disc_point(CENTRE[0] as usize, CENTRE[1] as usize).expect("the centre is on the disc");
-        assert!((point.map_row as usize).abs_diff(MAP_ROWS / 2) <= 1);
-        assert!((point.longitude as u32 / PARTS).abs_diff(MAP_COLUMNS as u32 / 2) <= 1);
-        assert!(disc_point(CENTRE[0] as usize + 118, CENTRE[1] as usize).is_none(), "the rim is off the disc");
-    }
-
-    #[test]
     fn the_map_of_the_globe_is_the_one_the_old_game_wrapped() {
         // A plate of plain arithmetic: map column, map row and the colour that was there.
         const WRAPPED: [(usize, usize, [u8; 3]); 24] = [
@@ -253,7 +183,7 @@ mod tests {
             .collect();
         let map = wrap(&plate);
         for (column, map_row, colour) in WRAPPED {
-            let [red, green, blue, _] = crate::gfx::surface::unpack(map[map_row * MAP_COLUMNS + column]);
+            let [red, green, blue, _] = crate::gfx::surface::unpack(map.at(column, map_row));
             let close = [red, green, blue].iter().zip(&colour).all(|(ours, theirs)| ours.abs_diff(*theirs) <= 1);
             assert!(close, "column {column}, row {map_row}: {:?}, not {colour:?}", [red, green, blue]);
         }

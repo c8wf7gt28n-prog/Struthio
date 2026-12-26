@@ -21,6 +21,7 @@ pub mod chance;
 pub mod colour;
 pub mod cutout;
 pub mod font;
+pub mod globe;
 pub mod nudge;
 pub mod png;
 pub mod rect;
@@ -31,6 +32,7 @@ pub mod surface;
 pub mod text;
 
 pub use cutout::Cutout;
+pub use globe::Globe;
 pub use rect::Rect;
 pub use stamp::{Blend, Stamp};
 pub use surface::{Pixel, Surface};

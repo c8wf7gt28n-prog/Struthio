@@ -197,6 +197,16 @@ impl World {
         self.islands.art(GROUND)
     }
 
+    /// The art of the rings.
+    pub fn rings(&self) -> &Rings {
+        &self.rings
+    }
+
+    /// How far the moon has turned, in turns.
+    pub fn moon_turn(&self) -> f32 {
+        self.moon_turn
+    }
+
     /// Dresses the player's bird, and the light around it, in feathers of these colours.
     pub fn dress_player(&mut self, feathers: &Feathers) {
         self.riders.dress_player(feathers);
