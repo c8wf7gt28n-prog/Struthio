@@ -128,7 +128,11 @@ fn narrow(sheet: &Surface, master: &Master, columns: &[Footprint]) -> Vec<Colour
 /// reading it so keeps every island the exact colour it was.
 fn weighed(pixel: Pixel) -> Colour {
     let [red, green, blue, alpha] = unpack(pixel).map(u32::from);
-    let painted = |channel: u32| ((channel * 255 + alpha / 2) / alpha.max(1)).min(255) * alpha;
+    let painted = |channel: u32| match alpha {
+        0 => 0,
+        255 => channel * 255,
+        _ => ((channel * 255 + alpha / 2) / alpha).min(255) * alpha,
+    };
     [painted(red), painted(green), painted(blue), alpha].map(|value| value as f32)
 }
 
@@ -141,21 +145,26 @@ fn add(sum: &mut Colour, colour: Colour, share: f32) {
 /// An averaged colour as the game shows it: the pixel of the island's picture,
 /// and the light that pixel gives off when the island glows.
 fn finish(colour: Colour, look: Look) -> (Pixel, Pixel) {
-    let alpha = colour[3].round();
+    let alpha = rounded(colour[3]);
     if alpha < FAINTEST_ALPHA {
         return (CLEAR, CLEAR);
     }
     let alpha = if alpha >= SOLID_ALPHA { 255.0 } else { alpha };
     // The old game kept its bakes in whole bytes before it coloured them, and
     // the palette is steep enough for the rounding to show.
-    let painted = [0, 1, 2].map(|channel| (colour[channel] / colour[3]).round().min(255.0) / 255.0);
+    let painted = [0, 1, 2].map(|channel| rounded(colour[channel] / colour[3]).min(255.0) / 255.0);
     let worn = look.of(island_palette(painted, look));
     let burning = burning(painted);
-    let byte = |value: f32| (value * alpha).round().min(255.0) as u8;
+    let byte = |value: f32| rounded(value * alpha) as u8;
     (
         pack(byte(worn[0]), byte(worn[1]), byte(worn[2]), alpha as u8),
         pack(byte(worn[0] * burning), byte(worn[1] * burning), byte(worn[2] * burning), 0),
     )
+}
+
+/// The nearest whole number to one that is not below nothing. Browsers do this in one step, and `f32::round` in many.
+fn rounded(value: f32) -> f32 {
+    (value + 0.5).floor()
 }
 
 /// The hue, in degrees, the crimson tips are turned to: the old game's red, or the one on the box.

@@ -18,7 +18,7 @@ impl Surface {
         let mut resized = Surface::new(width, height);
         for (row, cover) in resized.rows_mut().zip(&down) {
             for (x, pixel) in row.iter_mut().enumerate() {
-                let [r, g, b, a] = blend(cover, |y| squeezed[y][x]).map(|light| light.round().clamp(0.0, 255.0) as u8);
+                let [r, g, b, a] = blend(cover, |y| squeezed[y][x]).map(|light| (light + 0.5) as u8);
                 *pixel = pack(r, g, b, a);
             }
         }

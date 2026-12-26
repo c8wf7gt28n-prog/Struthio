@@ -5,14 +5,14 @@
 //! across the name every few seconds, the stars on the name and between the
 //! lances, and the glow of the ring.
 use super::card::Card;
-use super::palette::{CYAN, WHITE};
+use super::palette::{CYAN, INK, WHITE};
 use super::theme::SUNSET;
 use super::trim::{self, STRIPES_ROWS};
 use crate::art::decode;
 use crate::gfx::colour::{BLACK, lit, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::surface::unpack;
-use crate::gfx::{Pixel, Rect, Stamp, Surface};
+use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
 
 /// Where the painted picture ends on the box, and where the box does, in frame rows: good places for the
@@ -24,6 +24,11 @@ const SHALLOWEST_PANEL: i32 = 296;
 const STRIPES_BRIGHT: u32 = 235;
 /// Columns of night between the stripes and the choice they lead to.
 const STRIPES_GAP: i32 = 12;
+/// While the game wakes the stripes lie this far below the top of the panel, where they will lead to the first choice,
+/// and the words this many hundredths of the frame above its foot, where the page had them before there was a game.
+const WAKING_STRIPES: i32 = 32;
+const WAKING_WORDS: i32 = 8;
+const WAKING_WORDS_SCALE: i32 = 3;
 
 /// The rows of the box the name is painted on.
 const NAME: std::ops::Range<usize> = 80..292;
@@ -112,6 +117,22 @@ impl Title {
         }
     }
 
+    /// Draws the box while the game behind it wakes: as its `progress` goes from 0 to 1 the stripes close in on the
+    /// place where the first choice will be.
+    pub fn draw_waking(&self, frame: &mut Surface, progress: f32) {
+        self.draw_box(frame, &Lights { seconds: 0.0, beat: 0.0, lively: false });
+        let panel = Title::panel(frame.height() as i32);
+        trim::draw_panel(frame, panel);
+        let run = (panel.w as f32 / 2.0 * progress) as i32;
+        for from in [0, panel.w - run] {
+            trim::draw_stripes(frame, &SUNSET, panel.y + WAKING_STRIPES, STRIPES_BRIGHT, |_| (from, run));
+        }
+        trim::draw_rail(frame, panel);
+        let words = Lettering::plain(WAKING_WORDS_SCALE, CYAN).edged(INK);
+        let middle = panel.bottom() - panel.bottom() * WAKING_WORDS / 100;
+        frame.write("WAKING THE BIRDS", panel.w / 2, middle - words.height() / 2, Align::Centre, &words);
+    }
+
     /// Draws the panel and what is on its card, with one choice lit.
     pub fn draw_panel(&self, frame: &mut Surface, card: &Card, chosen: usize, pulse: f32) {
         let panel = Title::panel(frame.height() as i32);
@@ -196,6 +217,23 @@ mod tests {
         let mut gone = still.clone();
         draw_gleam(&mut gone, 3.0);
         assert!(gone == still, "between two gleams the name rests");
+    }
+
+    #[test]
+    fn the_stripes_close_in_on_the_first_choice_as_the_game_wakes() {
+        let title = Title::load();
+        let rows = 1662;
+        let level = Title::panel(rows).y as usize + WAKING_STRIPES as usize + 9;
+        let dark = |progress| {
+            let mut frame = Surface::filled(FRAME_WIDTH, rows as usize, BLACK);
+            title.draw_waking(&mut frame, progress);
+            let bright = |pixel: &Pixel| unpack(*pixel)[0] > 128;
+            let columns = frame.row(level).iter().position(|pixel| !bright(pixel));
+            (columns.unwrap_or(FRAME_WIDTH), frame.row(level).iter().filter(|pixel| !bright(pixel)).count())
+        };
+        assert_eq!(dark(0.0), (0, FRAME_WIDTH), "at first there is only night");
+        assert_eq!(dark(0.5), (FRAME_WIDTH / 4, FRAME_WIDTH / 2), "then they come from both sides");
+        assert_eq!(dark(1.0), (FRAME_WIDTH, 0), "and at last they meet");
     }
 
     #[test]

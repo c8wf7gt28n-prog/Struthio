@@ -45,28 +45,60 @@
     position: fixed;
     inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     display: grid;
+    grid-template: 100% / 100%;
     place-items: center;
+    container-type: size;
   }
+  #game, #waking { grid-area: 1 / 1; }
   #game {
     display: block;
     /* Its size in the room is set by struthio.js: as large as fits, in its own shape. */
     touch-action: none;
     outline: none;
   }
-  #status, #trouble {
+  /* Until the game draws its first picture: the front of its box, out of focus, in the place and the shape the
+     picture will have. That is 768 across and, down, as many as the room is tall, but within these bounds. */
+  #waking {
+    --shortest: 1264;
+    --tallest: 1664;
+    width: min(100cqw, 100cqh * 768 / var(--shortest));
+    height: min(100cqh, 100cqw * var(--tallest) / 768);
+    position: relative;
+    container-type: size;
+    margin: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transition: opacity 0.4s, visibility 0s 0.4s;
+  }
+  @media (pointer: coarse) and (orientation: portrait) { #waking { --shortest: 1480; } }
+  #waking::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url(data:image/webp;base64,UklGRiACAABXRUJQVlA4IBQCAAAwCgCdASoYACsAPrVMnUunJCKhqqoA4BaJbACdMvaEtw86ZeRc9dpkG8xz43GDKf4EcV/fFYBEoflZIU0HHAYKYaPgsnjaEEfGWqri9RuuchJ4Ex4almUsZAAA/vNBG+MDVXM00MZfFTHOxiWqlOtzWmUtgKSMZIjv2KLNic7Dzcb/Vy6oub4uTATmyNHmB+Mg+jSCH0modv7OSDK7Qlbtuu6KIKhUftDiHGvnHsOIPeQJ2zXK6fJq6gRnK6kU+yOnEYoJcPESEk4ri5kfzmG73Ezlmhl0A4C7sm4ZwjLh6HBQugaKDuMnKR/tH8H1/JXfbC0ozwD3d4P8oQk8EFpzM9yeRICy8IJVuztBj188ph4JFwyLT8P07oqy69CFNNguPwltg7yLiYM6vniWyCT3ST1UY67aIcmbeurd1j3tCOLJz43GqBG9AzvPtFoZV2XJbywKB8sPxNoJMXY18pz8wM9Y6BX/VD4hNNpIGfLtkFGmXnXRo8c5SNIcOV5P3xiamZ7vV0wqsUYWj6cW6zM0H8m0a+GNPz7QVGeYFUfmigXV5nkUZIjokWkgZ5VOqbeJMEDodTW4MSuZNxh/MAGczCHQ0ufKX+4bEK1xL2bM/6SFZmkuC8mQ/rcKzyQ7zU1cv74a7mpEdgl2SwczLyE9fqpMhgvncRAEtMFSHMmii/ypSEXFBt8Acjs1KYsCP0GJoAAA) top / 100% auto no-repeat;
+    filter: blur(6px);
+  }
+  #waking span {
+    position: absolute;
+    inset: auto 0 8%;
+    transform: translateY(50%);
+    text-align: center;
+    font-size: 3.25cqw;
+    color: #40d6e8;
+  }
+  #waking[hidden] { display: block; opacity: 0; visibility: hidden; }
+  #trouble {
     position: fixed;
     inset: 0;
     display: grid;
     place-content: center;
     justify-items: center;
     gap: 1.2em;
-    margin: 0;
     padding: 2em;
     text-align: center;
     background: #050505;
   }
-  #status { color: #40d6e8; }
-  #status[hidden], #trouble[hidden] { display: none; }
+  #trouble[hidden] { display: none; }
   #trouble h1 { margin: 0; font-size: 1.4em; color: #ff5a36; }
   #trouble p { margin: 0; max-width: 34em; color: #7c8aa8; overflow-wrap: anywhere; }
   #trouble button {
@@ -88,14 +120,16 @@
 </style>
 </head>
 <body>
-<main id="room"><canvas id="game" width="768" height="1264" tabindex="0" aria-label="STRUTHIO, the game"></canvas></main>
-<p id="status" role="status">STRUTHIO</p>
+<main id="room">
+  <canvas id="game" width="768" height="1264" tabindex="0" aria-label="STRUTHIO, the game"></canvas>
+  <p id="waking" role="status"><span>WAKING THE BIRDS</span></p>
+</main>
 <section id="trouble" role="alert" hidden>
   <h1>STRUTHIO CANNOT RUN</h1>
   <p id="trouble-words"></p>
   <button id="trouble-again" type="button">TRY AGAIN</button>
 </section>
 <p id="spoken" class="unseen" aria-live="polite"></p>
-<script type="module" src="./struthio.js?v=2389813367"></script>
+<script type="module" src="./struthio.js?v=967876310"></script>
 </body>
 </html>

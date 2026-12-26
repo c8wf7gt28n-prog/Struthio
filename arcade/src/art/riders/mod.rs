@@ -52,6 +52,7 @@ pub use pose::{Move, Pose};
 pub use sheet::CELL;
 
 use crate::art::look::Look;
+use crate::gfx::surface::CLEAR;
 use crate::gfx::{Cutout, Surface};
 use crate::sim::rules::BIRD;
 use crate::sim::state::Side;
@@ -102,13 +103,18 @@ impl Riders {
 
 /// Every cut of the sheet in one livery.
 fn pictures(sheet: &Sheet, livery: Livery, feathers: &Feathers, look: Look) -> Vec<Picture> {
-    // The painter used a handful of colours, so each is dyed once.
+    // The painter used a handful of colours, so each is dyed once, and most pixels have the colour of the last.
     let mut dyes = BTreeMap::new();
+    let mut last = (Patch::Clear, CLEAR);
     let mut dye = |patch: Patch| {
-        *dyes.entry(patch).or_insert_with(|| match look {
-            Look::Painted => livery.dye(patch),
-            Look::Shown => livery.show(patch, feathers),
-        })
+        if patch != last.0 {
+            let dyed = dyes.entry(patch).or_insert_with(|| match look {
+                Look::Painted => livery.dye(patch),
+                Look::Shown => livery.show(patch, feathers),
+            });
+            last = (patch, *dyed);
+        }
+        last.1
     };
     let picture = |cut: &Cut| {
         let mut bird = Surface::new(cut.width, cut.height);
@@ -192,7 +198,7 @@ pub fn places([x, y]: Spot, view: View) -> impl Iterator<Item = Place> {
 mod tests {
     use super::*;
     use crate::gfx::colour::rgb;
-    use crate::gfx::surface::{CLEAR, unpack};
+    use crate::gfx::surface::unpack;
     use crate::sim::State;
     use crate::sim::digest::sha256_hex;
     use crate::sim::tower::GROUND_Y;

@@ -107,23 +107,38 @@ pub fn moon_turn_after_tick(moon_turn: f32, beat: f32) -> f32 {
 
 /// The painted night, loaded and graded, ready to draw itself.
 pub struct Backdrop {
+    rear: Rear,
+    pillars: Pillars,
+}
+
+/// The rear plate and everything alive in it. It is most of the work of loading a backdrop, so whoever has something
+/// to show for it meanwhile may load it first, by itself.
+pub struct Rear {
     night: Night,
     moon: Moon,
     sky: Sky,
-    pillars: Pillars,
+}
+
+impl Rear {
+    /// Decodes and grades the plate, and finds everything in it that moves.
+    pub fn load() -> Rear {
+        let mut plate = graded(include_bytes!("../../../art/background-rear.webp"), &grade::REAR);
+        air::lay_over(&mut plate);
+        Rear { night: Night::new(&plate), moon: Moon::new(&plate), sky: Sky::new(&plate) }
+    }
+
+    /// The whole backdrop: loads the near plate too, and stands it in front.
+    pub fn with_pillars(self) -> Backdrop {
+        let plate = graded(include_bytes!("../../../art/background-near.webp"), &grade::NEAR);
+        Backdrop { rear: self, pillars: Pillars::new(&plate) }
+    }
 }
 
 impl Backdrop {
     /// Decodes and grades the two plates, and finds everything in them that
     /// moves. It takes a good part of a second: do it once.
     pub fn load() -> Backdrop {
-        let mut rear = graded(include_bytes!("../../../art/background-rear.webp"), &grade::REAR);
-        air::lay_over(&mut rear);
-        let (night, moon, sky) = (Night::new(&rear), Moon::new(&rear), Sky::new(&rear));
-        // The graded plates are large and only wanted while loading: one at a time.
-        drop(rear);
-        let near = graded(include_bytes!("../../../art/background-near.webp"), &grade::NEAR);
-        Backdrop { night, moon, sky, pillars: Pillars::new(&near) }
+        Rear::load().with_pillars()
     }
 
     /// The moon by itself, on a clear ground, turned by `turn` turns.
@@ -131,7 +146,7 @@ impl Backdrop {
         let reach = moon::RADIUS.ceil() as i32 + 1;
         let [x, y] = moon::CENTRE.map(|side| side as i32);
         let mut night = Surface::new(WIDTH, 2 * reach as usize);
-        self.moon.draw(night.pixels_mut(), (y - reach) as usize, turn);
+        self.rear.moon.draw(night.pixels_mut(), (y - reach) as usize, turn);
         let mut moon = Surface::new(2 * reach as usize, 2 * reach as usize);
         moon.stamp(&night, reach - x, 0, Stamp::REPLACE);
         moon
@@ -154,10 +169,10 @@ impl Backdrop {
         let rest = 1.0 - moment.climb.clamp(0.0, 1.0);
 
         let night_top = plate_top(rest, PLATE_ROWS - PLAYFIELD_ROWS);
-        self.night.draw(rows, night_top, ticks, moment.beat, alive);
-        self.moon.draw(rows, night_top, moment.moon_turn);
+        self.rear.night.draw(rows, night_top, ticks, moment.beat, alive);
+        self.rear.moon.draw(rows, night_top, moment.moon_turn);
         if alive {
-            self.sky.draw(rows, night_top, ticks);
+            self.rear.sky.draw(rows, night_top, ticks);
         }
         self.pillars.draw(rows, plate_top(rest, PLATE_ROWS - pillars::WINDOW_ROWS), ticks, alive);
     }

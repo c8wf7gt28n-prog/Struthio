@@ -38,7 +38,7 @@ use struthio::view::camera::{FLOOR_TOP, SCREEN, View};
 use struthio::view::fx::Effects;
 use struthio::view::places::Places;
 use struthio::view::steady;
-use struthio::view::world::{Loading, Shot, World};
+use struthio::view::world::{Shot, World};
 
 /// The room of a tall phone and of a desktop, in CSS pixels.
 const PHONE: (f32, f32) = (390.0, 844.0);
@@ -81,7 +81,7 @@ fn main() {
     let islands = Islands::load_in(Look::Shown);
     let riders = Riders::load_in(Look::Shown);
     let started = Instant::now();
-    let world = RefCell::new(loaded_world());
+    let world = RefCell::new(World::load());
     println!("the world's art, loaded as the game loads it: {:.0} ms", started.elapsed().as_secs_f64() * 1e3);
     println!("a frame of {FRAME_WIDTH} by {}; a refresh is {FRAME_MS:.1} ms\n", layout.height);
 
@@ -268,15 +268,6 @@ impl Clock {
         let beat = 1.0 - (seconds * 2.0).fract() as f32;
         Moment { climb: view.altitude(), seconds, moon_turn: (seconds / 40.0).fract() as f32, beat, motion }
     }
-}
-
-/// The world's art, loaded as the game loads it.
-fn loaded_world() -> World {
-    let mut loading = Loading::default();
-    for _ in 0..Loading::STEPS {
-        loading.step();
-    }
-    loading.finish().expect("every piece of the world's art is loaded after as many steps as there are pieces")
 }
 
 /// A tick, then the world drawn: the backdrop, the islands, the rings and every rider.

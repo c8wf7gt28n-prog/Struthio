@@ -2,7 +2,7 @@
 //! at the back to the riders at the front.
 use std::ops::Range;
 
-use super::backdrop::{Backdrop, Moment, Motion, moon_turn_after_tick};
+use super::backdrop::{Backdrop, Moment, Motion, Rear, moon_turn_after_tick};
 use super::camera::column;
 use super::places::Places;
 use super::steady::Spot;
@@ -49,6 +49,7 @@ const GHOST_MARK_INSET: i32 = 12;
 /// show how far it has got.
 #[derive(Default)]
 pub struct Loading {
+    rear: Option<Rear>,
     backdrop: Option<Backdrop>,
     islands: Option<Islands>,
     riders: Option<Riders>,
@@ -56,13 +57,13 @@ pub struct Loading {
 }
 
 impl Loading {
-    /// The pieces there are to load.
-    pub const STEPS: usize = 4;
-
     /// Loads the next piece. Each takes a moment: call it once a frame.
     pub fn step(&mut self) {
         if self.backdrop.is_none() {
-            self.backdrop = Some(Backdrop::load());
+            match self.rear.take() {
+                None => self.rear = Some(Rear::load()),
+                Some(rear) => self.backdrop = Some(rear.with_pillars()),
+            }
         } else if self.islands.is_none() {
             self.islands = Some(Islands::load_in(Look::Shown));
         } else if self.riders.is_none() {
@@ -72,17 +73,24 @@ impl Loading {
         }
     }
 
-    /// How many pieces are loaded.
-    pub fn done(&self) -> usize {
-        [self.backdrop.is_some(), self.islands.is_some(), self.riders.is_some(), self.small_things.is_some()]
-            .into_iter()
-            .filter(|loaded| *loaded)
-            .count()
+    /// How much of the work is done, from 0 to 1 once every piece is loaded.
+    pub fn progress(&self) -> f32 {
+        // How long each piece takes, in parts of the whole.
+        const PARTS: u8 = 32;
+        let done = [
+            (self.rear.is_some() || self.backdrop.is_some(), 13),
+            (self.backdrop.is_some(), 7),
+            (self.islands.is_some(), 6),
+            (self.riders.is_some(), 3),
+            (self.small_things.is_some(), 3),
+        ];
+        let done: u8 = done.into_iter().map(|(loaded, parts)| if loaded { parts } else { 0 }).sum();
+        f32::from(done) / f32::from(PARTS)
     }
 
     /// The world, once every piece is loaded.
     pub fn finish(&mut self) -> Option<World> {
-        if self.done() < Loading::STEPS {
+        if self.progress() < 1.0 {
             return None;
         }
         let (props, rings) = self.small_things.take()?;
@@ -173,6 +181,17 @@ pub struct Shot<'a> {
 }
 
 impl World {
+    /// Loads every piece at once, when nobody waits to see how far it has got.
+    pub fn load() -> World {
+        let mut loading = Loading::default();
+        loop {
+            match loading.finish() {
+                Some(world) => return world,
+                None => loading.step(),
+            }
+        }
+    }
+
     /// The art of the ground that every run begins on.
     pub fn ground(&self) -> &IslandArt {
         self.islands.art(GROUND)

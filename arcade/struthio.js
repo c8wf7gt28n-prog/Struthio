@@ -361,7 +361,7 @@ function run(game) {
       const picture = new ImageData(new Uint8ClampedArray(memory.buffer, game.struthio_picture(), width * height * 4), width, height);
       const rows = fitTheCanvas(width, height) ? height : game.struthio_fresh_rows();
       pen.putImageData(picture, 0, 0, 0, 0, width, rows);
-      document.getElementById('status').hidden = true;
+      document.getElementById('waking').hidden = true;
     }
     obey();
     requestAnimationFrame(guarded(frame, game));
@@ -395,7 +395,7 @@ function guarded(step, game) {
 function stopWith(trouble) {
   document.getElementById('trouble-words').textContent = trouble;
   document.getElementById('trouble').hidden = false;
-  document.getElementById('status').hidden = true;
+  document.getElementById('waking').hidden = true;
   document.getElementById('trouble-again').onclick = () => location.reload();
 }
 

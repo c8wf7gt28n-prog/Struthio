@@ -129,17 +129,13 @@ mod tests {
     use crate::ui::Masonry;
     use crate::view::camera::Camera;
     use crate::view::places::Places;
-    use crate::view::world::Loading;
 
     /// The HUD and the deck are drawn only when they change, so a pixel of the world laid over either would stay.
     #[test]
     fn the_show_keeps_to_the_playfield() {
         const BARE: Pixel = rgb(0x123456);
-        let mut loading = Loading::default();
-        (0..Loading::STEPS).for_each(|_| loading.step());
-        let world = loading.finish().expect("every piece is loaded");
         let hud = Hud::new(Plumage::Blue, &Masonry::plain());
-        let mut show = Show::new(world, Director::new(&Instrument::build()), hud);
+        let mut show = Show::new(World::load(), Director::new(&Instrument::build()), hud);
         let (mut state, mut pilot) = (State::new(11), Pilot::new(Skill::Clumsy, 11));
         let mut camera = Camera::on(&state);
         let playfield = Rect::new(0, 200, 768, 1152);

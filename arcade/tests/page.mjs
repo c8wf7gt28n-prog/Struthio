@@ -3,11 +3,12 @@
 //     node tests/page.mjs
 //
 // The game itself is tested in Rust. This is about what only a browser can
-// show: that the page starts without a word on the console, that it plays by
-// touch and by key, that what it stores is still there after a reload, that a
-// photograph of a run can be kept, that all this works inside another page too,
-// that it plays on without a network, and that a browser too old for it says so
-// in words. It needs Playwright and its Chromium.
+// show: that the page starts without a word on the console, that the box it
+// shows meanwhile is where the game draws it, that it plays by touch and by
+// key, that what it stores is still there after a reload, that a photograph of
+// a run can be kept, that all this works inside another page too, that it plays
+// on without a network, and that a browser too old for it says so in words. It
+// needs Playwright and its Chromium.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -65,6 +66,21 @@ async function photographTheRun(page, view = page) {
 
 const stored = (page) => page.evaluate(() => Object.keys(localStorage).sort());
 
+/** Before there is a game, the page shows its box out of focus: just where the game then draws it, in a room of any shape. */
+async function theBoxComesIntoFocusWhereItIs(page, rooms) {
+  const place = (id) => page.locator(id).evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return [x, y, width, height];
+  });
+  for (const [width, height] of rooms) {
+    await page.setViewportSize({ width, height });
+    await open(page, '/');
+    const [waking, game] = [await place('#waking'), await place('#game')];
+    const away = Math.max(...waking.map((side, n) => Math.abs(side - game[n])));
+    assert.ok(away <= 1, `in a room ${width} by ${height} the box is at ${waking} and the game at ${game}`);
+  }
+}
+
 try {
   await Promise.all([
     visit('a phone plays by touch, and the run is still there after a reload', PHONE, async (page) => {
@@ -95,6 +111,12 @@ try {
       await announced(page, 'PAUSED');
       assert.ok((await stored(page)).includes('struthio.arcade.v1.desk.run.active'));
     }),
+
+    visit('on a phone the box comes into focus where it is', PHONE, (page) =>
+      theBoxComesIntoFocusWhereItIs(page, [[390, 844], [393, 659], [360, 900], [844, 390]])),
+
+    visit('on a desktop the box comes into focus where it is', DESKTOP, (page) =>
+      theBoxComesIntoFocusWhereItIs(page, [[1280, 800], [700, 1100]])),
 
     visit('a photograph of a run is a picture on the disk', DESKTOP, async (page) => {
       await open(page, '/');

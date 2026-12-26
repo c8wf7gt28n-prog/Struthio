@@ -13,19 +13,15 @@ mod words;
 
 use crate::audio::Instrument;
 use crate::gfx::colour::BLACK;
-use crate::gfx::{Align, Lettering, Rect, Surface};
+use crate::gfx::{Rect, Surface};
 use crate::host::{FRAME_WIDTH, Frame, Game, Request, Signal};
 use crate::input::{Mode, WingPads};
 use crate::ui::Title;
-use crate::ui::palette::{CYAN, DIM, GOLD, GOLD_DEEP, GOLD_PALE, INK};
 use crate::view::world::{Loading, World};
 use arcade::Arcade;
 use cabinet::Cabinet;
 use clock::Clock;
 
-const CENTRE: i32 = FRAME_WIDTH as i32 / 2;
-/// The pieces to make ready: the world's, the title, and the sounds.
-const WAKING_STEPS: usize = Loading::STEPS + 2;
 /// How many frame pixels down a thumb must flick to dart: on a phone as far as in the old game.
 const DART_TRAVEL: f32 = 22.0;
 
@@ -44,28 +40,20 @@ enum Stage {
     On(Box<Arcade>),
 }
 
-/// The art and the sounds being made ready, a piece each frame.
+/// The art and the sounds being made ready, a piece each frame: the title first, to be looked at meanwhile.
 #[derive(Default)]
 struct Waking {
-    world: Loading,
     title: Option<Title>,
+    world: Loading,
     instrument: Option<Instrument>,
-    /// The loading screen has been seen, so a slow step may begin.
-    shown: bool,
 }
 
 impl Waking {
-    fn done(&self) -> usize {
-        self.world.done() + usize::from(self.title.is_some()) + usize::from(self.instrument.is_some())
-    }
-
     /// Makes the next piece ready; after the last, hands over what the arcade is made of.
     fn step(&mut self) -> Option<(World, Title, Instrument)> {
-        if !self.shown {
-            self.shown = true;
-        } else if self.title.is_none() {
+        if self.title.is_none() {
             self.title = Some(Title::load());
-        } else if self.world.done() < Loading::STEPS {
+        } else if self.world.progress() < 1.0 {
             self.world.step();
         } else if self.instrument.is_none() {
             self.instrument = Some(Instrument::build());
@@ -73,6 +61,13 @@ impl Waking {
             return Some((self.world.finish()?, self.title.take()?, self.instrument.take()?));
         }
         None
+    }
+
+    /// Shows how far it has got.
+    fn draw(&self, frame: &mut Surface) {
+        if let Some(title) = &self.title {
+            title.draw_waking(frame, self.world.progress());
+        }
     }
 }
 
@@ -122,18 +117,6 @@ impl Struthio {
             self.stage = Stage::On(Box::new(Arcade::new(world, title, &instrument, &mut self.cabinet)));
         }
     }
-
-    fn draw_waking(&mut self, done: usize) {
-        let whole = Rect::new(0, 0, FRAME_WIDTH as i32, self.cabinet.layout.height as i32);
-        self.frame.fill(whole, BLACK);
-        let middle = whole.h / 2;
-        let name = Lettering::plain(13, GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).chiselled();
-        self.frame.write("STRUTHIO", CENTRE, middle - 110, Align::Centre, &name);
-        let bar = Rect::new(CENTRE - 200, middle + 30, 400, 12);
-        self.frame.outline(bar.grown(4), 2, DIM);
-        self.frame.fill(Rect::new(bar.x, bar.y, bar.w * done as i32 / WAKING_STEPS as i32, bar.h), CYAN);
-        self.frame.write("WAKING THE BIRDS", CENTRE, middle + 70, Align::Centre, &Lettering::plain(3, CYAN));
-    }
 }
 
 impl Default for Struthio {
@@ -164,18 +147,17 @@ impl Game for Struthio {
     fn frame(&mut self, now_ms: f64) -> Option<Frame<'_>> {
         self.now_ms = now_ms;
         let ticks = self.clock.ticks_due(now_ms);
+        self.wake();
         if let Stage::On(arcade) = &mut self.stage {
             arcade.begin_frame(now_ms);
             (0..ticks).for_each(|_| arcade.tick(&mut self.cabinet));
         }
         // The parts of the picture move only once a tick has heard every touch where it was made.
-        let another_frame = ticks > 0 && self.lay_out();
+        let waking = matches!(self.stage, Stage::Waking(_));
+        let another_frame = (ticks > 0 || waking) && self.lay_out();
         let fresh_rows = match &mut self.stage {
             Stage::Waking(waking) => {
-                let done = waking.done();
-                self.lay_out();
-                self.draw_waking(done);
-                self.wake();
+                waking.draw(&mut self.frame);
                 self.frame.height()
             }
             Stage::On(arcade) => {

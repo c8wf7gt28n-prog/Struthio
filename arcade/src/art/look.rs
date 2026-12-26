@@ -29,8 +29,9 @@ const WHITE: f32 = 1.35;
 const AZURE_HUE: f32 = 204.0;
 const GATHERING: f32 = 0.55;
 
-/// `lifted` for every byte. The art is millions of pixels, and a power takes its time.
-static LIFTED: LazyLock<[f32; 256]> = LazyLock::new(|| std::array::from_fn(|byte| lifted(byte as f32 / 255.0)));
+/// What the light makes of a channel at every byte, and at one more for the last to lean on. The art is millions of
+/// pixels, and a power takes its time.
+static LIFTED: LazyLock<[f32; 257]> = LazyLock::new(|| std::array::from_fn(|byte| lift(byte as f32 / 255.0)));
 
 impl Look {
     /// A colour in this look; each channel is 0 to 1.
@@ -72,8 +73,15 @@ fn byte(channel: f32, alpha: u8) -> u8 {
     (channel * f32::from(alpha) + 0.5) as u8
 }
 
-/// The dark deepened, the exposure lifted, and the whites rolled off rather than clipped.
+/// What the light makes of a channel from 0 to 1: a line from one byte of the table to the next.
 fn lifted(channel: f32) -> f32 {
+    let place = channel.clamp(0.0, 1.0) * 255.0;
+    let byte = place as usize;
+    LIFTED[byte] + (LIFTED[byte + 1] - LIFTED[byte]) * (place - byte as f32)
+}
+
+/// The dark deepened, the exposure lifted, and the whites rolled off rather than clipped.
+fn lift(channel: f32) -> f32 {
     let light = channel.powf(CONTRAST) * EXPOSURE;
     (light * (1.0 + light / (WHITE * WHITE)) / (1.0 + light)).clamp(0.0, 1.0)
 }
@@ -90,6 +98,9 @@ fn gathered([red, green, blue]: [f32; 3]) -> [f32; 3] {
     let saturation = spread / brightest;
     let blueness =
         smoothstep(160.0, 178.0, hue) * (1.0 - smoothstep(228.0, 245.0, hue)) * smoothstep(0.10, 0.25, saturation);
+    if blueness == 0.0 {
+        return [red, green, blue];
+    }
     let hue = hue + (AZURE_HUE - hue) * blueness * GATHERING;
     [5.0, 3.0, 1.0].map(|offset| {
         // Six sectors go round the wheel, and a hue here is never so far round as to pass them twice.

@@ -19,8 +19,9 @@ use crate::art::look::Look;
 
 /// The side of a pose's cell, in pixels: 32 of the world's, three to each.
 pub const CELL: usize = 96;
-/// The side of one of the painter's dots, in pixels.
+/// The side of one of the painter's dots, in pixels, and how many of them a cell is across.
 const DOT: usize = 2;
+const DOTS: usize = CELL / DOT;
 const COLUMNS: usize = 16;
 const ROWS: usize = Pose::COUNT / COLUMNS;
 
@@ -167,9 +168,11 @@ impl Painted {
         match look {
             Look::Painted => pixels.map(|(x, y)| self.without_outline(left + x, top + y)).collect(),
             Look::Shown => {
+                let dots: Vec<Patch> =
+                    (0..DOTS * DOTS).map(|at| self.patch(left + at % DOTS * DOT, top + at / DOTS * DOT)).collect();
                 let dot = |[x, y]: [isize; 2]| {
-                    let on_the_cell = [x, y].iter().all(|place| (0..(CELL / DOT) as isize).contains(place));
-                    if on_the_cell { self.patch(left + x as usize * DOT, top + y as usize * DOT) } else { Patch::Clear }
+                    let on_the_cell = [x, y].iter().all(|place| (0..DOTS as isize).contains(place));
+                    if on_the_cell { dots[y as usize * DOTS + x as usize] } else { Patch::Clear }
                 };
                 pixels.map(|(x, y)| cornered(dot, x, y)).collect()
             }

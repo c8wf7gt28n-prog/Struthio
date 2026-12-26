@@ -79,7 +79,7 @@ pub struct Arcade {
     touched: u64,
     /// Ticks since the last bird of this run fell.
     settled: u32,
-    /// How dark the curtain is: a screen opens from black.
+    /// How dark the curtain is: a screen opens from black. Not the first, which has been on show while the game woke.
     curtain: u8,
     /// The next picture is wanted at once: the player did something, or the frame changed.
     stirred: bool,
@@ -114,7 +114,7 @@ impl Arcade {
             opened: 0,
             touched: 0,
             settled: 0,
-            curtain: 255,
+            curtain: 0,
             stirred: true,
             now_ms: 0.0,
             music: None,
