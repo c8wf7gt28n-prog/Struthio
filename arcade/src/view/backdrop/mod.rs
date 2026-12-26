@@ -12,10 +12,11 @@
 //!
 //! What moves is the old game's, wave for wave: the turning moon, the
 //! twinkling stars, the shooting star, the breathing city, the pulses on the
-//! grid, the glints on the vines. Three things are new. The paint takes a
-//! colour journey with the climb: ember by the lava, cobalt in the middle of
-//! the tower, violet and silver under the moon. The grid pulses harder on the
-//! music's beat. And once a minute or so a slow gold comet crosses the sky.
+//! grid, the glints on the vines. Four things are new. The paint takes a
+//! colour journey with the climb: embers by the lava, teal over the city, blue
+//! above it and violet under the moon. The city glows into the air around it,
+//! and clouds hang in the sky. The grid pulses harder on the music's beat. And
+//! once a minute or so a slow gold comet crosses the sky.
 //!
 //! ```
 //! use struthio::gfx::Surface;
@@ -30,9 +31,9 @@
 //! assert_eq!(frame.at(0, 120) >> 24, 255, "the playfield is solid");
 //! ```
 use crate::art::decode;
-use crate::art::look::Look;
 use crate::gfx::{Stamp, Surface};
 
+mod air;
 mod grade;
 mod light;
 mod moon;
@@ -113,19 +114,15 @@ pub struct Backdrop {
 }
 
 impl Backdrop {
-    /// Decodes and grades the two plates, in the colours the old game painted
-    /// them, and finds everything in them that moves. It takes a good part of a second: do it once.
+    /// Decodes and grades the two plates, and finds everything in them that
+    /// moves. It takes a good part of a second: do it once.
     pub fn load() -> Backdrop {
-        Backdrop::load_in(Look::Painted)
-    }
-
-    /// The same, in the colours of a look: `Look::Shown` is what the game draws.
-    pub fn load_in(look: Look) -> Backdrop {
-        let rear = graded(include_bytes!("../../../art/background-rear.webp"), &grade::REAR, look);
+        let mut rear = graded(include_bytes!("../../../art/background-rear.webp"), &grade::REAR);
+        air::lay_over(&mut rear);
         let (night, moon, sky) = (Night::new(&rear), Moon::new(&rear), Sky::new(&rear));
         // The graded plates are large and only wanted while loading: one at a time.
         drop(rear);
-        let near = graded(include_bytes!("../../../art/background-near.webp"), &grade::NEAR, look);
+        let near = graded(include_bytes!("../../../art/background-near.webp"), &grade::NEAR);
         Backdrop { night, moon, sky, pillars: Pillars::new(&near) }
     }
 
@@ -168,10 +165,10 @@ impl Backdrop {
 
 /// Decodes and grades a plate, which the build promises is as large as a
 /// plate must be.
-fn graded(webp: &[u8], depth: &grade::Depth, look: Look) -> Vec<grade::Graded> {
+fn graded(webp: &[u8], depth: &grade::Depth) -> Vec<grade::Graded> {
     let plate = decode(webp);
     assert_eq!((plate.width(), plate.height()), (WIDTH, PLATE_ROWS), "a plate is {WIDTH} by {PLATE_ROWS}");
-    grade::grade(&plate, depth, look)
+    grade::grade(&plate, depth)
 }
 
 /// The first plate row on show when `rest` of the climb is still to come and

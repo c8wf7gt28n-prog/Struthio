@@ -149,7 +149,7 @@ fn finish(colour: Colour, look: Look) -> (Pixel, Pixel) {
     // The old game kept its bakes in whole bytes before it coloured them, and
     // the palette is steep enough for the rounding to show.
     let painted = [0, 1, 2].map(|channel| (colour[channel] / colour[3]).round().min(255.0) / 255.0);
-    let worn = look.of(island_palette(painted));
+    let worn = look.of(island_palette(painted, look));
     let burning = burning(painted);
     let byte = |value: f32| (value * alpha).round().min(255.0) as u8;
     (
@@ -158,8 +158,13 @@ fn finish(colour: Colour, look: Look) -> (Pixel, Pixel) {
     )
 }
 
-/// The hue, in degrees, the crimson tips are turned to: the red of GAME OVER.
-const RED_HUE: f32 = 18.0;
+/// The hue, in degrees, the crimson tips are turned to: the old game's red, or the one on the box.
+const fn tip_hue(look: Look) -> f32 {
+    match look {
+        Look::Painted => 18.0,
+        Look::Shown => 4.0,
+    }
+}
 /// How much of their saturation the crimson tips give up.
 const RED_SOFTENING: f32 = 0.14;
 /// How far, in degrees, the lemon caps are turned toward gold.
@@ -167,7 +172,7 @@ const GOLD_TURN: f32 = 8.0;
 
 /// The colours the islands wear: the sheet's crimson tips become the game's
 /// own red and its lemon-yellow caps lean toward gold. Blues are untouched.
-fn island_palette([red, green, blue]: [f32; 3]) -> [f32; 3] {
+fn island_palette([red, green, blue]: [f32; 3], look: Look) -> [f32; 3] {
     let brightest = red.max(green).max(blue);
     let spread = brightest - red.min(green).min(blue);
     if spread < 0.0001 || (brightest != red && brightest != green) {
@@ -180,7 +185,7 @@ fn island_palette([red, green, blue]: [f32; 3]) -> [f32; 3] {
         smoothstep(-48.0, -32.0, hue) * (1.0 - smoothstep(20.0, 32.0, hue)) * smoothstep(0.28, 0.45, saturation) * lit;
     let lemon =
         smoothstep(34.0, 42.0, hue) * (1.0 - smoothstep(66.0, 76.0, hue)) * smoothstep(0.25, 0.40, saturation) * lit;
-    let hue = hue + (RED_HUE - hue) * crimson - GOLD_TURN * lemon;
+    let hue = hue + (tip_hue(look) - hue) * crimson - GOLD_TURN * lemon;
     let saturation = saturation * (1.0 - RED_SOFTENING * crimson);
     [5.0, 3.0, 1.0].map(|offset| {
         let sector = (offset + (hue + 360.0) / 60.0) % 6.0;

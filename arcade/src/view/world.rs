@@ -57,7 +57,7 @@ impl Loading {
     /// Loads the next piece. Each takes a moment: call it once a frame.
     pub fn step(&mut self) {
         if self.backdrop.is_none() {
-            self.backdrop = Some(Backdrop::load_in(Look::Shown));
+            self.backdrop = Some(Backdrop::load());
         } else if self.islands.is_none() {
             self.islands = Some(Islands::load_in(Look::Shown));
         } else if self.riders.is_none() {

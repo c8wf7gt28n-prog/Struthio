@@ -23,7 +23,7 @@ mod night;
 use crate::art::islands::Islands;
 use crate::flight::{Mark, Profile};
 use crate::gfx::colour::{lit, mix, over, scaled, tinted};
-use crate::gfx::surface::unpack;
+use crate::gfx::surface::{pack, unpack};
 use crate::gfx::{Pixel, Stamp, Surface};
 use crate::sim::tower::GOLD_RING;
 use crate::ui::theme::Theme;
@@ -188,15 +188,17 @@ impl Photograph {
 /// A pixel of an island by night, and by as much of a coloured light, 0 to 255, as falls on it.
 fn by_light(stone: Pixel, light: u32, colour: Pixel) -> Pixel {
     let bright = mix(stone, tinted(stone, colour), LAMPLIGHT);
-    let [.., alpha] = unpack(stone);
-    lit(scaled(stone, BY_NIGHT), scaled(bright, light)) & 0x00FF_FFFF | (alpha as u32) << 24
+    let [.., cover] = unpack(stone);
+    // An edge that is half there is never brighter than half of white, however much light falls on it.
+    let [red, green, blue, _] = unpack(lit(scaled(stone, BY_NIGHT), scaled(bright, light))).map(|ink| ink.min(cover));
+    pack(red, green, blue, cover)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::art::look::Look;
-    use crate::gfx::colour::BLACK;
+    use crate::gfx::colour::{BLACK, rgb, rgba};
     use crate::pilot::{Pilot, Skill};
     use crate::save::Plumage;
     use crate::sim::{State, step};
@@ -215,7 +217,7 @@ mod tests {
 
     fn set_up(flight: &Profile, width: usize) -> Photograph {
         let islands = Islands::load_in(Look::Shown);
-        let moon = Backdrop::load_in(Look::Shown).moon(0.0);
+        let moon = Backdrop::load().moon(0.0);
         let theme = Theme::of(Plumage::Blue);
         let caption =
             Caption { score: 4_500, facts: "ROUND 1".into(), honour: String::new(), date: "'26 12 25".into() };
@@ -236,6 +238,14 @@ mod tests {
         assert!(at_once.print() != &dark);
         assert_eq!(rings.len(), flight.count(Mark::Ring) + flight.count(Mark::Gold));
         assert!(!rings.is_empty() && rings.iter().flatten().all(|share| (0.0..=1.0).contains(share)));
+    }
+
+    #[test]
+    fn a_soft_edge_in_full_light_is_no_brighter_than_it_is_there() {
+        for cover in [1, 90, 128, 254, 255] {
+            let lit_up = by_light(rgba(0xE0F8FF, cover), 255, rgb(0xFFFFFF));
+            assert!(unpack(lit_up).iter().all(|ink| *ink <= cover) && unpack(lit_up)[3] == cover, "{cover}");
+        }
     }
 
     #[test]

@@ -77,7 +77,7 @@ fn main() {
     let mut frame = Surface::filled(FRAME_WIDTH, layout.height, BLACK);
     let mut emptier = vec![0_u8; CACHE_EMPTIER_BYTES];
 
-    let backdrop = Backdrop::load_in(Look::Shown);
+    let backdrop = Backdrop::load();
     let islands = Islands::load_in(Look::Shown);
     let riders = Riders::load_in(Look::Shown);
     let started = Instant::now();
