@@ -77,7 +77,7 @@ fn main() {
     let mut frame = Surface::filled(FRAME_WIDTH, layout.height, BLACK);
     let mut emptier = vec![0_u8; CACHE_EMPTIER_BYTES];
 
-    let backdrop = Backdrop::load();
+    let backdrop = RefCell::new(Backdrop::load());
     let islands = Islands::load_in(Look::Shown);
     let riders = Riders::load_in(Look::Shown);
     let started = Instant::now();
@@ -122,11 +122,17 @@ fn main() {
         layer("the world, halfway up", |frame| {
             draw_world(&mut world.borrow_mut(), frame, &state, &shot(&up_halfway, playfield));
         }),
-        layer("backdrop, at the floor", |frame| backdrop.draw(frame, first_row, &clock.moment(floor, Motion::Full))),
-        layer("backdrop, halfway up", |frame| backdrop.draw(frame, first_row, &clock.moment(halfway, Motion::Full))),
-        layer("backdrop, at the moon", |frame| backdrop.draw(frame, first_row, &clock.moment(summit, Motion::Full))),
+        layer("backdrop, at the floor", |frame| {
+            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(floor, Motion::Full))
+        }),
+        layer("backdrop, halfway up", |frame| {
+            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(halfway, Motion::Full))
+        }),
+        layer("backdrop, at the moon", |frame| {
+            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(summit, Motion::Full))
+        }),
         layer("backdrop, at the moon, calm", |frame| {
-            backdrop.draw(frame, first_row, &clock.moment(summit, Motion::Reduced));
+            backdrop.borrow_mut().draw(frame, first_row, &clock.moment(summit, Motion::Reduced));
         }),
         layer("islands, at the floor", |frame| draw_islands(&islands, frame, &state, playfield, floor, Glow::Unlit)),
         layer("islands and glow, at the floor", |frame| {

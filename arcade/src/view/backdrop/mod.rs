@@ -7,22 +7,23 @@
 //!
 //! The plates are still, and the backdrop is the first and largest thing in
 //! every frame, so it pays only for what moves: the moon's disc as it turns,
-//! the stars that twinkle, the rows a pulse of light is crossing. Everything
-//! else is copied straight from paint that was graded once, at load.
+//! the stars that twinkle, the lines that a pulse of light is crossing, and an
+//! eighth of the rows, whose turn it is to be lit anew. Everything else is
+//! copied straight from paint that was graded once, at load.
 //!
-//! What moves is the old game's, wave for wave: the turning moon, the
-//! twinkling stars, the shooting star, the breathing city, the pulses on the
-//! grid, the glints on the vines. Four things are new. The paint takes a
-//! colour journey with the climb: embers by the lava, teal over the city, blue
-//! above it and violet under the moon. The city glows into the air around it,
-//! and clouds hang in the sky. The grid pulses harder on the music's beat. And
-//! once a minute or so a slow gold comet crosses the sky.
+//! What moves is the old game's: the light that travels over the whole night,
+//! the turning moon, the twinkling stars, the shooting star, the breathing
+//! city, the pulses on the grid, the glints on the vines, and the swell of it
+//! all on the music's beat. Three things are new. The paint takes a colour
+//! journey with the climb: embers by the lava, teal over the city, blue above
+//! it and violet under the moon. The city glows into the air around it, and
+//! clouds hang in the sky. And once a minute or so a slow gold comet crosses it.
 //!
 //! ```
 //! use struthio::gfx::Surface;
 //! use struthio::view::backdrop::{Backdrop, Moment, PLAYFIELD_ROWS, WIDTH};
 //!
-//! let backdrop = Backdrop::load();
+//! let mut backdrop = Backdrop::load();
 //! // A tall phone: the playfield starts under a HUD 120 rows deep.
 //! let mut frame = Surface::new(WIDTH, 120 + PLAYFIELD_ROWS);
 //! let halfway = Moment { climb: 0.5, seconds: 12.0, ..Moment::default() };
@@ -41,6 +42,7 @@ mod night;
 mod pillars;
 mod sky;
 mod spans;
+mod tide;
 mod waves;
 
 use moon::Moon;
@@ -70,7 +72,7 @@ pub struct Moment {
     /// it from tick to tick with `moon_turn_after_tick`.
     pub moon_turn: f32,
     /// The music's beat: 1 as a beat lands, falling to 0 before the next.
-    /// The grid floor pulses harder on it.
+    /// The city, the floor, the stars and the gold all swell with it.
     pub beat: f32,
     /// Whether everything moves or only the moon.
     pub motion: Motion,
@@ -158,7 +160,7 @@ impl Backdrop {
     /// playfield that would fall below the frame are not drawn.
     ///
     /// The frame must be `WIDTH` wide.
-    pub fn draw(&self, frame: &mut Surface, top: usize, moment: &Moment) {
+    pub fn draw(&mut self, frame: &mut Surface, top: usize, moment: &Moment) {
         assert_eq!(frame.width(), WIDTH, "the backdrop is painted for a frame {WIDTH} wide");
         let top = top.min(frame.height());
         let shown = PLAYFIELD_ROWS.min(frame.height() - top);
@@ -172,9 +174,10 @@ impl Backdrop {
         self.rear.night.draw(rows, night_top, ticks, moment.beat, alive);
         self.rear.moon.draw(rows, night_top, moment.moon_turn);
         if alive {
-            self.rear.sky.draw(rows, night_top, ticks);
+            self.rear.sky.draw(rows, night_top, ticks, moment.beat);
         }
-        self.pillars.draw(rows, plate_top(rest, PLATE_ROWS - pillars::WINDOW_ROWS), ticks, alive);
+        let pillars_top = plate_top(rest, PLATE_ROWS - pillars::WINDOW_ROWS);
+        self.pillars.draw(rows, pillars_top, ticks, moment.beat, alive);
     }
 }
 
@@ -199,16 +202,17 @@ fn plate_top(rest: f64, travel: usize) -> usize {
 mod tests {
     use super::*;
     use crate::gfx::surface::unpack;
-    use std::sync::OnceLock;
+    use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
     /// Rows above and below the playfield in the test frames.
     const MARGIN: usize = 7;
     /// What the margins hold before a draw: not a colour the backdrop makes.
     const UNTOUCHED: u32 = 0x1234_5678;
 
-    fn backdrop() -> &'static Backdrop {
-        static BACKDROP: OnceLock<Backdrop> = OnceLock::new();
-        BACKDROP.get_or_init(Backdrop::load)
+    /// One backdrop for every test: it takes a while to load, and what was drawn before must not matter to it.
+    fn backdrop() -> MutexGuard<'static, Backdrop> {
+        static BACKDROP: LazyLock<Mutex<Backdrop>> = LazyLock::new(|| Mutex::new(Backdrop::load()));
+        BACKDROP.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn drawn(moment: &Moment) -> Surface {

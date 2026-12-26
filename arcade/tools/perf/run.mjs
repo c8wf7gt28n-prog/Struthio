@@ -21,6 +21,8 @@
 // It does not reach the moon; examples/perf_frame.rs draws every height.
 //
 //     --seconds N    how long each measurement lasts (default 4)
+//     --only WORDS   measure only the scenes whose device and name have all these words in them: "phone floor"
+//     --slowed N     measure only with the processor slowed N times
 //     --look DIR     also save a picture of every scene there, to see what was measured
 //     --json FILE    also write every figure there
 //     --wasm FILE    measure this build of the game in place of the committed struthio.wasm
@@ -215,10 +217,10 @@ function figures(device, scene, slowdown, timed, sums) {
 const ms = (value) => value.toFixed(2).padStart(6);
 const three = ({ median, p95, worst }) => `${ms(median)} ${ms(p95)} ${ms(worst)}`;
 
-/** How much slower plain arithmetic really ran than at full speed in the same scene. */
+/** How much slower plain arithmetic really ran than at full speed in the same scene, if that was measured. */
 function reallySlowed(row, rows) {
   const full = rows.find((other) => other.device === row.device && other.scene === row.scene && other.slowdown === 1);
-  return `${row.slowdown}x ${(row.sums / full.sums).toFixed(1)}`;
+  return full ? `${row.slowdown}x ${(row.sums / full.sums).toFixed(1)}` : `${row.slowdown}x`;
 }
 
 function print(rows) {
@@ -249,6 +251,7 @@ function options() {
   return {
     seconds: Number(after('--seconds') ?? 4), look: after('--look'), json: after('--json'),
     wasm: after('--wasm'), profile: given.includes('--profile'),
+    only: (after('--only') ?? '').split(' '), slowdowns: after('--slowed') ? [Number(after('--slowed'))] : SLOWDOWNS,
   };
 }
 
@@ -281,7 +284,7 @@ function printProfiles(profiles) {
   }
 }
 
-async function play(browser, address, device, { seconds, look, profile: profiling }) {
+async function play(browser, address, device, { seconds, look, profile: profiling, only, slowdowns }) {
   const { name, ...shape } = device;
   const context = await browser.newContext({ ...shape, serviceWorkers: 'block' });
   await context.addInitScript(stopwatch);
@@ -295,7 +298,8 @@ async function play(browser, address, device, { seconds, look, profile: profilin
   const profiles = [];
   for (const scene of scenes()) {
     await scene.reach(page);
-    for (const slowdown of SLOWDOWNS) {
+    if (!only.every((word) => `${name} ${scene.name}`.includes(word))) continue;
+    for (const slowdown of slowdowns) {
       await processor.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
       await measure(page, 0.5, () => scene.during(page)); // settle: the first slowed frames are not typical
       const timed = await measure(page, seconds, () => scene.during(page));

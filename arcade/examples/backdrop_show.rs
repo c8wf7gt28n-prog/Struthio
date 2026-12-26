@@ -8,7 +8,7 @@ use struthio::view::backdrop::{Backdrop, Moment, Motion, PLAYFIELD_ROWS, WIDTH};
 
 fn main() {
     let folder = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
-    let backdrop = Backdrop::load();
+    let mut backdrop = Backdrop::load();
 
     for percent in [0, 25, 50, 75, 100] {
         let moment =
@@ -17,7 +17,7 @@ fn main() {
         backdrop.draw(&mut frame, 0, &moment);
         write(&folder.join(format!("backdrop_{percent:03}.png")), &frame);
     }
-    write(&folder.join("backdrop_moving.png"), &moving(&backdrop));
+    write(&folder.join("backdrop_moving.png"), &moving(&mut backdrop));
 }
 
 /// Something that moves, and four moments to catch it at.
@@ -41,7 +41,7 @@ const SUBJECTS: [Subject; 4] = [
 ];
 
 /// A sheet with a row of strips for each subject, one strip a moment.
-fn moving(backdrop: &Backdrop) -> Surface {
+fn moving(backdrop: &mut Backdrop) -> Surface {
     let mut sheet = Surface::new(WIDTH * 4, STRIP_ROWS * SUBJECTS.len());
     let mut frame = Surface::new(WIDTH, PLAYFIELD_ROWS);
     for (down, subject) in SUBJECTS.iter().enumerate() {

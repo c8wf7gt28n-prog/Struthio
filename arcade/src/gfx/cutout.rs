@@ -66,6 +66,15 @@ impl Cutout {
         &self.picture
     }
 
+    /// Paints one row anew where there is paint on it. The brush is given each painted stretch, and the column it
+    /// starts in. It may change any colour but no alpha: the outline stays as it was found.
+    pub fn repaint(&mut self, row: usize, mut brush: impl FnMut(usize, &mut [Pixel])) {
+        let paint = self.picture.row_mut(row);
+        for run in &self.runs[self.starts[row] as usize..self.starts[row + 1] as usize] {
+            brush(usize::from(run.from), &mut paint[usize::from(run.from)..usize::from(run.to)]);
+        }
+    }
+
     /// Lays `columns` of one row over `onto`, which is as long as they are many.
     pub fn lay_row(&self, row: usize, columns: Range<usize>, mirrored: bool, onto: &mut [Pixel]) {
         let paint = self.picture.row(row);

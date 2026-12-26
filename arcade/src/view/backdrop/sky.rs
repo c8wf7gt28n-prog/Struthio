@@ -23,6 +23,8 @@ const STAR_PEAK: f32 = 0.42;
 const TWINKLERS: f32 = 0.55;
 /// The stars that also flash are the first of the twinklers, up to this share.
 const FLASHERS: f32 = 0.3;
+/// How much brighter a star is as the music's beat lands.
+const BEAT_LIGHT: f32 = 0.35;
 /// Stars this close to the moon's middle keep still, and nothing falls
 /// across the moon's face: distances squared, in pixels.
 const STILL_ROUND_THE_MOON: f32 = 20000.0;
@@ -97,10 +99,11 @@ impl Sky {
 
     /// Twinkles the stars and draws whatever is falling, over `rows`, which
     /// hold the rear plate from row `top` down.
-    pub fn draw(&self, rows: &mut [Pixel], top: usize, ticks: f64) {
+    pub fn draw(&self, rows: &mut [Pixel], top: usize, ticks: f64, beat: f32) {
+        let on_the_beat = BEAT_LIGHT * beat.clamp(0.0, 1.0);
         let shown = top..top + rows.len() / WIDTH;
         for star in self.stars.iter().filter(|star| star.rows.start < shown.end && shown.start < star.rows.end) {
-            let gain = (star.brightness(ticks) * 256.0).round().max(0.0) as u32;
+            let gain = ((star.brightness(ticks) + on_the_beat) * 256.0).round().max(0.0) as u32;
             for point in &self.points[star.points.clone()] {
                 if let Some(out) = point.index.checked_sub(top * WIDTH).and_then(|index| rows.get_mut(index)) {
                     *out = scaled(point.colour, gain);

@@ -3,10 +3,8 @@
 //! each, and its green and alpha in another, so one multiplication serves two
 //! channels and nothing spills from one into the next.
 use crate::gfx::Pixel;
+use crate::gfx::colour::{PAIR, stopped};
 use crate::gfx::surface::{pack, unpack};
-
-/// Every other byte of a pixel: room for two channels and their overflow.
-const PAIR: u32 = 0x00ff_00ff;
 
 /// The whole of a glow, in the 256ths that `lift` and `dim` count in.
 pub(super) const FULL_GAIN: u32 = 256;
@@ -27,11 +25,11 @@ pub(super) fn glow_of(colour: [u8; 3], share: f32) -> Pixel {
 pub(super) fn lift(pixel: Pixel, glow: Pixel, gain: u32) -> Pixel {
     let red_blue = (pixel & PAIR) + ((((glow & PAIR) * gain) >> 8) & PAIR);
     let green_alpha = ((pixel >> 8) & PAIR) + (((((glow >> 8) & PAIR) * gain) >> 8) & PAIR);
-    whitened(red_blue) | whitened(green_alpha) << 8
+    stopped(red_blue) | stopped(green_alpha) << 8
 }
 
-/// A solid pixel with `gain` 256ths of a glow taken away. The glow must be
-/// no brighter than the pixel in any channel.
+/// A solid pixel with `gain` 256ths of a glow taken away, which must be no
+/// more than the pixel has in any channel.
 pub(super) fn dim(pixel: Pixel, glow: Pixel, gain: u32) -> Pixel {
     let red_blue = (pixel & PAIR) - ((((glow & PAIR) * gain) >> 8) & PAIR);
     let green_alpha = ((pixel >> 8) & PAIR) - (((((glow >> 8) & PAIR) * gain) >> 8) & PAIR);
@@ -48,11 +46,6 @@ pub(super) fn scaled(pixel: Pixel, gain: u32) -> Pixel {
 pub(super) fn lit(pixel: Pixel, light: [u8; 3]) -> Pixel {
     let [red, green, blue, _] = unpack(pixel);
     pack(red.saturating_add(light[0]), green.saturating_add(light[1]), blue.saturating_add(light[2]), 255)
-}
-
-/// Each channel of a pair that ran past 255 pulled back to it.
-fn whitened(pair: u32) -> u32 {
-    (pair | (((pair >> 8) & 0x0001_0001) * 0xff)) & PAIR
 }
 
 #[cfg(test)]

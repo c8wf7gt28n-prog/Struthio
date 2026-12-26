@@ -1,14 +1,14 @@
 //! Colours, and the arithmetic of mixing them. Every pixel is premultiplied:
 //! its colour is already scaled by its alpha, which is what makes laying one
 //! over another a multiply and an add.
-use super::surface::{Pixel, pack, premultiply, unpack};
+use super::surface::{Pixel, pack, premultiply};
 
 pub const WHITE: Pixel = 0xFFFF_FFFF;
 pub const BLACK: Pixel = 0xFF00_0000;
 
 /// The red and blue channels, or green and alpha once shifted down a byte:
 /// two channels with a spare byte above each, so one multiply scales both.
-const PAIR: u32 = 0x00FF_00FF;
+pub(crate) const PAIR: u32 = 0x00FF_00FF;
 const HALF: u32 = 0x0080_0080;
 
 /// A solid colour, written `0xRRGGBB` as colours are everywhere else.
@@ -40,19 +40,29 @@ pub const fn over(under: Pixel, pixel: Pixel) -> Pixel {
 
 /// `light` added to `under`, each channel stopping at full.
 #[inline]
-pub fn lit(under: Pixel, light: Pixel) -> Pixel {
-    let (under, light) = (unpack(under), unpack(light));
-    Pixel::from_le_bytes(std::array::from_fn(|channel| under[channel].saturating_add(light[channel])))
+pub const fn lit(under: Pixel, light: Pixel) -> Pixel {
+    let low = (under & PAIR) + (light & PAIR);
+    let high = ((under >> 8) & PAIR) + ((light >> 8) & PAIR);
+    stopped(low) | stopped(high) << 8
+}
+
+/// A pair of channels, each brought back to full if a sum took it past.
+#[inline]
+pub(crate) const fn stopped(pair: u32) -> u32 {
+    let past = (pair >> 8) & 0x0001_0001;
+    (pair | (past * 0xFF)) & PAIR
 }
 
 /// Each channel of `pixel` multiplied by the same channel of `by`: white
 /// changes nothing, a colour tints, and a low alpha fades.
 #[inline]
-pub fn tinted(pixel: Pixel, by: Pixel) -> Pixel {
-    let (pixel, by) = (unpack(pixel), unpack(by));
-    Pixel::from_le_bytes(std::array::from_fn(|channel| {
-        ((pixel[channel] as u32 * by[channel] as u32 + 127) / 255) as u8
-    }))
+pub const fn tinted(pixel: Pixel, by: Pixel) -> Pixel {
+    const fn channel(pixel: Pixel, by: Pixel, at: u32) -> Pixel {
+        let product = (pixel >> at & 0xFF) * (by >> at & 0xFF) + 128;
+        // Divided by 255 and rounded, as `scaled` does it: the compiler can do this four pixels at a time.
+        ((product + (product >> 8)) >> 8) << at
+    }
+    channel(pixel, by, 0) | channel(pixel, by, 8) | channel(pixel, by, 16) | channel(pixel, by, 24)
 }
 
 /// A colour between two: `from` at 0, `to` at 255.
@@ -63,6 +73,7 @@ pub const fn mix(from: Pixel, to: Pixel, along: u32) -> Pixel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::surface::unpack;
 
     /// A spread of channel values that includes both ends.
     const STEPS: [u8; 9] = [0, 1, 2, 63, 127, 128, 200, 254, 255];
@@ -115,6 +126,23 @@ mod tests {
     fn light_stops_at_full_and_never_wraps() {
         assert_eq!(lit(rgb(0xF080FF), rgb(0x208001)), rgb(0xFFFFFF));
         assert_eq!(lit(rgb(0x102030), 0), rgb(0x102030));
+        for (under, light) in every_two_bytes() {
+            let sum = under.saturating_add(light);
+            assert_eq!(unpack(lit(pack(under, light, 0, under), pack(light, under, 7, light))), [sum, sum, 7, sum]);
+        }
+    }
+
+    #[test]
+    fn tinting_is_exact_division_by_255() {
+        for (channel, by) in every_two_bytes() {
+            let want = ((u32::from(channel) * u32::from(by) + 127) / 255) as u8;
+            let tint = pack(by, 255, by, by);
+            assert_eq!(unpack(tinted(pack(channel, channel, 0, channel), tint)), [want, channel, 0, want]);
+        }
+    }
+
+    fn every_two_bytes() -> impl Iterator<Item = (u8, u8)> {
+        (0..=255).flat_map(|one| (0..=255).map(move |other| (one, other)))
     }
 
     #[test]

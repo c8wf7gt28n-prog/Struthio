@@ -5,7 +5,7 @@
 // the script its module, with the version in the address (?v=...), so no page
 // can ever run the code of another version. tools/build.sh works the version
 // out from the files and writes it here and into index.html.
-const VERSION = '707285543';
+const VERSION = '4119430197';
 const COPY = `struthio-arcade-${VERSION}`;
 const FILES = [
   './',
