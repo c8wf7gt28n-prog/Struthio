@@ -5,26 +5,30 @@
 //! wholly there or not there at all. Three things are done to it once,
 //! before any livery is put on:
 //!
-//! - The painter's dark outline is taken off, so that the birds read as
-//!   light on the night sky and not as stickers. Only the outer edge goes:
-//!   dark paint with ink all round it is shading, and stays.
+//! - The outline is seen to. The painter worked in dots of two pixels by two
+//!   and drew a line of dark ink round every bird. The old game took that line
+//!   off. This one keeps it, for a bird must stand out from a bright city, and
+//!   cuts the corners of the dots, so that every edge is twice as fine.
 //! - The plumage is marked. It is painted a dark blue that no livery keeps,
 //!   so each of its pixels is noted as plumage, with how bright it was.
 //! - Each cell is cut down to what is inked. The sheet draws every pose
 //!   twice over, so the cuts are shared: 192 poses, half as many pictures.
 use super::pose::Pose;
 use crate::art::decode;
+use crate::art::look::Look;
 
 /// The side of a pose's cell, in pixels: 32 of the world's, three to each.
 pub const CELL: usize = 96;
+/// The side of one of the painter's dots, in pixels.
+const DOT: usize = 2;
 const COLUMNS: usize = 16;
 const ROWS: usize = Pose::COUNT / COLUMNS;
 
 /// A pixel with at least this much alpha is inked.
 const INKED_ALPHA: u8 = 128;
-/// Paint no channel of which is brighter than this is outline dark.
+/// Paint no channel of which is brighter than this is ink.
 const OUTLINE_DARKEST: u8 = 17;
-/// Outline dark is taken off where the sheet is clear this many pixels away,
+/// The old game took ink off where the sheet is clear this many pixels away,
 /// straight up, down, left or right.
 const OUTLINE_REACH: isize = 2;
 
@@ -45,6 +49,8 @@ const SHADE_OVER: f64 = 0.35;
 pub enum Patch {
     /// Nothing is painted here.
     Clear,
+    /// The painter's outline.
+    Ink,
     /// Plumage, from 40 for its darkest shade to 255 for its brightest.
     Plumage { shade: u8 },
     /// Any other paint: red, green, blue.
@@ -63,6 +69,23 @@ pub struct Cut {
     pub patches: Vec<Patch>,
 }
 
+impl Cut {
+    /// A cell cut down to its ink.
+    fn of(cell: &[Patch]) -> Cut {
+        let inked = |x: usize, y: usize| cell[y * CELL + x] != Patch::Clear;
+        let columns: Vec<usize> = (0..CELL).filter(|&x| (0..CELL).any(|y| inked(x, y))).collect();
+        let rows: Vec<usize> = (0..CELL).filter(|&y| (0..CELL).any(|x| inked(x, y))).collect();
+        let (Some(&left), Some(&right), Some(&top), Some(&bottom)) =
+            (columns.first(), columns.last(), rows.first(), rows.last())
+        else {
+            return Cut { left: 0, top: 0, width: 0, height: 0, patches: Vec::new() };
+        };
+        let (width, height) = (right - left + 1, bottom - top + 1);
+        let patches = (0..width * height).map(|at| cell[(top + at / width) * CELL + left + at % width]).collect();
+        Cut { left, top, width, height, patches }
+    }
+}
+
 /// Every pose, cut out and shared.
 pub struct Sheet {
     /// The cuts, each different from the rest.
@@ -72,13 +95,13 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    /// Reads the sheet built into the game. It is checked by the tests, so a
+    /// Reads the sheet built into the game, for birds in this look. It is checked by the tests, so a
     /// sheet of the wrong shape is a broken build, not something to recover from.
-    pub fn read() -> Sheet {
+    pub fn read(look: Look) -> Sheet {
         let painted = Painted::decode(include_bytes!("../../../art/jousters.webp"));
         let mut sheet = Sheet { cuts: Vec::new(), cut_of: [0; Pose::COUNT] };
         for pose in Pose::all() {
-            let cut = painted.cut(pose);
+            let cut = Cut::of(&painted.cell(pose, look));
             let shared = sheet.cuts.iter().position(|earlier| *earlier == cut).unwrap_or_else(|| {
                 sheet.cuts.push(cut);
                 sheet.cuts.len() - 1
@@ -122,11 +145,14 @@ impl Painted {
         [(reach, 0), (-reach, 0), (0, reach), (0, -reach)].iter().any(|(dx, dy)| self.clear(x + dx, y + dy))
     }
 
+    /// What is painted on a pixel. All ink is ink here, wherever it is.
     fn patch(&self, x: usize, y: usize) -> Patch {
         let [red, green, blue, alpha] = self.paint(x, y);
         let brightest = red.max(green).max(blue);
-        if alpha < INKED_ALPHA || (brightest <= OUTLINE_DARKEST && self.near_the_edge(x, y)) {
+        if alpha < INKED_ALPHA {
             Patch::Clear
+        } else if brightest <= OUTLINE_DARKEST {
+            Patch::Ink
         } else if is_plumage(red, green, blue) {
             Patch::Plumage { shade: plumage_shade(brightest) }
         } else {
@@ -134,22 +160,44 @@ impl Painted {
         }
     }
 
-    /// The pose's cell, cut down to its ink.
-    fn cut(&self, pose: Pose) -> Cut {
-        let (cell_x, cell_y) = (pose.number() % COLUMNS * CELL, pose.number() / COLUMNS * CELL);
-        let cell: Vec<Patch> = (0..CELL * CELL).map(|at| self.patch(cell_x + at % CELL, cell_y + at / CELL)).collect();
-        let inked = |x: usize, y: usize| cell[y * CELL + x] != Patch::Clear;
-        let columns: Vec<usize> = (0..CELL).filter(|&x| (0..CELL).any(|y| inked(x, y))).collect();
-        let rows: Vec<usize> = (0..CELL).filter(|&y| (0..CELL).any(|x| inked(x, y))).collect();
-        let (Some(&left), Some(&right), Some(&top), Some(&bottom)) =
-            (columns.first(), columns.last(), rows.first(), rows.last())
-        else {
-            return Cut { left: 0, top: 0, width: 0, height: 0, patches: Vec::new() };
-        };
-        let (width, height) = (right - left + 1, bottom - top + 1);
-        let patches = (0..width * height).map(|at| cell[(top + at / width) * CELL + left + at % width]).collect();
-        Cut { left, top, width, height, patches }
+    /// A pose's cell, row after row, made ready for a look.
+    fn cell(&self, pose: Pose, look: Look) -> Vec<Patch> {
+        let (left, top) = (pose.number() % COLUMNS * CELL, pose.number() / COLUMNS * CELL);
+        let pixels = (0..CELL * CELL).map(|at| (at % CELL, at / CELL));
+        match look {
+            Look::Painted => pixels.map(|(x, y)| self.without_outline(left + x, top + y)).collect(),
+            Look::Shown => {
+                let dot = |[x, y]: [isize; 2]| {
+                    let on_the_cell = [x, y].iter().all(|place| (0..(CELL / DOT) as isize).contains(place));
+                    if on_the_cell { self.patch(left + x as usize * DOT, top + y as usize * DOT) } else { Patch::Clear }
+                };
+                pixels.map(|(x, y)| cornered(dot, x, y)).collect()
+            }
+        }
     }
+
+    /// What the old game made of a pixel: ink on the outer edge is taken off, and any other is dark paint.
+    fn without_outline(&self, x: usize, y: usize) -> Patch {
+        match self.patch(x, y) {
+            Patch::Ink if self.near_the_edge(x, y) => Patch::Clear,
+            Patch::Ink => {
+                let [red, green, blue, _] = self.paint(x, y);
+                Patch::Paint([red, green, blue])
+            }
+            patch => patch,
+        }
+    }
+}
+
+/// What is on a pixel once the corners of the dots are cut: a pixel in the corner of its dot takes the paint of the
+/// two dots it touches, if they are the same and a line steps aside here. (It is the Scale2x of the arcade emulators.)
+fn cornered(dot: impl Fn([isize; 2]) -> Patch, x: usize, y: usize) -> Patch {
+    let [column, row] = [x, y].map(|place| (place / DOT) as isize);
+    // Which way out of the dot this pixel lies, across and down.
+    let [across, down] = [x, y].map(|place| if place % DOT == 0 { -1 } else { 1 });
+    let (beside, over) = (dot([column + across, row]), dot([column, row + down]));
+    let steps_aside = beside == over && beside != dot([column - across, row]) && over != dot([column, row - down]);
+    if steps_aside { beside } else { dot([column, row]) }
 }
 
 fn is_plumage(red: u8, green: u8, blue: u8) -> bool {
@@ -170,6 +218,8 @@ fn plumage_shade(brightest: u8) -> u8 {
 mod tests {
     use super::*;
 
+    const LOOKS: [Look; 2] = [Look::Painted, Look::Shown];
+
     #[test]
     fn the_sheet_is_cut_out_art_with_no_pixel_half_there() {
         let painted = Painted::decode(include_bytes!("../../../art/jousters.webp"));
@@ -177,17 +227,27 @@ mod tests {
     }
 
     #[test]
+    fn the_painter_worked_in_dots_of_two_pixels_by_two() {
+        let painted = Painted::decode(include_bytes!("../../../art/jousters.webp"));
+        for (y, x) in (0..ROWS * CELL).flat_map(|y| (0..COLUMNS * CELL).map(move |x| (y, x))) {
+            assert_eq!(painted.paint(x, y), painted.paint(x / DOT * DOT, y / DOT * DOT), "({x}, {y})");
+        }
+    }
+
+    #[test]
     fn every_pose_is_drawn_twice_so_the_cuts_are_shared() {
-        let sheet = Sheet::read();
-        assert_eq!(sheet.cuts.len(), Pose::COUNT / 2);
-        for pose in Pose::all() {
-            assert_eq!(usize::from(sheet.cut_of[pose.number()]), pose.number() / 2);
+        for look in LOOKS {
+            let sheet = Sheet::read(look);
+            assert_eq!(sheet.cuts.len(), Pose::COUNT / 2);
+            for pose in Pose::all() {
+                assert_eq!(usize::from(sheet.cut_of[pose.number()]), pose.number() / 2);
+            }
         }
     }
 
     #[test]
     fn a_cut_is_as_small_as_its_ink_allows() {
-        for cut in Sheet::read().cuts {
+        for cut in LOOKS.into_iter().flat_map(|look| Sheet::read(look).cuts) {
             assert_eq!(cut.patches.len(), cut.width * cut.height);
             assert!(cut.width > 0 && cut.left + cut.width <= CELL && cut.top + cut.height <= CELL);
             let inked = |x: usize, y: usize| cut.patches[y * cut.width + x] != Patch::Clear;
@@ -198,17 +258,45 @@ mod tests {
     }
 
     #[test]
-    fn the_outline_comes_off_all_round_the_bird() {
+    fn the_old_game_took_the_outline_off_all_round_the_bird() {
         // As painted, the bird at rest fills columns 14 to 87 and rows 24 to 91 of its cell.
-        let sheet = Sheet::read();
+        let sheet = Sheet::read(Look::Painted);
         let idle = &sheet.cuts[usize::from(sheet.cut_of[Pose::IDLE.number()])];
         let cut_box = (idle.left, idle.top, idle.width, idle.height);
         assert_eq!(cut_box, (16, 26, 70, 64), "two pixels of outline are gone from every side");
+        assert!(sheet.cuts.iter().all(|cut| !cut.patches.contains(&Patch::Ink)), "what ink is left is paint");
+    }
+
+    #[test]
+    fn as_the_game_shows_it_a_bird_has_ink_all_round_it() {
+        let painted_right_to_its_edge = |cut: &Cut| {
+            let at = |x: isize, y: isize| {
+                let inside = (0..cut.width as isize).contains(&x) && (0..cut.height as isize).contains(&y);
+                if inside { cut.patches[y as usize * cut.width + x as usize] } else { Patch::Clear }
+            };
+            let pixels = (0..cut.height as isize).flat_map(|y| (0..cut.width as isize).map(move |x| (x, y)));
+            let painted = pixels.filter(|&(x, y)| !matches!(at(x, y), Patch::Clear | Patch::Ink));
+            let beside = |(x, y): (isize, isize)| [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)];
+            painted.filter(|&pixel| beside(pixel).contains(&Patch::Clear)).count()
+        };
+        // The painter left the ink off here and there, at the tip of a lance or a wing.
+        assert!(Sheet::read(Look::Shown).cuts.iter().all(|cut| painted_right_to_its_edge(cut) < 40));
+    }
+
+    #[test]
+    fn a_line_of_dots_that_steps_aside_has_its_corners_cut() {
+        let ink = |[x, y]: [isize; 2]| if x == y { Patch::Ink } else { Patch::Clear };
+        let shown: Vec<String> = (0..6)
+            .map(|y| (0..6).map(|x| if cornered(ink, x, y) == Patch::Ink { '#' } else { '.' }).collect())
+            .collect();
+        assert_eq!(shown, ["##....", "###...", ".###..", "..###.", "...###", "....##"], "a slope and no stair");
+        let block = |[x, y]: [isize; 2]| if x < 1 && y < 1 { Patch::Ink } else { Patch::Clear };
+        assert_eq!(cornered(block, 0, 0), Patch::Ink);
     }
 
     #[test]
     fn the_plumage_is_marked_and_no_dark_blue_is_left_as_paint() {
-        let sheet = Sheet::read();
+        let sheet = Sheet::read(Look::Painted);
         for cut in &sheet.cuts {
             let plumage = cut.patches.iter().filter(|patch| matches!(patch, Patch::Plumage { .. })).count();
             assert!(plumage > 400, "wings, back and tail are plumage: {plumage}");

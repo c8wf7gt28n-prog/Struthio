@@ -9,11 +9,11 @@ use super::steady::Spot;
 use crate::art::islands::{IslandArt, Islands, glow_gain};
 use crate::art::look::Look;
 use crate::art::props::{Placed, Props};
-use crate::art::riders::{self, Gait, Livery, Pose, Riders};
+use crate::art::riders::{self, Feathers, Gait, Livery, Pose, Riders};
 use crate::art::rings::{RING_BURST_TICKS, RING_STAGGER_TICKS, RingKind, Rings};
 use crate::gfx::colour::{lit, rgba, scaled};
 use crate::gfx::shape::glow;
-use crate::gfx::{Align, Lettering, Rect, Stamp, Surface};
+use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::{Actor, Life, Side};
@@ -28,6 +28,8 @@ const RING_GOLD: u32 = 0xFFC83C;
 /// How bright the light around a ring is, of 255: at rest, and what a beat adds.
 const RING_LIGHT: f32 = 96.0;
 const RING_LIGHT_ON_THE_BEAT: f32 = 90.0;
+/// How bright the light around the player's bird is, of 255.
+const HALO_LIGHT: u32 = 90;
 /// A ring further than this from the playfield, in frame pixels, is not drawn.
 const RING_REACH: i32 = 150;
 /// How dark a scanline is, of 255, and how many frame rows apart they lie.
@@ -88,6 +90,7 @@ impl Loading {
             props,
             rings,
             light: glow(48),
+            halo: 0,
             gait: Gait::new(),
             ghost_gait: Gait::new(),
             age: 0.0,
@@ -117,6 +120,8 @@ pub struct World {
     props: Props,
     rings: Rings,
     light: Surface,
+    /// The light around the player's bird: some of the colour of its feathers.
+    halo: Pixel,
     gait: Gait,
     /// Ticks this world has been alive: the clock of everything that moves by itself.
     age: f64,
@@ -166,6 +171,12 @@ impl World {
     /// The art of the ground that every run begins on.
     pub fn ground(&self) -> &IslandArt {
         self.islands.art(GROUND)
+    }
+
+    /// Dresses the player's bird, and the light around it, in feathers of these colours.
+    pub fn dress_player(&mut self, feathers: &Feathers) {
+        self.riders.dress_player(feathers);
+        self.halo = scaled(feathers[2], HALO_LIGHT);
     }
 
     /// A run, or a replay of one, begins: the rings appear afresh and nothing is left over.
@@ -242,6 +253,11 @@ impl World {
         let flickering = state.player.invulnerable > 0 && state.tick & 2 != 0;
         if let (Some(pose), false) = (self.gait.player(), flickering) {
             let (at, facing) = (shot.places.player, state.player.facing);
+            for cell in riders::places(at, shot.places.view) {
+                let middle = |corner: i64| corner as i32 + riders::CELL as i32 / 2;
+                let centre = (middle(cell.left) + shot.playfield.x, middle(cell.top) + shot.playfield.y);
+                self.draw_light(frame, centre, Stamp::LIGHT.inked(self.halo), shot.playfield);
+            }
             self.draw_rider(frame, &Mount { livery: Livery::Player, pose, at, facing, ink: Stamp::OVER }, shot);
         }
         if shot.scanlines {
@@ -288,7 +304,7 @@ impl World {
         let waiting = state.rules().rings.iter().zip(0..).filter(|(_, order)| state.climb.ring_mask >> order & 1 == 0);
         for (&at, order) in waiting {
             if let Some(centre) = ring_centre(at, shot) {
-                self.draw_light(frame, centre, RING_CYAN, light, shot.playfield);
+                self.draw_light(frame, centre, Stamp::LIGHT.tinted(RING_CYAN, light), shot.playfield);
                 let live = self.rings.live(
                     RingKind::Cyan,
                     centre,
@@ -303,7 +319,7 @@ impl World {
         {
             // A ring whose arrival nobody saw (a replay, a run continued) is simply there.
             let age = self.gold_born.map_or(-1, |born| self.ticks_since(born));
-            self.draw_light(frame, centre, RING_GOLD, light, shot.playfield);
+            self.draw_light(frame, centre, Stamp::LIGHT.tinted(RING_GOLD, light), shot.playfield);
             lay(frame, self.rings.live(RingKind::Gold, centre, state.tick, age));
         }
         for burst in &self.bursts {
@@ -358,13 +374,13 @@ impl World {
         }
     }
 
-    /// A soft light of `strength` (of 255) centred on a point of the frame, kept to the playfield.
-    fn draw_light(&self, frame: &mut Surface, (x, y): (i32, i32), colour: u32, strength: u8, playfield: Rect) {
+    /// A soft light centred on a point of the frame, kept to the playfield.
+    fn draw_light(&self, frame: &mut Surface, (x, y): (i32, i32), light: Stamp, playfield: Rect) {
         let reach = self.light.width() as i32 / 2;
         let whole = Rect::new(x - reach, y - reach, 2 * reach, 2 * reach);
         let shown = whole.intersection(playfield);
         let part = shown.moved(-whole.x, -whole.y);
-        frame.stamp_part(&self.light, part, shown.x, shown.y, Stamp::LIGHT.tinted(colour, strength));
+        frame.stamp_part(&self.light, part, shown.x, shown.y, light);
     }
 }
 

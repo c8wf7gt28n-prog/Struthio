@@ -7,8 +7,14 @@
 //! the plumage the livery's plume colour; steel, leather and anything else
 //! the painter left neutral come through untouched, so every rider carries
 //! the same lance.
+//!
+//! The game shows the birds in richer plumage than the old one did: each of the
+//! painter's three shades of blue becomes a feather colour of its own, and the
+//! player chooses theirs.
 use super::sheet::Patch;
+use crate::art::look::Look;
 use crate::gfx::Pixel;
+use crate::gfx::colour;
 use crate::gfx::surface::{CLEAR, opaque};
 use crate::sim::state::Class;
 
@@ -26,6 +32,16 @@ pub enum Livery {
     Shadow,
 }
 
+/// The colours of a plumage, from its lights to its shadows.
+pub type Feathers = [Pixel; 4];
+
+/// What the player's bird wears until another plumage is chosen: the azure of the tower's crystal.
+pub const PLAYERS_OWN: Feathers =
+    [colour::rgb(0xC4F0FF), colour::rgb(0x62C8FF), colour::rgb(0x229CFF), colour::rgb(0x0E5EE0)];
+
+/// The line round a bird.
+const OUTLINE: Pixel = colour::rgb(0x04060F);
+
 impl Livery {
     pub const ALL: [Livery; 4] = [Livery::Player, Livery::Bounder, Livery::Hunter, Livery::Shadow];
 
@@ -38,13 +54,35 @@ impl Livery {
         }
     }
 
-    /// The pixel a patch of the sheet becomes in this livery.
+    /// What the plumage is feathered in as the game shows it.
+    pub(super) fn feathers(self) -> Feathers {
+        match self {
+            Livery::Player => PLAYERS_OWN,
+            Livery::Bounder => [0xFFE2B4, 0xF0B06A, 0xCC823E, 0x925024].map(colour::rgb),
+            Livery::Hunter => [0xFFC8B4, 0xFF7A4E, 0xEC3A2C, 0xA8161E].map(colour::rgb),
+            Livery::Shadow => [0xEAD0FF, 0xBC88FF, 0x8E4CE6, 0x5C28AE].map(colour::rgb),
+        }
+    }
+
+    /// The pixel a patch of the sheet became in this livery in the old game.
     pub(super) fn dye(self, patch: Patch) -> Pixel {
         let ink = self.ink();
         match patch {
             Patch::Clear => CLEAR,
+            Patch::Ink => OUTLINE,
             Patch::Plumage { shade } => solid(scale(ink.plume, PLUME_DARKEST + PLUME_RANGE * unit(shade))),
             Patch::Paint(paint) => solid(ink.dye(paint.map(unit))),
+        }
+    }
+
+    /// The pixel it becomes as the game shows it, in plumage of these colours, before any light falls on it.
+    pub(super) fn show(self, patch: Patch, feathers: &Feathers) -> Pixel {
+        match patch {
+            Patch::Plumage { shade } => {
+                let feather = feather(shade);
+                colour::mix(feathers[feather], feathers[feather - 1], LIGHTER)
+            }
+            _ => Look::Shown.of_pixel(self.dye(patch)),
         }
     }
 
@@ -134,6 +172,19 @@ const SHADOW: Ink = Ink {
     plume: rgb(112, 66, 172),
     glint: None,
 };
+
+/// Every shade of plumage is this far, of 255, on the way to the next lighter feather.
+const LIGHTER: u32 = 90;
+
+/// Which of the feather colours a shade of the painter's plumage is. He used three, and the darkest for most of the
+/// bird; there are four, and the lightest is never worn unmixed.
+fn feather(shade: u8) -> usize {
+    match shade {
+        0..=149 => 3,
+        150..=234 => 2,
+        235..=255 => 1,
+    }
+}
 
 /// Plumage runs from this share of the plume colour in its darkest shade...
 const PLUME_DARKEST: f32 = 0.40;
@@ -283,9 +334,19 @@ mod tests {
     }
 
     #[test]
+    fn as_the_game_shows_it_plumage_is_the_feathers_chosen_from_dark_to_light() {
+        let jade = [0xDFFFEC, 0x86F2BE, 0x34CC90, 0x12865F].map(colour::rgb);
+        let worn = [98, 215, 255].map(|shade| Livery::Player.show(Patch::Plumage { shade }, &jade));
+        assert_eq!(worn, [3, 2, 1].map(|n| colour::mix(jade[n], jade[n - 1], LIGHTER)));
+        let cape = |feathers: &Feathers| Livery::Player.show(Patch::Paint([230, 30, 30]), feathers);
+        assert_eq!(cape(&jade), cape(&Livery::Player.feathers()), "whatever the feathers, the cape is crimson");
+    }
+
+    #[test]
     fn nothing_is_dyed_where_nothing_is_painted() {
         for livery in Livery::ALL {
             assert_eq!(livery.dye(Patch::Clear), CLEAR);
+            assert_eq!(livery.show(Patch::Clear, &livery.feathers()), CLEAR);
         }
     }
 }

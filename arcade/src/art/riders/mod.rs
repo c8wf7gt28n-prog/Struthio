@@ -2,9 +2,11 @@
 //!
 //! One bird and its rider were painted in 192 poses. `Riders::load` dyes
 //! that sheet once in each of four liveries (the player's, and one for each
-//! class of rival), so that drawing a rider is copying a small picture. A
-//! `Gait` watches the game and says which pose each rider shows; `places`
-//! says where on the playfield its cell goes.
+//! class of rival), so that drawing a rider is copying a small picture. As the
+//! game shows them the birds are also outlined, lit, and feathered as the
+//! player likes: see `Riders::load_in` and `Riders::dress_player`. A `Gait`
+//! watches the game and says which pose each rider shows; `places` says where
+//! on the playfield its cell goes.
 //!
 //! A picture is trimmed to its ink and painted facing right. To draw a
 //! rider, put the picture at its place in the cell, mirrored if the rider
@@ -39,17 +41,18 @@
 //! Rivals are drawn the same way while they are `Life::Mounted`, in
 //! `Livery::of(rival.class)` and the pose `gait.rival(rival.id)`.
 mod gait;
+mod light;
 mod livery;
 mod pose;
 mod sheet;
 
 pub use gait::Gait;
-pub use livery::Livery;
+pub use livery::{Feathers, Livery, PLAYERS_OWN};
 pub use pose::{Move, Pose};
 pub use sheet::CELL;
 
 use crate::art::look::Look;
-use crate::gfx::{Cutout, Pixel, Surface};
+use crate::gfx::{Cutout, Surface};
 use crate::sim::rules::BIRD;
 use crate::sim::state::Side;
 use crate::view::camera::{ACROSS, View, column};
@@ -59,10 +62,12 @@ use std::collections::BTreeMap;
 
 /// Every pose of every livery, ready to draw.
 pub struct Riders {
+    look: Look,
+    sheet: Sheet,
     /// The pictures of each livery, in the order of `Livery::ALL`.
-    liveries: Vec<Vec<Picture>>,
-    /// Which picture of its livery each pose is: the sheet repeats itself.
-    picture_of: [u8; Pose::COUNT],
+    liveries: [Vec<Picture>; Livery::ALL.len()],
+    /// What the player's bird is feathered in.
+    worn: Feathers,
 }
 
 impl Riders {
@@ -73,22 +78,49 @@ impl Riders {
         Riders::load_in(Look::Painted)
     }
 
-    /// The same, in the colours of a look: `Look::Shown` is what the game draws.
+    /// The same, in a look: `Look::Shown` is what the game draws.
     pub fn load_in(look: Look) -> Riders {
-        let sheet = Sheet::read();
-        let dyed = |livery: Livery| {
-            // The painter used a handful of colours, so each is dyed once.
-            let mut dyes = BTreeMap::new();
-            let mut dye = |patch: Patch| *dyes.entry(patch).or_insert_with(|| look.of_pixel(livery.dye(patch)));
-            sheet.cuts.iter().map(|cut| Picture::dyed(cut, &mut dye)).collect()
-        };
-        Riders { liveries: Livery::ALL.into_iter().map(dyed).collect(), picture_of: sheet.cut_of }
+        let sheet = Sheet::read(look);
+        let liveries = Livery::ALL.map(|livery| pictures(&sheet, livery, &livery.feathers(), look));
+        Riders { look, sheet, liveries, worn: Livery::Player.feathers() }
+    }
+
+    /// Dyes the player's bird in other feathers, from their lights to their shadows, if it does not wear them
+    /// already. The old game's look has no choice of them.
+    pub fn dress_player(&mut self, feathers: &Feathers) {
+        if *feathers != self.worn {
+            self.liveries[Livery::Player as usize] = pictures(&self.sheet, Livery::Player, feathers, self.look);
+            self.worn = *feathers;
+        }
     }
 
     /// One pose in one livery.
     pub fn picture(&self, livery: Livery, pose: Pose) -> &Picture {
-        &self.liveries[livery as usize][usize::from(self.picture_of[pose.number()])]
+        &self.liveries[livery as usize][usize::from(self.sheet.cut_of[pose.number()])]
     }
+}
+
+/// Every cut of the sheet in one livery.
+fn pictures(sheet: &Sheet, livery: Livery, feathers: &Feathers, look: Look) -> Vec<Picture> {
+    // The painter used a handful of colours, so each is dyed once.
+    let mut dyes = BTreeMap::new();
+    let mut dye = |patch: Patch| {
+        *dyes.entry(patch).or_insert_with(|| match look {
+            Look::Painted => livery.dye(patch),
+            Look::Shown => livery.show(patch, feathers),
+        })
+    };
+    let picture = |cut: &Cut| {
+        let mut bird = Surface::new(cut.width, cut.height);
+        for (pixel, patch) in bird.pixels_mut().iter_mut().zip(&cut.patches) {
+            *pixel = dye(*patch);
+        }
+        if look == Look::Shown {
+            light::fall_on(&mut bird, cut);
+        }
+        Picture { cutout: Cutout::of(bird), left: cut.left, top: cut.top }
+    };
+    sheet.cuts.iter().map(picture).collect()
 }
 
 /// One pose in one livery: the picture, trimmed to what is inked, and where
@@ -100,14 +132,6 @@ pub struct Picture {
 }
 
 impl Picture {
-    fn dyed(cut: &Cut, dye: &mut impl FnMut(Patch) -> Pixel) -> Picture {
-        let mut surface = Surface::new(cut.width, cut.height);
-        for (pixel, patch) in surface.pixels_mut().iter_mut().zip(&cut.patches) {
-            *pixel = dye(*patch);
-        }
-        Picture { cutout: Cutout::of(surface), left: cut.left, top: cut.top }
-    }
-
     /// The picture, painted facing right. For a rider facing left the caller
     /// mirrors it, left to right.
     pub fn cutout(&self) -> &Cutout {
@@ -167,10 +191,12 @@ pub fn places([x, y]: Spot, view: View) -> impl Iterator<Item = Place> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::colour::rgb;
     use crate::gfx::surface::{CLEAR, unpack};
     use crate::sim::State;
     use crate::sim::digest::sha256_hex;
     use crate::sim::tower::GROUND_Y;
+    use std::collections::BTreeSet;
 
     /// Every livery's pictures may take this much memory between them.
     const MEMORY_BUDGET_BYTES: usize = 12 << 20;
@@ -181,10 +207,9 @@ mod tests {
 
     #[test]
     fn every_pose_of_every_livery_is_inked_and_lies_inside_its_cell() {
-        let riders = Riders::load();
-        assert_eq!(riders.liveries.len(), Livery::ALL.len());
         assert_eq!(Livery::ALL.map(|livery| livery as usize), [0, 1, 2, 3], "the liveries are kept in this order");
-        for livery in Livery::ALL {
+        let both = [Riders::load(), Riders::load_in(Look::Shown)];
+        for (riders, livery) in both.iter().flat_map(|riders| Livery::ALL.map(|livery| (riders, livery))) {
             for pose in Pose::all() {
                 let picture = riders.picture(livery, pose);
                 let (width, height) = (picture.surface().width() as i64, picture.surface().height() as i64);
@@ -236,7 +261,7 @@ mod tests {
 
     #[test]
     fn each_livery_wears_plumage_of_its_own_colour() {
-        let (sheet, riders) = (Sheet::read(), Riders::load());
+        let (sheet, riders) = (Sheet::read(Look::Painted), Riders::load());
         for pose in Pose::all() {
             let cut = &sheet.cuts[usize::from(sheet.cut_of[pose.number()])];
             let plumage = |livery| {
@@ -274,8 +299,37 @@ mod tests {
     }
 
     #[test]
+    fn as_the_game_shows_them_the_birds_are_outlined_and_lit() {
+        let (sheet, riders) = (Sheet::read(Look::Shown), Riders::load_in(Look::Shown));
+        for (cut, picture) in sheet.cuts.iter().zip(&riders.liveries[Livery::Player as usize]) {
+            let pixels = || picture.surface().pixels().iter().zip(&cut.patches);
+            let shades = |wanted: fn(&Patch) -> bool| -> BTreeSet<u32> {
+                pixels().filter(|(_, patch)| wanted(patch)).map(|(pixel, _)| *pixel).collect()
+            };
+            assert_eq!(shades(|patch| *patch == Patch::Ink).len(), 1, "one ink");
+            assert!(shades(|patch| matches!(patch, Patch::Plumage { .. })).len() > 40, "and feathers of many shades");
+            assert!(pixels().all(|(pixel, patch)| (*pixel == CLEAR) == (*patch == Patch::Clear)));
+        }
+    }
+
+    #[test]
+    fn the_player_is_dressed_in_the_feathers_chosen_and_nobody_else_is() {
+        let jade = [0xDFFFEC, 0x86F2BE, 0x34CC90, 0x12865F].map(rgb);
+        let (blue, mut dressed) = (Riders::load_in(Look::Shown), Riders::load_in(Look::Shown));
+        dressed.dress_player(&jade);
+        let as_before = |riders: &Riders| {
+            Livery::ALL.map(|livery| {
+                riders.picture(livery, Pose::IDLE).surface() == blue.picture(livery, Pose::IDLE).surface()
+            })
+        };
+        assert_eq!(as_before(&dressed), [false, true, true, true]);
+        dressed.dress_player(&PLAYERS_OWN);
+        assert_eq!(as_before(&dressed), [true; 4], "and can change back");
+    }
+
+    #[test]
     fn all_the_liveries_fit_in_twelve_megabytes() {
-        let riders = Riders::load();
+        let riders = Riders::load_in(Look::Shown);
         let bytes: usize =
             riders.liveries.iter().flatten().map(|picture| size_of_val(picture.surface().pixels())).sum();
         assert!(bytes < MEMORY_BUDGET_BYTES, "{bytes} bytes");

@@ -31,7 +31,12 @@ impl Stamp {
 
     /// The same stamp in a colour (`0xRRGGBB`) at an opacity of 0 to 255.
     pub const fn tinted(self, hex: u32, opacity: u8) -> Stamp {
-        Stamp { tint: rgba(hex, opacity), ..self }
+        self.inked(rgba(hex, opacity))
+    }
+
+    /// The same stamp in the colour and at the opacity of a pixel.
+    pub const fn inked(self, ink: Pixel) -> Stamp {
+        Stamp { tint: ink, ..self }
     }
 
     /// The same stamp at an opacity of 0 to 255.

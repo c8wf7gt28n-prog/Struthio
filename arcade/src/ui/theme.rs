@@ -1,5 +1,6 @@
 //! The colours the controls wear, one theme for each [`Plumage`].
 use super::masonry::Crystal;
+use crate::art::riders::PLAYERS_OWN;
 use crate::gfx::Pixel;
 use crate::gfx::colour::{WHITE, mix, rgb};
 use crate::save::Plumage;
@@ -29,16 +30,16 @@ impl Theme {
     pub const fn of(plumage: Plumage) -> Theme {
         match plumage {
             Plumage::Blue => Theme {
-                feathers: [rgb(0xB8E6FF), rgb(0x7CC4FF), rgb(0x4A98F5), rgb(0x2A6AD8)],
+                feathers: PLAYERS_OWN,
                 metal: GOLD,
-                sparks: [rgb(0x5FB0FF), rgb(0x2F6FD8)],
-                well: rgb(0x040A18),
-                rain: [rgb(0x1A4FB8), rgb(0x0C2A66)],
+                sparks: [rgb(0x48B8FF), rgb(0x1E74E4)],
+                well: rgb(0x030A18),
+                rain: [rgb(0x1058C4), rgb(0x08306C)],
                 stripes: SUNSET,
                 lamp: [rgb(0x5A5CFF), rgb(0x2CC8FF)],
             },
             Plumage::Ember => Theme {
-                feathers: [rgb(0xFFF3BE), rgb(0xFFC04A), rgb(0xF97B1C), rgb(0xC63A12)],
+                feathers: [rgb(0xFFF6C8), rgb(0xFFCE52), rgb(0xFF9A20), rgb(0xE05A10)],
                 metal: GOLD,
                 sparks: [rgb(0xFF8A3C), rgb(0xB8401A)],
                 well: rgb(0x140603),
@@ -78,7 +79,7 @@ impl Theme {
 
     /// Crystal in these colours, from its shadows to its lights.
     pub const fn crystal(&self) -> Crystal {
-        [self.well, self.feathers[3], self.feathers[1], self.feathers[0]]
+        [self.well, self.feathers[3], self.feathers[2], self.feathers[0]]
     }
 
     /// The same colours with a light on them, `share` of 255 of the way to white.
