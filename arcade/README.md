@@ -27,7 +27,7 @@ and plays without a network.
 
 ### What the screen tells you
 
-- **The crystal** hanging at the top is the strength in your wings. Flapping
+- **The crystal** hanging along the top is the strength in your wings. Flapping
   spends it, from the edges inwards, and it comes back on any island. When it
   burns red, land.
 - **The little moon** turns with the big one. The six rings of the round stand
@@ -50,7 +50,10 @@ and plays without a network.
 - **Left alone**, the title plays to itself and gives away a tip or two.
 
 A run is saved as it goes. Close the page mid-climb and the title offers
-CONTINUE. High scores from STRUTHIO ARCADE 1.x are still there.
+CONTINUE: the run waits on the pause card, whole, with its ghost beside it and
+its climb and its photo from the first wing beat. If the browser has no room to
+keep the run, the pause card says NOT SAVED. High scores from STRUTHIO ARCADE
+1.x are still there.
 
 ## Desk mode
 
