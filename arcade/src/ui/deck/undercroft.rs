@@ -16,17 +16,18 @@ const ACROSS: i32 = FRAME_WIDTH as i32;
 /// The lake takes this much of the deck, but no more rows than this.
 const LAKE_SHARE: i32 = 6;
 const DEEPEST_LAKE: i32 = 66;
-/// The haze over the lake begins this far down the deck, and is this thick at the shore, of 255.
-const HAZE_BEGINS: f32 = 0.36;
+/// The haze over the lake begins this far down the deck, thickens by this power, and is this thick at the shore, of 255.
+const HAZE_BEGINS: f32 = 0.30;
+const HAZE_GATHERS: f32 = 2.8;
 const HAZE: f32 = 176.0;
 /// The haze is dithered between this many shades.
-const HAZE_SHADES: f32 = 8.0;
+const HAZE_SHADES: f32 = 12.0;
 const DITHER: [[u8; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 /// How dark it is around what a thumb presses, of 255, and how many pixels that darkness takes to lift.
 const SHADE: f32 = 225.0;
 const SHADE_LIFTS: f32 = 26.0;
 /// How much light the vault loses down here, of 255.
-const VAULT_DIMMED: u8 = 60;
+const VAULT_DIMMED: u8 = 24;
 const EMBERS: u32 = 26;
 
 /// The deck's scenery in the colours of one plumage.
@@ -118,7 +119,7 @@ impl Undercroft {
         let glow = mix(self.lava[3], self.lava[2], 76);
         for (y, line) in (0..rows).step_by(SCALE as usize).zip(0..) {
             let down = (y as f32 / shore.max(1) as f32 - HAZE_BEGINS) / (1.0 - HAZE_BEGINS);
-            let thick = down.clamp(0.0, 1.0).powf(1.9) * HAZE / 255.0 * HAZE_SHADES;
+            let thick = down.clamp(0.0, 1.0).powf(HAZE_GATHERS) * HAZE / 255.0 * HAZE_SHADES;
             let night = mix(rgb(0x0A1026), INK, (y * 255 / rows.max(1)) as u32);
             for (x, column) in (0..ACROSS).step_by(SCALE as usize).zip(0..) {
                 let grain = (f32::from(DITHER[line % 4][column % 4]) + 0.5) / 16.0;

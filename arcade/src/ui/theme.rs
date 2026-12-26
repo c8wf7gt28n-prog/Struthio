@@ -77,9 +77,10 @@ impl Theme {
         }
     }
 
-    /// Crystal in these colours, from its shadows to its lights.
+    /// Crystal in these colours, from its shadows to its lights, with the depth of the crystal under the islands.
     pub const fn crystal(&self) -> Crystal {
-        [self.well, self.feathers[3], self.feathers[2], self.feathers[0]]
+        let [palest, _, bright, deep] = self.feathers;
+        [self.well, mix(self.well, deep, 150), bright, palest]
     }
 
     /// The same colours with a light on them, `share` of 255 of the way to white.

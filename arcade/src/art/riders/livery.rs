@@ -37,7 +37,7 @@ pub type Feathers = [Pixel; 4];
 
 /// What the player's bird wears until another plumage is chosen: the azure of the tower's crystal.
 pub const PLAYERS_OWN: Feathers =
-    [colour::rgb(0xC4F0FF), colour::rgb(0x62C8FF), colour::rgb(0x229CFF), colour::rgb(0x0E5EE0)];
+    [colour::rgb(0xC4F4FF), colour::rgb(0x62CCFF), colour::rgb(0x18A2FC), colour::rgb(0x0A66D6)];
 
 /// The line round a bird.
 const OUTLINE: Pixel = colour::rgb(0x04060F);
