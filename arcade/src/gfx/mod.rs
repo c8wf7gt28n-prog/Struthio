@@ -20,9 +20,12 @@
 pub mod chance;
 pub mod colour;
 pub mod cutout;
+pub mod figures;
 pub mod font;
 pub mod globe;
+pub mod light;
 pub mod nudge;
+pub mod pixel_art;
 pub mod png;
 pub mod rect;
 pub mod resize;

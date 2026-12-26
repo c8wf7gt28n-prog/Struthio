@@ -2,6 +2,7 @@
 //! felt. The same show plays for a run being flown and for one being watched
 //! again.
 use super::words;
+use crate::art::riders::Feathers;
 use crate::audio::Director;
 use crate::gfx::{Rect, Surface};
 use crate::host::Request;
@@ -32,13 +33,14 @@ pub struct Show {
     pub hud: Hud,
     effects: Effects,
     banner: Option<Banner>,
-    /// The player's bird was in the air at the last tick.
+    /// At the last tick the player's bird was there, and in the air.
+    present: bool,
     aloft: bool,
 }
 
 impl Show {
     pub fn new(world: World, director: Director, hud: Hud) -> Show {
-        Show { world, director, hud, effects: Effects::new(), banner: None, aloft: false }
+        Show { world, director, hud, effects: Effects::new(), banner: None, present: false, aloft: false }
     }
 
     /// A run, or a replay of one, begins at `state`: nothing is left in the air.
@@ -47,7 +49,14 @@ impl Show {
         self.hud.begin(state);
         self.effects.clear();
         self.banner = None;
+        self.present = state.player.active();
         self.aloft = false;
+    }
+
+    /// Dresses the player's bird in feathers of these colours: those it wears, and those it loses.
+    pub fn dress_player(&mut self, feathers: &Feathers) {
+        self.world.dress_player(feathers);
+        self.effects.dress_player(feathers);
     }
 
     pub fn announce(&mut self, banner: Banner) {
@@ -60,12 +69,15 @@ impl Show {
         self.hud.tick(state, events);
         self.effects.tick(pace as f32);
         self.effects.take_in(events, state);
-        let standing = state.player.grounded.is_some();
+        let (present, standing) = (state.player.active(), state.player.grounded.is_some());
+        if present && !self.present {
+            self.effects.arrive(state);
+        }
         let landed = self.aloft && standing;
-        self.aloft = !standing && state.player.active();
         if landed {
             self.effects.land(state);
         }
+        (self.present, self.aloft) = (present, present && !standing);
         if !matches!(audience, Audience::EmptyRoom) {
             self.director.hear(events, state);
         }
@@ -85,15 +97,12 @@ impl Show {
     pub fn draw(&mut self, frame: &mut Surface, state: &State, shot: &Shot, settings: &Settings) {
         let playfield = shot.playfield;
         self.world.draw(frame, state, shot);
-        self.effects.draw(frame, playfield, shot.places.view, shot.share);
+        self.effects.draw(frame, shot, shot.lively && !settings.reduced_flashing);
         if settings.shake && shot.lively {
             let [across, down] = self.effects.jolt();
             if (across, down) != (0, 0) {
                 frame.nudge(playfield.y as usize..playfield.bottom() as usize, across, down);
             }
-        }
-        if !settings.reduced_flashing && shot.lively {
-            self.effects.draw_flash(frame, playfield);
         }
     }
 
@@ -146,6 +155,10 @@ mod tests {
             let events = step(&mut state, &input);
             show.tick(&state, &events, 0.5, 1.0, Audience::EmptyRoom);
             let view = camera.follow(&state);
+            // Whatever is drawn stays for longer than this, and drawing is most of the work.
+            if state.tick % 3 != 0 {
+                continue;
+            }
             let places = Places::of(&state, None, view);
             let shot = Shot {
                 places: &places,

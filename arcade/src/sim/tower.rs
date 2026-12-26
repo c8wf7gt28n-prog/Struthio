@@ -155,6 +155,14 @@ pub fn round_rules(round: i64) -> RoundRules {
     }
 }
 
+impl RoundRules {
+    /// Where the ring hangs that an event calls number `order`: the first of a round is 1.
+    pub fn ring(&self, order: i64) -> Option<[i64; 2]> {
+        let before = usize::try_from(order - 1).ok()?;
+        self.rings.get(before).copied()
+    }
+}
+
 /// 0 at the ground, 1 at the moon.
 pub fn altitude(y: i64) -> f64 {
     ((GROUND_Y - y) as f64 / (GROUND_Y - TOP_Y) as f64).clamp(0.0, 1.0)

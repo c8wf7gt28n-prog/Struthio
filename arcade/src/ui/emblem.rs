@@ -11,8 +11,8 @@
 //! | `o`       | a dash of the gauge around the ring                       |
 use std::f32::consts::TAU;
 
-use super::pixel_art::{inked, painted};
 use super::theme::Theme;
+use crate::gfx::pixel_art::{inked, painted};
 use crate::gfx::{Pixel, Surface};
 
 /// The left wing. The right wing is its mirror image.

@@ -1,10 +1,10 @@
 //! The climb: the profile of a run drawn as a line of light between the floor of the tower and the moon, with a
 //! mark wherever a ring was taken or the bird fell. A row under it counts the marks and so says what they are.
 use super::palette::{CYAN, DIM, GOLD, GOLD_PALE, INK, LAVA, NIGHT, WHITE};
-use super::pixel_art::painted;
 use super::theme::Theme;
 use crate::flight::{Mark, Profile};
 use crate::gfx::colour::{mix, scaled};
+use crate::gfx::pixel_art::painted;
 use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
 
 /// Frame pixels to a pixel of the chart, and the chart's size in those.

@@ -5,17 +5,19 @@ use std::ops::Range;
 use super::backdrop::{Backdrop, Moment, Motion, Rear, moon_turn_after_tick};
 use super::camera::column;
 use super::places::Places;
-use super::steady::Spot;
+use super::steady::{self, Spot};
 use crate::art::islands::{IslandArt, Islands, glow_gain};
 use crate::art::look::Look;
 use crate::art::props::{Placed, Props};
-use crate::art::riders::{self, Feathers, Gait, Livery, Pose, Riders};
+use crate::art::riders::{self, Feathers, Gait, Livery, PLAYERS_OWN, Pose, Riders};
 use crate::art::rings::{RING_BURST_TICKS, RING_STAGGER_TICKS, RingKind, Rings};
 use crate::gfx::colour::{lit, rgba, scaled};
+use crate::gfx::light::Hoop;
 use crate::gfx::shape::glow;
 use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
 use crate::sim::State;
 use crate::sim::event::Event;
+use crate::sim::rules::SHIMMER;
 use crate::sim::state::{Actor, Life, Side};
 use crate::sim::tower::{GOLD_RING, GROUND};
 
@@ -33,6 +35,16 @@ const RING_LIGHT_REACH: usize = 104;
 const HALO_REACH: usize = 48;
 /// How bright the light around the player's bird is, of 255.
 const HALO_LIGHT: u32 = 90;
+/// A dive leaves the light of the bird behind for so many ticks, at every so many of them, and this bright at first.
+const DIVE_TICKS: f64 = 18.0;
+const TRAIL_TICKS: f64 = 12.0;
+const TRAIL_EVERY: f64 = 2.0;
+const TRAIL_LIGHT: f64 = 130.0;
+/// The light that shields a bird just come back: how wide it is, how bright, of 255, when it is whole and just before
+/// it is gone, and for how many ticks it then blinks.
+const SHIELD: Hoop = Hoop { radius: 52.0, reach: 7.0, squash: 1.0 };
+const SHIELD_LIGHT: [i64; 2] = [190, 110];
+const SHIELD_BLINKS: i64 = 48;
 /// A ring further than this from the playfield, in frame pixels, is not drawn.
 const RING_REACH: i32 = 150;
 /// How dark a scanline is, of 255, and how many frame rows apart they lie.
@@ -102,7 +114,8 @@ impl Loading {
             rings,
             ring_light: glow(RING_LIGHT_REACH),
             halo: glow(HALO_REACH),
-            halo_ink: 0,
+            halo_ink: scaled(PLAYERS_OWN[2], HALO_LIGHT),
+            feather_light: PLAYERS_OWN[1],
             gait: Gait::new(),
             ghost_gait: Gait::new(),
             age: 0.0,
@@ -112,6 +125,8 @@ impl Loading {
             rings_born: 0.0,
             gold_born: None,
             bursts: Vec::new(),
+            dived: None,
+            trail: Vec::new(),
         })
     }
 }
@@ -135,6 +150,8 @@ pub struct World {
     /// The light around the player's bird, and what it is inked in: some of the colour of its feathers.
     halo: Surface,
     halo_ink: Pixel,
+    /// The colour of the light that its feathers shed.
+    feather_light: Pixel,
     gait: Gait,
     /// Ticks this world has been alive: the clock of everything that moves by itself.
     age: f64,
@@ -149,6 +166,15 @@ pub struct World {
     rings_born: f64,
     gold_born: Option<f64>,
     bursts: Vec<Burst>,
+    /// When the player's bird last folded its wings and dived, and where its light still is.
+    dived: Option<f64>,
+    trail: Vec<Passed>,
+}
+
+/// Where the player's bird was, and when.
+struct Passed {
+    at: Spot,
+    then: f64,
 }
 
 /// A rider to draw: whose colours, how it stands, where, and in what ink.
@@ -211,6 +237,7 @@ impl World {
     pub fn dress_player(&mut self, feathers: &Feathers) {
         self.riders.dress_player(feathers);
         self.halo_ink = scaled(feathers[2], HALO_LIGHT);
+        self.feather_light = feathers[1];
     }
 
     /// A run, or a replay of one, begins: the rings appear afresh and nothing is left over.
@@ -218,6 +245,8 @@ impl World {
         self.rings_born = self.age;
         self.gold_born = None;
         self.bursts.clear();
+        self.dived = None;
+        self.trail.clear();
         self.hurt = 0;
         self.gait = Gait::new();
         self.ghost_gait = Gait::new();
@@ -233,11 +262,12 @@ impl World {
         for event in events {
             match *event {
                 Event::JoustClash { a: 0, .. } | Event::JoustClash { b: 0, .. } => clashed = true,
+                Event::Dart(_) => self.dived = Some(self.age),
                 Event::RoundStart { .. } => self.begin(),
                 Event::GoldRingOpen { .. } => self.gold_born = Some(self.age),
                 Event::Ring { order, .. } => {
-                    let taken = usize::try_from(order).ok().and_then(|order| state.rules().rings.get(order));
-                    self.bursts.extend(taken.map(|&at| Burst { kind: RingKind::Cyan, at, born: self.age }));
+                    let taken = state.rules().ring(order);
+                    self.bursts.extend(taken.map(|at| Burst { kind: RingKind::Cyan, at, born: self.age }));
                 }
                 Event::GoldRing => self.bursts.push(Burst { kind: RingKind::Gold, at: GOLD_RING, born: self.age }),
                 _ => {}
@@ -246,6 +276,12 @@ impl World {
         self.hurt = if clashed { HURT_TICKS } else { self.hurt.saturating_sub(1) };
         let age = self.age;
         self.bursts.retain(|burst| age - burst.born < RING_BURST_TICKS as f64);
+        self.trail.retain(|passed| age - passed.then < TRAIL_TICKS);
+        let airborne = state.player.active() && state.player.grounded.is_none();
+        let diving = airborne && self.dived.is_some_and(|then| age - then < DIVE_TICKS);
+        if diving && self.trail.last().is_none_or(|passed| age - passed.then >= TRAIL_EVERY) {
+            self.trail.push(Passed { at: steady::player(state), then: age });
+        }
     }
 
     pub fn islands(&self) -> &Islands {
@@ -284,13 +320,22 @@ impl World {
                 self.draw_rider(frame, &Mount { livery, pose, at, facing: actor.facing, ink: Stamp::OVER }, shot);
             }
         }
-        let flickering = state.player.invulnerable > 0 && state.tick & 2 != 0;
-        if let (Some(pose), false) = (self.gait.player(), flickering) {
+        if let Some(pose) = self.gait.player() {
             let (at, facing) = (shot.places.player, state.player.facing);
+            let shield = shield_light(state.player.invulnerable);
             for cell in riders::places(at, shot.places.view) {
                 let middle = |corner: i64| corner as i32 + riders::CELL as i32 / 2;
                 let centre = (middle(cell.left) + shot.playfield.x, middle(cell.top) + shot.playfield.y);
                 draw_light(frame, &self.halo, centre, Stamp::LIGHT.inked(self.halo_ink), shot.playfield);
+                if shield > 0 {
+                    let centre = [centre.0 as f32, centre.1 as f32];
+                    frame.hoop(centre, SHIELD, scaled(self.feather_light, shield), shot.playfield);
+                }
+            }
+            for passed in &self.trail {
+                let left = 1.0 - (self.age - passed.then) / TRAIL_TICKS;
+                let ink = Stamp::LIGHT.inked(scaled(self.feather_light, (TRAIL_LIGHT * left) as u32));
+                self.draw_rider(frame, &Mount { livery: Livery::Player, pose, at: passed.at, facing, ink }, shot);
             }
             self.draw_rider(frame, &Mount { livery: Livery::Player, pose, at, facing, ink: Stamp::OVER }, shot);
         }
@@ -409,6 +454,13 @@ impl World {
     }
 }
 
+/// How bright the shield is around a bird that cannot be harmed for so many ticks more, of 255.
+fn shield_light(ticks: i64) -> u32 {
+    let shown = ticks > SHIELD_BLINKS || ticks & 4 != 0;
+    let [whole, last] = SHIELD_LIGHT;
+    if shown { (last + (whole - last) * ticks.min(SHIMMER) / SHIMMER) as u32 } else { 0 }
+}
+
 /// Draws a glow centred on a point of the frame, kept to the playfield.
 fn draw_light(frame: &mut Surface, glow: &Surface, (x, y): (i32, i32), light: Stamp, playfield: Rect) {
     let reach = glow.width() as i32 / 2;
@@ -441,6 +493,16 @@ fn ghost_tag(top: i32, sight: &Range<i32>, tall: i32) -> (&'static str, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shield_fades_as_it_runs_out_blinks_at_the_end_and_is_gone() {
+        let lights: Vec<u32> = (0..=SHIMMER).rev().map(shield_light).collect();
+        let steady = (SHIMMER - SHIELD_BLINKS) as usize;
+        assert!(lights[..steady].iter().all(|light| *light > 0) && lights[..steady].is_sorted_by(|a, b| a >= b));
+        let blinks = lights[steady..].windows(2).filter(|pair| pair[0] == 0 && pair[1] > 0).count();
+        assert!(blinks >= 5, "{blinks} blinks");
+        assert_eq!(lights.last(), Some(&0));
+    }
 
     #[test]
     fn the_ghosts_tag_follows_it_and_stays_in_sight() {

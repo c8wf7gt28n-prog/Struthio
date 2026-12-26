@@ -2,8 +2,13 @@
 //! the play column, clear of every island's rock and spires wherever that
 //! island drifts or bobs, well away from the gold ring and from the other
 //! rings of its round; and a round's rings are spread up the whole tower.
+use struthio::pilot::{Pilot, Skill};
 use struthio::save::json::Json;
+use struthio::sim::event::Event;
+use struthio::sim::physics::short_way;
+use struthio::sim::rules::BIRD;
 use struthio::sim::tower::{CEILING_Y, GOLD_RING, GROUND_Y, ISLANDS, Island, Motion, RING_SETS, TOP_Y};
+use struthio::sim::{State, step};
 
 /// The width of each island master's lip on the art sheet, in sheet pixels,
 /// by look (1 to 9): an island is drawn so that its lip is as wide as it is.
@@ -140,4 +145,26 @@ fn a_badly_hung_ring_is_found_out() {
 fn rings_bunched_at_the_bottom_do_not_cover_the_tower() {
     let low: RingSet = [[10, 300], [60, 250], [110, 300], [160, 250], [210, 300], [250, 200]];
     assert!(problems(&[low]).iter().any(|problem| problem.contains("only cover")));
+}
+
+#[test]
+fn the_ring_an_event_names_is_the_one_the_bird_flew_through() {
+    let (mut state, mut pilot) = (State::new(5), Pilot::new(Skill::Keen, 5));
+    let mut taken = [false; 6];
+    for _ in 0..60_000 {
+        let input = pilot.fly(&state);
+        for event in step(&mut state, &input) {
+            let Event::Ring { order, .. } = event else { continue };
+            let [x, y] = state.rules().ring(order).expect("it is one of the six").map(|at| at * 256);
+            let bird = state.player.body;
+            let across = short_way(bird.x + (BIRD.left + BIRD.right) * 128, x).abs() / 256;
+            let down = (bird.y + (BIRD.top + BIRD.bottom) * 128 - y).abs() / 256;
+            assert!(across < 32 && down < 32, "ring {order} is {across} across and {down} down from the bird");
+            taken[order as usize - 1] = true;
+        }
+        if taken == [true; 6] {
+            return;
+        }
+    }
+    panic!("the pilot took only these rings: {taken:?}");
 }

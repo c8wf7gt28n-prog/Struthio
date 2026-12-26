@@ -27,6 +27,7 @@ use struthio::host::{FRAME_WIDTH, Game, Signal};
 use struthio::save::Plumage;
 use struthio::sim::event::{Award, Death, Event};
 use struthio::sim::state::{Class, Side};
+use struthio::sim::tower::GOLD_RING;
 use struthio::sim::{State, step};
 use struthio::ui::card::{Card, Choice, Tone};
 use struthio::ui::deck::{Hands, Pulse};
@@ -89,9 +90,10 @@ fn main() {
     let floor = View { top: FLOOR_TOP };
     let halfway = View { top: FLOOR_TOP - 3 * SCREEN - SCREEN / 2 };
     let summit = View { top: FLOOR_TOP - 7 * SCREEN };
-    let [at_the_floor, up_halfway] = [floor, halfway].map(|view| Places::of(&state, None, view));
+    let [at_the_floor, up_halfway, at_the_moon] = [floor, halfway, summit].map(|view| Places::of(&state, None, view));
     let light = glow(48);
-    let effects = effects_of_a_death(&state);
+    let fallen = two_ticks_after(&the_player_struck_down(), &state);
+    let golden = two_ticks_after(&the_gold_ring_taken(), &state);
     let card = paused_card();
     let playfield = layout.playfield;
 
@@ -143,8 +145,9 @@ fn main() {
         }),
         layer("riders, nine on screen", |frame| draw_riders(&riders, frame, playfield)),
         layer("lights, six rings", |frame| draw_lights(&light, frame, playfield)),
-        layer("effects, sparks and points", |frame| effects.draw(frame, playfield, floor, 0.5)),
-        layer("effects, the flash of a hit", |frame| effects.draw_flash(frame, playfield)),
+        layer("effects, the player struck down", |frame| fallen.draw(frame, &shot(&at_the_floor, playfield), true)),
+        layer("the same, without its wide light", |frame| fallen.draw(frame, &shot(&at_the_floor, playfield), false)),
+        layer("effects, the gold ring taken", |frame| golden.draw(frame, &shot(&at_the_moon, playfield), true)),
         layer("HUD", |frame| {
             hud.draw(frame, &layout, &state, &notes);
             hud.draw_altimeter(frame, playfield, &state, None);
@@ -351,17 +354,32 @@ fn draw_lights(light: &Surface, frame: &mut Surface, playfield: Rect) {
     }
 }
 
-/// What is in the air two ticks after the player is unseated: sparks, points and a flash.
-fn effects_of_a_death(state: &State) -> Effects {
-    let mut effects = Effects::new();
-    let events = [
+fn the_player_struck_down() -> Vec<Event> {
+    vec![
         Event::Score { award: Award::Joust { class: Class::Bounder, tier: 1 }, amount: 500 },
         Event::JoustClash { a: 0, b: 1 },
         Event::PlayerDeath(Death::Joust),
-    ];
-    effects.take_in(&events, state);
-    effects.tick(1.0);
-    effects.tick(1.0);
+    ]
+}
+
+/// The brightest moment there is: every one of eight rivals is blasted in sight of the moon.
+fn the_gold_ring_taken() -> Vec<Event> {
+    let [x, y] = GOLD_RING.map(|at| at * 256);
+    let blast = |n: i64| {
+        let at = [x - 24 * 256 * n, y + 14 * 256 * n];
+        [
+            Event::Score { award: Award::Blast { class: Class::Shadow }, amount: 750 },
+            Event::Blast { actor: n, x: at[0], y: at[1], armed: true, amount: 750 },
+        ]
+    };
+    (0..8).flat_map(blast).chain([Event::GoldRing]).collect()
+}
+
+/// What is in the air when the light of a blow is at its brightest.
+fn two_ticks_after(events: &[Event], state: &State) -> Effects {
+    let mut effects = Effects::new();
+    effects.take_in(events, state);
+    (0..2).for_each(|_| effects.tick(1.0));
     effects
 }
 

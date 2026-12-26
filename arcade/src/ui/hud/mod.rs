@@ -10,7 +10,6 @@
 //! What changes shows for a moment that it does, and then the HUD is quiet again.
 mod altimeter;
 mod crystals;
-mod figures;
 mod horizon;
 mod pictures;
 mod round;
@@ -18,10 +17,11 @@ mod round;
 use super::Layout;
 use super::layout::HUD_ROWS;
 use super::masonry::{EAVES_ROWS, Masonry};
-use super::palette::{CREAM, GOLD, LAVA, LAVA_PALE, NIGHT, WHITE};
+use super::palette::{CREAM, GOLD, INK, LAVA, LAVA_PALE, NIGHT, WHITE};
 use super::theme::Theme;
 use crate::art::rings::Rings;
 use crate::gfx::colour::mix;
+use crate::gfx::figures::Figures;
 use crate::gfx::text::grouped;
 use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
@@ -32,7 +32,6 @@ use crate::sim::rules::WING_MAX;
 use crate::sim::state::Flap;
 use altimeter::Altimeter;
 use crystals::{Crystals, Pulse, Strength};
-use figures::Figures;
 use round::{Motion, RINGS_IN_A_ROUND, Round};
 
 /// Rows at the top of the playfield that the HUD's crystal hangs over: nothing that must be read belongs there.
@@ -168,7 +167,7 @@ impl Hud {
             crystals: Crystals::new(masonry, &theme),
             altimeter: Altimeter::new(&theme),
             round: Round::new(rings),
-            figures: [4, 3].map(Figures::new),
+            figures: [4, 3].map(|dot| Figures::new(dot, INK)),
             helmet: pictures::helmet(),
             pause: pictures::pause(),
             age: 0,

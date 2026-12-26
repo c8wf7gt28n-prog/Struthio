@@ -565,7 +565,7 @@ impl Arcade {
         self.show.director.set_music_volume(settings.music.level());
         self.deck.dress(settings.plumage, &self.masonry);
         self.show.hud.dress(settings.plumage, &self.masonry);
-        self.show.world.dress_player(&Theme::of(settings.plumage).feathers);
+        self.show.dress_player(&Theme::of(settings.plumage).feathers);
     }
 
     fn open(&mut self, screen: Screen, cabinet: &mut Cabinet) {

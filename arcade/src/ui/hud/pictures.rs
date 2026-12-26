@@ -1,8 +1,8 @@
 //! The pictures on the HUD, in the pixel art of the game: three frame pixels to each of theirs.
 use crate::gfx::colour::{WHITE, rgb, scaled};
+use crate::gfx::pixel_art::painted;
 use crate::gfx::{Pixel, Rect, Surface};
 use crate::ui::palette::INK;
-use crate::ui::pixel_art::painted;
 
 /// Frame pixels to a pixel of the art.
 pub const SCALE: i32 = 3;

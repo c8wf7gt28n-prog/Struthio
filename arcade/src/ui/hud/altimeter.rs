@@ -2,12 +2,12 @@
 //! moon. The rings still to take hang on it at their heights, and an arrow climbs it with the player's bird.
 use super::pictures::{CYANS, GOLDS, SCALE};
 use crate::gfx::colour::{mix, rgb};
+use crate::gfx::pixel_art::painted;
 use crate::gfx::{Pixel, Rect, Stamp, Surface};
 use crate::sim::State;
 use crate::sim::rules::BIRD;
 use crate::sim::tower::altitude;
 use crate::ui::palette::{INK, LAVA};
-use crate::ui::pixel_art::painted;
 use crate::ui::theme::Theme;
 
 /// From the right edge of the playfield to the middle of the line, and the line's rows below its top edge.

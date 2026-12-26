@@ -55,7 +55,7 @@ impl Livery {
     }
 
     /// What the plumage is feathered in as the game shows it.
-    pub(super) fn feathers(self) -> Feathers {
+    pub fn feathers(self) -> Feathers {
         match self {
             Livery::Player => PLAYERS_OWN,
             Livery::Bounder => [0xFFE2B4, 0xF0B06A, 0xCC823E, 0x925024].map(colour::rgb),
