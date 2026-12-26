@@ -15,7 +15,6 @@ use super::world::Shot;
 use crate::art::riders::{Feathers, Livery, PLAYERS_OWN};
 use crate::gfx::chance::chance;
 use crate::gfx::colour::rgb;
-use crate::gfx::figures::Figures;
 use crate::gfx::light::{Point, dimmed};
 use crate::gfx::{Pixel, Surface};
 use crate::sim::State;
@@ -43,9 +42,6 @@ const PLUME: Feathers = [rgb(0xFF9A86), rgb(0xF0483A), rgb(0xC4202A), rgb(0x7E10
 const POINTS_CREAM: u32 = 0xFBEBD3;
 const POINTS_GOLD: u32 = 0xFFC83C;
 const POINTS_CYAN: u32 = 0x5CD8FF;
-const POINTS_EDGE: Pixel = rgb(0x01020A);
-/// Frame pixels to a pixel of the figures of points, and of those worth shouting about.
-const FIGURES: [i32; 2] = [3, 5];
 /// Points stand this far above the middle of a bird, in frame pixels.
 const OVERHEAD: f32 = 56.0;
 /// An egg chain this long is worth shouting about.
@@ -84,23 +80,6 @@ struct Jolt {
     hit: Hit,
 }
 
-/// The pictures of what flies, drawn once.
-pub struct Pictures {
-    scraps: Shapes,
-    figures: [Figures; 2],
-}
-
-impl Pictures {
-    pub fn paint() -> Pictures {
-        Pictures { scraps: Shapes::draw(), figures: FIGURES.map(|dot| Figures::new(dot, POINTS_EDGE)) }
-    }
-
-    /// The figures points are written in.
-    fn figures(&self, big: bool) -> &Figures {
-        &self.figures[usize::from(big)]
-    }
-}
-
 /// Everything in the air, in the order it is drawn.
 #[derive(Default)]
 struct Air {
@@ -116,7 +95,7 @@ struct Air {
 
 /// Everything that is in the air after the moments of a run.
 pub struct Effects {
-    pictures: Pictures,
+    shapes: Shapes,
     /// The colours of the player's bird.
     plumage: Feathers,
     air: Air,
@@ -135,8 +114,8 @@ impl Default for Effects {
 
 impl Effects {
     pub fn new() -> Effects {
-        let pictures = Pictures::paint();
-        Effects { pictures, plumage: PLAYERS_OWN, air: Air::default(), jolt: None, pace: 1.0, asked: 0 }
+        let shapes = Shapes::draw();
+        Effects { shapes, plumage: PLAYERS_OWN, air: Air::default(), jolt: None, pace: 1.0, asked: 0 }
     }
 
     /// The player's bird loses feathers of these colours.
@@ -387,7 +366,7 @@ impl Effects {
 
     /// Points rise, above all that are in their way.
     fn rise(&mut self, points: Points) {
-        let points = points.above(self.air.points.iter(), &self.pictures.figures);
+        let points = points.above(self.air.points.iter());
         self.air.points.add(points);
     }
 
@@ -450,7 +429,7 @@ impl Effects {
     pub fn draw(&self, frame: &mut Surface, shot: &Shot, flashing: bool) {
         let mut sight = Sight {
             frame,
-            pictures: &self.pictures,
+            shapes: &self.shapes,
             field: shot.playfield,
             clear_from: shot.playfield.y + shot.overhang,
             top: -shot.places.view.row(0) as f32,

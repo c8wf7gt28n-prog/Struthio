@@ -117,7 +117,7 @@ mod tests {
     use crate::gfx::colour::BLACK;
     use crate::gfx::surface::unpack;
     use crate::gfx::{Rect, Surface};
-    use crate::view::fx::Pictures;
+    use crate::view::fx::scraps::Shapes;
 
     /// How far from its middle a thing lights the frame, across, and how bright it is at its brightest.
     fn seen(thing: &impl Passing, age: f32) -> (i32, u8) {
@@ -125,7 +125,7 @@ mod tests {
         let field = Rect::of(&frame);
         thing.draw(
             age,
-            &mut Sight { frame: &mut frame, pictures: &Pictures::paint(), field, clear_from: 0, top: 0.0, since: 0.0 },
+            &mut Sight { frame: &mut frame, shapes: &Shapes::draw(), field, clear_from: 0, top: 0.0, since: 0.0 },
         );
         let lit = |x: &i32| frame.rows().any(|row| row[*x as usize] != BLACK);
         let brightest = frame.pixels().iter().map(|pixel| unpack(*pixel)[1]).max().unwrap_or(0);

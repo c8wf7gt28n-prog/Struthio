@@ -1,9 +1,12 @@
 //! The points that rise from where they were won.
 use super::air::{Passing, Sight, way};
 use crate::gfx::colour::{rgba, scaled};
-use crate::gfx::figures::Figures;
 use crate::gfx::light::Point;
 use crate::gfx::text::grouped;
+use crate::gfx::{Align, Typeface};
+
+/// What points are written in, and those worth shouting about.
+static FIGURES: [Typeface; 2] = [Typeface::heavy(30), Typeface::heavy(50)];
 
 /// Points leap up this many frame pixels, by this share of what is left of it in a tick, and then rise slowly.
 const LEAP: f32 = 34.0;
@@ -30,14 +33,14 @@ impl Points {
         Points { words: grouped(amount), colour, big, at }
     }
 
+    fn figures(&self) -> &'static Typeface {
+        &FIGURES[usize::from(self.big)]
+    }
+
     /// Goes up over all the `others` that are in the way of these, each given with its age.
-    pub fn above<'a>(
-        mut self,
-        others: impl Iterator<Item = (&'a Points, f32)> + Clone,
-        figures: &[Figures; 2],
-    ) -> Points {
+    pub fn above<'a>(mut self, others: impl Iterator<Item = (&'a Points, f32)> + Clone) -> Points {
         let size = |points: &Points| {
-            let figures = &figures[usize::from(points.big)];
+            let figures = points.figures();
             [figures.width(&points.words) as f32, figures.height() as f32]
         };
         let [broad, high] = size(&self);
@@ -65,7 +68,7 @@ impl Passing for Points {
     }
 
     fn draw(&self, age: f32, sight: &mut Sight) {
-        let figures = sight.pictures.figures(self.big);
+        let figures = self.figures();
         let half = figures.width(&self.words) / 2;
         let risen = LEAP * (1.0 - (-LEAP_SHARE * age).exp()) + RISE * age;
         let opacity = ((TICKS - age) / FADE_TICKS).min(1.0) * 255.0;
@@ -76,7 +79,7 @@ impl Passing for Points {
             let x = (x as i32 - half).clamp(sight.field.x, (sight.field.right() - 2 * half).max(sight.field.x));
             let y = (y as i32 - figures.height()).max(sight.clear_from + APART[1] as i32);
             if y + figures.height() < sight.field.bottom() {
-                figures.write(sight.frame, &self.words, x, y, ink);
+                sight.frame.write(&self.words, x, y, Align::Left, figures, ink);
             }
         }
     }
@@ -85,21 +88,18 @@ impl Passing for Points {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::fx::Pictures;
 
     /// Points won at places one after another, `apart` ticks between them: where the foot of each now stands, and
     /// how high it is.
     fn stand(places: &[Point], apart: f32) -> Vec<(f32, f32)> {
-        let figures = Pictures::paint().figures;
         let mut won: Vec<(Points, f32)> = Vec::new();
         for (n, at) in places.iter().enumerate() {
             won.iter_mut().for_each(|(_, age)| *age += apart);
             let points = Points::won(1500, 0xFFFFFF, n % 2 == 1, *at);
-            let points = points.above(won.iter().map(|(points, age)| (points, *age)), &figures);
+            let points = points.above(won.iter().map(|(points, age)| (points, *age)));
             won.push((points, 0.0));
         }
-        let high = |points: &Points| figures[usize::from(points.big)].height() as f32;
-        won.iter().map(|(points, age)| (points.at[1] - RISE * age, high(points))).collect()
+        won.iter().map(|(points, age)| (points.at[1] - RISE * age, points.figures().height() as f32)).collect()
     }
 
     fn clear_of_each_other(lines: &[(f32, f32)]) -> bool {

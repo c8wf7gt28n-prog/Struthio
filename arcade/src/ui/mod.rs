@@ -9,6 +9,7 @@ pub mod hud;
 pub mod layout;
 pub mod masonry;
 pub mod palette;
+pub mod plate;
 pub mod theme;
 pub mod title;
 pub mod trim;

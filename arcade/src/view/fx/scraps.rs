@@ -224,7 +224,7 @@ impl Passing for Scrap {
         let (at, turn, flat) = self.pose(age);
         let opacity = ((self.ticks - age) / FADE_TICKS).clamp(0.0, 1.0) * 255.0;
         let inks = self.inks.map(|ink| scaled(ink, opacity as u32));
-        let shape = sight.pictures.scraps.shape(self.kind, turn, flat);
+        let shape = sight.shapes.shape(self.kind, turn, flat);
         for spot in sight.spots(at, SIDE as f32 / 2.0) {
             let corner = spot.map(|at| (at - SIDE as f32 / 2.0).round() as i32);
             paint(sight.frame, shape, &inks, corner, sight.field);
@@ -251,7 +251,6 @@ mod tests {
     use crate::art::riders::Livery;
     use crate::gfx::colour::{BLACK, rgb};
     use crate::sim::state::Class;
-    use crate::view::fx::Pictures;
 
     const LUCK: [f32; 4] = [0.2, 0.7, 0.4, 0.5];
 
@@ -299,13 +298,13 @@ mod tests {
     fn a_feather_is_painted_in_the_colours_of_its_bird_and_fades_away() {
         let feathers = Livery::of(Class::Shadow).feathers();
         let scrap = Scrap::new(Kind::Feather, &feathers, [60.0, 60.0], [0.0, 0.0], LUCK);
-        let pictures = Pictures::paint();
+        let shapes = Shapes::draw();
         let shown = |age: f32| {
             let mut frame = Surface::filled(768, 200, BLACK);
             let field = Rect::of(&frame);
             scrap.draw(
                 age,
-                &mut Sight { frame: &mut frame, pictures: &pictures, field, clear_from: 0, top: 0.0, since: 0.0 },
+                &mut Sight { frame: &mut frame, shapes: &shapes, field, clear_from: 0, top: 0.0, since: 0.0 },
             );
             frame
         };

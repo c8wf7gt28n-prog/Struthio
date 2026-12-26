@@ -14,7 +14,7 @@ use crate::art::rings::{RING_BURST_TICKS, RING_STAGGER_TICKS, RingKind, Rings};
 use crate::gfx::colour::{lit, rgba, scaled};
 use crate::gfx::light::Hoop;
 use crate::gfx::shape::glow;
-use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
+use crate::gfx::{Align, Pixel, Rect, Stamp, Surface, Typeface};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::rules::SHIMMER;
@@ -52,6 +52,7 @@ const SCANLINE: u8 = 22;
 const SCANLINE_ROWS: usize = 3;
 /// The ghost is its bird made of moonlight: added to the night behind it, so the night shows through.
 const GHOST_TINT: u32 = 0x9FE8FF;
+static GHOST_TAG: Typeface = Typeface::light(16);
 const GHOSTLY: Stamp = Stamp::LIGHT.tinted(GHOST_TINT, 190);
 /// How far its name hangs below the top of its cell, and how far inside the edge it is marked when out of sight.
 const GHOST_TAG_DROP: i32 = 14;
@@ -430,14 +431,14 @@ impl World {
         let mount = Mount { livery: Livery::Player, pose, at, facing: ghost.player.facing, ink: GHOSTLY };
         self.draw_rider(frame, &mount, shot);
         let field = shot.playfield;
-        let tag = Lettering::plain(2, rgba(GHOST_TINT, 230)).edged(rgba(0x01020A, 200));
         let sight = shot.overhang..field.h;
         for place in riders::places(at, shot.places.view) {
             let centre = place.left as i32 + riders::CELL as i32 / 2;
-            let (words, down) = ghost_tag(place.top as i32, &sight, tag.height());
+            let (words, down) = ghost_tag(place.top as i32, &sight, GHOST_TAG.height());
             if (0..field.w).contains(&centre) {
-                let half = tag.width(words) / 2 + 4;
-                frame.write(words, centre.clamp(half, field.w - half) + field.x, down + field.y, Align::Centre, &tag);
+                let half = GHOST_TAG.width(words) / 2 + 4;
+                let (x, y) = (centre.clamp(half, field.w - half) + field.x, down + field.y);
+                frame.write(words, x, y, Align::Centre, &GHOST_TAG, rgba(GHOST_TINT, 230));
             }
         }
     }

@@ -9,9 +9,9 @@ mod undercroft;
 use super::emblem::{self, Dash, WING_SIDE};
 use super::palette::LAVA;
 use super::theme::Theme;
-use super::trim::{self, STRIPES_ROWS};
+use super::trim::Stripes;
 use super::{Layout, Masonry};
-use crate::gfx::colour::scaled;
+use crate::gfx::colour::{BLACK, mix, scaled};
 use crate::gfx::shape::glow;
 use crate::gfx::{Cutout, Pixel, Rect, Stamp, Surface};
 use crate::save::Plumage;
@@ -29,6 +29,7 @@ const HALO_AT_REST: u32 = 46;
 const HALO_HELD: u32 = 190;
 /// The clear ring the stripes keep around a wing.
 const STRIPE_CLEARANCE: i32 = 12;
+const STRIPES: Stripes = Stripes { rows: 18, gap: 4 };
 /// How bright the stripes are, of 255: at rest, what each step of the beat adds, and beside a held wing.
 const STRIPES_AT_REST: u32 = 150;
 const STRIPES_A_STEP: u32 = 8;
@@ -195,7 +196,8 @@ impl Deck {
     fn draw_stripes(&self, frame: &mut Surface, (x, y): (i32, i32), mirrored: bool, bright: u32) {
         let clear = WING_SIDE * WING_SCALE / 2 + STRIPE_CLEARANCE;
         let across = frame.width() as i32;
-        trim::draw_stripes(frame, &self.theme.stripes, y - STRIPES_ROWS / 2, bright, |level| {
+        let colours = self.theme.stripes.map(|colour| mix(BLACK, colour, bright));
+        STRIPES.draw(frame, &colours, y - STRIPES.height() / 2, |level| {
             let curve = ((clear * clear - (level - y).pow(2)).max(0) as f32).sqrt() as i32;
             if mirrored { (x + curve, across - x - curve) } else { (0, x - curve) }
         });

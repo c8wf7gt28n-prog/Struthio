@@ -17,13 +17,12 @@ mod round;
 use super::Layout;
 use super::layout::HUD_ROWS;
 use super::masonry::{EAVES_ROWS, Masonry};
-use super::palette::{CREAM, GOLD, INK, LAVA, LAVA_PALE, NIGHT, WHITE};
+use super::palette::{CREAM, GOLD, LAVA, LAVA_PALE, QUIET, WHITE};
 use super::theme::Theme;
 use crate::art::rings::Rings;
 use crate::gfx::colour::mix;
-use crate::gfx::figures::Figures;
 use crate::gfx::text::grouped;
-use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
+use crate::gfx::{Align, Rect, Stamp, Surface, Typeface};
 use crate::host::FRAME_WIDTH;
 use crate::save::Plumage;
 use crate::sim::State;
@@ -34,6 +33,11 @@ use altimeter::Altimeter;
 use crystals::{Crystals, Pulse, Strength};
 use round::{Motion, RINGS_IN_A_ROUND, Round};
 
+/// Large figures, and smaller ones for a score that has grown too long for them.
+static FIGURES: [Typeface; 2] = [Typeface::heavy(40), Typeface::heavy(30)];
+/// The words under them.
+static WORDS: Typeface = Typeface::light(18);
+
 /// Rows at the top of the playfield that the HUD's crystal hangs over: nothing that must be read belongs there.
 pub const OVERHANG: i32 = horizon::LIP + EAVES_ROWS - HUD_ROWS;
 
@@ -41,9 +45,8 @@ pub const OVERHANG: i32 = horizon::LIP + EAVES_ROWS - HUD_ROWS;
 const MOON: (i32, i32) = (FRAME_WIDTH as i32 / 2, 36);
 /// From either edge of the strip to what is written there, and the rows of its figures and of the words under them.
 const MARGIN: i32 = 16;
-const FIGURES: i32 = 8;
-const WORDS: i32 = 54;
-const WORDS_SCALE: i32 = 3;
+const FIGURES_AT: i32 = 8;
+const WORDS_AT: i32 = 56;
 /// Between a picture and the figures that belong to it.
 const APART: i32 = 10;
 /// The button to pause with, and where a finger presses for it: more than it covers, and right into the corner.
@@ -52,8 +55,6 @@ const PAUSE_SPOT: Rect = Rect::new(676, 0, 92, HUD_ROWS);
 /// The lives end here where there is a button.
 const BEFORE_THE_BUTTON: i32 = 690;
 
-/// Words that are there to be looked up, and not to be noticed.
-const QUIET: Pixel = mix(NIGHT, CREAM, 150);
 /// Fewer lives than this and their number turns the colour of lava.
 const FEW_LIVES: i64 = 3;
 /// With less than this share of its strength a wing is tired, and shows the colour of lava too.
@@ -97,8 +98,6 @@ pub struct Hud {
     crystals: Crystals,
     altimeter: Altimeter,
     round: Round,
-    /// Large figures, and smaller ones for a score that has grown too long for them.
-    figures: [Figures; 2],
     helmet: Surface,
     pause: Surface,
     /// Ticks this HUD has seen.
@@ -167,7 +166,6 @@ impl Hud {
             crystals: Crystals::new(masonry, &theme),
             altimeter: Altimeter::new(&theme),
             round: Round::new(rings),
-            figures: [4, 3].map(|dot| Figures::new(dot, INK)),
             helmet: pictures::helmet(),
             pause: pictures::pause(),
             age: 0,
@@ -253,11 +251,10 @@ impl Hud {
     fn draw_score(&self, frame: &mut Surface, strip: Rect, state: &State, notes: &Notes) {
         let score = grouped(self.counted);
         let room = MOON.0 - round::REACH - MARGIN - APART / 2;
-        let [large, small] = &self.figures;
-        let figures = if large.width(&score) <= room { large } else { small };
-        let level = strip.y + FIGURES + large.height() - figures.height();
+        let figures = Typeface::that_fits(&FIGURES, &score, room);
+        let level = strip.y + FIGURES_AT + FIGURES[0].height() - figures.height();
         let ink = mix(CREAM, WHITE, fresh(self.since.points, POINTS_TICKS));
-        figures.write(frame, &score, strip.x + MARGIN, level, ink);
+        frame.write(&score, strip.x + MARGIN, level, Align::Left, figures, ink);
 
         let (words, ink) = match (notes.to_beat, notes.flight) {
             (Some(best), _) if best > 0 && state.score >= best => ("NEW BEST".into(), GOLD),
@@ -265,7 +262,7 @@ impl Hud {
             (Some(best), _) if best > 0 => (format!("BEST {}", grouped(best)), QUIET),
             _ => ("SCORE".into(), QUIET),
         };
-        write_words(frame, &words, strip.x + MARGIN, strip.y + WORDS, Align::Left, ink);
+        frame.write(&words, strip.x + MARGIN, strip.y + WORDS_AT, Align::Left, &WORDS, ink);
     }
 
     /// The lives that are left, beside a rider's helmet, and under them the rivals unseated; and the button to pause.
@@ -276,16 +273,16 @@ impl Hud {
         let news = fresh(self.since.life, LIFE_TICKS);
         let shake = if self.life_lost && news / SHAKE % 2 == 1 { SHAKES_BY } else { 0 };
         let ink = mix(resting, if self.life_lost { LAVA } else { GOLD }, news);
-        let (lives, figures) = (state.lives.to_string(), &self.figures[0]);
+        let (lives, [figures, _]) = (state.lives.to_string(), &FIGURES);
         let left = right - figures.width(&lives) + shake;
-        figures.write(frame, &lives, left, strip.y + FIGURES, ink);
+        frame.write(&lives, left, strip.y + FIGURES_AT, Align::Left, figures, ink);
         let Rect { w, h, .. } = Rect::of(&self.helmet);
-        let level = strip.y + FIGURES + (figures.height() - h) / 2;
+        let level = strip.y + FIGURES_AT + (figures.height() - h) / 2;
         frame.stamp(&self.helmet, left - APART - w, level, Stamp::OVER);
 
         let ink = mix(QUIET, GOLD, fresh(self.since.rival, RIVAL_TICKS));
         let unseated = format!("UNSEATED {}", state.climb.kills);
-        write_words(frame, &unseated, right, strip.y + WORDS, Align::Right, ink);
+        frame.write(&unseated, right, strip.y + WORDS_AT, Align::Right, &WORDS, ink);
         if notes.touch {
             let light = if notes.pausable { 255 } else { 70 };
             let button = Stamp::OVER.inked(CREAM).faded(light);
@@ -302,10 +299,6 @@ fn fresh(since: u32, ticks: u32) -> u32 {
 /// Another tick `since` something changed, or none if it changes now.
 fn note(since: &mut u32, changes: bool) {
     *since = if changes { 0 } else { since.saturating_add(1) };
-}
-
-fn write_words(frame: &mut Surface, words: &str, x: i32, y: i32, align: Align, ink: Pixel) {
-    frame.write(words, x, y, align, &Lettering::plain(WORDS_SCALE, ink));
 }
 
 #[cfg(test)]
@@ -378,7 +371,7 @@ mod tests {
     #[test]
     fn the_words_under_the_score_say_what_there_is_to_beat() {
         let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
-        let words = Rect::new(0, WORDS, 260, 21);
+        let words = Rect::new(0, WORDS_AT, 260, WORDS.height());
         let mut shown = |score, notes: Notes| {
             state.score = score;
             at_once(&mut hud, &state, &notes).part(words)
@@ -458,7 +451,7 @@ mod tests {
     #[test]
     fn a_life_lost_shakes_and_the_last_lives_are_red() {
         let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
-        let lives = Rect::new(560, 0, 140, WORDS);
+        let lives = Rect::new(560, 0, 140, WORDS_AT);
         state.lives = 6;
         hud.begin(&state);
         state.lives = 5;

@@ -1,20 +1,17 @@
-//! The trim of the cabinet: panels and the gold rail along their edge, plates
-//! with cut corners, and the four stripes of the game's box.
+//! The trim of the game's box: its four stripes, and the panels and the rail around the picture.
 use super::palette::{GOLD, GOLD_DEEP, GOLD_PALE, INK, NIGHT};
-use crate::gfx::colour::{BLACK, mix};
+use crate::gfx::colour::{rgb, tinted};
 use crate::gfx::{Pixel, Rect, Surface};
 
 /// Rows of the rail.
 const RAIL_ROWS: i32 = 6;
-/// The corners of a plate are cut this deep.
-const PLATE_CUT: i32 = 7;
-/// Rows of a stripe, and of the gap below it.
-const STRIPE_ROWS: i32 = 18;
-const STRIPE_GAP: i32 = 4;
-/// Rows from the top of the first stripe to the foot of the last.
-pub const STRIPES_ROWS: i32 = 4 * STRIPE_ROWS + 3 * STRIPE_GAP;
-/// How far into shade a stripe falls from its top to its foot, of 255.
-const STRIPE_SHADE: i32 = 60;
+
+/// How large the four stripes are: the rows of each, and the clear rows between two.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stripes {
+    pub rows: i32,
+    pub gap: i32,
+}
 
 /// Paints a panel: night, darker towards its foot.
 pub fn draw_panel(frame: &mut Surface, area: Rect) {
@@ -28,24 +25,25 @@ pub fn draw_rail(frame: &mut Surface, area: Rect) {
     frame.shade(half.moved(0, half.h), GOLD, GOLD_DEEP);
 }
 
-/// Draws a plate with its corners cut, shaded from its top to its foot.
-pub fn draw_plate(frame: &mut Surface, spot: Rect, top: Pixel, foot: Pixel) {
-    for row in 0..spot.h {
-        let inset = (PLATE_CUT - row.min(spot.h - 1 - row)).max(0);
-        let colour = mix(top, foot, (row * 255 / spot.h.max(1)) as u32);
-        frame.fill(Rect::new(spot.x + inset, spot.y + row, spot.w - 2 * inset, 1), colour);
-    }
-}
+impl Stripes {
+    /// How far into shade a stripe falls from its top to its foot, of 255.
+    const SHADE: i32 = 34;
 
-/// Draws the four stripes with the first one's top at row `top`, as bright as `bright` of 255. `run` says
-/// which columns of a row of the frame they cover: where they start, and how many.
-pub fn draw_stripes(frame: &mut Surface, colours: &[Pixel; 4], top: i32, bright: u32, run: impl Fn(i32) -> (i32, i32)) {
-    for (stripe, colour) in (0..).zip(colours) {
-        for row in 0..STRIPE_ROWS {
-            let level = top + stripe * (STRIPE_ROWS + STRIPE_GAP) + row;
-            let colour = mix(*colour, BLACK, (row * STRIPE_SHADE / STRIPE_ROWS) as u32);
-            let (left, columns) = run(level);
-            frame.fill(Rect::new(left, level, columns, 1), mix(BLACK, colour, bright));
+    /// Rows from the top of the first stripe to the foot of the last.
+    pub const fn height(self) -> i32 {
+        4 * self.rows + 3 * self.gap
+    }
+
+    /// Draws them with the first one's top at row `top`. `run` says which columns of a row of the frame they cover:
+    /// where they start, and how many.
+    pub fn draw(self, frame: &mut Surface, colours: &[Pixel; 4], top: i32, run: impl Fn(i32) -> (i32, i32)) {
+        for (stripe, colour) in (0..).zip(colours) {
+            for row in 0..self.rows {
+                let level = top + stripe * (self.rows + self.gap) + row;
+                let light = 255 - (row * Stripes::SHADE / self.rows) as u32;
+                let (left, columns) = run(level);
+                frame.fill(Rect::new(left, level, columns, 1), tinted(*colour, rgb(light * 0x01_0101)));
+            }
         }
     }
 }
@@ -53,16 +51,26 @@ pub fn draw_stripes(frame: &mut Surface, colours: &[Pixel; 4], top: i32, bright:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::colour::{BLACK, rgba};
+
+    const STRIPES: Stripes = Stripes { rows: 18, gap: 4 };
 
     #[test]
     fn four_stripes_take_the_rows_they_say_they_do() {
         let mut frame = Surface::filled(40, 200, BLACK);
-        let colours = [1, 2, 3, 4].map(|shade| 0xFF00_0000 | (shade * 0x30));
-        draw_stripes(&mut frame, &colours, 20, 255, |_| (10, 20));
+        let colours = [1, 2, 3, 4].map(|shade| rgb(shade * 0x30));
+        STRIPES.draw(&mut frame, &colours, 20, |_| (10, 20));
         let painted: Vec<usize> = (0..200).filter(|y| frame.at(15, *y) != BLACK).collect();
-        assert_eq!((painted.len() as i32, painted[0]), (4 * STRIPE_ROWS, 20));
-        assert_eq!(painted.last(), Some(&(20 + STRIPES_ROWS as usize - 1)));
+        assert_eq!((painted.len(), painted[0]), (4 * 18, 20));
+        assert_eq!(painted.last(), Some(&(20 + STRIPES.height() as usize - 1)));
         assert!((0..200).all(|y| frame.at(9, y) == BLACK && frame.at(30, y) == BLACK));
+    }
+
+    #[test]
+    fn stripes_that_can_be_seen_through_are_so_alike_in_every_row() {
+        let mut frame = Surface::new(1, 100);
+        STRIPES.draw(&mut frame, &[rgba(0xFFC040, 100); 4], 0, |_| (0, 1));
+        assert!(frame.pixels().iter().all(|pixel| [0, 100].contains(&(pixel >> 24))));
     }
 
     #[test]

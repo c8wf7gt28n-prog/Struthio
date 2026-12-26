@@ -1,18 +1,21 @@
 //! The climb: the profile of a run drawn as a line of light between the floor of the tower and the moon, with a
 //! mark wherever a ring was taken or the bird fell. A row under it counts the marks and so says what they are.
-use super::palette::{CYAN, DIM, GOLD, GOLD_PALE, INK, LAVA, NIGHT, WHITE};
+use super::palette::{CREAM, CYAN, GOLD, GOLD_PALE, INK, LAVA, NIGHT, QUIET};
 use super::theme::Theme;
 use crate::flight::{Mark, Profile};
 use crate::gfx::colour::{mix, scaled};
 use crate::gfx::pixel_art::painted;
-use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
+use crate::gfx::{Align, Pixel, Rect, Stamp, Surface, Typeface};
+
+static SMALL: Typeface = Typeface::light(18);
+static COUNTS: Typeface = Typeface::light(21);
 
 /// Frame pixels to a pixel of the chart, and the chart's size in those.
 const SCALE: i32 = 3;
-const COLUMNS: i32 = 200;
+const COLUMNS: i32 = 180;
 const ROWS: i32 = 60;
 /// The chart is this far below the top of its area; the counts are this far below the chart.
-const HEAD_ROWS: i32 = 26;
+const HEAD_ROWS: i32 = 32;
 const COUNTS_GAP: i32 = 24;
 /// The rows of the frame it takes in all.
 pub const HEIGHT: i32 = HEAD_ROWS + ROWS * SCALE + COUNTS_GAP + 21;
@@ -20,7 +23,10 @@ pub const HEIGHT: i32 = HEAD_ROWS + ROWS * SCALE + COUNTS_GAP + 21;
 const WASH: i32 = 96;
 /// Columns between two counts, and between a mark and its count.
 const COUNT_GAP: i32 = 40;
-const MARK_GAP: i32 = 10;
+const MARK_GAP: i32 = 12;
+/// The lines of the moon's height and of the floor's, and how far from the chart their names are.
+const LINES: [Pixel; 2] = [mix(NIGHT, CREAM, 90), mix(NIGHT, CREAM, 130)];
+const NAME_GAP: i32 = 12;
 /// The rules count sixty ticks to the second.
 const TICKS_PER_SECOND: usize = 60;
 
@@ -46,16 +52,15 @@ impl Climb {
     pub fn draw(&self, frame: &mut Surface, area: Rect, profile: &Profile, theme: &Theme, shown: f32) {
         let width = COLUMNS * SCALE;
         let chart = Rect::new(area.x + (area.w - width) / 2, area.y + HEAD_ROWS, width, ROWS * SCALE);
-        let print = Lettering::plain(2, DIM).edged(INK);
-        frame.write("YOUR CLIMB", chart.x, area.y, Align::Left, &print);
-        frame.write(&clock_time(profile.ticks()), chart.right(), area.y, Align::Right, &print);
+        frame.write("YOUR CLIMB", chart.x, area.y, Align::Left, &SMALL, QUIET);
+        frame.write(&clock_time(profile.ticks()), chart.right(), area.y, Align::Right, &SMALL, QUIET);
         // The heights that everything is measured against: the moon's, dotted, and the floor's.
         for column in (0..COLUMNS).step_by(4) {
-            frame.fill(Rect::new(chart.x + column * SCALE, chart.y, SCALE, SCALE), mix(NIGHT, DIM, 110));
+            frame.fill(Rect::new(chart.x + column * SCALE, chart.y, SCALE, SCALE), LINES[0]);
         }
-        frame.fill(Rect::new(chart.x, chart.bottom(), chart.w, SCALE), mix(NIGHT, DIM, 170));
+        frame.fill(Rect::new(chart.x, chart.bottom(), chart.w, SCALE), LINES[1]);
         for (name, level) in [("MOON", chart.y), ("FLOOR", chart.bottom())] {
-            frame.write(name, chart.x - 8, level - 5, Align::Right, &print);
+            frame.write(name, chart.x - NAME_GAP, level - SMALL.height() / 2 + 1, Align::Right, &SMALL, QUIET);
         }
         draw_line(frame, chart, profile, theme, shown);
         for (moment, height, mark) in profile.marks().take_while(|(moment, ..)| *moment <= shown) {
@@ -78,14 +83,13 @@ impl Climb {
     fn draw_counts(&self, frame: &mut Surface, chart: Rect, profile: &Profile) {
         let counts = [(Mark::Ring, "RING"), (Mark::Gold, "ROUND"), (Mark::Fall, "FALL")]
             .map(|(mark, name)| (self.picture(mark), plural(profile.count(mark), name)));
-        let print = Lettering::plain(3, mix(DIM, WHITE, 150)).edged(INK);
-        let wide = |(picture, words): &(&Surface, String)| picture.width() as i32 + MARK_GAP + print.width(words);
+        let wide = |(picture, words): &(&Surface, String)| picture.width() as i32 + MARK_GAP + COUNTS.width(words);
         let mut left = chart.x + (chart.w - counts.iter().map(wide).sum::<i32>() - 2 * COUNT_GAP) / 2;
         let top = chart.bottom() + COUNTS_GAP;
         for count in &counts {
             let (picture, words) = count;
             frame.stamp(picture, left, top, Stamp::OVER);
-            frame.write(words, left + picture.width() as i32 + MARK_GAP, top, Align::Left, &print);
+            frame.write(words, left + picture.width() as i32 + MARK_GAP, top, Align::Left, &COUNTS, CREAM);
             left += wide(count) + COUNT_GAP;
         }
     }
@@ -166,7 +170,7 @@ mod tests {
         }
         let differs = |x: usize| (0..400).any(|y| begun.at(x, y) != whole.at(x, y));
         let first = (0..768).find(|x| differs(*x)).expect("they differ somewhere");
-        assert!(first >= 84 + 600 * 3 / 10 - 40, "what was drawn already stays: column {first}");
+        assert!(first >= 114 + 540 * 3 / 10 - 40, "what was drawn already stays: column {first}");
     }
 
     #[test]

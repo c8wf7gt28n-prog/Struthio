@@ -24,7 +24,7 @@ use crate::art::islands::Islands;
 use crate::flight::{Mark, Profile};
 use crate::gfx::colour::{lit, mix, over, scaled, tinted};
 use crate::gfx::surface::{pack, unpack};
-use crate::gfx::{Pixel, Stamp, Surface};
+use crate::gfx::{Pixel, Rect, Stamp, Surface};
 use crate::sim::tower::GOLD_RING;
 use crate::ui::theme::Theme;
 use film::{Exposure, Film};
@@ -160,12 +160,10 @@ impl Photograph {
                 self.develop_row(number, row);
             }
         }
-        for (thing, [x, y]) in &self.in_front {
-            self.print.stamp(thing, *x, *y, Stamp::OVER);
-        }
     }
 
-    /// Prints a row of a pane: the night, the islands by the light that fell on them, and the light itself.
+    /// Prints a row of a pane: the night, the islands by the light that fell on them, the light itself, and what is in
+    /// front of the glass.
     fn develop_row(&mut self, number: usize, row: usize) {
         let (area, pane) = (self.glass.pane(number), &self.panes[number]);
         let first = (area.x - self.glass.area().x) as usize;
@@ -181,6 +179,11 @@ impl Photograph {
             }
             pixel = lit(lit(pixel, shades.of(line)), flares[x]);
             *print = edge.around(first + x, pixel, *print);
+        }
+        let row = Rect::new(area.x, area.y + row as i32, area.w, 1);
+        for (thing, [x, y]) in &self.in_front {
+            let seen = Rect::of(thing).moved(*x, *y).intersection(row);
+            self.print.stamp_part(thing, seen.moved(-x, -y), seen.x, seen.y, Stamp::OVER);
         }
     }
 }

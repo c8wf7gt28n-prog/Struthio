@@ -3,12 +3,12 @@
 //! around the moon here, as it does there.
 use std::f32::consts::{PI, TAU};
 
-use super::fresh;
+use super::{WORDS, fresh};
 use crate::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings};
 use crate::gfx::chance::chance;
 use crate::gfx::colour::{mix, rgb, rgba, scaled};
 use crate::gfx::shape::glow;
-use crate::gfx::{Align, Globe, Lettering, Pixel, Rect, Stamp, Surface};
+use crate::gfx::{Align, Globe, Pixel, Rect, Stamp, Surface};
 use crate::sim::state::Climb;
 use crate::ui::palette::{CREAM, GOLD, WHITE};
 
@@ -78,8 +78,8 @@ const ROUND_TICKS: u32 = 60;
 const BAND_TICKS: u32 = 5;
 
 /// From the middle of the moon down to the number of the round, and the thin lines on either side of it.
-const WORDS: i32 = 36;
-const LINE: Rect = Rect::new(10, 9, 26, 3);
+const WORDS_AT: i32 = 37;
+const LINE: Rect = Rect::new(12, 8, 22, 2);
 
 pub struct Round {
     moon: Globe,
@@ -145,11 +145,11 @@ impl Round {
         }
 
         let ink = mix(if open { GOLD } else { CREAM }, WHITE, fresh(motion.begun, ROUND_TICKS));
-        let (words, lettering) = (format!("ROUND {}", climb.round), Lettering::plain(3, ink));
-        frame.write(&words, x, y + WORDS, Align::Centre, &lettering);
-        let half = lettering.width(&words) / 2;
+        let words = format!("ROUND {}", climb.round);
+        frame.write(&words, x, y + WORDS_AT, Align::Centre, &WORDS, ink);
+        let half = WORDS.width(&words) / 2;
         for left in [x - half - LINE.x - LINE.w, x + half + LINE.x] {
-            frame.fill(Rect::new(left, y + WORDS + LINE.y, LINE.w, LINE.h), scaled(ink, 120));
+            frame.fill(Rect::new(left, y + WORDS_AT + LINE.y, LINE.w, LINE.h), scaled(ink, 120));
         }
     }
 }

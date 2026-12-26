@@ -1,13 +1,25 @@
-//! A banner: a line of news that crosses the playfield and goes.
-use super::palette::{GOLD, GOLD_DEEP, GOLD_PALE, INK};
-use crate::gfx::colour::rgba;
-use crate::gfx::{Align, Lettering, Rect, Surface};
+//! A banner: a line of news that crosses the playfield and goes. The stripes of the box run in from both sides to bring
+//! it, and draw back again to let it go.
+use super::palette::{CREAM, INK};
+use super::plate::close_in;
+use super::theme::SUNSET;
+use super::trim::Stripes;
+use crate::gfx::colour::scaled;
+use crate::gfx::{Align, Rect, Surface, Typeface};
 
+/// A banner is set in the largest of these that fits.
+static LETTERS: [Typeface; 3] = [Typeface::heavy(34), Typeface::heavy(29), Typeface::heavy(24)];
 /// Ticks a banner takes to come and to go.
-const FADE_TICKS: u16 = 12;
+const FADE_TICKS: u16 = 14;
 /// How far down the playfield a banner hangs, in sixteenths.
 const HANGS_AT: i32 = 3;
 const BAND_ROWS: i32 = 84;
+/// How dark the band is, of 255.
+const BAND: u32 = 215;
+const STRIPES: Stripes = Stripes { rows: 13, gap: 4 };
+/// Clear columns between the words and the stripes, and the least there must be of those.
+const BESIDE: i32 = 26;
+const SHORTEST_STRIPE: i32 = 24;
 
 /// A line of news and how long it has left.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -33,23 +45,20 @@ impl Banner {
     }
 
     /// How much of the banner shows, of 255: it fades in and fades out.
-    fn strength(&self) -> u8 {
+    fn strength(&self) -> u32 {
         let near_an_end = self.age.min(self.ticks.saturating_sub(self.age));
-        (u32::from(near_an_end.min(FADE_TICKS)) * 255 / u32::from(FADE_TICKS)) as u8
+        u32::from(near_an_end.min(FADE_TICKS)) * 255 / u32::from(FADE_TICKS)
     }
 
     pub fn draw(&self, frame: &mut Surface, playfield: Rect) {
         let strength = self.strength();
         let band = Rect::new(playfield.x, playfield.y + playfield.h * HANGS_AT / 16, playfield.w, BAND_ROWS);
-        frame.fill(band, rgba(0x000000, (u32::from(strength) * 170 / 255) as u8));
-        for edge in [band.y, band.bottom() - 3] {
-            frame.fill(Rect::new(band.x, edge, band.w, 3), rgba(0xE2702A, strength));
-        }
-        let widest = Lettering::plain(4, GOLD);
-        let scale = if widest.width(&self.words) > playfield.w - 32 { 3 } else { 4 };
-        let lettering = Lettering::plain(scale, GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).faded(strength);
-        let x = playfield.x + playfield.w / 2;
-        frame.write(&self.words, x, band.y + (BAND_ROWS - lettering.height()) / 2, Align::Centre, &lettering);
+        frame.fill(band, scaled(INK, strength * BAND / 255));
+        let face = Typeface::that_fits(&LETTERS, &self.words, band.w - 2 * (BESIDE + SHORTEST_STRIPE));
+        let run = (band.w - face.width(&self.words)) / 2 - BESIDE;
+        close_in(frame, band, STRIPES, &SUNSET.map(|colour| scaled(colour, strength)), run * strength as i32 / 255);
+        let (x, y) = (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
+        frame.write(&self.words, x, y, Align::Centre, face, scaled(CREAM, strength));
     }
 }
 
@@ -71,7 +80,7 @@ mod tests {
     }
 
     #[test]
-    fn a_long_banner_is_drawn_smaller_and_none_can_break_the_frame() {
+    fn a_long_banner_is_set_smaller_and_none_can_break_the_frame() {
         let mut frame = Surface::new(768, 400);
         let mut banner = Banner::new("6/6 · THE GOLD RING IS AT THE MOON", 150);
         for _ in 0..30 {

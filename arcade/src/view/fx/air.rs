@@ -2,7 +2,7 @@
 //! obeys: it flies off, the air slows it down, and in the end it falls as fast
 //! as the air lets it. So where a thing is depends on nothing but how it was
 //! thrown and how long ago.
-use super::Pictures;
+use super::scraps::Shapes;
 use crate::gfx::light::Point;
 use crate::gfx::{Rect, Surface};
 
@@ -93,7 +93,7 @@ impl<T: Passing> Flock<T> {
 /// The part of the tower that is in sight, and the frame it is drawn on.
 pub struct Sight<'a> {
     pub frame: &'a mut Surface,
-    pub pictures: &'a Pictures,
+    pub shapes: &'a Shapes,
     /// What the tower fills of the frame, and the first row of it that nothing hangs over.
     pub field: Rect,
     pub clear_from: i32,
@@ -163,9 +163,9 @@ mod tests {
 
     #[test]
     fn a_thing_on_the_seam_shows_at_both_edges_and_one_out_of_sight_nowhere() {
-        let (mut frame, pictures) = (Surface::new(1, 1), Pictures::paint());
+        let (mut frame, shapes) = (Surface::new(1, 1), Shapes::draw());
         let field = Rect::new(0, 100, 768, 400);
-        let sight = Sight { frame: &mut frame, pictures: &pictures, field, clear_from: 100, top: 1000.0, since: 0.0 };
+        let sight = Sight { frame: &mut frame, shapes: &shapes, field, clear_from: 100, top: 1000.0, since: 0.0 };
         let spots = |at: Point| sight.spots(at, 20.0).collect::<Vec<_>>();
         assert_eq!(spots([400.0, 1050.0]), [[400.0, 150.0]]);
         assert_eq!(spots([5.0, 1050.0]), [[5.0, 150.0], [773.0, 150.0]]);

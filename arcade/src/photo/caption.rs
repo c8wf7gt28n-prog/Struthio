@@ -2,15 +2,16 @@
 use super::glass::Glass;
 use crate::gfx::colour::rgb;
 use crate::gfx::text::grouped;
-use crate::gfx::{Align, Lettering, Pixel, Rect, Stamp, Surface};
-use crate::ui::palette::{GOLD, GOLD_DEEP, GOLD_PALE, INK};
+use crate::gfx::{Align, Pixel, Rect, Stamp, Surface, Typeface};
+use crate::ui::palette::{CREAM, GOLD};
 
 /// The words on the box that the caption takes the place of, on a box as wide as the frame, and how far below them
 /// the card is bare.
 const WORDS: Rect = Rect::new(130, 1125, 510, 102);
 const BARE_BELOW: i32 = 108;
-/// The colour of the other print on the box.
-const CREAM: Pixel = rgb(0xF6E6CF);
+/// The score is as high as the words it takes the place of, and the rest of the caption as the small words under those.
+const SCORE: i32 = 56;
+const SMALL: i32 = 18;
 /// The card below the words is a little paler than the card around them.
 const PALER_BELOW: u32 = 0xE0E0E0;
 /// Cameras of that age burnt the date into the film with a lamp of their own.
@@ -36,16 +37,12 @@ impl Caption {
         cover.stamp(&bare, words.x, words.y, Stamp::REPLACE.tinted(PALER_BELOW, 255));
 
         let middle = words.x + words.w / 2;
-        let large = Lettering::plain(sized(9), GOLD).shaded(GOLD_PALE, GOLD_DEEP).edged(INK).chiselled();
-        cover.write(&grouped(self.score), middle, words.y + sized(6), Align::Centre, &large);
-
-        let small = Lettering::plain(sized(2).max(2), CREAM);
+        let (large, small) = (Typeface::heavy(sized(SCORE)), Typeface::light(sized(SMALL)));
+        cover.write(&grouped(self.score), middle, words.y + sized(6), Align::Centre, &large, CREAM);
         let level = words.y + sized(82);
-        cover.write(&self.facts, middle, level, Align::Centre, &small);
-        self.draw_rules(cover, words.grown(-sized(12)), level + small.height() / 2, small.width(&self.facts), sized(2));
-
-        let honour = Lettering::plain(sized(2).max(2), GOLD);
-        cover.write(&self.honour, middle, words.bottom() + sized(22), Align::Centre, &honour);
+        cover.write(&self.facts, middle, level, Align::Centre, &small, CREAM);
+        self.draw_rules(cover, words, level + small.height() / 2, small.width(&self.facts), sized(2));
+        cover.write(&self.honour, middle, words.bottom() + sized(22), Align::Centre, &small, GOLD);
     }
 
     /// A rule on either side of the facts, as the box has beside its own small words.
@@ -62,11 +59,11 @@ impl Caption {
     /// The date as it is burnt into the lower right corner of the window, and where on the box that is.
     pub fn date_on(&self, glass: &Glass) -> (Surface, [i32; 2]) {
         let sized = |size: f32| (size * glass.scale()).round() as i32;
-        let figures = Lettering::plain(sized(2.0).max(2), AMBER).edged(INK);
+        let figures = Typeface::light(sized(17.0));
         let margin = figures.height() / 2;
         let (width, height) = (figures.width(&self.date) + 2 * margin, figures.height() + 2 * margin);
         let mut date = Surface::new(width as usize, height as usize);
-        date.write(&self.date, margin, margin, Align::Left, &figures);
+        date.write(&self.date, margin, margin, Align::Left, &figures, AMBER);
         let corner = [glass.area().right() - width - sized(18.0), glass.area().bottom() - height - sized(16.0)];
         (date, corner)
     }
@@ -102,7 +99,7 @@ mod tests {
         let ruled = |facts: &str| {
             let mut cover = Surface::filled(768, 1364, BLACK);
             caption(facts).print_on(&mut cover, 1.0);
-            cover.row(1214)[WORDS.x as usize + 12..][..12].iter().all(|pixel| *pixel == CREAM)
+            cover.row(1216)[WORDS.x as usize..][..12].iter().all(|pixel| *pixel == CREAM)
         };
         assert!(ruled("ROUND 4 · 21 RINGS · 5:34"));
         assert!(!ruled("DAILY TOWER · ROUND 14 · 121 RINGS · 25:34"));

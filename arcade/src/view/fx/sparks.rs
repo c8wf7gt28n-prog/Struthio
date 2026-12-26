@@ -62,15 +62,15 @@ mod tests {
     use crate::gfx::colour::{BLACK, WHITE};
     use crate::gfx::surface::unpack;
     use crate::gfx::{Rect, Surface};
-    use crate::view::fx::Pictures;
     use crate::view::fx::air::Drift;
+    use crate::view::fx::scraps::Shapes;
 
     /// All the light a speck sheds at an age.
     fn shed(speck: &impl Passing, age: f32) -> u32 {
         let mut frame = Surface::filled(768, 300, BLACK);
         let field = Rect::of(&frame);
-        let pictures = Pictures::paint();
-        let mut sight = Sight { frame: &mut frame, pictures: &pictures, field, clear_from: 0, top: 0.0, since: 0.0 };
+        let shapes = Shapes::draw();
+        let mut sight = Sight { frame: &mut frame, shapes: &shapes, field, clear_from: 0, top: 0.0, since: 0.0 };
         speck.draw(age, &mut sight);
         frame.pixels().iter().map(|pixel| u32::from(unpack(*pixel)[1])).sum()
     }

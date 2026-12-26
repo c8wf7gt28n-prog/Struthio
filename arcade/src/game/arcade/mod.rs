@@ -576,8 +576,7 @@ impl Arcade {
         self.darkroom = None;
         cabinet.controls.set_mode(if screen == Screen::Flying { Mode::Flying } else { Mode::Menu });
         if let Some(Menu { card, .. }) = screen.menu(&self.facts(cabinet)) {
-            let lines = card.lines.iter().map(|(line, _)| line.as_str());
-            let words: Vec<&str> = [screen.name(&card)].into_iter().chain(lines).collect();
+            let words: Vec<String> = [screen.name(&card).to_string()].into_iter().chain(card.words()).collect();
             cabinet.requests.push(Request::Announce(words.join(". ")));
         }
     }

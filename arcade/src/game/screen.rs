@@ -2,7 +2,7 @@
 //! choices, and what picking a choice does.
 use crate::gfx::text::grouped;
 use crate::save::{Run as Entry, Settings};
-use crate::ui::card::{Card, Choice, Mood, Tone};
+use crate::ui::card::{Card, Choice, Mood, Row, Tone};
 use crate::ui::climb;
 
 /// Where the player is.
@@ -121,6 +121,9 @@ impl Setting {
     }
 }
 
+/// Which key does what, on the cards for those who play with keys.
+const KEYS: &str = "← → FLAP · ↑ RISE · ↓ DART";
+
 /// How a run that is over stands.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Ending {
@@ -204,9 +207,9 @@ fn title(facts: &Facts) -> Laid {
     // Whoever has a score to beat knows how to fly.
     let note = match (facts.best, facts.keys) {
         _ if facts.forgetful => small_print("SAVES ARE OFF HERE"),
-        (1.., _) => Some((format!("HI {}", grouped(facts.best)), Tone::Gold)),
-        (_, true) => small_print("ARROWS FLAP · UP FLAPS STRAIGHT · DOWN DARTS"),
-        (_, false) => small_print("TAP A SIDE TO FLAP THAT WAY · BOTH TO RISE"),
+        (1.., _) => Some((format!("BEST {}", grouped(facts.best)), Tone::Gold)),
+        (_, true) => small_print(KEYS),
+        (_, false) => small_print("TAP A SIDE TO FLAP · BOTH TO RISE"),
     };
     let first = match facts.saved_round {
         Some(round) => vec![
@@ -225,7 +228,6 @@ fn title(facts: &Facts) -> Laid {
 
 /// The desk's title: the keys, over the tower that waits.
 fn ready(facts: &Facts) -> Laid {
-    let keys = ["← → FLAP LEFT AND RIGHT", "↑ FLAP STRAIGHT UP", "↓ DART", "ESC PAUSE"];
     let another = if facts.daily {
         (Choice::small("FRESH TOWER"), Act::Start)
     } else {
@@ -233,8 +235,8 @@ fn ready(facts: &Facts) -> Laid {
     };
     let card = Card {
         heading: "STRUTHIO".into(),
-        lines: keys.map(|line| (line.to_string(), Tone::Plain)).to_vec(),
-        note: small_print("ANY WING KEY STARTS, AND IS THE FIRST FLAP"),
+        lines: vec![(KEYS.into(), Tone::Plain), ("ESC PAUSES".into(), Tone::Quiet)],
+        note: small_print("ANY WING KEY IS THE FIRST FLAP"),
         ..Card::default()
     };
     let choices = [
@@ -252,20 +254,24 @@ fn small_print(words: &str) -> Option<(String, Tone)> {
 }
 
 fn records(facts: &Facts) -> Card {
-    let mut lines: Vec<(String, Tone)> = facts
-        .table
-        .iter()
-        .zip(1..)
-        .map(|(run, place)| {
-            let tower = if run.daily { " · DAILY" } else { "" };
-            let tone = if place == 1 { Tone::Gold } else { Tone::Plain };
-            (format!("{place:>2}  {:>9}  ROUND {:<2}{tower}", grouped(run.score), run.round), tone)
-        })
-        .collect();
-    if lines.is_empty() {
-        lines.push(("NO FLIGHTS ON RECORD YET".to_string(), Tone::Quiet));
-    }
-    Card { heading: "RECORDS".into(), lines, choices: vec![Choice::new("BACK")], ..Card::default() }
+    let row = |run: &Entry| {
+        let tower = if run.daily { "DAILY " } else { "" };
+        let remark = format!("{tower}{}", day_of(&run.date).unwrap_or_default());
+        Row { number: grouped(run.score), detail: format!("ROUND {}", run.round), remark: remark.trim_end().into() }
+    };
+    let table: Vec<Row> = facts.table.iter().map(row).collect();
+    let nothing = table.is_empty().then(|| ("NO FLIGHTS ON RECORD YET".to_string(), Tone::Quiet));
+    let choices = vec![Choice::new("BACK")];
+    Card { heading: "RECORDS".into(), lines: nothing.into_iter().collect(), table, choices, ..Card::default() }
+}
+
+/// The day of a date such as `2026-12-25`, as it is said: `25 DEC`. None if it is no date.
+fn day_of(date: &str) -> Option<String> {
+    const MONTHS: [&str; 12] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    let mut parts = date.split('-').map(|part| part.parse::<usize>().ok());
+    let (_, month, day) = (parts.next()??, parts.next()??, parts.next()??);
+    let name = MONTHS.get(month.checked_sub(1)?)?;
+    (1..=31).contains(&day).then(|| format!("{day} {name}"))
 }
 
 fn settings(facts: &Facts) -> Laid {
@@ -275,7 +281,7 @@ fn settings(facts: &Facts) -> Laid {
         .unzip();
     choices.push(Choice::new("BACK"));
     acts.push(Act::Back);
-    let note = if facts.keys { "LEFT AND RIGHT CHANGE A SETTING" } else { "TAP A SETTING TO CHANGE IT" };
+    let note = if facts.keys { "← → CHANGE A SETTING" } else { "TAP A SETTING TO CHANGE IT" };
     let card = Card { heading: "SETTINGS".into(), choices, note: small_print(note), ..Card::default() };
     (card, acts, Some(Act::Back))
 }
@@ -283,12 +289,9 @@ fn settings(facts: &Facts) -> Laid {
 fn paused(facts: &Facts) -> Card {
     Card {
         heading: "PAUSED".into(),
-        lines: vec![
-            (format!("SCORE {}", grouped(facts.score)), Tone::Plain),
-            (format!("ROUND {}", facts.round), Tone::Quiet),
-        ],
+        lines: vec![(format!("SCORE {} · ROUND {}", grouped(facts.score), facts.round), Tone::Plain)],
         choices: vec![Choice::new("RESUME"), Choice::new("SETTINGS"), Choice::new("END RUN")],
-        note: facts.keys.then(|| small_print("LEFT ← → RIGHT · UP FLAP · DOWN DART · ESC PAUSE")).flatten(),
+        note: facts.keys.then(|| small_print(KEYS)).flatten(),
         ..Card::default()
     }
 }
@@ -297,19 +300,16 @@ fn over(facts: &Facts) -> Laid {
     let standing = match facts.ending {
         Ending::NewHighScore => Some(("NEW HIGH SCORE".to_string(), Tone::Gold)),
         Ending::Practice => Some(("SECOND CHANCE · NOT RANKED".to_string(), Tone::Quiet)),
-        Ending::Plain => (facts.best > 0).then(|| (format!("HI {}", grouped(facts.best)), Tone::Quiet)),
+        Ending::Plain => (facts.best > 0).then(|| (format!("BEST {}", grouped(facts.best)), Tone::Quiet)),
     };
-    let final_score = (format!("FINAL {}", grouped(facts.score)), Tone::Plain);
+    let score = (grouped(facts.score), Tone::Loud);
     let reached = (format!("REACHED ROUND {}", facts.round), Tone::Cyan);
     let card = Card {
         heading: "GAME OVER".into(),
         mood: Mood::Grave,
-        lines: [Some(final_score), standing, Some(reached)].into_iter().flatten().collect(),
+        lines: [Some(score), Some(reached), standing].into_iter().flatten().collect(),
         exhibit_rows: if facts.flown { climb::HEIGHT } else { 0 },
-        note: facts
-            .last_flight
-            .then(|| small_print("LAST FLIGHT: WATCH THE END AGAIN, AND TAKE THE WINGS BACK"))
-            .flatten(),
+        note: facts.last_flight.then(|| small_print("LAST FLIGHT: TAKE THE WINGS BACK")).flatten(),
         ..Card::default()
     };
     let again = if facts.daily {
@@ -328,11 +328,7 @@ fn over(facts: &Facts) -> Laid {
 
 /// What is beneath the photograph once it has developed.
 fn photo(facts: &Facts) -> Laid {
-    let words = if facts.keeps_pictures {
-        "THE WHOLE RUN IN ONE LONG EXPOSURE"
-    } else {
-        "ONE LONG EXPOSURE · A SCREENSHOT KEEPS IT"
-    };
+    let words = if facts.keeps_pictures { "THE WHOLE RUN IN ONE LONG EXPOSURE" } else { "A SCREENSHOT KEEPS IT" };
     let card = Card { lines: vec![(words.to_string(), Tone::Quiet)], ..Card::default() };
     let save = facts.keeps_pictures.then(|| (Choice::small("SAVE PICTURE"), Act::KeepPhoto));
     let back = (Choice::small("BACK"), Act::Back);
@@ -370,8 +366,8 @@ mod tests {
 
     #[test]
     fn the_end_of_a_run_says_how_it_stands() {
-        let says = |ending| over(&Facts { score: 500, best: 900, ending, ..Facts::default() }).0.lines[1].0.clone();
-        assert_eq!(says(Ending::Plain), "HI 900");
+        let says = |ending| over(&Facts { score: 500, best: 900, ending, ..Facts::default() }).0.lines[2].0.clone();
+        assert_eq!(says(Ending::Plain), "BEST 900");
         assert_eq!(says(Ending::NewHighScore), "NEW HIGH SCORE");
         assert_eq!(says(Ending::Practice), "SECOND CHANCE · NOT RANKED");
         assert_eq!(over(&Facts::default()).0.lines.len(), 2, "no score to beat, no word of one");
@@ -427,8 +423,17 @@ mod tests {
         let run =
             |score| Entry { score, round: 2, rivals: 5, deaths: 1, date: "2026-12-25".into(), daily: score == 700 };
         let card = records(&Facts { table: vec![run(900), run(700)], ..Facts::default() });
-        assert!(card.lines[0].0.contains("900") && card.lines[0].1 == Tone::Gold);
-        assert!(card.lines[1].0.ends_with("· DAILY"));
+        assert_eq!(card.table.iter().map(|row| row.number.as_str()).collect::<Vec<_>>(), ["900", "700"]);
+        assert_eq!([&card.table[0].remark, &card.table[1].remark], ["25 DEC", "DAILY 25 DEC"]);
+        assert!(card.lines.is_empty());
         assert_eq!(records(&Facts::default()).lines[0].0, "NO FLIGHTS ON RECORD YET");
+    }
+
+    #[test]
+    fn a_day_is_said_only_if_it_is_one() {
+        assert_eq!(day_of("2027-01-05").as_deref(), Some("5 JAN"));
+        for nonsense in ["", "yesterday", "2027-13-05", "2027-00-05", "2027-01-32", "2027-01"] {
+            assert_eq!(day_of(nonsense), None, "{nonsense:?}");
+        }
     }
 }
