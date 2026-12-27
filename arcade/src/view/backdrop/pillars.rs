@@ -12,8 +12,8 @@ use crate::gfx::{Cutout, Pixel, Stamp, Surface};
 /// Paint this solid, of 255, is stone: the night does not show through it.
 const STONE: u8 = 240;
 
-/// How many rows the near plate has.
-pub(super) const PLATE_ROWS: usize = 3 * PLAYFIELD_ROWS;
+/// How many rows of the near plate were painted.
+pub(super) const PAINTED_ROWS: usize = 3 * PLAYFIELD_ROWS;
 
 /// A glint takes this many ticks to run its course up the vines.
 const GLINT_TICKS: f32 = 300.0;
@@ -174,7 +174,7 @@ mod tests {
     fn gilded() -> Pillars {
         let gold = Graded { old: [230, 180, 60], colour: [200, 160, 50], alpha: 255 };
         let stone = Graded { old: [40, 40, 44], colour: [40, 40, 44], alpha: 255 };
-        let columns = (0..WIDTH * PLATE_ROWS).map(|index| index % WIDTH);
+        let columns = (0..WIDTH * PAINTED_ROWS).map(|index| index % WIDTH);
         Pillars::new(&columns.map(|column| if column < 100 { gold } else { stone }).collect::<Vec<_>>())
     }
 

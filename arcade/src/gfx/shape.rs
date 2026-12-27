@@ -15,6 +15,15 @@ impl Surface {
         self.runs_within(area).for_each(|(y, run)| paint(run, mix(top, bottom, ((y - area.y) * 255 / last) as u32)));
     }
 
+    /// Lays a solid colour over a rectangle, as thickly as `cover` says for how far down it a row is: both run from 0
+    /// to 1.
+    pub fn veil(&mut self, area: Rect, colour: Pixel, cover: impl Fn(f32) -> f32) {
+        let last = (area.h - 1).max(1) as f32;
+        self.runs_within(area).for_each(|(y, run)| {
+            paint(run, scaled(colour, (cover((y - area.y) as f32 / last) * 255.0) as u32));
+        });
+    }
+
     /// Adds light to a rectangle: what is there only ever gets brighter.
     pub fn light(&mut self, area: Rect, light: Pixel) {
         self.runs_within(area).for_each(|(_, run)| run.iter_mut().for_each(|under| *under = lit(*under, light)));

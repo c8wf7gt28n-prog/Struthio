@@ -113,7 +113,6 @@ fn a_run_is_played_put_away_and_taken_up_again() {
     app.tap(FIRST_CHOICE);
     app.run(60);
     assert!(app.loudest > 0.05, "it can be heard");
-    assert_eq!(app.fewest_rows, 1264, "buttons at rest are not drawn again");
     for _ in 0..12 {
         app.tap(LEFT_WING);
     }
@@ -126,6 +125,7 @@ fn a_run_is_played_put_away_and_taken_up_again() {
     app.tap(FIRST_CHOICE);
     app.run(30);
     assert!(app.said("PAUSED"), "the run waits where it was left");
+    assert_eq!(app.fewest_rows, 1264, "and beneath the card nothing is drawn again");
     fs::remove_dir_all(folder).unwrap();
 }
 

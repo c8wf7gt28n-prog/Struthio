@@ -68,7 +68,7 @@ impl Graded {
 
 /// The mood of one height of the tower.
 pub(super) struct Mood {
-    /// 0 at the foot of the plate, 1 at its top.
+    /// 0 at the grid floor, 1 at the summit.
     height: f32,
     /// What each channel of the painted light is multiplied by.
     tint: Light,
@@ -78,8 +78,9 @@ pub(super) struct Mood {
     pub cloud: Light,
 }
 
-/// The colour journey, from the lava to the moon.
-const JOURNEY: [Mood; 5] = [
+/// The colour journey: from the clear night beneath the tower past the lava to the moon.
+const JOURNEY: [Mood; 6] = [
+    Mood { height: -0.06, tint: [0.92, 0.99, 1.10], air: [0.001, 0.004, 0.012], cloud: [0.02, 0.06, 0.14] },
     Mood { height: 0.00, tint: [1.28, 0.97, 0.76], air: [0.020, 0.003, 0.002], cloud: [0.10, 0.10, 0.14] },
     Mood { height: 0.24, tint: [1.04, 1.00, 0.98], air: [0.003, 0.008, 0.015], cloud: [0.02, 0.14, 0.20] },
     Mood { height: 0.52, tint: [0.90, 0.99, 1.14], air: [0.001, 0.006, 0.018], cloud: [0.06, 0.14, 0.30] },
@@ -105,10 +106,10 @@ pub(super) fn mix(from: Light, to: Light, share: f32) -> Light {
     std::array::from_fn(|channel| from[channel] + (to[channel] - from[channel]) * share)
 }
 
-/// Grades a whole plate, row after row. Its rows are heights of the tower:
-/// the last is the floor, the first the summit.
-pub(super) fn grade(plate: &Surface, depth: &Depth) -> Vec<Graded> {
-    let rows = plate.height().max(2) as f32 - 1.0;
+/// Grades a whole plate, row after row. Its rows are heights of the tower: the first is the summit, and the last of
+/// the `painted` ones the grid floor.
+pub(super) fn grade(plate: &Surface, painted: usize, depth: &Depth) -> Vec<Graded> {
+    let rows = painted.max(2) as f32 - 1.0;
     grade_in(|row| mood_at(1.0 - row as f32 / rows), plate, depth)
 }
 
@@ -203,7 +204,7 @@ mod tests {
 
     fn graded(colour: [u8; 3], depth: &Depth) -> Graded {
         let [red, green, blue] = colour;
-        grade(&Surface::filled(1, 2, opaque(red, green, blue)), depth)[0]
+        grade(&Surface::filled(1, 2, opaque(red, green, blue)), 2, depth)[0]
     }
 
     #[test]
@@ -240,6 +241,6 @@ mod tests {
     #[test]
     fn a_mood_between_two_heights_lies_between_them() {
         let mood = mood_at(0.12);
-        assert!(mood.tint[0] < JOURNEY[0].tint[0] && mood.tint[0] > JOURNEY[1].tint[0]);
+        assert!(mood.tint[0] < JOURNEY[1].tint[0] && mood.tint[0] > JOURNEY[2].tint[0]);
     }
 }

@@ -74,7 +74,7 @@ impl Passing for Points {
         let ink = scaled(rgba(self.colour, 255), opacity as u32);
         let place = sight.spots([self.at[0], self.at[1] - risen], 1.0).next();
         if let Some([x, y]) = place {
-            // They are never cut off at an edge, nor hidden by what hangs over the field.
+            // They are never cut off at an edge, nor lost among the figures of the HUD.
             let x = (x as i32 - half).clamp(sight.field.x, (sight.field.right() - 2 * half).max(sight.field.x));
             let y = (y as i32 - figures.height()).max(sight.clear_from + APART[1] as i32);
             if y + figures.height() < sight.field.bottom() {

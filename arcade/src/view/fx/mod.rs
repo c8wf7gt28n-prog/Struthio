@@ -16,7 +16,7 @@ use crate::art::riders::{Feathers, Livery, PLAYERS_OWN};
 use crate::gfx::chance::chance;
 use crate::gfx::colour::rgb;
 use crate::gfx::light::dimmed;
-use crate::gfx::{Pixel, Point, Surface};
+use crate::gfx::{Pixel, Point, Rect, Surface};
 use crate::sim::State;
 use crate::sim::event::{Award, Death, Event};
 use crate::sim::rules::BIRD;
@@ -428,12 +428,13 @@ impl Effects {
     /// Draws what is in the air over the world already drawn. The wide light of a blow is left out
     /// unless it may be `flashing`.
     pub fn draw(&self, frame: &mut Surface, shot: &Shot, flashing: bool) {
+        let field = Rect::of(frame);
         let mut sight = Sight {
             frame,
             shapes: &self.shapes,
-            field: shot.playfield,
-            clear_from: shot.playfield.y + shot.overhang,
-            top: -shot.places.view.row(0) as f32,
+            field,
+            clear_from: shot.playfield.y,
+            top: (-shot.places.view.row(0)) as f32 - shot.playfield.y as f32,
             since: self.pace * (1.0 - shot.share as f32),
         };
         if flashing {
@@ -520,16 +521,8 @@ mod tests {
         let places = Places::of(state, None, View::centred_on(state));
         let playfield = Rect::new(0, 100, 768, 1152);
         let mut frame = Surface::filled(768, 1400, BLACK);
-        let shot = Shot {
-            places: &places,
-            share: 1.0,
-            ghost: None,
-            playfield,
-            overhang: 40,
-            beat: 0.0,
-            lively: true,
-            scanlines: false,
-        };
+        let shot =
+            Shot { places: &places, share: 1.0, ghost: None, playfield, beat: 0.0, lively: true, scanlines: false };
         effects.draw(&mut frame, &shot, flashing);
         frame
     }
@@ -644,7 +637,7 @@ mod tests {
     }
 
     #[test]
-    fn everything_draws_inside_the_playfield_wherever_it_is_and_is_gone_in_the_end() {
+    fn wherever_it_is_everything_can_be_drawn_and_is_gone_in_the_end() {
         let state = joust();
         let mut effects = after(
             &[
@@ -659,9 +652,7 @@ mod tests {
         );
         for tick in 0..140 {
             if tick % 10 == 0 {
-                let frame = seen(&effects, &state, true);
-                let outside = frame.rows().take(100).chain(frame.rows().skip(1252)).flatten();
-                assert!(outside.into_iter().all(|pixel| *pixel == BLACK), "tick {tick}: outside the playfield");
+                seen(&effects, &state, true);
             }
             effects.tick(1.0);
         }

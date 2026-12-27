@@ -6,7 +6,7 @@ use super::backdrop::{Backdrop, Moment, Motion, Rear, moon_turn_after_tick};
 use super::camera::column;
 use super::places::Places;
 use super::steady::{self, Spot};
-use crate::art::islands::{IslandArt, Islands, glow_gain};
+use crate::art::islands::{Islands, glow_gain};
 use crate::art::look::Look;
 use crate::art::props::{Placed, Props};
 use crate::art::riders::{self, Feathers, Gait, Livery, PLAYERS_OWN, Pose, Riders};
@@ -19,7 +19,7 @@ use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::rules::SHIMMER;
 use crate::sim::state::{Actor, Life, Side};
-use crate::sim::tower::{GOLD_RING, GROUND};
+use crate::sim::tower::GOLD_RING;
 
 /// The rules count sixty ticks to the second.
 const TICKS_PER_SECOND: f64 = 60.0;
@@ -45,7 +45,7 @@ const TRAIL_LIGHT: f64 = 130.0;
 const SHIELD: Hoop = Hoop { radius: 45.0, reach: 6.0, squash: 1.0 };
 const SHIELD_LIGHT: [i64; 2] = [190, 110];
 const SHIELD_BLINKS: i64 = 48;
-/// A ring further than this from the playfield, in frame pixels, is not drawn.
+/// A ring further than this from the frame, in its pixels, is not drawn.
 const RING_REACH: i32 = 150;
 /// How dark a scanline is, of 255, and how many frame rows apart they lie.
 const SCANLINE: u8 = 22;
@@ -196,9 +196,8 @@ pub struct Shot<'a> {
     pub share: f64,
     /// The best flight on record, as it stood at this tick of its own run.
     pub ghost: Option<&'a State>,
-    /// The rows of the frame the playfield fills, and how many of them at its top something hangs over.
+    /// Where on the frame the playfield is. The world goes on above it and beneath it, to the edges of the frame.
     pub playfield: Rect,
-    pub overhang: i32,
     /// The music's beat, 1 as it lands, falling to 0.
     pub beat: f32,
     /// False for a player who asked for less motion.
@@ -217,11 +216,6 @@ impl World {
                 None => loading.step(),
             }
         }
-    }
-
-    /// The art of the ground that every run begins on.
-    pub fn ground(&self) -> &IslandArt {
-        self.islands.art(GROUND)
     }
 
     /// The art of the rings.
@@ -294,7 +288,7 @@ impl World {
         self.backdrop.moon(self.moon_turn)
     }
 
-    /// Draws the world of `state` over the playfield.
+    /// Draws the world of `state` over the whole frame.
     pub fn draw(&mut self, frame: &mut Surface, state: &State, shot: &Shot) {
         let moment = Moment {
             climb: shot.places.view.altitude(),
@@ -323,9 +317,9 @@ impl World {
         }
         self.draw_player(frame, state, shot);
         if shot.scanlines {
-            let rows = shot.playfield.y..shot.playfield.bottom();
-            for row in rows.skip(SCANLINE_ROWS - 1).step_by(SCANLINE_ROWS) {
-                frame.fill(Rect::new(shot.playfield.x, row, shot.playfield.w, 1), rgba(0x000000, SCANLINE));
+            let whole = Rect::of(frame);
+            for row in (0..whole.h).skip(SCANLINE_ROWS - 1).step_by(SCANLINE_ROWS) {
+                frame.fill(Rect { y: row, h: 1, ..whole }, rgba(0x000000, SCANLINE));
             }
         }
     }
@@ -338,10 +332,10 @@ impl World {
         for place in riders::places(at, shot.places.view) {
             let (across, down) = place.middle();
             let centre = (across + shot.playfield.x, down + shot.playfield.y);
-            draw_light(frame, &self.halo, centre, Stamp::LIGHT.inked(self.halo_ink), shot.playfield);
+            draw_light(frame, &self.halo, centre, Stamp::LIGHT.inked(self.halo_ink));
             if shield > 0 {
                 let centre = [centre.0 as f32, centre.1 as f32];
-                frame.hoop(centre, SHIELD, scaled(self.feather_light, shield), shot.playfield);
+                frame.hoop(centre, SHIELD, scaled(self.feather_light, shield), Rect::of(frame));
             }
         }
         for passed in &self.trail {
@@ -354,15 +348,16 @@ impl World {
 
     fn draw_islands(&self, frame: &mut Surface, state: &State, shot: &Shot) {
         let gain = if shot.lively { (glow_gain(state.tick, shot.beat) * 255.0) as u32 } else { 0 };
+        let whole = Rect::of(frame);
         for (number, spot) in shot.places.islands.into_iter().enumerate() {
             let art = self.islands.art(number);
             for [left, top] in art.places(spot, shot.places.view) {
                 let (left, top) = (left as i32 + shot.playfield.x, top as i32 + shot.playfield.y);
-                let shown = art.cutout.bounds().moved(left, top).intersection(shot.playfield);
+                let shown = art.cutout.bounds().moved(left, top).intersection(whole);
                 if shown.is_empty() {
                     continue;
                 }
-                frame.lay(&art.cutout, left, top, Stamp::OVER, shot.playfield);
+                frame.lay(&art.cutout, left, top, Stamp::OVER, whole);
                 for run in art.glow.runs() {
                     let lights = Rect::new(left + run.x as i32, top + run.y as i32, run.light.len() as i32, 1)
                         .intersection(shown);
@@ -381,14 +376,15 @@ impl World {
 
     /// The rings there to be taken, each in its light, and those just taken flying apart.
     fn draw_rings(&self, frame: &mut Surface, state: &State, shot: &Shot) {
+        let whole = Rect::of(frame);
         let lay = |frame: &mut Surface, placed: Vec<Placed>| {
-            placed.iter().for_each(|placed| placed.draw(frame, shot.playfield));
+            placed.iter().for_each(|placed| placed.draw(frame, whole));
         };
         let light = (RING_LIGHT + RING_LIGHT_ON_THE_BEAT * shot.beat.clamp(0.0, 1.0)) as u8;
         let waiting = state.rules().rings.iter().zip(0..).filter(|(_, order)| state.climb.ring_mask >> order & 1 == 0);
         for (&at, order) in waiting {
-            if let Some(centre) = ring_centre(at, shot) {
-                draw_light(frame, &self.ring_light, centre, Stamp::LIGHT.tinted(RING_CYAN, light), shot.playfield);
+            if let Some(centre) = ring_centre(at, shot, whole) {
+                draw_light(frame, &self.ring_light, centre, Stamp::LIGHT.tinted(RING_CYAN, light));
                 let live = self.rings.live(
                     RingKind::Cyan,
                     centre,
@@ -399,15 +395,15 @@ impl World {
             }
         }
         if state.climb.gold_open()
-            && let Some(centre) = ring_centre(GOLD_RING, shot)
+            && let Some(centre) = ring_centre(GOLD_RING, shot, whole)
         {
             // A ring whose arrival nobody saw (a replay, a run continued) is simply there.
             let age = self.gold_born.map_or(-1, |born| self.ticks_since(born));
-            draw_light(frame, &self.ring_light, centre, Stamp::LIGHT.tinted(RING_GOLD, light), shot.playfield);
+            draw_light(frame, &self.ring_light, centre, Stamp::LIGHT.tinted(RING_GOLD, light));
             lay(frame, self.rings.live(RingKind::Gold, centre, state.tick, age));
         }
         for burst in &self.bursts {
-            if let Some(centre) = ring_centre(burst.at, shot) {
+            if let Some(centre) = ring_centre(burst.at, shot, whole) {
                 lay(frame, self.rings.burst(burst.kind, centre, self.ticks_since(burst.born)));
             }
         }
@@ -421,9 +417,10 @@ impl World {
     /// What stands where a rider is not riding: an egg, a fallen rider's egg rocking, the shimmer of an arrival.
     fn draw_small_things(&self, frame: &mut Surface, actor: &Actor, tick: i64, shot: &Shot) {
         let Some(at) = shot.places.actor(actor.id) else { return };
+        let whole = Rect::of(frame);
         for cell in riders::places(at, shot.places.view) {
             let corner = (cell.left as i32 + shot.playfield.x, cell.top as i32 + shot.playfield.y);
-            self.props.shown_for(actor, corner, tick).iter().for_each(|placed| placed.draw(frame, shot.playfield));
+            self.props.shown_for(actor, corner, tick).iter().for_each(|placed| placed.draw(frame, whole));
         }
     }
 
@@ -435,10 +432,9 @@ impl World {
         let mount = Mount { livery: Livery::Player, pose, at, facing: ghost.player.facing, ink: GHOSTLY };
         self.draw_rider(frame, &mount, shot);
         let field = shot.playfield;
-        let sight = shot.overhang..field.h;
         for place in riders::places(at, shot.places.view) {
             let (centre, _) = place.middle();
-            let (words, down) = ghost_tag(place.top as i32, &sight, GHOST_TAG.height());
+            let (words, down) = ghost_tag(place.top as i32, &(0..field.h), GHOST_TAG.height());
             if (0..field.w).contains(&centre) {
                 let half = GHOST_TAG.width(words) / 2 + 4;
                 let (x, y) = (centre.clamp(half, field.w - half) + field.x, down + field.y);
@@ -450,10 +446,10 @@ impl World {
     fn draw_rider(&self, frame: &mut Surface, mount: &Mount, shot: &Shot) {
         let side = Side::of(mount.facing);
         let picture = self.riders.picture(mount.livery, mount.pose);
-        let ink = mount.ink.mirrored(side == Side::Left);
+        let (ink, whole) = (mount.ink.mirrored(side == Side::Left), Rect::of(frame));
         for place in riders::places(mount.at, shot.places.view) {
             let (left, top) = picture.corner(place.standing(), side);
-            frame.lay(picture.cutout(), left + shot.playfield.x, top + shot.playfield.y, ink, shot.playfield);
+            frame.lay(picture.cutout(), left + shot.playfield.x, top + shot.playfield.y, ink, whole);
         }
     }
 }
@@ -465,19 +461,16 @@ fn shield_light(ticks: i64) -> u32 {
     if shown { (last + (whole - last) * ticks.min(SHIMMER) / SHIMMER) as u32 } else { 0 }
 }
 
-/// Draws a glow centred on a point of the frame, kept to the playfield.
-fn draw_light(frame: &mut Surface, glow: &Surface, (x, y): (i32, i32), light: Stamp, playfield: Rect) {
+/// Draws a glow centred on a point of the frame.
+fn draw_light(frame: &mut Surface, glow: &Surface, (x, y): (i32, i32), light: Stamp) {
     let reach = glow.width() as i32 / 2;
-    let shown = Rect::new(x - reach, y - reach, 2 * reach, 2 * reach).intersection(playfield);
-    frame.stamp_part(glow, shown.moved(reach - x, reach - y), shown.x, shown.y, light);
+    frame.stamp(glow, x - reach, y - reach, light);
 }
 
-/// Where the centre of a ring at pixel `at` of the world is in the frame; none if it is out of sight.
-fn ring_centre([x, y]: [i64; 2], shot: &Shot) -> Option<(i32, i32)> {
-    let down = shot.places.view.row(y * 256) as i32;
-    (-RING_REACH..shot.playfield.h + RING_REACH)
-        .contains(&down)
-        .then_some((column(x * 256) as i32 + shot.playfield.x, down + shot.playfield.y))
+/// Where the centre of a ring at pixel `at` of the world is in the `whole` frame; none if it is out of sight.
+fn ring_centre([x, y]: [i64; 2], shot: &Shot, whole: Rect) -> Option<(i32, i32)> {
+    let down = shot.places.view.row(y * 256) as i32 + shot.playfield.y;
+    (-RING_REACH..whole.h + RING_REACH).contains(&down).then_some((column(x * 256) as i32 + shot.playfield.x, down))
 }
 
 /// What the tag of a ghost says whose cell begins on row `top`, and which row a tag so many rows `tall` stands on:

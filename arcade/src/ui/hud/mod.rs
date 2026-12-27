@@ -1,21 +1,18 @@
-//! The HUD: the strip above the playfield that says how the run stands. It speaks the language of the box: large flat
-//! figures the colour of cream, and the four stripes as a sunset behind the skyline of an island that hangs over the
-//! player.
+//! The HUD: what says how the run stands, over the top of the sky. It speaks the language of the box: large flat
+//! figures the colour of cream, thin spaced capitals, and the four stripes.
 //!
 //! In its middle is the moon, turning with the one in the sky, with the six rings of the round beside it. On the left
 //! are the score and the record to beat, on the right the lives that are left, counted by a jouster on a struthio in
-//! the plumage the player chose, and the rivals unseated. The crystal under the island is the strength of the player's wings: it goes dark from the edges inwards as that is spent. At
-//! the edge of the playfield stands the altimeter.
+//! the plumage the player chose, and the rivals unseated. The stripes beneath the moon are the strength of the player's
+//! wings: they go dark from their tips inwards as that is spent. At the edge of the playfield stands the altimeter.
 //!
 //! What changes shows for a moment that it does, and then the HUD is quiet again.
 mod altimeter;
-mod crystals;
-mod horizon;
 mod round;
+mod strength;
 
 use super::Layout;
 use super::layout::HUD_ROWS;
-use super::masonry::{EAVES_ROWS, Masonry};
 use super::palette::{CREAM, GOLD, LAVA, LAVA_PALE, QUIET, WHITE};
 use super::signs;
 use super::theme::Theme;
@@ -31,16 +28,13 @@ use crate::sim::event::Event;
 use crate::sim::rules::WING_MAX;
 use crate::sim::state::{Flap, Side};
 use altimeter::Altimeter;
-use crystals::{Crystals, Pulse, Strength};
 use round::{Motion, RINGS_IN_A_ROUND, Round};
+use strength::{Pulse, Strength};
 
 /// Large figures, and smaller ones for a score that has grown too long for them.
 static FIGURES: [Typeface; 2] = [Typeface::heavy(40), Typeface::heavy(30)];
 /// The words under them.
 static WORDS: Typeface = Typeface::light(18);
-
-/// Rows at the top of the playfield that the HUD's crystal hangs over: nothing that must be read belongs there.
-pub const OVERHANG: i32 = horizon::LIP + EAVES_ROWS - HUD_ROWS;
 
 /// The middle of the moon.
 const MOON: (i32, i32) = (FRAME_WIDTH as i32 / 2, 36);
@@ -102,8 +96,7 @@ pub struct Notes {
 /// The HUD's pictures, and what it remembers of the run so that a change is seen as it happens.
 pub struct Hud {
     plumage: Plumage,
-    horizon: Surface,
-    crystals: Crystals,
+    theme: Theme,
     altimeter: Altimeter,
     round: Round,
     /// The player's own bird and rider, made small.
@@ -167,12 +160,11 @@ pub fn pause_spot(layout: &Layout) -> Rect {
 }
 
 impl Hud {
-    pub fn new(plumage: Plumage, masonry: &Masonry, rings: &Rings) -> Hud {
+    pub fn new(plumage: Plumage, rings: &Rings) -> Hud {
         let theme = Theme::of(plumage);
         Hud {
             plumage,
-            horizon: horizon::horizon(masonry, &theme),
-            crystals: Crystals::new(masonry, &theme),
+            theme,
             altimeter: Altimeter::new(&theme),
             round: Round::new(rings),
             jouster: Rider::of_the_player(&theme.feathers, JOUSTER_SHARE),
@@ -187,12 +179,10 @@ impl Hud {
     }
 
     /// Changes the plumage, if it is another.
-    pub fn dress(&mut self, plumage: Plumage, masonry: &Masonry) {
+    pub fn dress(&mut self, plumage: Plumage) {
         if plumage != self.plumage {
             let theme = Theme::of(plumage);
-            self.plumage = plumage;
-            self.horizon = horizon::horizon(masonry, &theme);
-            self.crystals = Crystals::new(masonry, &theme);
+            (self.plumage, self.theme) = (plumage, theme);
             self.altimeter = Altimeter::new(&theme);
             self.jouster = Rider::of_the_player(&theme.feathers, JOUSTER_SHARE);
         }
@@ -243,12 +233,11 @@ impl Hud {
     /// Draws the HUD for a run as it stands.
     pub fn draw(&self, frame: &mut Surface, layout: &Layout, state: &State, notes: &Notes) {
         let strip = layout.hud;
-        frame.stamp(&self.horizon, strip.x, strip.y, Stamp::REPLACE);
-
         let left = self.seen.strength;
         let strength = Strength { left, spent: self.spent, tired: left < TIRED };
-        let pulse = Pulse { beat: notes.beat, flaps: self.since.beats, age: notes.lively.then_some(self.age) };
-        self.crystals.draw(frame, (strip.x, strip.y), &strength, &pulse);
+        let pulse = Pulse { beat: notes.beat, flaps: self.since.beats };
+        let beside_the_words = strip.y + MOON.1 + round::WORDS_AT + WORDS.height() / 2;
+        strength::draw(frame, &self.theme, (strip.x + MOON.0, beside_the_words), &strength, &pulse);
 
         let motion = Motion {
             moon_turn: notes.moon_turn,
@@ -336,7 +325,7 @@ mod tests {
     use round::RING_TICKS;
 
     fn hud(plumage: Plumage) -> Hud {
-        Hud::new(plumage, &Masonry::plain(), &Rings::load())
+        Hud::new(plumage, &Rings::load())
     }
 
     fn notes() -> Notes {
@@ -369,31 +358,27 @@ mod tests {
     }
 
     #[test]
-    fn nothing_hangs_from_the_hud_further_than_its_eaves() {
+    fn the_hud_keeps_to_its_strip() {
         let (mut hud, state) = (hud(Plumage::Blue), State::new(7));
         for flapped in 0..20 {
             hud.tick(&state, if flapped == 0 { &[Event::Flap(Flap::Straight)] } else { &[] });
             let frame = drawn(&hud, &state, &notes());
-            let below = &frame.pixels()[(HUD_ROWS + OVERHANG) as usize * FRAME_WIDTH..];
+            let below = &frame.pixels()[HUD_ROWS as usize * FRAME_WIDTH..];
             assert!(below.iter().all(|pixel| *pixel == BLACK), "{flapped} ticks after a flap");
         }
     }
 
     #[test]
-    fn crystal_is_lit_as_far_out_as_the_wings_are_strong() {
+    fn the_stripes_go_dark_as_the_wings_tire() {
         let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
-        let mut row_of_crystal = |wing| {
+        let still = Notes { beat: 0.0, lively: false, ..notes() };
+        let mut stripes = |wing| {
             state.player.wing = wing;
-            let frame = at_once(&mut hud, &state, &Notes { beat: 0.0, lively: false, ..notes() });
-            let row = horizon::LIP as usize + 30;
-            frame.pixels()[row * FRAME_WIDTH..][..FRAME_WIDTH / 2].to_vec()
+            at_once(&mut hud, &state, &still).part(Rect::new(0, 78, 280, 30))
         };
-        let dark = row_of_crystal(0)[0];
-        let mut lit = |wing| row_of_crystal(wing).into_iter().filter(|pixel| *pixel != dark).count();
-        let columns = [WING_MAX, WING_MAX * 3 / 4, WING_MAX / 2, 1].map(&mut lit);
-        assert_eq!(columns[0], FRAME_WIDTH / 2, "fresh wings light all of it");
-        assert!(columns[3] > 0, "and the last of their strength still lights the middle");
-        assert!(columns.is_sorted_by(|more, less| more > less), "{columns:?}");
+        let light = |picture: &Surface| picture.pixels().iter().map(|pixel| u64::from(pixel & 0xFF)).sum::<u64>();
+        let lights = [WING_MAX, WING_MAX * 3 / 4, WING_MAX / 2, 0].map(|wing| light(&stripes(wing)));
+        assert!(lights.is_sorted_by(|more, less| more > less), "{lights:?}");
     }
 
     #[test]
@@ -538,10 +523,9 @@ mod tests {
 
     #[test]
     fn a_new_plumage_colours_the_whole_hud_at_once() {
-        let masonry = Masonry::plain();
         let frames = Plumage::ALL.map(|plumage| {
             let mut dressed = hud(Plumage::Blue);
-            dressed.dress(plumage, &masonry);
+            dressed.dress(plumage);
             let frame = drawn(&dressed, &State::new(7), &notes());
             assert_eq!(frame, drawn(&hud(plumage), &State::new(7), &notes()), "as if it had always worn it");
             frame

@@ -33,7 +33,7 @@ use struthio::ui::card::{Card, Choice, Tone};
 use struthio::ui::deck::{Hands, Pulse};
 use struthio::ui::hud::Notes;
 use struthio::ui::palette::INK;
-use struthio::ui::{Deck, Hud, Layout, Masonry};
+use struthio::ui::{Deck, Hud, Layout, dusk};
 use struthio::view::backdrop::{Backdrop, Moment, Motion};
 use struthio::view::camera::{FLOOR_TOP, SCREEN, View};
 use struthio::view::fx::Effects;
@@ -100,11 +100,10 @@ fn main() {
     let clock = Clock::default();
     let first_row = playfield.y as usize;
     fn shot(places: &Places, playfield: Rect) -> Shot<'_> {
-        Shot { places, share: 1.0, ghost: None, playfield, overhang: 0, beat: 0.5, lively: true, scanlines: false }
+        Shot { places, share: 1.0, ghost: None, playfield, beat: 0.5, lively: true, scanlines: false }
     }
-    let masonry = Masonry::of(world.borrow().ground());
-    let mut deck = Deck::new(Plumage::Blue, &masonry);
-    let mut hud = Hud::new(Plumage::Blue, &masonry, world.borrow().rings());
+    let deck = Deck::new(Plumage::Blue);
+    let mut hud = Hud::new(Plumage::Blue, world.borrow().rings());
     hud.begin(&state);
     let notes = Notes {
         beat: 0.5,
@@ -152,11 +151,9 @@ fn main() {
             hud.draw(frame, &layout, &state, &notes);
             hud.draw_altimeter(frame, playfield, &state, None);
         }),
-        layer("deck, lava and wings", move |frame| {
-            deck.painted_over();
-            deck.draw(frame, &layout, Some(&hands), &pulse);
-        }),
-        layer("veil over the playfield", |frame| frame.fill(playfield, rgba(0x000000, VEIL))),
+        layer("the wings", |frame| deck.draw(frame, &layout, &hands, &pulse)),
+        layer("dusk at both ends", |frame| dusk::draw(frame, &layout)),
+        layer("veil over the frame", |frame| frame.fill(Rect::of(frame), rgba(0x000000, VEIL))),
         layer("card, paused", |frame| card.draw(frame, playfield, 0, 0.5)),
         layer("curtain over the frame", |frame| frame.fill(Rect::of(frame), rgba(0x000000, 128))),
     ];

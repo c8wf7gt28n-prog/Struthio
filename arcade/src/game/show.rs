@@ -103,13 +103,12 @@ impl Show {
 
     /// Draws the world of `state` and everything in the air over it, jolted and lit as the player allows.
     pub fn draw(&mut self, frame: &mut Surface, state: &State, shot: &Shot, settings: &Settings) {
-        let playfield = shot.playfield;
         self.world.draw(frame, state, shot);
         self.effects.draw(frame, shot, shot.lively && !settings.reduced_flashing);
         if settings.shake && shot.lively {
             let [across, down] = self.effects.jolt();
             if (across, down) != (0, 0) {
-                frame.nudge(playfield.y as usize..playfield.bottom() as usize, across, down);
+                frame.nudge(across, down);
             }
         }
     }
@@ -138,12 +137,10 @@ fn buzz_ms(event: &Event) -> u16 {
 mod tests {
     use super::*;
     use crate::audio::Instrument;
-    use crate::gfx::Pixel;
-    use crate::gfx::colour::rgb;
+    use crate::gfx::colour::{BLACK, WHITE};
     use crate::pilot::{Pilot, Skill};
     use crate::save::Plumage;
     use crate::sim::step;
-    use crate::ui::Masonry;
     use crate::view::camera::Camera;
     use crate::view::places::Places;
 
@@ -151,13 +148,13 @@ mod tests {
 
     fn show() -> Show {
         let world = World::load();
-        let hud = Hud::new(Plumage::Blue, &Masonry::plain(), world.rings());
+        let hud = Hud::new(Plumage::Blue, world.rings());
         Show::new(world, Director::new(&Instrument::build()), hud)
     }
 
     fn shot_of(places: &Places, lively: bool) -> Shot<'_> {
         let (beat, playfield) = (if lively { 0.5 } else { 0.0 }, PLAYFIELD);
-        Shot { places, share: 1.0, ghost: None, playfield, overhang: 0, beat, lively, scanlines: false }
+        Shot { places, share: 1.0, ghost: None, playfield, beat, lively, scanlines: false }
     }
 
     /// The moon never stands still. True if nothing else has moved from one picture to the next: the places where they
@@ -176,7 +173,7 @@ mod tests {
         let (mut show, state) = (show(), State::new(11));
         let places = Places::of(&state, None, Camera::on(&state).view());
         let picture = |show: &mut Show| {
-            let mut frame = Surface::filled(768, 1600, rgb(0));
+            let mut frame = Surface::filled(768, 1600, BLACK);
             show.draw(&mut frame, &state, &shot_of(&places, false), &Settings::default());
             frame
         };
@@ -189,29 +186,27 @@ mod tests {
         assert!(later != picture(&mut show), "with a new run its rings arrive");
     }
 
-    /// The HUD and the deck are drawn only when they change, so a pixel of the world laid over either would stay.
+    /// A frame is drawn over the last one, of which nothing may be left.
     #[test]
-    fn the_show_keeps_to_the_playfield() {
-        const BARE: Pixel = rgb(0x123456);
+    fn the_show_covers_whatever_was_on_the_frame_before() {
         let (mut show, mut state, mut pilot) = (show(), State::new(11), Pilot::new(Skill::Clumsy, 11));
         let mut camera = Camera::on(&state);
-        let mut frame = Surface::filled(768, 1600, BARE);
         for _ in 0..2400 {
             let input = pilot.fly(&state);
             let events = step(&mut state, &input);
             show.tick(&state, &events, 0.5, 1.0, Audience::EmptyRoom);
             let view = camera.follow(&state);
-            // Whatever is drawn stays for longer than this, and drawing is most of the work.
-            if state.tick % 3 != 0 {
+            // Drawing is most of the work.
+            if state.tick % 23 != 0 {
                 continue;
             }
             let places = Places::of(&state, None, view);
-            show.draw(&mut frame, &state, &shot_of(&places, true), &Settings::default());
-            let (above, below) = (0..PLAYFIELD.y, PLAYFIELD.bottom()..frame.height() as i32);
-            for y in above.chain(below) {
-                let row = frame.row(y as usize);
-                assert!(row.iter().all(|pixel| *pixel == BARE), "tick {}: something is drawn on row {y}", state.tick);
-            }
+            let [over_black, over_white] = [BLACK, WHITE].map(|before| {
+                let mut frame = Surface::filled(768, 1600, before);
+                show.draw(&mut frame, &state, &shot_of(&places, true), &Settings::default());
+                frame
+            });
+            assert!(over_black == over_white, "tick {}: what was there before shows through", state.tick);
         }
     }
 }

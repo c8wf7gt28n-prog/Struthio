@@ -30,9 +30,9 @@ Share, then Add to Home Screen.
 
 - **Your bird upright**, neck and lance to the sky and a wing to either side: it
   rises straight up, and whoever it meets now is beaten.
-- **The crystal** hanging along the top is the strength in your wings. Flapping
-  spends it, from the edges inwards, and it comes back on any island. When it
-  burns red, land.
+- **The stripes** spread under the little moon are the strength in your wings, and
+  so are the rings of light around the two you press. Flapping spends it, from
+  the tips inwards, and it comes back on any island. When they burn red, land.
 - **The little moon** turns with the big one. The six rings of the round stand
   beside it and light up as you take them. When all are lit, the gold ring
   closes around it: that is where it hangs, at the moon.

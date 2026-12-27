@@ -93,7 +93,7 @@ impl<T: Passing> Flock<T> {
 pub struct Sight<'a> {
     pub frame: &'a mut Surface,
     pub shapes: &'a Shapes,
-    /// What the tower fills of the frame, and the first row of it that nothing hangs over.
+    /// What the tower fills of the frame, and the first row of it that is clear of the HUD.
     pub field: Rect,
     pub clear_from: i32,
     /// The row of the tower at the top of the field, in frame pixels below its height 0.

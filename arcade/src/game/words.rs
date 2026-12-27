@@ -6,9 +6,9 @@ use crate::gfx::{Align, Pixel, Rect, Surface, Typeface};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::Shell;
+use crate::ui::Layout;
 use crate::ui::banner::Banner;
 use crate::ui::card::draw_ruled;
-use crate::ui::hud::OVERHANG;
 use crate::ui::palette::{CREAM, CYAN, GOLD, LAVA, NIGHT, QUIET};
 
 static TITLE: Typeface = Typeface::heavy(84);
@@ -22,7 +22,8 @@ const LIFE_NEWS_TICKS: u16 = 100;
 /// The dusk behind words: its rows above and below its middle, and how dark it is there.
 const DUSK_ROWS: i32 = 150;
 const DUSK: u8 = 190;
-/// Rows of the two bars that frame LAST FLIGHT: the one at the top is as much taller as the HUD hangs into it.
+/// How far into the playfield the two bars reach that frame LAST FLIGHT: the one at the foot no further than to the
+/// crystal under the tower's ground.
 const FILM_BAR_ROWS: i32 = 72;
 const FILM_FOOT_ROWS: i32 = 96;
 /// Rows of the line at the foot of the top bar that shows how far the film has run, and what it is before that.
@@ -79,13 +80,15 @@ pub struct FilmNotes {
     pub keys: bool,
 }
 
-/// Frames the playfield as a film of the run's end: two bars, how far it has run, and what a flap will do.
-pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &FilmNotes) {
-    let top = Rect::new(playfield.x, playfield.y, playfield.w, OVERHANG + FILM_BAR_ROWS);
-    let foot = Rect::new(playfield.x, playfield.bottom() - FILM_FOOT_ROWS, playfield.w, FILM_FOOT_ROWS);
+/// Frames the world as a film of the run's end: two bars, how far it has run, and what a flap will do.
+pub fn draw_for_last_flight(frame: &mut Surface, layout: &Layout, film: &FilmNotes) {
+    let (whole, playfield) = (Rect::of(frame), layout.playfield);
+    let top = Rect { h: playfield.y + FILM_BAR_ROWS, ..whole };
+    let sill = playfield.bottom() - FILM_FOOT_ROWS + layout.room_below();
+    let foot = Rect { y: sill, h: whole.h - sill, ..whole };
     frame.fill(top, BLACK);
     frame.fill(foot, BLACK);
-    let level = top.y + OVERHANG + (FILM_BAR_ROWS - FILM_LINE_ROWS) / 2;
+    let level = playfield.y + (FILM_BAR_ROWS - FILM_LINE_ROWS) / 2;
     let blinking = blinks(film.age);
     if blinking {
         let [across, size] = FILM_LIGHT;
@@ -102,7 +105,7 @@ pub fn draw_for_last_flight(frame: &mut Surface, playfield: Rect, film: &FilmNot
         frame.write("FLAP TO TAKE OVER", centre, foot.y + 14, Align::Centre, &NAME, CREAM);
     }
     let skip = if film.keys { "ESC SKIPS" } else { "PAUSE SKIPS" };
-    frame.write(skip, centre, foot.bottom() - 34, Align::Centre, &LINE, QUIET);
+    frame.write(skip, centre, foot.y + 62, Align::Centre, &LINE, QUIET);
 }
 
 /// Draws the words of the demonstration over the foot of the playfield: a `tip`, and the `call` to play, which
@@ -164,8 +167,29 @@ mod tests {
             let mut frame = Surface::new(768, rows as usize);
             let playfield = Rect::new(0, 0, 768, rows);
             draw_for_run(&mut frame, playfield, &State::new(7));
-            draw_for_last_flight(&mut frame, playfield, &film);
             draw_for_demo(&mut frame, playfield, "FIND THE SIX RINGS", "TAP TO PLAY", 0);
+        }
+        for (across, down) in [(390.0, 844.0), (393.0, 659.0), (844.0, 390.0)] {
+            let layout = Layout::fit(across, down, true);
+            draw_for_last_flight(&mut Surface::new(768, layout.height), &layout, &film);
+        }
+    }
+
+    #[test]
+    fn last_flight_shows_the_ground_and_clears_the_wings() {
+        let film = FilmNotes { progress: 0.4, open: true, age: 0, keys: false };
+        for (across, down) in [(390.0, 844.0), (390.0, 787.0), (393.0, 659.0)] {
+            let layout = Layout::fit(across, down, true);
+            let mut frame = Surface::new(768, layout.height);
+            draw_for_last_flight(&mut frame, &layout, &film);
+            let ground = (layout.playfield.y + 1008 + layout.room_below()) as usize;
+            assert!(frame.row(ground + 12).iter().all(|pixel| *pixel == 0), "{down}: nothing covers the ground");
+            let words = |row: &&[Pixel]| row.iter().any(|pixel| *pixel != 0 && *pixel != BLACK);
+            let written = frame.rows().skip(ground).filter(words).count();
+            assert!(written > 30, "{down}: it says what a flap will do");
+            let (across, down) = layout.both_centre();
+            let beside_both = frame.rows().skip(down as usize - 40).map(|row| row[across as usize]);
+            assert!(beside_both.into_iter().all(|pixel| pixel == BLACK), "and leaves the controls their place");
         }
     }
 }

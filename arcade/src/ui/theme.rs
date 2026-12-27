@@ -1,5 +1,4 @@
 //! The colours the controls wear, one theme for each [`Plumage`].
-use super::masonry::Crystal;
 use crate::art::riders::PLAYERS_OWN;
 use crate::gfx::Pixel;
 use crate::gfx::colour::{WHITE, mix, rgb};
@@ -75,12 +74,6 @@ impl Theme {
                 lamp: [rgb(0x5874B8), rgb(0xE8F0FF)],
             },
         }
-    }
-
-    /// Crystal in these colours, from its shadows to its lights, with the depth of the crystal under the islands.
-    pub const fn crystal(&self) -> Crystal {
-        let [palest, _, bright, deep] = self.feathers;
-        [self.well, mix(self.well, deep, 150), bright, palest]
     }
 
     /// The same colours with a light on them, `share` of 255 of the way to white.

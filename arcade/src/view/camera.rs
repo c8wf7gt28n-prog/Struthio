@@ -67,6 +67,15 @@ impl View {
         View { top: (feet(state) - middle).clamp(SUMMIT_TOP, FLOOR_TOP) }
     }
 
+    /// The same view where the ground may lie so many rows lower on the screen than the camera puts it, because the
+    /// picture goes on beneath the playfield. On the first screen of the tower it is raised, by less with every row,
+    /// until it is what it was: more of the tower is in sight for it, and nothing jumps.
+    pub fn with_room_below(self, rows: i64) -> View {
+        let near_the_ground = (SCREEN - (FLOOR_TOP - self.top)).max(0);
+        let most = rows * PIXEL / DOWN;
+        View { top: self.top - most * near_the_ground / SCREEN * near_the_ground / SCREEN }
+    }
+
     /// The row of the playfield, 0 at its top edge, on which a height of the world is drawn.
     pub fn row(&self, y: i64) -> i64 {
         ((y - self.top) * DOWN).div_euclid(PIXEL)
@@ -136,6 +145,7 @@ fn eased(top: i64, wanted: i64) -> i64 {
 mod tests {
     use super::*;
     use crate::sim::rules::{RESPAWN_HIDDEN, SHIMMER};
+    use crate::sim::tower::GROUND_Y;
 
     /// A state with the player's feet at a height, given in pixels of the rules.
     fn with_feet_at(height: i64) -> State {
@@ -214,6 +224,17 @@ mod tests {
         let tops = followed(&mut camera, &mut state, 80, 0);
         assert_eq!(tops[0], -90.0, "it sets off at its fastest, 20 pixels a tick");
         assert_eq!(tops.last(), Some(&90.0), "and comes to rest with the feet mid-band");
+    }
+
+    #[test]
+    fn with_room_below_the_ground_lies_lower_and_the_tower_above_the_first_screen_as_it_did() {
+        let seen = |rise: i64| View { top: FLOOR_TOP - rise }.with_room_below(120);
+        assert_eq!(seen(0).row(GROUND_Y * PIXEL), 1008 + 120);
+        assert!([SCREEN, SCREEN + 1, 5 * SCREEN].iter().all(|rise| seen(*rise).top == FLOOR_TOP - rise));
+        let tops: Vec<i64> = (0..=SCREEN).step_by(64).map(|rise| seen(rise).top).collect();
+        let steps = tops.windows(2).map(|pair| pair[0] - pair[1]);
+        assert!(steps.clone().all(|step| (48..=65).contains(&step)), "a climb is never lost, and nothing jumps");
+        assert_eq!(View { top: FLOOR_TOP }.with_room_below(0), View { top: FLOOR_TOP });
     }
 
     #[test]

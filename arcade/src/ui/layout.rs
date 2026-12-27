@@ -1,8 +1,9 @@
 //! Where things go on the frame. The frame is as wide as the playfield and
 //! takes its height from the room it is shown in: the HUD always has a strip
 //! of its own above the playfield, and a player who uses their thumbs gets a
-//! deck beneath it, so that no wing ever covers the world. Only a phone held
-//! sideways has no room for one: there the wings lie over the world's foot.
+//! deck beneath it, so that neither ever covers a bird. The world itself goes
+//! on behind both. Only a phone held sideways has no room for a deck: there
+//! the wings lie over the foot of the playfield.
 use crate::gfx::Rect;
 use crate::host::{FRAME_WIDTH, PLAYFIELD_HEIGHT, TALLEST_FRAME};
 
@@ -14,6 +15,11 @@ const SHALLOWEST_DECK: i32 = 216;
 const WING_INSET: i32 = 190;
 /// With no deck, from the foot of the playfield up to the middle of the wings.
 const WINGS_ABOVE_FOOT: i32 = 116;
+/// The tower's ground is drawn on this row of a playfield with nothing beneath it. Where there is a deck the picture
+/// goes on, and the ground lies up to so many rows lower, but stays so far above the middle of the wings.
+const GROUND_AT: i32 = 1008;
+const MOST_LOWER: i32 = 140;
+const GROUND_ABOVE_WINGS: i32 = 124;
 /// How far a thumb may stray above the deck, and off the frame, and still be on its wing.
 const ASTRAY_ABOVE: i32 = 72;
 const ASTRAY_OUTSIDE: i32 = 4096;
@@ -79,6 +85,12 @@ impl Layout {
         (FRAME_WIDTH as i32 / 2, self.row)
     }
 
+    /// How many rows lower than on a playfield with nothing beneath it the tower's ground may lie.
+    pub fn room_below(&self) -> i32 {
+        let clear_of_the_wings = self.row - GROUND_ABOVE_WINGS - (self.playfield.y + GROUND_AT);
+        if self.has_deck() { clear_of_the_wings.min(MOST_LOWER) } else { 0 }
+    }
+
     /// Whether the rows beneath the playfield are deep enough to hold the wings.
     pub fn has_deck(&self) -> bool {
         self.deck.h >= SHALLOWEST_DECK
@@ -136,6 +148,17 @@ mod tests {
             assert!(layout.both.contains(384, layout.height as i32 - 1), "down to the edge of the screen");
             assert!(layout.both.x > x + 90 && layout.both.right() < 768 - x - 90, "and a wing keeps its ring");
         }
+    }
+
+    #[test]
+    fn over_a_deck_the_ground_lies_lower_and_above_the_wings() {
+        for (down, lower) in [(844.0, 140), (787.0, 140), (659.0, 121)] {
+            let layout = Layout::fit(393.0, down, true);
+            assert_eq!(layout.room_below(), lower, "in a room {down} high");
+            let [(_, row), _] = layout.wing_centres();
+            assert!(layout.playfield.y + 1008 + lower < row - 100, "no wing lies over the ground");
+        }
+        assert_eq!([(1280.0, 800.0), (844.0, 390.0)].map(|(x, y)| Layout::fit(x, y, true).room_below()), [0, 0]);
     }
 
     #[test]

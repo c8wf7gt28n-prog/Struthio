@@ -192,10 +192,10 @@ mod tests {
     use super::*;
     use crate::gfx::colour::BLACK;
     use crate::gfx::surface::unpack;
-    use crate::view::backdrop::{PLATE_ROWS, PLAYFIELD_ROWS, painted as plate_of};
+    use crate::view::backdrop::{PAINTED_ROWS, PLAYFIELD_ROWS, painted as plate_of};
 
     fn plate() -> Surface {
-        plate_of(include_bytes!("../../../art/background-rear.webp"), PLATE_ROWS)
+        plate_of(include_bytes!("../../../art/background-rear.webp"), PAINTED_ROWS)
     }
 
     /// Whether a pixel is gold land, and not sea or wire.

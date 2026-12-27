@@ -6,7 +6,7 @@
 use super::grade::{Graded, Light, mix, mood_at};
 use super::night::HORIZON;
 use super::waves::billows;
-use super::{PLATE_ROWS, WIDTH};
+use super::{PAINTED_ROWS, PLATE_ROWS, WIDTH};
 use crate::gfx::ease;
 
 /// A cell of the grid is this many pixels of the plate square.
@@ -148,7 +148,7 @@ fn cloud(column: usize, row: usize) -> Light {
     let fold = CURL * (billows(0.7 * x + 31.0, 0.7 * y + 7.0) - 0.5);
     let mist = billows(x + fold, y - LEAN * x + fold / CURL);
     let thickness = ease(MIST[0], MIST[1], mist) * sky;
-    mood_at(1.0 - plate_row / PLATE_ROWS as f32).cloud.map(|channel| channel * thickness)
+    mood_at(1.0 - plate_row / PAINTED_ROWS as f32).cloud.map(|channel| channel * thickness)
 }
 
 #[cfg(test)]
