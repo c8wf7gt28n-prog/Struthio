@@ -87,7 +87,9 @@ impl Undercroft {
 
     /// Other towers stand far off, their feet lost in the haze.
     fn build_city(&self, sky: &mut Surface) {
-        let (rows, ground) = (self.skyline.height(), sky.height() - self.skyline.height());
+        let rows = self.skyline.height();
+        // On a low deck the towers begin above it, and only their feet are seen.
+        let top = sky.height() as i32 - rows as i32;
         let haze = self.night[1];
         let mut city = self.skyline.clone();
         for (y, row) in city.rows_mut().enumerate() {
@@ -97,7 +99,7 @@ impl Undercroft {
                 *pixel = scaled(*pixel, 255 - deep) + scaled(scaled(haze, alpha), deep);
             }
         }
-        sky.stamp(&city, 0, ground as i32, Stamp::OVER);
+        sky.stamp(&city, 0, top, Stamp::OVER);
     }
 }
 
@@ -134,6 +136,20 @@ mod tests {
             let [red, _, blue, alpha] = unpack(*pixel);
             assert!(red <= blue && red < 64 && alpha == 255, "{pixel:08X}");
         }
+    }
+
+    #[test]
+    fn however_low_the_deck_is_its_scenery_fills_it() {
+        let undercroft = Undercroft::new(&Masonry::plain(), &Theme::of(Plumage::Blue));
+        let mut heights = Vec::new();
+        for height in (640..=844).step_by(6) {
+            let layout = Layout::fit(390.0, height as f32, false);
+            let scene = undercroft.paint(&layout, false);
+            assert_eq!(scene.height() as i32, layout.deck.h);
+            assert!(scene.pixels().iter().all(|pixel| *pixel >> 24 == 255));
+            heights.push(scene.height());
+        }
+        assert!(heights.contains(&0) && heights.iter().any(|height| (1..undercroft.skyline.height()).contains(height)));
     }
 
     #[test]
