@@ -39,12 +39,6 @@ pub(super) fn dim(pixel: Pixel, glow: Pixel, gain: u32) -> Pixel {
     red_blue | green_alpha << 8
 }
 
-/// A solid pixel with its light multiplied by `gain` 256ths, stopping at white.
-pub(super) fn scaled(pixel: Pixel, gain: u32) -> Pixel {
-    let [red, green, blue, _] = unpack(pixel).map(|channel| ((u32::from(channel) * gain) >> 8).min(255) as u8);
-    pack(red, green, blue, 255)
-}
-
 /// A solid pixel with light added, each channel stopping at white.
 pub(super) fn lit(pixel: Pixel, light: [u8; 3]) -> Pixel {
     let [red, green, blue, _] = unpack(pixel);
@@ -69,11 +63,5 @@ mod tests {
         let glow = glow_of([100, 200, 40], 1.0);
         assert_eq!(dim(opaque(100, 200, 40), glow, 64), opaque(75, 150, 30));
         assert_eq!(dim(opaque(100, 200, 40), glow, FULL_GAIN), opaque(0, 0, 0));
-    }
-
-    #[test]
-    fn scaled_light_stops_at_white() {
-        assert_eq!(scaled(opaque(100, 200, 40), 128), opaque(50, 100, 20));
-        assert_eq!(scaled(opaque(100, 200, 40), 512), opaque(200, 255, 80));
     }
 }

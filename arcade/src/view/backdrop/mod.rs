@@ -129,8 +129,9 @@ impl Rear {
         let mut painting = painted(include_bytes!("../../../art/background-rear.webp"), PLATE_ROWS);
         let moon = Moon::lift(&mut painting);
         let mut plate = grade::grade(&painting, &grade::REAR);
+        let sky = Sky::new(&plate);
         air::lay_over(&mut plate);
-        Rear { night: Night::new(&plate), moon, sky: Sky::new(&plate) }
+        Rear { night: Night::new(&plate), moon, sky }
     }
 
     /// The whole backdrop: loads the near plate too, and stands it in front.
