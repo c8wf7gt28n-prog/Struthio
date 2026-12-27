@@ -65,11 +65,16 @@ const tell = {
   notStored(key) { u8(12); text(key); },
 };
 
-function tellTheStart() {
-  for (const [name, value] of new URLSearchParams(location.search)) tell.flag(name, value);
+/** The day where the player is. Told again whenever the player is back: it may be another by then. */
+function tellTheDay() {
   const today = new Date();
   const two = (number) => String(number).padStart(2, '0');
   tell.flag('date', `${today.getFullYear()}-${two(today.getMonth() + 1)}-${two(today.getDate())}`);
+}
+
+function tellTheStart() {
+  for (const [name, value] of new URLSearchParams(location.search)) tell.flag(name, value);
+  tellTheDay();
   if (navigator.maxTouchPoints > 0) tell.flag('touch', '1');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) tell.flag('calm', '1');
   try {
@@ -124,6 +129,7 @@ function listen() {
   addEventListener('blur', () => tell.focus(false));
   addEventListener('focus', () => tell.focus(true));
   document.addEventListener('visibilitychange', () => {
+    tellTheDay();
     tell.focus(document.visibilityState === 'visible');
     hushWhileHidden();
   });

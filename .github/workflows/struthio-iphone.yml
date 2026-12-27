@@ -8,7 +8,8 @@ permissions:
   contents: read
 concurrency:
   group: struthio-iphone-${{ github.ref }}
-  cancel-in-progress: true
+  # A Mac is worth waiting for: a run that has one goes on to its end.
+  cancel-in-progress: false
 
 jobs:
   iphone:

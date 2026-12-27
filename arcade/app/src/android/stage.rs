@@ -3,6 +3,7 @@
 use super::beat::{self, Beat};
 use super::device::Device;
 use super::keys;
+use super::pads::Pads;
 use super::window::Window;
 use crate::pace::{self, Pace};
 use crate::shell::Shell;
@@ -22,6 +23,7 @@ pub struct Stage {
     device: Device,
     shell: Shell<Device>,
     speaker: Speaker,
+    pads: Pads,
     beat: Beat,
     /// When the last picture was due.
     drawn: i64,
@@ -42,6 +44,7 @@ impl Stage {
             device,
             shell,
             speaker: Speaker::new(mixer),
+            pads: Pads::default(),
             beat: Beat::new(),
             drawn: 0,
             pace: Pace::default(),
@@ -130,6 +133,10 @@ impl Stage {
         let Ok(mut events) = app.input_events_iter() else { return };
         while events.next(|event| match event {
             InputEvent::MotionEvent(event) if event.source().is_pointer_class() => self.tell_the_fingers(event),
+            InputEvent::MotionEvent(event) if event.source().is_joystick_class() => {
+                self.shell.tell(self.pads.steer(event));
+                InputStatus::Handled
+            }
             InputEvent::KeyEvent(event) => self.tell_the_key(event),
             _ => InputStatus::Unhandled,
         }) {}
@@ -163,9 +170,12 @@ impl Stage {
 
     /// The keys that the game does not know are for Android.
     fn tell_the_key(&mut self, event: &KeyEvent<'_>) -> InputStatus {
-        let Some(code) = keys::name_of(event.key_code()) else { return InputStatus::Unhandled };
-        let (code, down) = (code.to_string(), event.action() == KeyAction::Down);
-        self.shell.tell(Signal::Key { code, down, repeat: event.repeat_count() > 0 });
+        let key = || {
+            let code = keys::name_of(event.key_code())?.to_string();
+            Some(Signal::Key { code, down: event.action() == KeyAction::Down, repeat: event.repeat_count() > 0 })
+        };
+        let Some(signal) = self.pads.press(event).or_else(key) else { return InputStatus::Unhandled };
+        self.shell.tell(signal);
         InputStatus::Handled
     }
 }

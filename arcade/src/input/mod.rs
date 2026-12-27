@@ -310,6 +310,7 @@ impl Controls {
     /// bird dies. Keys and buttons still down stay unheard until released.
     pub fn let_go(&mut self) {
         self.beats.clear();
+        self.faced = None;
         self.keys_held = Wings::default();
         for hold in &mut self.pad_holds {
             if *hold == Hold::Held {
@@ -810,6 +811,20 @@ mod tests {
         let input = controls.tick(BIRD);
         assert_eq!((input.left, input.flap), (true, Some(Flap::Left)));
         assert_eq!(controls.moves(), []);
+    }
+
+    #[test]
+    fn a_new_bird_owes_nothing_to_the_wings_of_the_last() {
+        let mut controls = flying();
+        hear(&mut controls, &[key("KeyA", true)]);
+        controls.tick(Bird { facing: Side::Right, ..BIRD });
+        controls.let_go();
+
+        hear(&mut controls, &[key("KeyD", true)]);
+        assert!(controls.tick(Bird { facing: Side::Left, ..BIRD }).right);
+        hear(&mut controls, &[key("KeyA", true)]);
+        let straightened = controls.tick(Bird { facing: Side::Right, ..BIRD });
+        assert!(straightened.left, "it turns back to where the new bird faced, not the last one");
     }
 
     #[test]

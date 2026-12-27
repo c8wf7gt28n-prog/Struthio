@@ -6,6 +6,8 @@
 //! | `stage`  | the app's loop: fingers and keys go in, and with every beat a picture comes out |
 //! | `beat`   | the beat of the screen                                                      |
 //! | `window` | the window, and the game's picture in it                                    |
+//! | `keys`   | the keys of the phone, and of a keyboard                                    |
+//! | `pads`   | game controllers                                                            |
 //! | `device` | what the phone does for the game: a shake, a word, a picture to keep        |
 //! | `java`   | the part of Android that only speaks Java                                   |
 #![allow(unsafe_code)] // Android is spoken to in C and in Java.
@@ -13,6 +15,7 @@ mod beat;
 mod device;
 mod java;
 mod keys;
+mod pads;
 mod stage;
 mod window;
 

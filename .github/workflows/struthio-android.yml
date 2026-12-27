@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build it
         run: |
+          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
           rustup target add x86_64-linux-android aarch64-linux-android
           app/android/apk.sh aarch64 x86_64
       - name: A phone
@@ -43,7 +44,10 @@ jobs:
         run: app/android/play.sh target/android/STRUTHIO.apk pictures
       - name: What the phone wrote down
         if: always()
-        run: mkdir -p pictures && adb logcat -d >pictures/logcat.txt; cp emulator.log pictures/ || true
+        run: |
+          mkdir -p pictures
+          cp emulator.log pictures/
+          timeout 30 adb logcat -d >pictures/logcat.txt
       - name: The name of its pictures
         if: always()
         run: echo "NAME=$(cut -d';' -f1 <<<'${{ matrix.phone }}')" >>"$GITHUB_ENV"

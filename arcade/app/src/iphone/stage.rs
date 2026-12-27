@@ -1,6 +1,7 @@
 //! The view the game is played on: fingers and keys go in, and with every beat of the screen a picture comes out.
 use super::device::Device;
 use super::keys;
+use super::pads::Pads;
 use super::picture::Printer;
 use crate::pace::{self, Pace};
 use crate::room::Room;
@@ -26,6 +27,7 @@ use struthio::host::{FRAME_WIDTH, Phase, Signal, TALLEST_FRAME, Tool};
 struct Play {
     shell: Shell<Device>,
     speaker: Speaker,
+    pads: Pads,
     printer: Printer,
     pace: Pace,
     /// Rows in the game's last picture.
@@ -53,9 +55,10 @@ define_class!(
         fn turn(&self, beat: &CADisplayLink) {
             let began = Instant::now();
             let mut play = self.ivars().play.borrow_mut();
-            let Play { shell, speaker, printer, pace, rows } = &mut *play;
+            let Play { shell, speaker, pads, printer, pace, rows } = &mut *play;
             let rows_before = *rows;
             speaker.tend();
+            pads.ask(|signal| shell.tell(signal));
             shell.turn(beat.targetTimestamp() * 1000.0, |frame| {
                 printer.show(frame.picture, &self.ivars().canvas);
                 *rows = frame.picture.height();
@@ -149,6 +152,7 @@ impl Stage {
         let play = Play {
             shell,
             speaker: Speaker::new(mixer),
+            pads: Pads::default(),
             printer: Printer::new(),
             pace: Pace::default(),
             rows: TALLEST_FRAME,
