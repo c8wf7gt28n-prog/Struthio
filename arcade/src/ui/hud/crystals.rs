@@ -6,15 +6,14 @@
 use std::ops::Range;
 
 use super::horizon::LIP;
-use super::pictures::SCALE;
 use crate::gfx::chance::chance;
 use crate::gfx::colour::rgb;
-use crate::gfx::pixel_art::painted;
 use crate::gfx::surface::unpack;
 use crate::gfx::{Cutout, Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
 use crate::ui::Masonry;
 use crate::ui::masonry::{Crystal, EAVES_ROWS, LIP_ROWS};
+use crate::ui::signs::glint;
 use crate::ui::theme::Theme;
 
 const MIDDLE: i32 = FRAME_WIDTH as i32 / 2;
@@ -37,8 +36,8 @@ const FLAP_COLUMNS: i32 = 12;
 const DARK: Crystal = [rgb(0x03050C), rgb(0x101830), rgb(0x22305A), rgb(0x3E5284)];
 const BURNING: Crystal = [rgb(0x180206), rgb(0x8E1016), rgb(0xFF3A22), rgb(0xFFC4AC)];
 
-/// A glint grows and goes again: its pictures, and the tick at which each of them ends.
-const GLINT: [&[&str]; 3] = [&["W"], &[" A ", "AWA", " A "], &["  A  ", "  W  ", "AWWWA", "  W  ", "  A  "]];
+/// A glint grows and goes again: how far its pictures reach, and the tick at which each of them ends.
+const GLINT: [f32; 3] = [3.5, 6.5, 10.0];
 const GLINT_ENDS: [(u32, usize); 5] = [(3, 0), (6, 1), (13, 2), (17, 1), (21, 0)];
 /// There is room for this many at once, a new one comes in the place of each after so many ticks, and it can be
 /// at any of so many places on a side.
@@ -86,8 +85,7 @@ impl Crystals {
             lit: brightened(&lit),
             burning: brightened(&masonry.eaves(&BURNING)),
             dark: Cutout::of(&masonry.eaves(&DARK)),
-            glints: GLINT
-                .map(|art| painted(art, SCALE, |ink| if ink == b'W' { rgb(0xFFFFFF) } else { theme.feathers[0] })),
+            glints: GLINT.map(|reach| glint(reach, theme.feathers[0])),
         }
     }
 

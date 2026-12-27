@@ -11,13 +11,13 @@
 mod altimeter;
 mod crystals;
 mod horizon;
-mod pictures;
 mod round;
 
 use super::Layout;
 use super::layout::HUD_ROWS;
 use super::masonry::{EAVES_ROWS, Masonry};
 use super::palette::{CREAM, GOLD, LAVA, LAVA_PALE, QUIET, WHITE};
+use super::signs;
 use super::theme::Theme;
 use crate::art::riders::{Move, Pose, Rider};
 use crate::art::rings::Rings;
@@ -176,7 +176,7 @@ impl Hud {
             altimeter: Altimeter::new(&theme),
             round: Round::new(rings),
             jouster: Rider::of_the_player(&theme.feathers, JOUSTER_SHARE),
-            pause: pictures::pause(),
+            pause: signs::pause(),
             age: 0,
             seen: Seen { score: 0, lives: 0, round: 0, ring_mask: 0, rivals: 0, strength: 1.0 },
             counted: 0,

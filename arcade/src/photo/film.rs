@@ -61,8 +61,9 @@ impl Film {
             self.spill.catch(at);
         }
         self.caught += 1;
-        let reach = ((SPILL_REACH + 1) as usize * self.spill.cell) as f32;
-        (at[1] - reach).max(0.0) as usize..((at[1] + reach) as usize).min(rows)
+        // The point goes to the nearest cell, half of one away at most, and the last cell it reaches is read a cell beyond.
+        let reach = (SPILL_REACH as f32 + 1.5) * self.spill.cell as f32;
+        (at[1] - reach).max(0.0) as usize..((at[1] + reach).ceil() as usize).min(rows)
     }
 
     /// The light along a row, pixel by pixel: the line with its glow, and what spills onto the islands.

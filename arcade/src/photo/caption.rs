@@ -2,19 +2,15 @@
 use super::glass::Glass;
 use crate::gfx::colour::rgb;
 use crate::gfx::text::grouped;
-use crate::gfx::{Align, Pixel, Rect, Stamp, Surface, Typeface};
+use crate::gfx::{Align, Pixel, Rect, Surface, Typeface};
 use crate::ui::palette::{CREAM, GOLD};
 use crate::ui::trim;
 
-/// The words on the box that the caption takes the place of, on a box as wide as the frame, and how far below them
-/// the card is bare.
-const WORDS: Rect = Rect::new(130, 1125, 510, 102);
-const BARE_BELOW: i32 = 108;
+/// Where on a box as wide as the frame the words are that the caption takes the place of. There is bare card around them.
+const WORDS: Rect = Rect::new(122, 1162, 526, 102);
 /// The score is as high as the words it takes the place of, and the rest of the caption as the small words under those.
 const SCORE: i32 = 56;
 const SMALL: i32 = 18;
-/// The card below the words is a little paler than the card around them.
-const PALER_BELOW: u32 = 0xE0E0E0;
 /// Cameras of that age burnt the date into the film with a lamp of their own.
 const AMBER: Pixel = rgb(0xFFA03A);
 
@@ -33,9 +29,7 @@ impl Caption {
     pub fn print_on(&self, cover: &mut Surface, scale: f32) {
         let sized = |size: i32| (size as f32 * scale).round() as i32;
         let words = Rect::new(sized(WORDS.x), sized(WORDS.y), sized(WORDS.w), sized(WORDS.h));
-        let mut bare = Surface::new(words.w as usize, words.h as usize);
-        bare.stamp_part(cover, words.moved(0, sized(BARE_BELOW)), 0, 0, Stamp::REPLACE);
-        cover.stamp(&bare, words.x, words.y, Stamp::REPLACE.tinted(PALER_BELOW, 255));
+        cover.fill(words, cover.at(words.x as usize, words.y as usize));
 
         let middle = words.x + words.w / 2;
         let (large, small) = (Typeface::heavy(sized(SCORE)), Typeface::light(sized(SMALL)));
@@ -73,17 +67,17 @@ mod tests {
     #[test]
     fn the_caption_takes_the_place_of_the_words_and_touches_nothing_else() {
         let mut cover = Surface::filled(768, 1364, BLACK);
-        cover.fill(WORDS, WHITE);
+        cover.fill(WORDS.grown(-4), WHITE);
         cover.fill(Rect::new(0, 0, 768, 1000), WHITE);
         let before = cover.clone();
         caption("ROUND 4").print_on(&mut cover, 1.0);
         let whites = |cover: &Surface| {
-            let words = &cover.pixels()[1125 * 768..1227 * 768];
+            let words = &cover.pixels()[WORDS.y as usize * 768..WORDS.bottom() as usize * 768];
             words.iter().filter(|pixel| **pixel == WHITE).count()
         };
-        assert!(whites(&before) == 510 * 102 && whites(&cover) == 0, "the old words are gone");
-        assert!(cover.rows().zip(before.rows()).take(1125).all(|(now, then)| now == then));
-        assert!(cover.row(1160).iter().any(|pixel| *pixel != BLACK), "and there is a score");
+        assert!(whites(&before) == 518 * 94 && whites(&cover) == 0, "the old words are gone");
+        assert!(cover.rows().zip(before.rows()).take(WORDS.y as usize).all(|(now, then)| now == then));
+        assert!(cover.row(WORDS.y as usize + 35).iter().any(|pixel| *pixel != BLACK), "and there is a score");
     }
 
     #[test]
@@ -91,7 +85,7 @@ mod tests {
         let ruled = |facts: &str| {
             let mut cover = Surface::filled(768, 1364, BLACK);
             caption(facts).print_on(&mut cover, 1.0);
-            cover.row(1215)[WORDS.x as usize..][..12].iter().all(|pixel| *pixel == CREAM)
+            cover.row(WORDS.y as usize + 90)[WORDS.x as usize..][..12].iter().all(|pixel| *pixel == CREAM)
         };
         assert!(ruled("ROUND 4 · 21 RINGS · 5:34"));
         assert!(!ruled("DAILY TOWER · ROUND 14 · 121 RINGS · 25:34"));

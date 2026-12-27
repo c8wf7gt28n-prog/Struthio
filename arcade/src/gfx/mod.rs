@@ -28,7 +28,6 @@ pub mod globe;
 pub mod light;
 pub mod nudge;
 pub mod pen;
-pub mod pixel_art;
 pub mod plane;
 pub mod png;
 pub mod rect;

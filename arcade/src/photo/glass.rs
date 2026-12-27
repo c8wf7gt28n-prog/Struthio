@@ -9,12 +9,12 @@ use crate::sim::tower::{ISLANDS, TOP_Y};
 pub const PANES: usize = 3;
 
 /// Where the painting is on a box as wide as the frame, and how round its corners are.
-const AREA: Rect = Rect::new(60, 307, 650, 759);
-const CORNER: f32 = 32.0;
+const AREA: Rect = Rect::new(40, 306, 690, 802);
+const CORNER: f32 = 26.0;
 /// The strip of gold between two panes is this wide there.
 const LEAD: f32 = 4.0;
 /// The painted frame around the window, where it meets the glass.
-const FRAME: Pixel = rgb(0xCC1130);
+const FRAME: Pixel = rgb(0xD41B34);
 /// The glass lies behind its frame, which throws a shadow this far in, in the same measure, and this dark at its edge.
 const SHADOW: f32 = 26.0;
 const DARKEST: f32 = 0.7;
@@ -209,11 +209,12 @@ mod tests {
     fn the_foot_of_the_tower_is_low_on_the_left_and_its_summit_high_on_the_right() {
         let glass = Glass::of(768);
         let (pane, [across, down]) = glass.seen([128.0, FOOT_Y - 1.0]).expect("the floor is in the picture");
-        assert!(pane == 0 && (across - glass.pane(0).w as f32 / 2.0).abs() < 0.01 && down > 755.0);
+        let rows = glass.area().h;
+        assert!(pane == 0 && (across - glass.pane(0).w as f32 / 2.0).abs() < 0.01 && down > rows as f32 - 4.0);
         let (pane, [_, down]) = glass.seen([128.0, TOP_Y as f32 + 1.0]).expect("the summit is in the picture");
         assert!(pane == 2 && down < 4.0);
         assert!(glass.seen([0.0, FOOT_Y + 1.0]).is_none() && glass.seen([0.0, TOP_Y as f32 - 1.0]).is_none());
-        assert_eq!((glass.height(0, 759), glass.height(2, 0)), (0.0, 1.0));
+        assert_eq!((glass.height(0, rows as usize), glass.height(2, 0)), (0.0, 1.0));
     }
 
     #[test]
@@ -222,7 +223,7 @@ mod tests {
         let edge = FOOT_Y - WORLD_HEIGHT / 3.0;
         let [(below, [_, low]), (above, [_, high])] =
             [edge + 0.01, edge - 0.01].map(|y| glass.seen([9.0, y]).expect("inside the tower"));
-        assert!(below == 0 && above == 1 && low < 0.1 && high > 758.9);
+        assert!(below == 0 && above == 1 && low < 0.1 && high > glass.area().h as f32 - 0.1);
     }
 
     #[test]
@@ -245,7 +246,8 @@ mod tests {
         let glass = Glass::of(768);
         let painted = rgb(0x123456);
         let at = |column, row| glass.edge(row).around(column, WHITE, painted);
-        assert_eq!([at(0, 0), at(649, 0), at(0, 758), at(649, 758)], [painted; 4]);
+        let [last, foot] = [glass.area().w, glass.area().h].map(|side| side as usize - 1);
+        assert_eq!([at(0, 0), at(last, 0), at(0, foot), at(last, foot)], [painted; 4]);
         assert_eq!(at(325, 380), WHITE);
         assert!(at(1, 380) < at(12, 380) && at(12, 380) < WHITE, "darkest at the edge");
     }

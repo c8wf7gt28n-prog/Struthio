@@ -1,13 +1,14 @@
 //! The altimeter: the whole tower as a line of gold at the edge of the playfield, from the lava at its foot to the
-//! moon. The rings still to take hang on it at their heights, and an arrow climbs it with the player's bird.
-use super::pictures::{CYANS, GOLDS, SCALE};
-use crate::gfx::colour::{mix, rgb};
-use crate::gfx::pixel_art::painted;
-use crate::gfx::{Pixel, Rect, Stamp, Surface};
+//! moon. The rings still to take hang on it at their heights, and the head of a lance climbs it with the player's bird.
+use crate::gfx::colour::{mix, rgb, scaled};
+use crate::gfx::plane::length_of;
+use crate::gfx::{Pixel, Point, Rect, Stamp, Surface};
 use crate::sim::State;
 use crate::sim::rules::BIRD;
 use crate::sim::tower::altitude;
+use crate::ui::medal::{EDGE, Head, Medal};
 use crate::ui::palette::{INK, LAVA};
+use crate::ui::signs::hoop;
 use crate::ui::theme::Theme;
 
 /// From the right edge of the playfield to the middle of the line, and the line's rows below its top edge.
@@ -19,55 +20,43 @@ const STOREYS: i32 = 8;
 /// From the top of a bird's box to the middle of the bird, in pixels of the rules.
 const MIDDLE_OF_A_BIRD: i64 = (BIRD.top + BIRD.bottom) / 2;
 
-const MOON: [&str; 9] = [
-    "  kkkkk  ",
-    " kWWWWMk ",
-    "kWWWMWWMk",
-    "kWMWWWMMk",
-    "kWWWWMWmk",
-    "kWWMWWMmk",
-    "kMWWWMmmk",
-    " kMMmmmk ",
-    "  kkkkk  ",
-];
+/// Half the thickness of the line, how far to each side its shadow reaches, and how dark that is, of 255.
+const LINE_HALF: f32 = 1.7;
+const SHADOW: f32 = 9.0;
+const SHADE: f32 = 120.0;
+/// Half the length and half the breadth of the mark at a storey, and of the embers at the foot.
+const STOREY: [f32; 2] = [7.0, 1.7];
+const EMBERS: [f32; 2] = [11.0, 3.4];
+/// The moon stands so many rows above the summit, and is so large.
+const MOON_ABOVE: i32 = 20;
+const MOON: f32 = 8.5;
 
-const RING: [&str; 7] = [" kkkkk ", "kkWCCkk", "kWkkkCk", "kCkkkCk", "kCkkkDk", "kkCDDkk", " kkkkk "];
+/// From the middle of a hoop to the middle of its band, and half of that. The gold ring goes round the moon.
+const RING: [f32; 2] = [6.6, 1.9];
+const GOLD_RING: [f32; 2] = [12.0, 1.5];
+/// The inks of a hoop, from the light on it to its shade: a ring still to take, and one taken.
+const CYANS: [Pixel; 3] = [rgb(0xD8FCFF), rgb(0x40D6E8), rgb(0x168CB4)];
+const TAKEN: [Pixel; 3] = [rgb(0x3C5E8C), rgb(0x24406A), rgb(0x142846)];
 
-const ARROW: [&str; 9] =
-    ["kkk     ", "kWWkk   ", "kAWWWkk ", "kkAAWWWk", " kBAAAWW", "kkBBAAAk", "kBBBBkk ", "kCCkk   ", "kkk     "];
+/// The head of a lance that shows how high the bird is, and how far its tip keeps from the middle of the line.
+const HEAD: Head = Head { barbs: 20.0, notch: 14.0, half: 8.0 };
+const HEAD_GAP: i32 = 5;
 
 pub struct Altimeter {
-    /// The line, with the moon at its head and the lava at its foot.
+    /// The line, with the moon at its head and the embers at its foot.
     line: Surface,
     /// A ring still to take, one taken, and the gold ring.
     rings: [Surface; 3],
-    arrow: Surface,
+    head: Surface,
 }
 
 impl Altimeter {
     pub fn new(theme: &Theme) -> Altimeter {
-        let ring = |[light, plain, shade]: [Pixel; 3]| {
-            painted(&RING, SCALE, |ink| match ink {
-                b'W' => light,
-                b'C' => plain,
-                b'D' => shade,
-                _ => INK,
-            })
-        };
+        let ring = |[radius, half]: [f32; 2], inks: [Pixel; 3]| hoop(radius, half, inks);
         Altimeter {
             line: line(theme),
-            rings: [
-                ring([CYANS[0], CYANS[2], CYANS[3]]),
-                ring([rgb(0x31507A), rgb(0x1E3558), rgb(0x12223E)]),
-                ring([GOLDS[0], GOLDS[1], GOLDS[2]]),
-            ],
-            arrow: painted(&ARROW, SCALE, |ink| match ink {
-                b'W' => theme.feathers[0],
-                b'A' => theme.feathers[1],
-                b'B' => theme.feathers[2],
-                b'C' => theme.feathers[3],
-                _ => INK,
-            }),
+            rings: [ring(RING, CYANS), ring(RING, TAKEN), ring(GOLD_RING, theme.metal)],
+            head: lance_head(theme),
         }
     }
 
@@ -75,56 +64,71 @@ impl Altimeter {
     pub fn draw(&self, frame: &mut Surface, playfield: Rect, state: &State, ghost: Option<&State>) {
         let middle = playfield.right() - INSET;
         let row = |height: f64| playfield.y + TOP + ROWS - (height * f64::from(ROWS)) as i32;
-        let centred =
-            |picture: &Surface, level: i32| (middle - picture.width() as i32 / 2, level - picture.height() as i32 / 2);
-        frame.stamp(&self.line, middle - self.line.width() as i32 / 2, playfield.y + TOP - LINE_ABOVE, Stamp::OVER);
+        let mut centred = |picture: &Surface, level: i32, how: Stamp| {
+            frame.stamp(picture, middle - picture.width() as i32 / 2, level - picture.height() as i32 / 2, how);
+        };
+        centred(&self.line, row(0.5), Stamp::OVER);
         for (order, [_, y]) in state.rules().rings.iter().enumerate() {
-            let picture = &self.rings[usize::from(state.climb.ring_mask >> order & 1 == 1)];
-            let (x, y) = centred(picture, row(altitude(*y)));
-            frame.stamp(picture, x, y, Stamp::OVER);
+            let taken = state.climb.ring_mask >> order & 1 == 1;
+            centred(&self.rings[usize::from(taken)], row(altitude(*y)), Stamp::OVER);
         }
         if state.climb.gold_open() {
-            let (x, y) = centred(&self.rings[2], row(1.0) - LINE_ABOVE + 14);
-            frame.stamp(&self.rings[2], x, y, Stamp::OVER);
+            centred(&self.rings[2], row(1.0) - MOON_ABOVE, Stamp::OVER);
         }
         for (flight, how) in [(ghost, Stamp::OVER.faded(110)), (Some(state), Stamp::OVER)] {
             if let Some(flight) = flight.filter(|flight| flight.player.active()) {
-                let level = row(altitude(flight.player.body.y / 256 + MIDDLE_OF_A_BIRD));
-                let left = middle - 9 - self.arrow.width() as i32;
-                frame.stamp(&self.arrow, left, level - self.arrow.height() as i32 / 2, how);
+                centred(&self.head, row(altitude(flight.player.body.y / 256 + MIDDLE_OF_A_BIRD)), how);
             }
         }
     }
 }
 
-/// Rows of the line's picture above the summit, for the moon, and below the ground, for the lava.
-const LINE_ABOVE: i32 = 36;
-const LINE_BELOW: i32 = 12;
-
+/// The line from the ground to the summit, which are equally far from its middle.
 fn line(theme: &Theme) -> Surface {
-    let moon = painted(&MOON, SCALE, |ink| match ink {
-        b'W' => rgb(0xF4F7FF),
-        b'M' => rgb(0xC2D0E8),
-        b'm' => rgb(0x7F93B8),
-        _ => INK,
-    });
-    let across = moon.width() as i32;
-    let mut line = Surface::new(across as usize, (LINE_ABOVE + ROWS + LINE_BELOW) as usize);
-    let middle = across / 2;
-    line.fill(Rect::new(middle - 6, 18, 12, LINE_ABOVE + ROWS + LINE_BELOW - 18), INK);
-    for storey in 0..=STOREYS {
-        let level = LINE_ABOVE + ROWS * storey / STOREYS;
-        line.fill(Rect::new(middle - 10, level - 3, 20, 6), INK);
-        line.fill(Rect::new(middle - 7, level - 1, 14, 3), GOLDS[3]);
+    const HALF: i32 = ROWS / 2 + MOON_ABOVE + 12;
+    const SUMMIT: f32 = -ROWS as f32 / 2.0;
+    const GROUND: f32 = -SUMMIT;
+    let mut line = Medal::new(2 * EMBERS[0] as i32 + 6, 2 * HALF);
+    let moon: Point = [0.0, SUMMIT - MOON_ABOVE as f32];
+    let ends = [[0.0, moon[1]], [0.0, GROUND]];
+
+    // Its shadow parts it from whatever is painted behind it.
+    let shadow = |[x, _]: Point| scaled(INK, (SHADE * (1.0 - x.abs() / SHADOW).max(0.0)) as u32);
+    line.paint(ends, SHADOW, |[x, y]| (x.abs() - SHADOW).max(moon[1] - y).max(y - GROUND), shadow);
+    let [pale, plain, shaded] = theme.metal;
+    let beside = |[x, y]: Point| (x.abs() - LINE_HALF).max(moon[1] - y).max(y - GROUND);
+    line.paint(ends, LINE_HALF + EDGE + 1.0, |at| beside(at) - EDGE, |_| INK);
+    line.paint(ends, LINE_HALF + 1.0, beside, |[x, _]| if x < 0.0 { mix(pale, plain, 120) } else { shaded });
+    for storey in 1..=STOREYS {
+        let level = GROUND - (ROWS * storey) as f32 / STOREYS as f32;
+        line.paint_point([0.0, level], [1.0, 0.0], STOREY, &theme.metal);
     }
-    let rail = Rect::new(middle - 3, 21, 6, LINE_ABOVE + ROWS - 21);
-    line.fill(rail, GOLDS[3]);
-    line.fill(Rect { w: 3, ..rail }, GOLDS[1]);
-    let foot = Rect::new(middle - 9, LINE_ABOVE + ROWS, 18, LINE_BELOW - 3);
-    line.fill(foot.grown(3), INK);
-    line.shade(foot, mix(theme.stripes[0], LAVA, 60), theme.stripes[3]);
-    line.stamp(&moon, 0, 0, Stamp::OVER);
-    line
+    line.paint_point([0.0, GROUND], [1.0, 0.0], EMBERS, &[theme.stripes[0], theme.stripes[1], LAVA]);
+
+    let room = [[-MOON, moon[1] - MOON], [MOON, moon[1] + MOON]];
+    let from_the_moon = |[x, y]: Point| [x, y - moon[1]];
+    line.paint(room, EDGE + 1.0, |at| length_of(from_the_moon(at)) - MOON - EDGE, |_| INK);
+    line.paint(
+        room,
+        1.0,
+        |at| length_of(from_the_moon(at)) - MOON,
+        |at| {
+            // A ball with the light above it, on the left.
+            let [x, y] = from_the_moon(at);
+            let shade = (length_of([x + 0.35 * MOON, y + 0.45 * MOON]) / (1.6 * MOON)).min(1.0);
+            mix(rgb(0xF4F9FF), rgb(0x2E78B8), (shade * shade * 255.0) as u32)
+        },
+    );
+    line.picture
+}
+
+/// The head of a lance, in a picture as wide to one side of the line as to the other.
+fn lance_head(theme: &Theme) -> Surface {
+    let reach = HEAD_GAP + HEAD.barbs as i32 + 3;
+    let mut head = Medal::new(2 * reach, 2 * (HEAD.half as i32 + 3));
+    let [bright, plain, shaded, _] = theme.feathers;
+    head.paint_head([-HEAD_GAP as f32, 0.0], [1.0, 0.0], &HEAD, [bright, plain, shaded]);
+    head.picture
 }
 
 #[cfg(test)]
@@ -149,32 +153,35 @@ mod tests {
         state
     }
 
-    /// The rows of the frame where arrows are: only they stand so far left of the line.
-    fn arrow_rows(frame: &Surface) -> Vec<i32> {
-        let column = PLAYFIELD.right() - INSET - 9 - 8 * SCALE;
-        (0..1152).filter(|y| (0..6).any(|x| frame.at((column + x) as usize, *y as usize) != BLACK)).collect()
+    /// The columns where only the heads of lances are.
+    const BESIDE_THE_LINE: [i32; 2] = [768 - INSET - 24, 768 - INSET - 14];
+
+    /// The rows of the frame where the heads of lances are.
+    fn head_rows(frame: &Surface) -> Vec<i32> {
+        let [first, end] = BESIDE_THE_LINE;
+        (0..1152).filter(|y| (first..end).any(|x| frame.at(x as usize, *y as usize) != BLACK)).collect()
     }
 
     #[test]
-    fn the_arrow_climbs_from_the_lava_to_the_moon_with_the_bird() {
+    fn the_lance_climbs_from_the_lava_to_the_moon_with_the_bird() {
         let middle = |level| {
-            let rows = arrow_rows(&drawn(&flying_at(level), None));
+            let rows = head_rows(&drawn(&flying_at(level), None));
             (rows[0] + rows[rows.len() - 1]) / 2
         };
         let (foot, halfway, head) = (middle(GROUND_Y), middle((GROUND_Y + TOP_Y) / 2), middle(TOP_Y));
-        assert!((foot - (TOP + ROWS)).abs() <= SCALE, "{foot}");
-        assert!((halfway - (TOP + ROWS / 2)).abs() <= SCALE, "{halfway}");
-        assert!((head - TOP).abs() <= SCALE, "{head}");
+        assert!((foot - (TOP + ROWS)).abs() <= 2, "{foot}");
+        assert!((halfway - (TOP + ROWS / 2)).abs() <= 2, "{halfway}");
+        assert!((head - TOP).abs() <= 2, "{head}");
     }
 
     #[test]
-    fn the_ghost_has_an_arrow_of_its_own_and_a_fainter_one() {
+    fn the_ghost_has_a_lance_of_its_own_and_a_fainter_one() {
         let (low, high) = (flying_at(GROUND_Y), flying_at(TOP_Y));
         let (alone, together) = (drawn(&low, None), drawn(&low, Some(&high)));
-        assert_eq!(arrow_rows(&together).len(), 2 * arrow_rows(&alone).len());
+        assert!(head_rows(&together).len() > 3 * head_rows(&alone).len() / 2);
         let brightest = |rows: std::ops::Range<usize>| {
-            let left = (PLAYFIELD.right() - INSET - 9 - 8 * SCALE) as usize;
-            rows.flat_map(|y| (left..left + 24).map(move |x| (x, y))).map(|(x, y)| together.at(x, y) & 0xFF).max()
+            let places = rows.flat_map(|y| (BESIDE_THE_LINE[0]..BESIDE_THE_LINE[1]).map(move |x| (x as usize, y)));
+            places.map(|(x, y)| together.at(x, y) & 0xFF).max()
         };
         assert!(brightest(TOP as usize - 15..TOP as usize + 15) < brightest(TOP as usize + ROWS as usize - 15..1000));
     }
@@ -191,7 +198,7 @@ mod tests {
         };
         let (first, last) = changed(&before, &taken);
         let ring = TOP + ROWS - (altitude(state.rules().rings[0][1]) * f64::from(ROWS)) as i32;
-        assert!(first < ring && ring < last && last - first < 7 * SCALE);
+        assert!(first < ring && ring < last && last - first < 20);
         state.climb.ring_mask = 0b11_1111;
         assert!(state.climb.gold_open());
         assert!(changed(&taken, &drawn(&state, None)).0 < TOP);
