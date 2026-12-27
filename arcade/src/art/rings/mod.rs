@@ -37,6 +37,7 @@ use crate::gfx::{Rect, Stamp, Surface};
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 
 mod fire;
+mod paint;
 mod pictures;
 
 pub use super::props::Placed;

@@ -82,7 +82,7 @@ impl Loading {
         } else if self.riders.is_none() {
             self.riders = Some(Riders::load());
         } else if self.small_things.is_none() {
-            self.small_things = Some((Props::load_in(Look::Shown), Rings::load_in(Look::Shown)));
+            self.small_things = Some((Props::load(), Rings::load_in(Look::Shown)));
         }
     }
 

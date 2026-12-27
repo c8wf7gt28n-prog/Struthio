@@ -1,10 +1,11 @@
 //! The backdrop: the painted night behind the tower and everything alive in it.
 //!
-//! Two painted plates, each as wide as the frame and two playfields tall. The
-//! rear one is the night itself: the stars, a city of spires and the grid
-//! floor. The near one is the pillars either side of the tower. Both slide
-//! down as the player climbs, the pillars faster, so the tower has depth; and
-//! high over the city, further away than all of it, hangs the moon.
+//! Two painted plates, each as wide as the frame. The rear one, two playfields
+//! tall, is the night itself: the stars, a city of spires and the grid floor.
+//! The near one, three playfields tall, is the pillars either side of the
+//! tower. Both slide down as the player climbs, the pillars faster, so the
+//! tower has depth; and high over the city, further away than all of it, hangs
+//! the moon.
 //!
 //! The plates are still, and the backdrop is the first and largest thing in
 //! every frame, so it pays only for what moves: the moon's disc as it turns,
@@ -55,8 +56,8 @@ use sky::Sky;
 pub const WIDTH: usize = 768;
 /// How many rows of the frame the playfield fills.
 pub const PLAYFIELD_ROWS: usize = 1152;
-/// How many rows a plate has: the foot of the tower is the last.
-const PLATE_ROWS: usize = 2304;
+/// How many rows the rear plate has: the foot of the tower is the last.
+const PLATE_ROWS: usize = 2 * PLAYFIELD_ROWS;
 /// The game's clock: ticks in a second.
 const TICKS_PER_SECOND: f64 = 60.0;
 
@@ -125,7 +126,7 @@ pub struct Rear {
 impl Rear {
     /// Decodes and grades the plate, and finds everything in it that moves.
     pub fn load() -> Rear {
-        let mut painting = painted(include_bytes!("../../../art/background-rear.webp"));
+        let mut painting = painted(include_bytes!("../../../art/background-rear.webp"), PLATE_ROWS);
         let moon = Moon::lift(&mut painting);
         let mut plate = grade::grade(&painting, &grade::REAR);
         air::lay_over(&mut plate);
@@ -134,7 +135,7 @@ impl Rear {
 
     /// The whole backdrop: loads the near plate too, and stands it in front.
     pub fn with_pillars(self) -> Backdrop {
-        let painting = painted(include_bytes!("../../../art/background-near.webp"));
+        let painting = painted(include_bytes!("../../../art/background-near.webp"), pillars::PLATE_ROWS);
         Backdrop { rear: self, pillars: Pillars::new(&grade::grade(&painting, &grade::NEAR)) }
     }
 }
@@ -174,22 +175,20 @@ impl Backdrop {
             self.rear.sky.draw(rows, night_top, ticks, moment.beat);
         }
         self.rear.moon.draw(rows, climb, moment.moon_turn);
-        let pillars_top = plate_top(rest, PLATE_ROWS - pillars::WINDOW_ROWS);
+        let pillars_top = plate_top(rest, pillars::PLATE_ROWS - PLAYFIELD_ROWS);
         self.pillars.draw(rows, pillars_top, ticks, moment.beat, alive);
     }
 }
 
-/// Decodes a plate, which the build promises is as large as a plate must be.
-fn painted(webp: &[u8]) -> Surface {
+/// Decodes a plate, which the build promises has as many rows as it must have.
+fn painted(webp: &[u8], rows: usize) -> Surface {
     let plate = decode(webp);
-    assert_eq!((plate.width(), plate.height()), (WIDTH, PLATE_ROWS), "a plate is {WIDTH} by {PLATE_ROWS}");
+    assert_eq!((plate.width(), plate.height()), (WIDTH, rows), "the plate is {WIDTH} by {rows}");
     plate
 }
 
 /// The first plate row on show when `rest` of the climb is still to come and
-/// the plate slides `travel` rows over the whole climb. The old game placed
-/// its plates on a grid of 384 lines and tripled them; this lands on the same
-/// rows.
+/// the plate slides `travel` rows over the whole climb.
 fn plate_top(rest: f64, travel: usize) -> usize {
     (rest * travel as f64).round() as usize
 }

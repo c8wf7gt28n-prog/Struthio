@@ -10,8 +10,7 @@
 use super::livery::Dress;
 use super::posture::{Leg, Posture, Wing};
 use crate::art::decode;
-use crate::art::light::touched;
-use crate::gfx::colour::{PAIR, over, rgb, scaled};
+use crate::gfx::colour::{PAIR, mix, over, rgb, scaled};
 use crate::gfx::plane::{direction, length_of};
 use crate::gfx::surface::CLEAR;
 use crate::gfx::{Affine, Pixel, Point, Rect, Surface};
@@ -295,7 +294,7 @@ impl Stage<'_> {
             for pixel in &mut self.picture.row_mut(y as usize)[(area.x + from) as usize..(area.x + to) as usize] {
                 let paint = average(piece, &bends, at, &looks);
                 if paint != CLEAR {
-                    *pixel = over(*pixel, touched(paint, NIGHT, self.shade));
+                    *pixel = over(*pixel, in_the_shade(paint, self.shade));
                 }
                 at = [at[0] + along[0], at[1] + along[1]];
             }
@@ -401,6 +400,11 @@ fn around(points: &[Point]) -> Rect {
     let least = |axis: usize| points.iter().map(|point| point[axis]).fold(f32::INFINITY, f32::min).floor() as i32;
     let most = |axis: usize| points.iter().map(|point| point[axis]).fold(f32::NEG_INFINITY, f32::max).ceil() as i32;
     Rect::new(least(0), least(1), most(0) - least(0), most(1) - least(1))
+}
+
+/// Paint with this much of the night, of 255, lying on it. It covers as much as it did.
+const fn in_the_shade(paint: Pixel, strength: u32) -> Pixel {
+    mix(paint, scaled(NIGHT, paint >> 24), strength)
 }
 
 #[cfg(test)]

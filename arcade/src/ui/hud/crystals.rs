@@ -9,11 +9,10 @@ use super::horizon::LIP;
 use crate::gfx::chance::chance;
 use crate::gfx::colour::rgb;
 use crate::gfx::surface::unpack;
-use crate::gfx::{Cutout, Rect, Stamp, Surface};
+use crate::gfx::{Cutout, Rect, Stamp, Surface, glint};
 use crate::host::FRAME_WIDTH;
 use crate::ui::Masonry;
 use crate::ui::masonry::{Crystal, EAVES_ROWS, LIP_ROWS};
-use crate::ui::signs::glint;
 use crate::ui::theme::Theme;
 
 const MIDDLE: i32 = FRAME_WIDTH as i32 / 2;

@@ -62,16 +62,20 @@ fn number(word: &str) -> i64 {
     }
 }
 
+/// The glint in an open egg was a small square of light, and is a star now: only its middle is where it was.
+const GLINT: &str = "swatch:ringLight";
+
 /// Asserts that `placed` fills, to the nearest pixel, the old quad moved by `origin`.
 fn assert_fills(placed: &Placed, drawn: &Drawn, origin: (i32, i32), moment: &str) {
     let [left, top, width, height] = drawn.quad.map(|old| old * SCALE);
     let onto = placed.onto;
     let middle = |corner: i32, across: i32| f64::from(corner) + f64::from(across) / 2.0;
+    let larger = if drawn.name == GLINT { [0.0; 2] } else { [f64::from(onto.w) - width, f64::from(onto.h) - height] };
     let apart = [
         middle(onto.x - origin.0, onto.w) - (left + width / 2.0),
         middle(onto.y - origin.1, onto.h) - (top + height / 2.0),
-        f64::from(onto.w) - width,
-        f64::from(onto.h) - height,
+        larger[0],
+        larger[1],
     ];
     assert!(
         apart.iter().all(|apart| apart.abs() <= NEAR_ENOUGH),
@@ -189,7 +193,7 @@ fn prop<'a>(props: &'a Props, name: &str, life: Life) -> &'a Surface {
         ("egg:TILT_R", Life::Egg) => props.egg(EggFrame::RockRight),
         ("egg:TILT_L", _) => props.egg(EggFrame::TiltLeft),
         ("egg:TILT_R", _) => props.egg(EggFrame::TiltRight),
-        ("swatch:ringLight", _) => props.glint(),
+        (GLINT, _) => props.glint(),
         _ => match name.split_once(':') {
             Some(("shimmer", flicker)) => props.shimmer(flicker.parse().expect("a flicker")),
             _ => panic!("the oracle drew {name}"),

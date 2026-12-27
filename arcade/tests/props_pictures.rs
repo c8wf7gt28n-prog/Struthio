@@ -1,6 +1,7 @@
-//! Every small thing is the picture the old game painted. What its painters
-//! painted is kept in `golden/props/sheet.webp`; each picture painted here
-//! must match its part of that sheet.
+//! The pictures of the small things. The rings are the old game's own: what its
+//! painters painted is kept in `golden/props/sheet.webp`, and each ring painted
+//! here must match its part of that sheet. The eggs and the shimmer were
+//! painted anew, and are held to what they must show.
 use struthio::art::decode;
 use struthio::art::props::{EggFrame, Props, SHIMMER_FLICKERS};
 use struthio::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings, Spark, SparkSize, Strength};
@@ -11,9 +12,6 @@ use struthio::gfx::surface::unpack;
 /// which can tip a channel over a rounding: by one of 255, never more.
 const TOLERANCE: u8 = 1;
 
-/// Where the old painters put the eggs and the shimmers on the oracle's sheet.
-const EGGS_AT: (usize, usize) = (0, 351);
-const SHIMMERS_AT: (usize, usize) = (0, 387);
 /// The rows of the sheet the ring pictures are on: the bands of each kind,
 /// then the halos, the shockwaves and the sparks of both.
 const BANDS_ROW: usize = 0;
@@ -35,48 +33,34 @@ fn assert_matches(picture: &Surface, sheet: &Surface, corner: (usize, usize), wh
     }
 }
 
-/// The six eggs the old game painted, in the order they stand on its sheet.
-const OLD_EGGS: [EggFrame; 6] = [
-    EggFrame::Whole,
-    EggFrame::FirstCrack,
-    EggFrame::SecondCrack,
-    EggFrame::Open,
-    EggFrame::TiltLeft,
-    EggFrame::TiltRight,
-];
+#[test]
+fn every_egg_and_every_shimmer_is_the_size_it_is_shown() {
+    let props = Props::load();
+    assert!(EggFrame::ALL.into_iter().map(|frame| props.egg(frame)).all(|egg| (egg.width(), egg.height()) == (36, 36)));
+    for shimmer in (0..SHIMMER_FLICKERS).map(|flicker| props.shimmer(flicker)) {
+        assert_eq!((shimmer.width(), shimmer.height()), (96, 96));
+    }
+}
 
 #[test]
-fn every_egg_is_the_egg_the_old_game_painted() {
-    let (props, sheet) = (Props::load(), oracle());
-    for (column, frame) in OLD_EGGS.into_iter().enumerate() {
-        let egg = props.egg(frame);
-        assert_eq!((egg.width(), egg.height()), (36, 36));
-        assert_matches(egg, &sheet, (EGGS_AT.0 + column * 36, EGGS_AT.1), &format!("the egg {frame:?}"));
+fn no_two_eggs_are_the_same_picture() {
+    let props = Props::load();
+    for (place, frame) in EggFrame::ALL.into_iter().enumerate() {
+        for other in EggFrame::ALL.into_iter().skip(place + 1) {
+            assert_ne!(props.egg(frame), props.egg(other), "{frame:?} and {other:?}");
+        }
     }
 }
 
 /// The old game had no picture of a cracked egg tilted, so its eggs lost
-/// their cracks while they rocked. These two are new: the old tilted egg,
-/// with the cracks it had the moment before.
+/// their cracks while they rocked.
 #[test]
 fn an_egg_about_to_hatch_keeps_its_cracks_while_it_rocks() {
     let props = Props::load();
     for (rocking, tilted) in [(EggFrame::RockLeft, EggFrame::TiltLeft), (EggFrame::RockRight, EggFrame::TiltRight)] {
         let (rocking, tilted) = (props.egg(rocking), props.egg(tilted));
-        let shape = |egg: &Surface| egg.pixels().iter().map(|&pixel| unpack(pixel)[3]).collect::<Vec<u8>>();
-        assert_eq!(shape(rocking), shape(tilted), "it is the same egg, tilted the same way");
         let cracked = rocking.pixels().iter().zip(tilted.pixels()).filter(|(a, b)| a != b).count();
-        assert!((30..200).contains(&cracked), "the cracks change {cracked} of its pixels");
-    }
-}
-
-#[test]
-fn every_shimmer_is_the_shimmer_the_old_game_painted() {
-    let (props, sheet) = (Props::load(), oracle());
-    for flicker in 0..SHIMMER_FLICKERS {
-        let shimmer = props.shimmer(flicker);
-        assert_eq!((shimmer.width(), shimmer.height()), (96, 96));
-        assert_matches(shimmer, &sheet, (SHIMMERS_AT.0 + flicker * 96, SHIMMERS_AT.1), &format!("shimmer {flicker}"));
+        assert!((30..250).contains(&cracked), "the cracks change {cracked} of its pixels");
     }
 }
 

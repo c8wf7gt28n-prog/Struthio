@@ -28,7 +28,7 @@ const MARGIN: i32 = 24;
 fn main() {
     let directory = std::env::args().nth(1).unwrap_or_else(|| ".".into());
     let began = Instant::now();
-    let (props, rings) = (Props::load_in(Look::Shown), Rings::load_in(Look::Shown));
+    let (props, rings) = (Props::load(), Rings::load_in(Look::Shown));
     println!("painted in {:.1} ms", began.elapsed().as_secs_f64() * 1000.0);
     for (name, picture) in [("props_sheet.png", sheet(&props, &rings)), ("props_ring_life.png", lives(&props, &rings))]
     {

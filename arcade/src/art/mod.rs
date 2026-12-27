@@ -5,7 +5,6 @@ use image_webp::WebPDecoder;
 use std::io::Cursor;
 
 pub mod islands;
-mod light;
 pub mod look;
 pub mod props;
 pub mod riders;

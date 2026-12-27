@@ -1,11 +1,9 @@
 //! The small things a joust leaves behind: the egg of an unseated rival,
 //! whole, cracking, open and rocking, and the shimmer a rider arrives in.
 //!
-//! Nothing here comes from a sheet. The old game painted these with code
-//! when it loaded, and `Props::load` paints the same pictures the same way,
-//! each at the size it is shown: an egg is 36 frame pixels square, a shimmer
-//! 96. `Props::shown_for` then says which of them an actor is, and where it
-//! goes beside the cell its rider would fill:
+//! `Props::load` paints their pictures, each at the size it is shown: an egg
+//! is 36 frame pixels square, a shimmer 96. `Props::shown_for` then says which
+//! of them an actor is, and where it goes beside the cell its rider would fill:
 //!
 //! ```
 //! use struthio::art::props::{EggFrame, Props};
@@ -26,20 +24,17 @@
 //! assert_eq!(props.egg(EggFrame::Whole).width(), 36);
 //! ```
 //!
-//! One thing is new. The old game had no picture of a cracked egg tilted,
-//! so an egg about to hatch lost its cracks whenever it rocked; here it
-//! rocks in two pictures of its own, `EggFrame::RockLeft` and `RockRight`.
+//! What is shown, where and when is what the old game showed. The pictures
+//! are new, and an egg about to hatch keeps its cracks while it rocks.
 //!
-//! In the old game an egg is drawn in front of the rings and behind every
-//! rider; a fallen rider and a shimmer are drawn among the riders.
-use super::look::Look;
+//! An egg is drawn in front of the rings and behind every rider; a fallen
+//! rider and a shimmer are drawn among the riders.
 use crate::gfx::colour::rgb;
-use crate::gfx::{Rect, Stamp, Surface};
+use crate::gfx::{Pixel, Rect, Stamp, Surface, glint};
 use crate::sim::state::{Actor, Life};
 
-mod light;
-pub(in crate::art) mod paint;
-mod pictures;
+mod egg;
+mod shimmer;
 
 /// One picture of the egg.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -50,7 +45,7 @@ pub enum EggFrame {
     FirstCrack,
     /// The crack has branched, and light shows through it.
     SecondCrack,
-    /// The top is off and something looks out.
+    /// The cap is off, and light stands out of it.
     Open,
     /// Whole, tilted to the left: half of a fallen rider's rocking.
     TiltLeft,
@@ -85,9 +80,7 @@ pub struct Placed<'a> {
     /// The frame pixels it fills. Where this is not the size of the picture,
     /// the picture is stretched to fit.
     pub onto: Rect,
-    /// How it meets what is beneath it, and how opaque it is. The old game
-    /// laid every one of the small things over the last, at its full
-    /// strength, and so far so does this: `Stamp::OVER`.
+    /// How it meets what is beneath it, and how opaque it is.
     pub how: Stamp,
 }
 
@@ -119,8 +112,8 @@ const EGG_AT: (i32, i32) = (28, 52);
 const ON_FOOT_AT: (i32, i32) = (28, 49);
 /// A shimmer fills the rider's cell, one pixel of the old screen to the right.
 const SHIMMER_AT: (i32, i32) = (3, 0);
-/// The glint in an open egg rises to here.
-const GLINT_AT: (i32, i32) = (42, 52);
+/// The middle of the glint in an open egg rises to here.
+const GLINT_AT: (i32, i32) = (45, 55);
 
 /// An egg shows its first crack once it has this many ticks left,
 const FIRST_CRACK_TICKS: i64 = 240;
@@ -134,10 +127,9 @@ const SHIMMER_BLINK_TICKS: i64 = 8;
 const GLINT_TICKS: i64 = 33;
 /// and rises a frame pixel in each of this many ticks.
 const GLINT_RISE_TICKS: i64 = 10;
-/// The glint is a square of this many frame pixels,
-const GLINT_ACROSS: usize = 6;
-/// in the light cyan of the rings.
-const GLINT_COLOUR: u32 = 0x7BEFFF;
+/// How far the rays of the glint reach, and the colour of its light.
+const GLINT_REACH: f32 = 9.0;
+const GLINT_LIGHT: Pixel = rgb(0x4CD4FF);
 
 /// Every picture of the small things, painted once.
 pub struct Props {
@@ -147,28 +139,12 @@ pub struct Props {
 }
 
 impl Props {
-    /// Paints every picture as the old game painted it. It takes a few milliseconds.
+    /// Paints every picture. It takes a few milliseconds.
     pub fn load() -> Props {
-        Props::load_in(Look::Painted)
-    }
-
-    /// Paints every picture in this look.
-    pub fn load_in(look: Look) -> Props {
-        let in_the_look = |mut picture: Surface| {
-            picture.pixels_mut().iter_mut().for_each(|pixel| *pixel = look.of_pixel(*pixel));
-            picture
-        };
-        let egg = |frame| {
-            let mut egg = in_the_look(pictures::paint_egg(frame));
-            if look == Look::Shown {
-                light::fall_on(&mut egg, pictures::middle_of_egg(frame));
-            }
-            egg
-        };
         Props {
-            eggs: EggFrame::ALL.map(egg),
-            shimmers: std::array::from_fn(|flicker| in_the_look(pictures::paint_shimmer(flicker))),
-            glint: Surface::filled(GLINT_ACROSS, GLINT_ACROSS, look.of_pixel(rgb(GLINT_COLOUR))),
+            eggs: EggFrame::ALL.map(egg::paint),
+            shimmers: std::array::from_fn(shimmer::paint),
+            glint: glint(GLINT_REACH, GLINT_LIGHT),
         }
     }
 
@@ -204,7 +180,10 @@ impl Props {
             Life::Hatching => {
                 let egg = place(self.egg(EggFrame::Open), EGG_AT);
                 match glint_to_rise(actor.timer, picture_tick) {
-                    Some(to_rise) => vec![egg, place(&self.glint, (GLINT_AT.0, GLINT_AT.1 + to_rise))],
+                    Some(to_rise) => {
+                        let half = self.glint.width() as i32 / 2;
+                        vec![egg, place(&self.glint, (GLINT_AT.0 - half, GLINT_AT.1 - half + to_rise))]
+                    }
                     None => vec![egg],
                 }
             }

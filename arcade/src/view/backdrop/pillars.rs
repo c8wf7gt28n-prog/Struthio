@@ -12,14 +12,14 @@ use crate::gfx::{Cutout, Pixel, Stamp, Surface};
 /// Paint this solid, of 255, is stone: the night does not show through it.
 const STONE: u8 = 240;
 
-/// How many plate rows the playfield shows: each is drawn one and a half times.
-pub(super) const WINDOW_ROWS: usize = 768;
+/// How many rows the near plate has.
+pub(super) const PLATE_ROWS: usize = 3 * PLAYFIELD_ROWS;
 
 /// A glint takes this many ticks to run its course up the vines.
 const GLINT_TICKS: f32 = 300.0;
 /// How far a glint's cycle moves on from one plate row to the next, and from
 /// one column to the next: together they tilt the glint across the pillar.
-const GLINT_CYCLES_PER_ROW: f32 = 0.0009;
+const GLINT_CYCLES_PER_ROW: f32 = 0.0006;
 const GLINT_CYCLES_PER_COLUMN: f64 = 0.0004;
 /// The near plate lay to the right of the rear one in the old game's texture,
 /// and a glint's cycle counted columns from the left of both.
@@ -28,7 +28,7 @@ const GLINT_FIRST_COLUMN: f32 = 768.5;
 const GLINT_LIGHT: f32 = 0.9;
 /// The shimmer climbs the cyan edges once in this many ticks and plate rows.
 const SHIMMER_TICKS: f32 = 480.0;
-const SHIMMER_ROWS: f32 = 900.0;
+const SHIMMER_ROWS: f32 = 1350.0;
 const SHIMMER_LIGHT: f32 = 0.22;
 /// How much of a glint all of the gold shows as the music's beat lands, in 256ths.
 const GLINT_ON_THE_BEAT: f32 = 100.0;
@@ -82,8 +82,7 @@ impl Pillars {
     /// Lays the pillars over `rows`, which already hold the night, showing
     /// the plate from row `top` down. With `alive` false nothing glints.
     pub fn draw(&mut self, rows: &mut [Pixel], top: usize, ticks: f64, beat: f32, alive: bool) {
-        for (out, line) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().zip(0..) {
-            let row = top + plate_row(line);
+        for (out, row) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().zip(top..) {
             if alive {
                 self.plate.at(row, ticks).lay_row(row, 0..WIDTH, Stamp::OVER, out);
                 self.glint(out, row, ticks, beat);
@@ -123,13 +122,6 @@ impl Pillars {
     }
 }
 
-/// The row of the plate's window that a playfield row shows: the window
-/// stretched to the playfield, each point taking the nearest row, as the old
-/// game's sampler did.
-fn plate_row(line: usize) -> usize {
-    ((2 * line + 1) * (WINDOW_ROWS - 1) + PLAYFIELD_ROWS) / (2 * PLAYFIELD_ROWS)
-}
-
 /// How much a point is the gold of a vine, 0 to 1.
 fn goldness(point: &Graded) -> f32 {
     let [red, green, blue] = point.old_unit();
@@ -167,24 +159,6 @@ impl Sparks {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::backdrop::PLATE_ROWS;
-
-    #[test]
-    fn the_window_is_stretched_over_the_whole_playfield() {
-        assert_eq!(plate_row(0), 0);
-        assert_eq!(plate_row(PLAYFIELD_ROWS - 1), WINDOW_ROWS - 1);
-        let rows: Vec<usize> = (0..PLAYFIELD_ROWS).map(plate_row).collect();
-        assert!(rows.windows(2).all(|pair| pair[1] == pair[0] || pair[1] == pair[0] + 1), "no row is skipped");
-    }
-
-    #[test]
-    fn the_stretch_takes_the_rows_the_old_sampler_took() {
-        // floor(top + (line + 0.5) / 1152 * 767 + 0.5), from the old vertex shader.
-        for line in [0, 1, 2, 3, 100, 575, 576, 1000, 1151] {
-            let sampled = ((line as f64 + 0.5) / 1152.0 * 767.0 + 0.5).floor() as usize;
-            assert_eq!(plate_row(line), sampled, "line {line}");
-        }
-    }
 
     #[test]
     fn gold_is_warm_and_bright_and_cyan_is_cold() {
@@ -210,8 +184,7 @@ mod tests {
         let mut drawn = vec![0xff00_0000; WIDTH * 300];
         pillars.draw(&mut drawn, TOP, ticks, beat, true);
         let mut lit = drawn.clone();
-        for (out, line) in lit.as_chunks_mut::<WIDTH>().0.iter_mut().zip(0..) {
-            let row = TOP + plate_row(line);
+        for (out, row) in lit.as_chunks_mut::<WIDTH>().0.iter_mut().zip(TOP..) {
             out.copy_from_slice(&pillars.plate.row(row, ticks));
         }
         [drawn, lit]

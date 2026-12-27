@@ -2,9 +2,9 @@
 //! fire running round it opposite ways, stars where the fire is hottest, and nothing in the middle but the dark.
 //!
 //! Its pictures are as large as the old game's, whose painters are in `pictures`: a band 72 pixels across, a halo 96.
+use super::paint::*;
 use super::pictures::{BAND_ACROSS, HALO_ACROSS, Tone};
 use super::{BAND_STEPS, RingKind};
-use crate::art::props::paint::*;
 use crate::gfx::Surface;
 use std::f64::consts::{FRAC_PI_4, TAU};
 use std::ops::Range;

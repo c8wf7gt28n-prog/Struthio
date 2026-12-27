@@ -1,7 +1,7 @@
-//! The small signs: a hoop for a ring, a cross for a fall, a glint of light, and the button to pause with.
+//! The small signs: a hoop for a ring, a cross for a fall, and the button to pause with.
 use super::medal::{EDGE, Medal};
 use super::palette::INK;
-use crate::gfx::colour::{WHITE, mix, over, scaled};
+use crate::gfx::colour::{WHITE, mix, scaled};
 use crate::gfx::plane::{dot, length_of};
 use crate::gfx::{Pixel, Point, Rect, Surface};
 
@@ -43,26 +43,6 @@ pub(super) fn cross(reach: f32, ink: Pixel) -> Surface {
     cross.paint(room, EDGE + 1.0, |at| outside(at) - EDGE, |_| INK);
     cross.paint(room, 1.0, outside, |_| ink);
     cross.picture
-}
-
-/// A glint: a point of white light with four rays that reach so far from it.
-pub(super) fn glint(reach: f32, light: Pixel) -> Surface {
-    let mut glint = square(reach);
-    let half = glint.picture.width() as f32 / 2.0;
-    for (y, row) in glint.picture.rows_mut().enumerate() {
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let [x, y] = [x, y].map(|side| (side as f32 + 0.5 - half).abs());
-            // A ray grows fainter and thinner towards its end.
-            let ray = |along: f32, aside: f32| {
-                let left = (1.0 - along / reach).max(0.0);
-                left * left * (1.0 - aside / (0.6 + 1.4 * left)).max(0.0)
-            };
-            let heart = (1.3 - length_of([x, y]) / (0.28 * reach)).clamp(0.0, 1.0);
-            let shine = scaled(light, (ray(x, y).max(ray(y, x)) * 255.0) as u32);
-            *pixel = over(shine, scaled(WHITE, (heart * 255.0) as u32));
-        }
-    }
-    glint.picture
 }
 
 /// The button to pause with: two bars in a ring, in white.
@@ -110,18 +90,8 @@ mod tests {
     }
 
     #[test]
-    fn a_glint_is_white_at_heart_and_fades_along_its_rays() {
-        let glint = glint(9.0, rgb(0x48B8FF));
-        let middle = middle(&glint);
-        assert_eq!(glint.at(middle, middle), WHITE);
-        let along: Vec<u8> = (middle + 2..middle + 9).map(|x| unpack(glint.at(x, middle))[3]).collect();
-        assert!(along.is_sorted_by(|near, far| near >= far) && along[0] > 80 && along[6] < 12, "{along:?}");
-        assert_eq!(glint.at(middle + 5, middle + 5), CLEAR);
-    }
-
-    #[test]
     fn no_colour_of_a_sign_is_brighter_than_it_is_there() {
-        for sign in [hoop(8.0, 2.0, INKS), cross(7.0, INKS[0]), glint(9.0, INKS[0]), pause()] {
+        for sign in [hoop(8.0, 2.0, INKS), cross(7.0, INKS[0]), pause()] {
             let possible = |pixel: &Pixel| unpack(*pixel).iter().all(|channel| *channel <= unpack(*pixel)[3]);
             assert!(sign.pixels().iter().all(possible));
         }

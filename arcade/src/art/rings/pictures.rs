@@ -1,8 +1,8 @@
 //! The painters of a ring's pictures. Each works a pixel at a time from how
 //! far the pixel is from the middle of its picture, in the measures the old
 //! game used: a band is 72 pixels across, a halo and a shock 96, a spark 15.
+use super::paint::*;
 use super::{BAND_STEPS, RingKind, SparkSize};
-use crate::art::props::paint::*;
 use crate::gfx::Surface;
 use std::f64::consts::TAU;
 
