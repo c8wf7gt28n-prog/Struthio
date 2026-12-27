@@ -5,8 +5,8 @@
 //! and greyed and hazed over, and chose by the colours that left which stars
 //! twinkle and which vines glint: those colours are still worked out, and
 //! nobody sees them. What is seen is the painting nearly as bright as it was
-//! painted, taken on a colour journey: the night is red with embers near the
-//! lava, teal over the city, blue above it and violet under the moon.
+//! painted, taken on a colour journey: it is dark beneath the tower, deep blue
+//! at its foot, teal over the city, blue above it and violet under the moon.
 use crate::art::look::Look;
 use crate::gfx::surface::{CLEAR, straight};
 use crate::gfx::{Surface, ease};
@@ -78,10 +78,10 @@ pub(super) struct Mood {
     pub cloud: Light,
 }
 
-/// The colour journey: from the clear night beneath the tower past the lava to the moon.
+/// The colour journey: out of the dark beneath the tower, past the city and up to the moon.
 const JOURNEY: [Mood; 6] = [
-    Mood { height: -0.06, tint: [0.92, 0.99, 1.10], air: [0.001, 0.004, 0.012], cloud: [0.02, 0.06, 0.14] },
-    Mood { height: 0.00, tint: [1.28, 0.97, 0.76], air: [0.020, 0.003, 0.002], cloud: [0.10, 0.10, 0.14] },
+    Mood { height: -0.012, tint: [0.00, 0.00, 0.00], air: [0.001, 0.002, 0.006], cloud: [0.01, 0.04, 0.10] },
+    Mood { height: 0.045, tint: [0.94, 0.99, 1.08], air: [0.001, 0.004, 0.012], cloud: [0.02, 0.08, 0.17] },
     Mood { height: 0.24, tint: [1.04, 1.00, 0.98], air: [0.003, 0.008, 0.015], cloud: [0.02, 0.14, 0.20] },
     Mood { height: 0.52, tint: [0.90, 0.99, 1.14], air: [0.001, 0.006, 0.018], cloud: [0.06, 0.14, 0.30] },
     Mood { height: 0.80, tint: [1.06, 0.92, 1.18], air: [0.007, 0.002, 0.019], cloud: [0.26, 0.08, 0.34] },
@@ -228,19 +228,21 @@ mod tests {
     }
 
     #[test]
-    fn the_journey_runs_from_embers_through_blue_to_violet() {
+    fn the_journey_runs_out_of_the_dark_through_blue_to_violet() {
         let air = |height: f32| mood_at(height).air;
-        let [red, green, blue] = air(0.0);
-        assert!(red > 4.0 * green && red > 4.0 * blue, "the foot of the tower glows with embers");
-        let [red, green, blue] = air(0.5);
-        assert!(blue > green && green > red, "the middle is blue");
+        for height in [-0.17, 0.0, 0.05, 0.12, 0.24, 0.5] {
+            let [red, green, blue] = air(height);
+            assert!(blue > green && green > red, "it is a blue night at {height}");
+        }
         let [red, green, blue] = air(0.8);
         assert!(blue > red && red > 2.0 * green, "and the sky under the moon is violet");
+        assert_eq!(mood_at(-0.02).tint, [0.0; 3], "no paint is seen beneath the tower");
+        assert!(mood_at(0.05).tint.iter().all(|light| *light > 0.9), "and at its foot all of it");
     }
 
     #[test]
     fn a_mood_between_two_heights_lies_between_them() {
-        let mood = mood_at(0.12);
-        assert!(mood.tint[0] < JOURNEY[1].tint[0] && mood.tint[0] > JOURNEY[2].tint[0]);
+        let (mood, [low, high]) = (mood_at(0.4), [&JOURNEY[2], &JOURNEY[3]]);
+        assert!(mood.tint[0] < low.tint[0] && mood.tint[0] > high.tint[0]);
     }
 }

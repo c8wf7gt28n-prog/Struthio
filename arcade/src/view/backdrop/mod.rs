@@ -9,7 +9,7 @@
 //!
 //! The night knows no edge of the playfield: it fills the whole frame, under
 //! the HUD and under the player's thumbs. Beneath the last row that was
-//! painted the plates go on, by as much as the tallest frame can show.
+//! painted it is dark, for as far as the tallest frame can show.
 //!
 //! The plates are still, and the backdrop is the first and largest thing in
 //! every frame, so it pays only for what moves: the moon's disc as it turns,
@@ -21,9 +21,10 @@
 //! the turning moon, the twinkling stars, the shooting star, the breathing
 //! city, the pulses on the grid, the glints on the vines, and the swell of it
 //! all on the music's beat. Three things are new. The paint takes a colour
-//! journey with the climb: embers by the lava, teal over the city, blue above
-//! it and violet under the moon. The city glows into the air around it, and
-//! clouds hang in the sky. And once a minute or so a slow gold comet crosses it.
+//! journey with the climb: out of the dark into a deep blue, teal over the
+//! city, blue above it and violet under the moon. The city glows into the air
+//! around it, and clouds hang in the sky. And once a minute or so a slow gold
+//! comet crosses it.
 //!
 //! ```
 //! use struthio::gfx::Surface;
@@ -38,9 +39,9 @@
 //! ```
 use crate::art::decode;
 use crate::gfx::Surface;
+use std::iter::repeat;
 
 mod air;
-mod foot;
 mod grade;
 mod light;
 mod moon;
@@ -136,7 +137,7 @@ impl Rear {
     pub fn load() -> Rear {
         let mut painting = painted(include_bytes!("../../../art/background-rear.webp"), PAINTED_ROWS);
         let moon = Moon::lift(&mut painting);
-        let mut plate = grade::grade(&foot::of_the_night(&painting), PAINTED_ROWS, &grade::REAR);
+        let mut plate = grade::grade(&going_on(&painting), PAINTED_ROWS, &grade::REAR);
         let sky = Sky::new(&plate);
         air::lay_over(&mut plate);
         Rear { night: Night::new(&plate), moon, sky }
@@ -145,7 +146,7 @@ impl Rear {
     /// The whole backdrop: loads the near plate too, and stands it in front.
     pub fn with_pillars(self) -> Backdrop {
         let painting = painted(include_bytes!("../../../art/background-near.webp"), pillars::PAINTED_ROWS);
-        let plate = grade::grade(&foot::of_the_pillars(&painting), pillars::PAINTED_ROWS, &grade::NEAR);
+        let plate = grade::grade(&going_on(&painting), pillars::PAINTED_ROWS, &grade::NEAR);
         Backdrop { rear: self, pillars: Pillars::new(&plate) }
     }
 }
@@ -193,6 +194,17 @@ fn painted(webp: &[u8], rows: usize) -> Surface {
     let plate = decode(webp);
     assert_eq!((plate.width(), plate.height()), (WIDTH, rows), "the plate is {WIDTH} by {rows}");
     plate
+}
+
+/// A plate that goes on beneath its last row, with that row over and over, for as far as a frame may show. The grade
+/// lets it sink into the dark there.
+fn going_on(plate: &Surface) -> Surface {
+    let mut longer = Surface::new(plate.width(), plate.height() + MOST_ROWS_BELOW);
+    let last = plate.row(plate.height() - 1);
+    for (to, from) in longer.rows_mut().zip(plate.rows().chain(repeat(last))) {
+        to.copy_from_slice(from);
+    }
+    longer
 }
 
 /// The first row on show of a plate with so many `painted` rows, when `rest` of the climb is still to come and the

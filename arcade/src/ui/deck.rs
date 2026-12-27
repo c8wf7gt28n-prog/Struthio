@@ -5,7 +5,7 @@ use super::emblem::{self, Spot, WING_REACH};
 use super::palette::{LAVA, NIGHT, WHITE};
 use super::theme::Theme;
 use super::trim::Stripes;
-use crate::gfx::colour::{BLACK, lit, mix, over, scaled};
+use crate::gfx::colour::{lit, mix, over, scaled};
 use crate::gfx::plane::length_of;
 use crate::gfx::shape::glow;
 use crate::gfx::{Cutout, Pixel, Rect, Stamp, Surface, ease};
@@ -26,10 +26,9 @@ const HALO_HELD: u32 = 190;
 /// The clear ring the stripes keep around a wing.
 const STRIPE_CLEARANCE: i32 = 10;
 const STRIPES: Stripes = Stripes { rows: 18, gap: 4 };
-/// How bright the stripes are, of 255: at rest, what each step of the beat adds, and beside a held wing.
-const STRIPES_AT_REST: u32 = 150;
-const STRIPES_A_STEP: u32 = 8;
-const STRIPES_HELD: u32 = 255;
+/// How much whiter than their colour the stripes are, of 255: with each step of the beat, and beside a held wing.
+const STRIPES_A_STEP: u32 = 7;
+const STRIPES_HELD: u32 = 110;
 /// The beat is shown in this many steps.
 const BEAT_STEPS: f32 = 5.0;
 /// Of 255: wings that lie over the world let it show, and wings nobody can flap yet are dim.
@@ -134,8 +133,8 @@ impl Deck {
         layout.wing_centres().into_iter().for_each(|centre| lay_centred(frame, wing, centre, Stamp::OVER, whole));
         for (side, centre) in layout.wing_centres().into_iter().enumerate() {
             let held = wings.pictures[side] > 0;
-            let bright = if held { STRIPES_HELD } else { STRIPES_AT_REST + STRIPES_A_STEP * wings.pulse };
-            self.draw_stripes(frame, centre, side == 1, bright);
+            let white = if held { STRIPES_HELD } else { STRIPES_A_STEP * wings.pulse };
+            self.draw_stripes(frame, centre, side == 1, white);
         }
         for (centre, picture) in layout.wing_centres().into_iter().zip(wings.pictures) {
             lay_centred(frame, &self.halos[picture], centre, Stamp::LIGHT, whole);
@@ -143,10 +142,10 @@ impl Deck {
     }
 
     /// The stripes from the edge of the frame to the ring around a wing, cut to its curve.
-    fn draw_stripes(&self, frame: &mut Surface, (x, y): (i32, i32), mirrored: bool, bright: u32) {
+    fn draw_stripes(&self, frame: &mut Surface, (x, y): (i32, i32), mirrored: bool, white: u32) {
         let clear = WING_REACH + STRIPE_CLEARANCE;
         let across = frame.width() as i32;
-        let colours = self.theme.stripes.map(|colour| mix(BLACK, colour, bright));
+        let colours = self.theme.stripes.map(|colour| mix(colour, WHITE, white));
         STRIPES.draw(frame, &colours, y - STRIPES.height() / 2, |level| {
             let curve = ((clear * clear - (level - y).pow(2)).max(0) as f32).sqrt() as i32;
             if mirrored { (x + curve, across - x - curve) } else { (0, x - curve) }

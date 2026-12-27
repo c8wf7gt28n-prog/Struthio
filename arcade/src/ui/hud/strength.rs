@@ -3,9 +3,9 @@
 //!
 //! They are never quite still. They brighten as a beat lands, a flap sends a light along them on the side of the wing
 //! that beat, and strength that was just spent glows for a moment before it is gone.
-use crate::gfx::colour::{mix, over, scaled};
-use crate::gfx::{Surface, ease};
-use crate::ui::palette::{LAVA, NIGHT, WHITE};
+use crate::gfx::colour::{mix, over, rgb, scaled};
+use crate::gfx::{Pixel, Surface, ease};
+use crate::ui::palette::{LAVA, WHITE};
 use crate::ui::theme::Theme;
 use crate::ui::trim::Stripes;
 
@@ -18,9 +18,9 @@ const FOLD: i32 = 38;
 
 /// The light goes out softly at its end, over so many columns.
 const SOFT: f32 = 22.0;
-/// How much of its colour a stripe keeps where it is dark, and how much of it covers the sky, of 255.
-const DARK: u32 = 62;
-const COVERS: u32 = 190;
+/// Where a stripe is dark it is as blue as the night, and covers the sky no more than this, of 255.
+const DARK: Pixel = rgb(0x1B3350);
+const COVERS: u32 = 170;
 /// How much whiter than its colour a stripe is, of 1, as the beat lands, where strength was just spent, and where the
 /// light of a flap is.
 const BEAT_WHITE: f32 = 0.22;
@@ -62,14 +62,13 @@ pub fn draw(frame: &mut Surface, theme: &Theme, (middle, level): (i32, i32), str
     for (side, since) in pulse.flaps.into_iter().enumerate() {
         let shine: Vec<Shine> = (ROOT..TIP).map(|along| shine(along as f32, strength, pulse.beat, since)).collect();
         for (stripe, colour) in (0..).zip(colours) {
-            let dark = mix(NIGHT, colour, DARK);
             for row in 0..STRIPES.rows {
                 let down = stripe * (STRIPES.rows + STRIPES.gap) + row;
                 let columns = (ROOT..tip(stripe, down)).zip(&shine);
                 let line = frame.row_mut((top + down) as usize);
                 for (along, Shine { lit, white }) in columns {
                     let column = if side == 0 { middle - 1 - along } else { middle + along };
-                    let ink = mix(dark, mix(colour, WHITE, *white), *lit);
+                    let ink = mix(DARK, mix(colour, WHITE, *white), *lit);
                     let pixel = &mut line[column as usize];
                     *pixel = over(*pixel, scaled(ink, COVERS + (255 - COVERS) * lit / 255));
                 }
