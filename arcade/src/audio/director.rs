@@ -26,6 +26,8 @@ const BEAT_MS: f64 = 500.0;
 const FIRST_BEAT_MS: f64 = 148.0;
 /// The loop is 160 seconds long; its last beat runs over the join into the first.
 const LOOP_BEATS: i64 = 320;
+/// How quickly the flash of a beat dies away: the old game's own figure.
+const BEAT_DECAY: f64 = 9.2;
 /// A cue is let go when its beat is nearer than half a frame, not only after it.
 const BEAT_LEAD_MS: f64 = 8.0;
 /// With no word of the music for this long, it is taken to have stopped.
@@ -356,6 +358,15 @@ impl Director {
         self.settle();
     }
 
+    /// The music's beat, for the lights that keep time with it: 1 as it lands, dying away before the next, and 0
+    /// while no music plays.
+    pub fn beat(&self) -> f32 {
+        self.playing_at().map_or(0.0, |loop_ms| {
+            let since_the_last = ((loop_ms - FIRST_BEAT_MS) / BEAT_MS).rem_euclid(1.0);
+            (-since_the_last * BEAT_DECAY).exp() as f32
+        })
+    }
+
     /// Hears one tick of the rules: its events, and the state they left.
     pub fn hear(&mut self, events: &[Event], state: &State) {
         let mut calls = Vec::new();
@@ -473,11 +484,16 @@ impl Director {
         }
     }
 
+    /// Where the music loop is, in milliseconds from its start, if it is playing.
+    fn playing_at(&self) -> Option<f64> {
+        let (loop_ms, heard_ms) = self.music_heard?;
+        (self.now_ms - heard_ms < MUSIC_LOST_MS).then_some(loop_ms)
+    }
+
     /// Which step of its loop the music is in, if it is playing: a beat has `steps_a_beat`.
     fn step(&self, steps_a_beat: i64) -> Option<i64> {
-        let (loop_ms, heard_ms) = self.music_heard?;
-        let steps_in = ((loop_ms + BEAT_LEAD_MS - FIRST_BEAT_MS) / BEAT_MS * steps_a_beat as f64).floor() as i64;
-        (self.now_ms - heard_ms < MUSIC_LOST_MS).then(|| steps_in.rem_euclid(LOOP_BEATS * steps_a_beat))
+        let beats_in = (self.playing_at()? + BEAT_LEAD_MS - FIRST_BEAT_MS) / BEAT_MS;
+        Some(((beats_in * steps_a_beat as f64).floor() as i64).rem_euclid(LOOP_BEATS * steps_a_beat))
     }
 
     /// Plays a call now, or holds it for the music if it is that kind and there is any.
@@ -761,6 +777,26 @@ mod tests {
         director.clock(5000.0 + 6.0 * FRAME_MS);
         director.music_at(FIRST_BEAT_MS + 500.0);
         assert_eq!(played(&director.requests()), [Sound::RoundClear]);
+    }
+
+    #[test]
+    fn the_lights_flash_as_the_beat_is_heard() {
+        let mut director = directing_a_run();
+        assert_eq!(director.beat(), 0.0, "no music, no beat");
+        let mut at = |loop_ms: f64| {
+            director.music_at(loop_ms);
+            director.beat()
+        };
+        for beat in [0.0, 1.0, 37.0, 319.0] {
+            let landing = FIRST_BEAT_MS + beat * BEAT_MS;
+            assert!(
+                (at(landing) - 1.0).abs() < 1e-6 && at(landing + 100.0) < 0.2,
+                "beat {beat} lands bright, and fades"
+            );
+            assert!(at(landing - FRAME_MS) < 0.001, "a frame before beat {beat} it is dark");
+        }
+        director.clock(5000.0 + MUSIC_LOST_MS);
+        assert_eq!(director.beat(), 0.0, "the music has stopped");
     }
 
     #[test]

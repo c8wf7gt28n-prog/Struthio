@@ -27,12 +27,6 @@ use crate::view::world::World;
 const CURTAIN_LIFT: u8 = 17;
 /// How far it falls as the shutter closes on a photograph.
 const CURTAIN_BLINK: u8 = 170;
-/// The music is 120 beats a minute.
-const BEAT_MS: f64 = 500.0;
-/// How quickly a beat's pulse dies away: the old game's own figure.
-const BEAT_DECAY: f64 = 9.2;
-/// Word of where the music is goes stale after this long: the music has stopped.
-const MUSIC_STALE_MS: f64 = 250.0;
 /// When the last bird has fallen its feathers settle for this many ticks, at this pace, before the card comes.
 const SETTLING_TICKS: u32 = 48;
 const SETTLING_PACE: f64 = 0.4;
@@ -79,9 +73,6 @@ pub struct Arcade {
     curtain: u8,
     /// The next picture is wanted at once: the player did something, or the frame changed.
     stirred: bool,
-    now_ms: f64,
-    /// Where the music was in its loop when the host last said, and when that was.
-    music: Option<(f64, f64)>,
 }
 
 impl Arcade {
@@ -112,8 +103,6 @@ impl Arcade {
             settled: 0,
             curtain: 0,
             stirred: true,
-            now_ms: 0.0,
-            music: None,
         };
         arcade.obey(cabinet.memory.settings());
         if cabinet.at_desk() {
@@ -126,17 +115,13 @@ impl Arcade {
 
     /// A frame begins at `now_ms` on the host's clock.
     pub fn begin_frame(&mut self, now_ms: f64) {
-        self.now_ms = now_ms;
         self.show.director.clock(now_ms);
     }
 
     /// Something happened outside. True if that is all there is to it: the controls need not hear of it.
     pub fn hear(&mut self, signal: &Signal, cabinet: &mut Cabinet) -> bool {
         match signal {
-            Signal::MusicAt(at_ms) => {
-                self.show.director.music_at(*at_ms);
-                self.music = at_ms.is_finite().then_some((*at_ms, self.now_ms));
-            }
+            Signal::MusicAt(at_ms) => self.show.director.music_at(*at_ms),
             Signal::Focus(here) => {
                 // While it was hidden the host may have lost the picture.
                 self.stir();
@@ -621,13 +606,8 @@ impl Arcade {
         matches!(self.screen, Screen::Paused | Screen::Over) && cabinet.touched() && cabinet.layout.has_deck()
     }
 
-    /// The music's beat: 1 as it lands, dying away before the next; 0 when no music plays.
+    /// The music's beat, which the lights of every screen keep time with.
     fn beat(&self) -> f32 {
-        match self.music {
-            Some((at_ms, heard_ms)) if self.now_ms - heard_ms < MUSIC_STALE_MS => {
-                (-(at_ms.rem_euclid(BEAT_MS) / BEAT_MS) * BEAT_DECAY).exp() as f32
-            }
-            _ => 0.0,
-        }
+        self.show.director.beat()
     }
 }
