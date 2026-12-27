@@ -9,8 +9,8 @@
 use super::WIDTH;
 use super::grade::{Graded, REAR, grade_in, mood_at};
 use super::waves::billows;
-use crate::gfx::chance::chance;
-use crate::gfx::colour::rgba;
+use crate::gfx::brush::covered;
+use crate::gfx::colour::{mix, rgba};
 use crate::gfx::surface::opaque;
 use crate::gfx::{Cutout, Globe, Pixel, Rect, Stamp, Surface, ease};
 use std::f32::consts::{PI, SQRT_2};
@@ -48,12 +48,12 @@ const MAP_ROWS: usize = 576;
 /// The longitudes of the painted moon that make a face: any further round it is painted too much from the side.
 const FACE: Range<f32> = -50.0 * DEGREE..58.0 * DEGREE;
 const DEGREE: f32 = PI / 180.0;
-/// The land of a face goes on into the next one for up to so many columns, with bays so large, and specks so large off
-/// its shore; so much of the coast is made by those.
+/// The land of a face goes on into the next one for up to so many columns, with bays so large and coves so large in
+/// them; so much of the coast is made by the coves.
 const COAST_COLUMNS: usize = 84;
 const BAY: f32 = 48.0;
-const SPECK: usize = 2;
-const SPECKS: f32 = 0.18;
+const COVE: f32 = 15.0;
+const COVES: f32 = 0.22;
 /// The sea, where nothing is painted on it, and how much brighter than on the plate paint shines that has room to.
 const SEA: [f32; 3] = [5.0, 14.0, 40.0];
 const SHINE: f32 = 1.45;
@@ -149,12 +149,13 @@ fn wrap(face: &Surface) -> Surface {
     for (down, row) in map.rows_mut().enumerate() {
         let upright_and_not = [face.row(down), face.row(MAP_ROWS - 1 - down)];
         for (along, pixel) in row.iter_mut().enumerate() {
-            let (mut number, mut column) = (along / FACE_COLUMNS, along % FACE_COLUMNS);
-            if column < COAST_COLUMNS && (column as f32) < coast(along, down) * COAST_COLUMNS as f32 {
-                // Here it is still the land of the face before.
-                (number, column) = ((number + FACES - 1) % FACES, column + FACE_COLUMNS);
-            }
+            let (number, column) = (along / FACE_COLUMNS, along % FACE_COLUMNS);
             *pixel = upright_and_not[number % 2][column];
+            if column < COAST_COLUMNS {
+                // As far as the coast it is still the land of the face before.
+                let land = upright_and_not[(number + FACES - 1) % FACES % 2][column + FACE_COLUMNS];
+                *pixel = mix(*pixel, land, covered(column as f32 + 0.5 - coast(along, down) * COAST_COLUMNS as f32));
+            }
         }
     }
     map
@@ -162,9 +163,8 @@ fn wrap(face: &Surface) -> Surface {
 
 /// How far out the land reaches at a point of the map, from 0 to 1.
 fn coast(along: usize, down: usize) -> f32 {
-    let bays = ease(0.2, 0.8, billows(along as f32 / BAY, down as f32 / BAY));
-    let specks = chance((down / SPECK * FACES * FACE_COLUMNS + along / SPECK) as u32, 5);
-    bays * (1.0 - SPECKS) + specks * SPECKS
+    let [bays, coves] = [BAY, COVE].map(|size| ease(0.2, 0.8, billows(along as f32 / size, down as f32 / size)));
+    bays * (1.0 - COVES) + coves * COVES
 }
 
 /// The colour of the painted moon at a place on its disc, which reaches from -1 to 1 both ways, with the sea shining
@@ -242,7 +242,7 @@ mod tests {
                 plate.rows().skip(DOWN[1] - REACH).take(2 * REACH).flat_map(|row| &row[ACROSS - REACH..][..2 * REACH]);
             square.filter(|pixel| unpack(**pixel)[..3].iter().any(|channel| *channel > 60)).count()
         };
-        assert!(bright(&before) > 20_000 && bright(&after) < 1000, "{} and {}", bright(&before), bright(&after));
+        assert!(bright(&before) > 15_000 && bright(&after) < 1000, "{} and {}", bright(&before), bright(&after));
         for (index, _) in before.pixels().iter().zip(after.pixels()).enumerate().filter(|(_, (was, is))| was != is) {
             let away = (index % WIDTH).abs_diff(ACROSS).pow(2) + (index / WIDTH).abs_diff(DOWN[1]).pow(2);
             assert!(away <= SHINES.pow(2), "row {}, column {}", index / WIDTH, index % WIDTH);
