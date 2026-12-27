@@ -5,7 +5,6 @@
 use super::WIDTH;
 use super::grade::Graded;
 use super::light::{lit, scaled};
-use super::moon;
 use super::night::HORIZON;
 use super::waves::{chance, ease, fraction, phase, wave};
 use crate::gfx::Pixel;
@@ -25,10 +24,6 @@ const TWINKLERS: f32 = 0.55;
 const FLASHERS: f32 = 0.3;
 /// How much brighter a star is as the music's beat lands.
 const BEAT_LIGHT: f32 = 0.35;
-/// Stars this close to the moon's middle keep still, and nothing falls
-/// across the moon's face: distances squared, in pixels.
-const STILL_ROUND_THE_MOON: f32 = 20000.0;
-const CLEAR_OF_THE_MOON: f32 = (moon::RADIUS + 3.0) * (moon::RADIUS + 3.0);
 
 /// The stars that move, found once.
 pub(super) struct Sky {
@@ -79,7 +74,7 @@ impl Sky {
         for y in rows.clone() {
             for x in left..(left + SQUARE).min(WIDTH) {
                 let point = &graded[y * WIDTH + x];
-                if point.peak() >= STAR_PEAK && from_the_moon(x as f32 + 0.5, y as f32 + 0.5) >= STILL_ROUND_THE_MOON {
+                if point.peak() >= STAR_PEAK {
                     let [red, green, blue] = point.colour;
                     self.points.push(StarPoint { index: y * WIDTH + x, colour: opaque(red, green, blue) });
                 }
@@ -126,12 +121,6 @@ impl Star {
             .map_or(0.0, |flash| 1.2 * wave(phase(ticks, flash.ticks, flash.start)).max(0.0).powi(14));
         1.0 + twinkle + flash
     }
-}
-
-/// How far a point of the plate is from the middle of the moon, squared.
-fn from_the_moon(x: f32, y: f32) -> f32 {
-    let (across, down) = (x - moon::CENTRE[0], y - moon::CENTRE[1]);
-    across * across + down * down
 }
 
 /// A kind of thing that falls across the sky.
@@ -243,7 +232,7 @@ impl Flight<'_> {
         let (across, down) = (x - self.head[0], y - self.head[1]);
         let behind = -(across * self.heading[0] + down * self.heading[1]);
         let aside = (across * self.heading[1] - down * self.heading[0]).abs();
-        if behind < 0.0 || from_the_moon(x, y) < CLEAR_OF_THE_MOON {
+        if behind < 0.0 {
             return 0.0;
         }
         let fade = 1.0 - (behind / self.kind.tail).min(1.0);

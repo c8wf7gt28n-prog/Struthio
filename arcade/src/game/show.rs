@@ -160,6 +160,17 @@ mod tests {
         Shot { places, share: 1.0, ghost: None, playfield, overhang: 0, beat, lively, scanlines: false }
     }
 
+    /// The moon never stands still. True if nothing else has moved from one picture to the next: the places where they
+    /// differ lie no further apart than the moon is wide.
+    fn only_the_moon_moved(show: &Show, before: &Surface, after: &Surface) -> bool {
+        let places = (0..before.height()).flat_map(|y| (0..before.width()).map(move |x| [x, y]));
+        let moved: Vec<[usize; 2]> = places.filter(|&[x, y]| before.at(x, y) != after.at(x, y)).collect();
+        [0, 1].into_iter().all(|way| {
+            let (least, most) = (moved.iter().map(|at| at[way]).min(), moved.iter().map(|at| at[way]).max());
+            most.zip(least).is_none_or(|(most, least)| most - least < show.world.moon().width())
+        })
+    }
+
     #[test]
     fn a_run_that_is_taken_up_is_shown_as_it_goes_on_to_look() {
         let (mut show, state) = (show(), State::new(11));
@@ -172,9 +183,10 @@ mod tests {
         show.take_up(&state);
         let taken_up = picture(&mut show);
         (0..ARRIVAL_TICKS).for_each(|_| show.tick(&state, &[], 0.0, 1.0, Audience::EmptyRoom));
-        assert!(taken_up == picture(&mut show), "something was still on its way");
+        let later = picture(&mut show);
+        assert!(only_the_moon_moved(&show, &taken_up, &later), "something was still on its way");
         show.begin(&state);
-        assert!(taken_up != picture(&mut show), "with a new run its rings arrive");
+        assert!(later != picture(&mut show), "with a new run its rings arrive");
     }
 
     /// The HUD and the deck are drawn only when they change, so a pixel of the world laid over either would stay.

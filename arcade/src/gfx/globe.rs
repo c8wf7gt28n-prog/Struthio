@@ -1,6 +1,6 @@
 //! A globe: a map wrapped right round a ball and seen from in front, as it turns in a light that does not.
 use super::colour::{mix, over, rgb, rgba, scaled};
-use super::{Pixel, Surface};
+use super::{Cutout, Pixel, Surface};
 use std::f32::consts::{FRAC_1_SQRT_2, PI, TAU};
 use std::ops::Range;
 
@@ -23,22 +23,18 @@ const AROUND: usize = 2;
 pub struct Globe {
     map: Surface,
     chords: Vec<Chord>,
-    points: Vec<Point>,
+    /// The longitude that each point of the disc shows before the globe turns, in parts of a map column.
+    longitudes: Vec<u16>,
     /// What lies over the ball and stays as it is while that turns.
-    light: Surface,
+    light: Cutout,
 }
 
-/// One row of the disc that a ball shows. It has no gaps.
+/// One row of the disc that a ball shows: all of it has the same latitude, and it has no gaps.
 struct Chord {
     row: usize,
     left: usize,
-    points: Range<usize>,
-}
-
-/// Where on the map a point of the disc looks before the globe turns: a longitude, in parts of a column, and a row.
-struct Point {
-    longitude: u16,
-    row: u16,
+    longitudes: Range<usize>,
+    map_row: usize,
 }
 
 impl Globe {
@@ -46,22 +42,27 @@ impl Globe {
     /// rows run from pole to pole. Panics if the map has too many columns to tell the parts of each one apart.
     pub fn new(map: Surface, radius: f32) -> Globe {
         assert!(map.width() as u32 * PARTS <= 1 << 16, "a map of {} columns is too fine", map.width());
-        let (mut chords, mut points) = (Vec::new(), Vec::new());
+        let (mut chords, mut longitudes) = (Vec::new(), Vec::new());
         let across = 2 * radius.ceil() as usize;
         let place = |at: usize| (at as f32 + 0.5 - across as f32 / 2.0) / radius;
         for row in 0..across {
-            let from = points.len();
-            let seen = |x: usize| Point::on_the_disc([place(x), place(row)], &map);
-            let left = (0..across).find(|x| seen(*x).is_some());
-            points.extend((0..across).filter_map(seen));
-            chords.extend(left.map(|left| Chord { row, left, points: from..points.len() }));
+            let (from, down) = (longitudes.len(), place(row));
+            let half = (1.0 - down * down).sqrt();
+            let on_the_disc = |x: &usize| place(*x).abs() < half;
+            let Some(left) = (0..across).find(on_the_disc) else { continue };
+            longitudes.extend((left..across).take_while(on_the_disc).map(|x| {
+                let longitude = (place(x) / half).asin();
+                ((longitude / TAU + 0.5) * (map.width() as u32 * PARTS) as f32) as u16
+            }));
+            let map_row = ((down.asin() / PI + 0.5) * map.height() as f32) as usize;
+            chords.push(Chord { row, left, longitudes: from..longitudes.len(), map_row });
         }
-        Globe { map, chords, points, light: light(radius) }
+        Globe { map, chords, longitudes, light: Cutout::of(light(radius)) }
     }
 
     /// How far from its middle the globe can touch a pixel, across and down.
     pub fn reach(&self) -> i32 {
-        self.light.width() as i32 / 2
+        self.light.picture().width() as i32 / 2
     }
 
     /// Draws the globe `turn` turns round, its middle at (`x`, `y`), into rows that are `width` pixels long. Rows of it
@@ -74,16 +75,18 @@ impl Globe {
         let ball = AROUND as i32;
         for chord in &self.chords {
             let Some(row) = row_of(rows, width, top + ball + chord.row as i32) else { continue };
-            for (pixel, point) in row[left + AROUND + chord.left..].iter_mut().zip(&self.points[chord.points.clone()]) {
-                let longitude = (u32::from(point.longitude) + turned) % around;
-                *pixel = self.map.at((longitude / PARTS) as usize, usize::from(point.row));
+            let (map, longitudes) = (self.map.row(chord.map_row), &self.longitudes[chord.longitudes.clone()]);
+            for (pixel, longitude) in row[left + AROUND + chord.left..].iter_mut().zip(longitudes) {
+                let longitude = u32::from(*longitude) + turned;
+                // Past the last column the map begins again. Short of that, a round less wraps to a huge number.
+                *pixel = map[(longitude.min(longitude.wrapping_sub(around)) / PARTS) as usize];
             }
         }
-        for (light, row) in self.light.rows().zip(top..) {
-            let Some(row) = row_of(rows, width, row) else { continue };
-            for (pixel, light) in row[left..].iter_mut().zip(light) {
-                *pixel = over(*pixel, *light);
-            }
+        let across = 2 * self.reach() as usize;
+        let shown = across.min(width - left);
+        for line in 0..across {
+            let Some(row) = row_of(rows, width, top + line as i32) else { continue };
+            self.light.lay_row(line, 0..shown, false, &mut row[left..][..shown]);
         }
     }
 }
@@ -123,22 +126,6 @@ fn light(radius: f32) -> Surface {
 /// A part of 1 as a part of 255.
 fn share(part: f32) -> u8 {
     (part * 255.0) as u8
-}
-
-impl Point {
-    /// What shows at a place on the disc, which reaches from -1 to 1 both ways; nothing off it.
-    fn on_the_disc([across, down]: [f32; 2], map: &Surface) -> Option<Point> {
-        if across * across + down * down >= 1.0 {
-            return None;
-        }
-        let latitude = down.asin();
-        let longitude = (across / latitude.cos().max(0.0001)).clamp(-1.0, 1.0).asin();
-        let around = map.width() as u32 * PARTS;
-        Some(Point {
-            longitude: ((longitude / TAU + 0.5) * around as f32) as u16,
-            row: (((latitude / PI + 0.5) * map.height() as f32) as usize).min(map.height() - 1) as u16,
-        })
-    }
 }
 
 #[cfg(test)]

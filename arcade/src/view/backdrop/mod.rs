@@ -1,9 +1,10 @@
 //! The backdrop: the painted night behind the tower and everything alive in it.
 //!
 //! Two painted plates, each as wide as the frame and two playfields tall. The
-//! rear one is the night itself: the moon, the stars, a city of spires and
-//! the grid floor. The near one is the pillars either side of the tower. Both
-//! slide down as the player climbs, the pillars faster, so the tower has depth.
+//! rear one is the night itself: the stars, a city of spires and the grid
+//! floor. The near one is the pillars either side of the tower. Both slide
+//! down as the player climbs, the pillars faster, so the tower has depth; and
+//! high over the city, further away than all of it, hangs the moon.
 //!
 //! The plates are still, and the backdrop is the first and largest thing in
 //! every frame, so it pays only for what moves: the moon's disc as it turns,
@@ -124,16 +125,17 @@ pub struct Rear {
 impl Rear {
     /// Decodes and grades the plate, and finds everything in it that moves.
     pub fn load() -> Rear {
-        let mut plate = graded(include_bytes!("../../../art/background-rear.webp"), &grade::REAR);
-        let moon = Moon::new(&plate);
+        let mut painting = painted(include_bytes!("../../../art/background-rear.webp"));
+        let moon = Moon::lift(&mut painting);
+        let mut plate = grade::grade(&painting, &grade::REAR);
         air::lay_over(&mut plate);
         Rear { night: Night::new(&plate), moon, sky: Sky::new(&plate) }
     }
 
     /// The whole backdrop: loads the near plate too, and stands it in front.
     pub fn with_pillars(self) -> Backdrop {
-        let plate = graded(include_bytes!("../../../art/background-near.webp"), &grade::NEAR);
-        Backdrop { rear: self, pillars: Pillars::new(&plate) }
+        let painting = painted(include_bytes!("../../../art/background-near.webp"));
+        Backdrop { rear: self, pillars: Pillars::new(&grade::grade(&painting, &grade::NEAR)) }
     }
 }
 
@@ -163,25 +165,25 @@ impl Backdrop {
         // Whatever the host's clock says, the backdrop has an answer.
         let ticks = if moment.seconds.is_finite() { moment.seconds * TICKS_PER_SECOND } else { 0.0 };
         let alive = moment.motion == Motion::Full;
-        let rest = 1.0 - moment.climb.clamp(0.0, 1.0);
+        let climb = if moment.climb.is_finite() { moment.climb.clamp(0.0, 1.0) } else { 1.0 };
+        let rest = 1.0 - climb;
 
         let night_top = plate_top(rest, PLATE_ROWS - PLAYFIELD_ROWS);
         self.rear.night.draw(rows, night_top, ticks, moment.beat, alive);
-        self.rear.moon.draw(rows, night_top, moment.moon_turn);
         if alive {
             self.rear.sky.draw(rows, night_top, ticks, moment.beat);
         }
+        self.rear.moon.draw(rows, climb, moment.moon_turn);
         let pillars_top = plate_top(rest, PLATE_ROWS - pillars::WINDOW_ROWS);
         self.pillars.draw(rows, pillars_top, ticks, moment.beat, alive);
     }
 }
 
-/// Decodes and grades a plate, which the build promises is as large as a
-/// plate must be.
-fn graded(webp: &[u8], depth: &grade::Depth) -> Vec<grade::Graded> {
+/// Decodes a plate, which the build promises is as large as a plate must be.
+fn painted(webp: &[u8]) -> Surface {
     let plate = decode(webp);
     assert_eq!((plate.width(), plate.height()), (WIDTH, PLATE_ROWS), "a plate is {WIDTH} by {PLATE_ROWS}");
-    grade::grade(&plate, depth)
+    plate
 }
 
 /// The first plate row on show when `rest` of the climb is still to come and
@@ -189,8 +191,7 @@ fn graded(webp: &[u8], depth: &grade::Depth) -> Vec<grade::Graded> {
 /// its plates on a grid of 384 lines and tripled them; this lands on the same
 /// rows.
 fn plate_top(rest: f64, travel: usize) -> usize {
-    // A climb that is not a number rests at the summit: the cast makes it 0.
-    ((rest * travel as f64).round() as usize).min(travel)
+    (rest * travel as f64).round() as usize
 }
 
 #[cfg(test)]
@@ -305,6 +306,6 @@ mod tests {
     #[test]
     fn with_motion_reduced_the_clock_changes_nothing_but_the_moon() {
         let still = |seconds: f64| drawn(&Moment { climb: 0.3, seconds, motion: Motion::Reduced, ..Moment::default() });
-        assert_eq!(still(0.0), still(33.3), "the moon is out of sight this low");
+        assert_eq!(still(0.0), still(33.3), "and that keeps its own time");
     }
 }
