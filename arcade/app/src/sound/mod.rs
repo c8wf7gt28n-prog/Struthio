@@ -46,13 +46,16 @@ pub struct Sound {
     learnt: HashMap<u16, (u32, Arc<[f32]>)>,
     orders: SyncSender<Order>,
     place: Arc<Place>,
+    music: Option<Music>,
+    gives_way: bool,
 }
 
 impl Sound {
     pub fn new() -> (Sound, Mixer) {
         let (orders, taken) = sync_channel(MOST_ORDERS);
         let place = Arc::new(Place::default());
-        (Sound { learnt: HashMap::new(), orders, place: place.clone() }, Mixer::new(taken, place))
+        let mixer = Mixer::new(taken, place.clone());
+        (Sound { learnt: HashMap::new(), orders, place, music: None, gives_way: false }, mixer)
     }
 
     /// Keeps a sound, `rate` samples a second, for `play`.
@@ -68,8 +71,17 @@ impl Sound {
     }
 
     /// How the music is to sound from now on.
-    pub fn music(&self, wanted: Music) {
-        self.order(Order::Music(wanted));
+    pub fn music(&mut self, wanted: Music) {
+        self.music = Some(wanted);
+        self.order(Order::Music(Music { playing: wanted.playing && !self.gives_way, ..wanted }));
+    }
+
+    /// Whether the player listens to music of their own. The game's is not played over it.
+    pub fn give_way(&mut self, to_theirs: bool) {
+        self.gives_way = to_theirs;
+        if let Some(wanted) = self.music {
+            self.music(wanted);
+        }
     }
 
     /// Milliseconds from the start of the music to where it is now, while it plays.

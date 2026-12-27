@@ -1,0 +1,44 @@
+# STRUTHIO as an app: built and played where there is a Mac.
+name: STRUTHIO app
+on:
+  push:
+    paths: ["arcade/app/**", ".github/workflows/struthio-app.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: struthio-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: arcade/app/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tools
+        run: xcodebuild -version && cargo --version && xcrun simctl list devices available
+      - name: Play it in the simulator
+        run: |
+          phone=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -project Struthio.xcodeproj -scheme Struthio -destination "id=$phone" -derivedDataPath build -resultBundlePath build/Play.xcresult
+      - name: What it looked like
+        if: always()
+        run: xcrun xcresulttool export attachments --path build/Play.xcresult --output-path build/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: arcade/app/ios/build/pictures
+      - name: Build it for the phone
+        run: |
+          xcodebuild build -project Struthio.xcodeproj -scheme Struthio -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          mkdir -p build/Payload && cp -R build/Build/Products/Release-iphoneos/Struthio.app build/Payload
+          cd build && zip -qry STRUTHIO-unsigned.ipa Payload && ls -l STRUTHIO-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone
+          path: arcade/app/ios/build/STRUTHIO-unsigned.ipa

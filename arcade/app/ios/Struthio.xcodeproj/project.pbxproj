@@ -1,0 +1,227 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* The files */
+		F00000000000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F00000000000000000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F00000000000000000000003 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F00000000000000000000004 /* cargo.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = cargo.sh; sourceTree = "<group>"; };
+		F00000000000000000000005 /* PlayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayTests.swift; sourceTree = "<group>"; };
+		F00000000000000000000006 /* Struthio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Struthio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F00000000000000000000007 /* PlayTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlayTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+
+		B00000000000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000002 /* Assets.xcassets */; };
+		B00000000000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000003 /* PrivacyInfo.xcprivacy */; };
+		B00000000000000000000003 /* PlayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000005 /* PlayTests.swift */; };
+
+		D00000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000004 /* cargo.sh */,
+				F00000000000000000000001 /* Info.plist */,
+				F00000000000000000000002 /* Assets.xcassets */,
+				F00000000000000000000003 /* PrivacyInfo.xcprivacy */,
+				D00000000000000000000002 /* Tests */,
+				D00000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+			usesTabs = 0;
+		};
+		D00000000000000000000002 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000005 /* PlayTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000006 /* Struthio.app */,
+				F00000000000000000000007 /* PlayTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+
+/* The app */
+		A00000000000000000000001 /* Struthio */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C00000000000000000000001 /* of the app */;
+			buildPhases = (
+				A00000000000000000000002 /* Cargo */,
+				A00000000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Struthio;
+			productName = Struthio;
+			productReference = F00000000000000000000006 /* Struthio.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A00000000000000000000002 /* Cargo */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = Cargo;
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec \"$SRCROOT/cargo.sh\"\n";
+		};
+		A00000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00000000000000000000001 /* Assets.xcassets in Resources */,
+				B00000000000000000000002 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+/* The test that plays it */
+		A00000000000000000000004 /* PlayTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C00000000000000000000002 /* of the test */;
+			buildPhases = (
+				A00000000000000000000005 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000006 /* on the app */,
+			);
+			name = PlayTests;
+			productName = PlayTests;
+			productReference = F00000000000000000000007 /* PlayTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A00000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00000000000000000000003 /* PlayTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000006 /* on the app */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000001 /* Struthio */;
+			targetProxy = A00000000000000000000007 /* the app */;
+		};
+		A00000000000000000000007 /* the app */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E00000000000000000000001 /* Project */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000001;
+			remoteInfo = Struthio;
+		};
+
+/* The project */
+		E00000000000000000000001 /* Project */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					A00000000000000000000004 = {
+						TestTargetID = A00000000000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = C00000000000000000000003 /* of the project */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = D00000000000000000000001;
+			productRefGroup = D00000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00000000000000000000001 /* Struthio */,
+				A00000000000000000000004 /* PlayTests */,
+			);
+		};
+
+/* The settings. There is one configuration: the game is always built to be fast. */
+		C00000000000000000000001 /* of the app */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C00000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C00000000000000000000002 /* of the test */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C00000000000000000000005 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C00000000000000000000003 /* of the project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C00000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C00000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = struthio.arcade;
+				PRODUCT_NAME = Struthio;
+			};
+			name = Release;
+		};
+		C00000000000000000000005 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = struthio.arcade.tests;
+				PRODUCT_NAME = PlayTests;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Struthio;
+			};
+			name = Release;
+		};
+		C00000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.0.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+	};
+	rootObject = E00000000000000000000001 /* Project */;
+}

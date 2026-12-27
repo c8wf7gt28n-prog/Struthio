@@ -83,6 +83,11 @@ impl<P: Phone> Shell<P> {
         self.tell(Signal::Focus(true));
     }
 
+    /// Whether the player listens to music of their own.
+    pub fn give_way(&mut self, to_their_music: bool) {
+        self.sound.give_way(to_their_music);
+    }
+
     fn obey(&mut self) {
         for request in self.game.requests() {
             match request {

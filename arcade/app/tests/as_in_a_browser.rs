@@ -185,7 +185,7 @@ fn the_sounds() {
 
 #[test]
 fn the_music() {
-    let (sound, mut mixer) = Sound::new();
+    let (mut sound, mut mixer) = Sound::new();
     let ours = loudness(&mut mixer, MUSIC.len(), |block| match block {
         0 => sound.music(Music { playing: true, gain: 0.5, brightness: 1.0, glide_ms: 0 }),
         375 => sound.music(Music { playing: true, gain: 0.3, brightness: 0.35, glide_ms: 300 }),
