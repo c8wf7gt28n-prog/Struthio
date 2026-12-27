@@ -2,13 +2,19 @@
 //! button moves; the rules take one beat a tick, and only when the bird can
 //! flap. In between, the beats wait here: two wings pressed close together
 //! become one straight flap, and a beat the bird cannot take soon is dropped.
+//!
+//! No two thumbs land at once. The first has often flown before the second
+//! arrives, and then the rules can straighten that flap in the air: so the
+//! second wing does not wait here, but is handed on at once.
 use std::collections::VecDeque;
 
+use super::grace::Grace;
 use crate::sim::state::{Flap, Side};
 
 /// No more beats (or darts) than this wait at once; further presses are lost.
 const QUEUE_MAX: usize = 4;
-/// Two wings pressed within this many milliseconds are one straight-up chord.
+/// Two wings pressed within this many milliseconds are one straight-up chord,
+/// even if the first is let go before the second is pressed.
 const CHORD_WINDOW_MS: f64 = 100.0;
 /// Beats the bird has not been able to take for this many ticks are dropped,
 /// so that a press never flaps long after it was made.
@@ -20,6 +26,20 @@ pub struct Beat {
     pub kind: Flap,
     /// Both wings made it.
     pub chord: bool,
+    /// It is the second wing of a chord whose first has already flown.
+    pub late: bool,
+}
+
+impl Beat {
+    const BOTH_WINGS: Beat = Beat { kind: Flap::Straight, chord: true, late: false };
+
+    const fn of(side: Side) -> Beat {
+        let kind = match side {
+            Side::Left => Flap::Left,
+            Side::Right => Flap::Right,
+        };
+        Beat { kind, chord: false, late: false }
+    }
 }
 
 /// A dive waiting for the rules.
@@ -39,36 +59,46 @@ pub struct Beats {
     darts: VecDeque<Dart>,
     /// The last one-wing press that could still become half of a chord.
     lone_wing: Option<LoneWing>,
+    /// The other wing came after that press had flown.
+    late_wing: bool,
 }
 
+#[derive(Clone, Copy)]
 struct LoneWing {
     side: Side,
     at_ms: f64,
 }
 
 impl Beats {
-    /// One wing was pressed at `now_ms`. If the other wing was pressed inside
-    /// the chord window, its beat (when it is still waiting) is straightened
-    /// rather than followed by a second one.
-    pub fn wing(&mut self, side: Side, now_ms: f64) {
-        match self.lone_wing.take() {
-            Some(first) if first.side != side && now_ms - first.at_ms <= CHORD_WINDOW_MS => {
-                let lone = Beat { kind: flap_towards(first.side), chord: false };
-                match self.flaps.back_mut() {
-                    Some(pending) if *pending == lone => *pending = Beat { kind: Flap::Straight, chord: true },
-                    _ => self.both_wings(),
-                }
-            }
-            _ => {
+    /// One wing was pressed at `now_ms`; `other_held` says that the other one
+    /// is down. If that was pressed inside the chord window, its beat is
+    /// straightened rather than followed by a second one, and this is true.
+    pub fn wing(&mut self, side: Side, now_ms: f64, other_held: bool, grace: &Grace) -> bool {
+        let window = if other_held { grace.chord_ms } else { CHORD_WINDOW_MS };
+        let first = self.lone_wing.take().filter(|first| first.side != side && now_ms - first.at_ms <= window);
+        match first {
+            Some(first) => self.straighten(Beat::of(first.side), grace.late_wing),
+            None => {
                 self.lone_wing = Some(LoneWing { side, at_ms: now_ms });
-                self.flap(Beat { kind: flap_towards(side), chord: false });
+                self.flap(Beat::of(side));
             }
+        }
+        first.is_some()
+    }
+
+    /// The other wing has joined the beat that was asked for last, which may
+    /// have flown; `in_the_air` says that it is straightened even then.
+    fn straighten(&mut self, lone: Beat, in_the_air: bool) {
+        match self.flaps.back_mut() {
+            Some(waiting) if *waiting == lone => *waiting = Beat::BOTH_WINGS,
+            None if in_the_air => self.late_wing = true,
+            _ => self.both_wings(),
         }
     }
 
     /// Both wings were pressed as one: a key or button that means a hard flap.
     pub fn both_wings(&mut self) {
-        self.flap(Beat { kind: Flap::Straight, chord: true });
+        self.flap(Beat::BOTH_WINGS);
     }
 
     /// Asks for a dart; `false` if too many are waiting already.
@@ -86,8 +116,12 @@ impl Beats {
     }
 
     /// The beat for this tick, if the bird can take one. A tick the bird
-    /// cannot flap in counts against the beats that wait.
+    /// cannot flap in counts against the beats that wait. A late wing is for
+    /// this tick whatever the bird can do.
     pub fn next_flap(&mut self, can_flap: bool) -> Option<Beat> {
+        if std::mem::take(&mut self.late_wing) {
+            return Some(Beat { late: true, ..Beat::BOTH_WINGS });
+        }
         if can_flap {
             let beat = self.flaps.pop_front();
             if beat.is_some() {
@@ -123,16 +157,11 @@ impl Beats {
     }
 }
 
-fn flap_towards(side: Side) -> Flap {
-    match side {
-        Side::Left => Flap::Left,
-        Side::Right => Flap::Right,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const GIVEN: &Grace = &Grace::GIVEN;
 
     fn flown(beats: &mut Beats) -> Vec<(Flap, bool)> {
         std::iter::from_fn(|| beats.next_flap(true)).map(|beat| (beat.kind, beat.chord)).collect()
@@ -141,42 +170,65 @@ mod tests {
     #[test]
     fn a_chord_inside_the_window_is_one_straight_flap() {
         let mut beats = Beats::default();
-        beats.wing(Side::Left, 1000.0);
-        beats.wing(Side::Right, 1100.0);
+        beats.wing(Side::Left, 1000.0, false, GIVEN);
+        beats.wing(Side::Right, 1100.0, false, GIVEN);
         assert_eq!(flown(&mut beats), [(Flap::Straight, true)]);
     }
 
     #[test]
     fn two_wings_outside_the_window_are_two_flaps() {
         let mut beats = Beats::default();
-        beats.wing(Side::Left, 1000.0);
-        beats.wing(Side::Right, 1100.5);
+        beats.wing(Side::Left, 1000.0, false, GIVEN);
+        beats.wing(Side::Right, 1100.5, false, GIVEN);
         assert_eq!(flown(&mut beats), [(Flap::Left, false), (Flap::Right, false)]);
     }
 
     #[test]
-    fn a_second_wing_after_the_first_has_flown_adds_a_chord_flap() {
+    fn thumbs_that_are_down_together_have_longer() {
+        let pressed = |apart, held| {
+            let mut beats = Beats::default();
+            beats.wing(Side::Left, 1000.0, false, GIVEN);
+            beats.wing(Side::Right, 1000.0 + apart, held, GIVEN)
+        };
+        assert!(pressed(160.0, true) && !pressed(160.5, true));
+        assert!(!pressed(160.0, false), "but not a tap after a tap");
+    }
+
+    #[test]
+    fn a_second_wing_after_the_first_has_flown_does_not_wait() {
         let mut beats = Beats::default();
-        beats.wing(Side::Right, 0.0);
+        beats.wing(Side::Right, 0.0, false, GIVEN);
         assert_eq!(flown(&mut beats), [(Flap::Right, false)]);
-        beats.wing(Side::Left, 50.0);
+        assert!(beats.wing(Side::Left, 50.0, true, GIVEN));
+        let straightened = Beat { late: true, ..Beat::BOTH_WINGS };
+        assert_eq!(beats.next_flap(false), Some(straightened), "though the wings are still coming down");
+        assert_eq!(beats.next_flap(false), None);
+    }
+
+    #[test]
+    fn without_grace_it_waits_until_the_bird_can_flap() {
+        let mut beats = Beats::default();
+        beats.wing(Side::Right, 0.0, false, &Grace::NONE);
+        assert_eq!(flown(&mut beats), [(Flap::Right, false)]);
+        beats.wing(Side::Left, 50.0, true, &Grace::NONE);
+        assert_eq!(beats.next_flap(false), None);
         assert_eq!(flown(&mut beats), [(Flap::Straight, true)]);
     }
 
     #[test]
     fn a_chord_spends_both_presses_so_a_third_wing_starts_afresh() {
         let mut beats = Beats::default();
-        beats.wing(Side::Left, 0.0);
-        beats.wing(Side::Right, 10.0);
-        beats.wing(Side::Left, 20.0);
+        beats.wing(Side::Left, 0.0, false, GIVEN);
+        beats.wing(Side::Right, 10.0, false, GIVEN);
+        beats.wing(Side::Left, 20.0, false, GIVEN);
         assert_eq!(flown(&mut beats), [(Flap::Straight, true), (Flap::Left, false)]);
     }
 
     #[test]
     fn the_same_wing_twice_is_two_flaps_that_way() {
         let mut beats = Beats::default();
-        beats.wing(Side::Left, 0.0);
-        beats.wing(Side::Left, 10.0);
+        beats.wing(Side::Left, 0.0, false, GIVEN);
+        beats.wing(Side::Left, 10.0, false, GIVEN);
         assert_eq!(flown(&mut beats), [(Flap::Left, false), (Flap::Left, false)]);
     }
 
@@ -184,7 +236,7 @@ mod tests {
     fn no_more_than_four_beats_wait() {
         let mut beats = Beats::default();
         for press in 0..9 {
-            beats.wing(Side::Left, f64::from(press) * 500.0);
+            beats.wing(Side::Left, f64::from(press) * 500.0, false, GIVEN);
         }
         assert_eq!(flown(&mut beats).len(), QUEUE_MAX);
     }
@@ -197,11 +249,7 @@ mod tests {
         for _ in 0..7 {
             assert_eq!(beats.next_flap(false), None);
         }
-        assert_eq!(
-            beats.next_flap(true),
-            Some(Beat { kind: Flap::Straight, chord: true }),
-            "seven ticks is not too long"
-        );
+        assert_eq!(beats.next_flap(true), Some(Beat::BOTH_WINGS), "seven ticks is not too long");
         for _ in 0..8 {
             assert_eq!(beats.next_flap(false), None);
         }

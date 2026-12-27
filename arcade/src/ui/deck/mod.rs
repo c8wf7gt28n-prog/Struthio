@@ -206,7 +206,7 @@ impl Deck {
             self.light_gauge(frame, (x, y), side == 1, wings, light);
         }
         let held = wings.pictures.iter().all(|picture| *picture > 0);
-        let (x, y) = (layout.both.x + layout.both.w / 2, layout.both.y + layout.both.h / 2);
+        let (x, y) = layout.both_centre();
         let y = y + if held { PRESS } else { 0 };
         lay_centred(frame, &self.both[usize::from(held)], (x, y), ink, whole);
     }

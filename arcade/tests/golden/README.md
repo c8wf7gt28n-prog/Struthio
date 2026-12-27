@@ -21,6 +21,10 @@ repository's history, and so are the scripts that recorded it:
 | `props/` | the eggs and rings as they were painted, and where each was drawn | `props_pictures.rs`, `props_placing.rs` |
 | `saves/` | what was left in storage at some moments, and the states it was read back as | `save_old_game.rs` |
 
+One thing is meant to be different: this game forgives two thumbs that do not
+keep time, and the first did not. `input_oracle.rs` therefore flies its
+recordings with no grace, and `two_thumbs.rs` says what the grace does.
+
 ## A flight
 
 A flight starts from a seed and is three files:

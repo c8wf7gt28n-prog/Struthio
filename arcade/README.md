@@ -21,7 +21,7 @@ and plays without a network.
 | Action | Touch | Keys | Controller |
 | --- | --- | --- | --- |
 | Flap left or right | tap that wing | ← → or A D | stick or d-pad |
-| Flap straight up, hard | tap both wings | ↑, W, Space or Enter | up, or any face button |
+| Flap straight up, hard | tap both wings, or between them | ↑, W, Space or Enter | up, or any face button |
 | Dart | flick down on a wing | ↓ or S | down |
 | Pause | the button at the top right | Esc | Start |
 
@@ -76,6 +76,10 @@ published practice:
   after a hit (158 frames).
 - **Straight up wins:** rising straight up (a both-wings flap, no sideways
   drift) always wins a contact with a rival, whatever the heights.
+- **Two thumbs, one flap:** nobody's thumbs land together to the tick. If the
+  second comes up to a tenth of a second late, the flap is straightened in the
+  air at once, and up to 0.16 s late it still lifts you straight up. When they
+  lift unevenly, the slower thumb does not steer for a tenth of a second.
 - **Joust grace:** a rival up to 2.5 px higher only bounces you.
 - **Corner correction:** clipping an island's underside by up to 4 px slides
   you round the edge instead of bonking.

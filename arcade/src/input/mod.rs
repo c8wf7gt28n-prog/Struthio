@@ -9,9 +9,11 @@
 //!
 //! The wings are the left and right arrows (or A and D), the two wing pads
 //! under the thumbs, and a controller's stick or d-pad. Two wings pressed
-//! within a tenth of a second are one hard, straight-up flap; so is the spot
-//! between them, Up, W, Space, Enter or any face button of a pad. A downward flick on a wing pad,
-//! or Down or S, is a dart.
+//! together are one hard, straight-up flap; so is the spot between them, Up, W,
+//! Space, Enter or any face button of a pad. Nobody's thumbs land together to
+//! the tick, or lift together, so there is some grace: the second wing may come
+//! a little late, and the one that is left down a little longer does not steer.
+//! A downward flick on a wing pad, or Down or S, is a dart.
 //!
 //! What the session does with it:
 //!
@@ -55,6 +57,7 @@
 //! ```
 mod beats;
 mod deck;
+mod grace;
 mod keys;
 mod pads;
 
@@ -69,6 +72,7 @@ use keys::InFlight;
 use pads::{Pads, Reading};
 
 pub use deck::{LEFT_WING_PAD, RIGHT_WING_PAD, WingPads};
+pub use grace::Grace;
 
 /// A finger that lifts within this many frame pixels of where it landed has
 /// tapped; one that travelled further was doing something else.
@@ -202,6 +206,7 @@ pub fn is_wing_key(code: &str) -> bool {
 pub struct Controls {
     mode: Mode,
     device: Device,
+    grace: Grace,
     wing_pads: WingPads,
     beats: Beats,
     touches: BTreeMap<u32, Touch>,
@@ -212,6 +217,10 @@ pub struct Controls {
     pads: Pads,
     pads_said: Reading,
     pad_holds: [Hold; 3],
+    /// Ticks until a wing that is left down of two pressed as one steers.
+    lift_ticks: u32,
+    /// The way the bird faced when a wing last came down with none held.
+    faced: Option<Side>,
     moves: Vec<Move>,
 }
 
@@ -220,9 +229,15 @@ impl Controls {
     /// bottom of the playfield. `device` is the one to assume until a player
     /// touches something.
     pub fn new(device: Device) -> Controls {
+        Controls::with_grace(device, Grace::GIVEN)
+    }
+
+    /// The same, more or less forgiving than this game is.
+    pub fn with_grace(device: Device, grace: Grace) -> Controls {
         Controls {
             mode: Mode::Menu,
             device,
+            grace,
             wing_pads: WingPads::default(),
             beats: Beats::default(),
             touches: BTreeMap::new(),
@@ -231,6 +246,8 @@ impl Controls {
             pads: Pads::default(),
             pads_said: Reading::default(),
             pad_holds: [Hold::Up; 3],
+            lift_ticks: 0,
+            faced: None,
             moves: Vec::new(),
         }
     }
@@ -311,11 +328,11 @@ impl Controls {
     /// to recordings that say nothing of wings.
     pub fn tick(&mut self, bird: Bird) -> Input {
         let flying = self.mode == Mode::Flying;
-        let (left, right) = (self.holds(Side::Left), self.holds(Side::Right));
         let beat = self.beats.next_flap(bird.can_flap);
+        let towards = self.steers(bird.facing, beat.is_some_and(|beat| beat.late)).filter(|_| flying);
         Input {
-            left: flying && left && !right,
-            right: flying && right && !left,
+            left: towards == Some(Side::Left),
+            right: towards == Some(Side::Right),
             flap: beat.map(|beat| beat.kind),
             chord: beat.is_some_and(|beat| beat.chord),
             dart: self.beats.next_dart(bird.facing),
@@ -349,6 +366,35 @@ impl Controls {
     /// show the wing pads at all.
     pub fn device(&self) -> Device {
         self.device
+    }
+
+    /// The side the wings steer to in a tick that finds the bird facing one
+    /// way, and may bring the late wing of a chord.
+    fn steers(&mut self, facing: Side, late_wing: bool) -> Option<Side> {
+        let (left, right) = (self.holds(Side::Left), self.holds(Side::Right));
+        let faced = if left || right { *self.faced.get_or_insert(facing) } else { facing };
+        if !left && !right {
+            self.faced = None;
+        }
+        if late_wing {
+            // The first wing has turned the bird its own way. It turns back: the two were meant as one.
+            return Some(faced).filter(|faced| *faced != facing);
+        }
+        if left && right {
+            return None;
+        }
+        if self.lift_ticks > 0 {
+            self.lift_ticks -= 1;
+            return None;
+        }
+        [(left, Side::Left), (right, Side::Right)].into_iter().find_map(|(held, side)| held.then_some(side))
+    }
+
+    /// A wing was pressed in flight, by whatever means.
+    fn beat(&mut self, side: Side, now_ms: f64) {
+        let other_held = self.holds(side.other());
+        let joined = self.beats.wing(side, now_ms, other_held, &self.grace);
+        self.lift_ticks = if joined { self.grace.lift_ticks } else { 0 };
     }
 
     /// Whether a wing is held as the rules mean it.
@@ -391,7 +437,7 @@ impl Controls {
         let touch = match (self.mode, self.wing_pads.spot_at(at)) {
             (Mode::Flying, Some(spot)) => {
                 match spot {
-                    Spot::Wing(side) => self.beats.wing(side, now_ms),
+                    Spot::Wing(side) => self.beat(side, now_ms),
                     Spot::Both => self.beats.both_wings(),
                 }
                 let flick = self.wing_pads.flick_from(spot, at);
@@ -453,7 +499,7 @@ impl Controls {
         match key.in_flight {
             InFlight::Wing(side) => {
                 if !std::mem::replace(self.keys_held.wing(side), true) {
-                    self.beats.wing(side, now_ms);
+                    self.beat(side, now_ms);
                 }
             }
             InFlight::BothWings => {
@@ -522,7 +568,7 @@ impl Controls {
     /// A controller's wing (or, with no side, its flap button) went down afresh.
     fn pad_pressed(&mut self, wing: Option<Side>, now_ms: f64) {
         match (self.mode, wing) {
-            (Mode::Flying, Some(side)) => self.beats.wing(side, now_ms),
+            (Mode::Flying, Some(side)) => self.beat(side, now_ms),
             (Mode::Flying, None) => self.beats.both_wings(),
             (Mode::Menu, None) => self.say(Move::Accept),
             (Mode::Menu, Some(_)) => {}

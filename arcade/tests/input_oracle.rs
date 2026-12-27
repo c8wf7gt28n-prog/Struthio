@@ -2,8 +2,11 @@
 //! streams of touches, keys and pad readings, one flight for each rule and
 //! four long random ones, with what the old game made of them on every tick.
 //! Each test flies one flight through `Controls` and must hear the same.
+//!
+//! This game forgives two thumbs that do not keep time, and the old one did
+//! not: so here they get no grace. What the grace does is in `two_thumbs.rs`.
 use struthio::host::{Phase, Signal, Tool};
-use struthio::input::{Bird, Controls, Device, Mode, Move, WingPads};
+use struthio::input::{Bird, Controls, Device, Grace, Mode, Move, WingPads};
 use struthio::sim::state::Side;
 
 const FLIGHTS: &str = include_str!("golden/input/flights.txt");
@@ -50,7 +53,7 @@ fn answer(controls: &mut Controls, can_flap: &str, facing: &str) -> String {
 
 /// Flies a flight and checks every answer. Returns the controls as it leaves them.
 fn fly(name: &str) -> Controls {
-    let mut controls = Controls::new(Device::Touch);
+    let mut controls = Controls::with_grace(Device::Touch, Grace::NONE);
     let mut now_ms = 0.0;
     let mut heard = None;
     for (line_number, line) in flight(name) {

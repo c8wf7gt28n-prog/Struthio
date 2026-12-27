@@ -153,6 +153,7 @@ impl Effects {
                     self.award(award, amount, [player.at[0], highest - OVERHEAD]);
                 }
                 Event::Flap(flap) => self.wing_beat(flap, bird),
+                Event::FlapChord => self.wing_beat(Flap::Straight, bird),
                 Event::Dart(side) => self.dive(side, player.at),
                 Event::JoustClash { a, b } => self.clash(&rider(a), &rider(b)),
                 Event::JoustWin { rival, .. } => self.unseat(&player, &rider(rival)),

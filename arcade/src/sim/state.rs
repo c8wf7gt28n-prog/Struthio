@@ -64,6 +64,12 @@ impl Side {
     pub fn of(sign: i64) -> Side {
         if sign < 0 { Side::Left } else { Side::Right }
     }
+    pub fn other(self) -> Side {
+        match self {
+            Side::Left => Side::Right,
+            Side::Right => Side::Left,
+        }
+    }
 }
 
 /// One tick of input.

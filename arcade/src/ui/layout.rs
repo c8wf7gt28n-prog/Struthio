@@ -17,9 +17,10 @@ const WINGS_ABOVE_FOOT: i32 = 116;
 /// How far a thumb may stray above the deck, and off the frame, and still be on its wing.
 const ASTRAY_ABOVE: i32 = 72;
 const ASTRAY_OUTSIDE: i32 = 4096;
-/// The spot between the wings that beats both.
-const BOTH_WIDTH: i32 = 124;
-const BOTH_HEIGHT: i32 = 120;
+/// The spot between the wings that beats both fills most of the gap between their rings, and a thumb that comes down
+/// too low is still on it.
+const BOTH_WIDTH: i32 = 188;
+const BOTH_ABOVE: i32 = 96;
 
 /// The parts of a frame.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -34,6 +35,8 @@ pub struct Layout {
     pub wings: [Rect; 2],
     /// Where a thumb flaps both.
     pub both: Rect,
+    /// The row that the wings, and the picture for both, lie on.
+    row: i32,
 }
 
 impl Layout {
@@ -61,14 +64,19 @@ impl Layout {
             playfield,
             deck,
             wings: [reach, reach.moved(reach.w, 0)],
-            both: Rect::new((across - BOTH_WIDTH) / 2, row - BOTH_HEIGHT / 2, BOTH_WIDTH, BOTH_HEIGHT),
+            row,
+            both: Rect::new((across - BOTH_WIDTH) / 2, row - BOTH_ABOVE, BOTH_WIDTH, reach.bottom() - row + BOTH_ABOVE),
         }
     }
 
     /// The middle of the left and of the right wing's picture.
     pub fn wing_centres(&self) -> [(i32, i32); 2] {
-        let row = self.both.y + self.both.h / 2;
-        [(WING_INSET, row), (FRAME_WIDTH as i32 - WING_INSET, row)]
+        [(WING_INSET, self.row), (FRAME_WIDTH as i32 - WING_INSET, self.row)]
+    }
+
+    /// The middle of the picture for both.
+    pub fn both_centre(&self) -> (i32, i32) {
+        (FRAME_WIDTH as i32 / 2, self.row)
     }
 
     /// Whether the rows beneath the playfield are deep enough to hold the wings.
@@ -125,6 +133,8 @@ mod tests {
             let [(x, y), (_, _)] = layout.wing_centres();
             assert!(left.contains(x, y) && left.contains(-200, y) && right.contains(900, y));
             assert!(layout.both.contains(384, y) && !layout.both.contains(x, y));
+            assert!(layout.both.contains(384, layout.height as i32 - 1), "down to the edge of the screen");
+            assert!(layout.both.x > x + 90 && layout.both.right() < 768 - x - 90, "and a wing keeps its ring");
         }
     }
 

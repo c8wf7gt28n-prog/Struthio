@@ -201,7 +201,12 @@ impl Hud {
         let (before, now, since) = (self.seen, Seen::of(state), &mut self.since);
         let Since { beats, points, life, round, rival, rings } = since;
         for (beat, other) in beats.iter_mut().zip([Flap::Right, Flap::Left]) {
-            note(beat, events.iter().any(|event| matches!(event, Event::Flap(flap) if *flap != other)));
+            let beats_now = |event: &Event| match event {
+                Event::Flap(flap) => *flap != other,
+                Event::FlapChord => true,
+                _ => false,
+            };
+            note(beat, events.iter().any(beats_now));
         }
         note(points, now.score != before.score);
         note(life, now.lives != before.lives);
