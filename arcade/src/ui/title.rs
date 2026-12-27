@@ -16,7 +16,7 @@ use crate::host::FRAME_WIDTH;
 
 /// Where the painted picture ends on the box, and where the box does, in frame rows: good places for the
 /// panel to begin.
-const PICTURE_FOOT: i32 = 1100;
+const PICTURE_FOOT: i32 = 1152;
 pub const BOX_FOOT: i32 = 1364;
 /// The fewest rows the panel has.
 const SHALLOWEST_PANEL: i32 = 296;
@@ -25,7 +25,7 @@ const SHALLOWEST_PANEL: i32 = 296;
 pub(super) const WAKING: &str = "WAKING THE BIRDS";
 
 /// The rows of the box the name is painted on.
-const NAME: std::ops::Range<usize> = 80..292;
+const NAME: std::ops::Range<usize> = 64..290;
 /// The gleam crosses the name every so many seconds, at this many frame pixels a second. It is this wide,
 /// and leans a column to the left for every two rows down.
 const GLEAM_EVERY: f64 = 6.0;
@@ -45,10 +45,10 @@ struct Lamp {
 }
 
 const LAMPS: [Lamp; 4] = [
-    Lamp { at: (383, 95), reach: 54, colour: WHITE, breath: 3.7, dim: 0.05, bright: 0.55 },
-    Lamp { at: (383, 232), reach: 62, colour: WHITE, breath: 2.9, dim: 0.10, bright: 0.60 },
-    Lamp { at: (487, 555), reach: 70, colour: 0xFFFF_D9A0, breath: 1.3, dim: 0.15, bright: 0.80 },
-    Lamp { at: (127, 705), reach: 120, colour: CYAN, breath: 4.6, dim: 0.10, bright: 0.45 },
+    Lamp { at: (382, 80), reach: 57, colour: WHITE, breath: 3.7, dim: 0.05, bright: 0.55 },
+    Lamp { at: (382, 225), reach: 66, colour: WHITE, breath: 2.9, dim: 0.10, bright: 0.60 },
+    Lamp { at: (493, 567), reach: 74, colour: 0xFFFF_D9A0, breath: 1.3, dim: 0.15, bright: 0.80 },
+    Lamp { at: (111, 726), reach: 127, colour: CYAN, breath: 4.6, dim: 0.10, bright: 0.45 },
 ];
 
 /// The moment of the title being drawn.
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn the_panel_never_cuts_the_box_where_it_has_words_unless_it_must() {
         assert_eq!(Title::panel(1662), Rect::new(0, BOX_FOOT, 768, 298), "a tall phone shows the whole box");
-        assert_eq!(Title::panel(1480), Rect::new(0, PICTURE_FOOT, 768, 380), "in a browser, the whole picture");
+        assert_eq!(Title::panel(1480), Rect::new(0, PICTURE_FOOT, 768, 328), "in a browser, the whole picture");
         assert_eq!(Title::panel(1264).h, SHALLOWEST_PANEL, "on a desktop, as much as there is room for");
         assert_eq!(Title::load().front.height() as i32, BOX_FOOT, "the box is as tall as it is taken to be");
     }
