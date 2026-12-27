@@ -4,7 +4,7 @@ use super::keys;
 use super::pads::Pads;
 use super::picture::Printer;
 use crate::pace::{self, Pace};
-use crate::room::Room;
+use crate::room::{Place, Room};
 use crate::shell::Shell;
 use crate::speaker::Speaker;
 use objc2::rc::Retained;
@@ -56,16 +56,15 @@ define_class!(
             let began = Instant::now();
             let mut play = self.ivars().play.borrow_mut();
             let Play { shell, speaker, pads, printer, pace, rows } = &mut *play;
-            let rows_before = *rows;
             speaker.tend();
             pads.ask(|signal| shell.tell(signal));
             shell.turn(beat.targetTimestamp() * 1000.0, |frame| {
-                printer.show(frame.picture, &self.ivars().canvas);
                 *rows = frame.picture.height();
+                let place = self.room().place(*rows);
+                let above = place.rows_above();
+                printer.show(frame.picture, above, &self.ivars().canvas);
+                self.hang(place, above, *rows);
             });
-            if *rows != rows_before {
-                self.fit(*rows);
-            }
             if let Some(slower) = pace.after(began.elapsed()) {
                 beat.setPreferredFrameRateRange(at_most(slower));
             }
@@ -75,9 +74,7 @@ define_class!(
         fn is_laid_out(&self) {
             // SAFETY: that is what an override of this method begins with.
             let () = unsafe { msg_send![super(self), layoutSubviews] };
-            let mut play = self.ivars().play.borrow_mut();
-            play.shell.tell(self.room().signal());
-            self.fit(play.rows);
+            self.ivars().play.borrow_mut().shell.tell(self.room().signal());
         }
 
         #[unsafe(method(safeAreaInsetsDidChange))]
@@ -234,11 +231,11 @@ impl Stage {
         Room { x: edges.left, y: edges.top, width: width - edges.left - edges.right, height: height - edges.top }
     }
 
-    /// Puts the picture, which has so many rows, in its place.
-    fn fit(&self, rows: usize) {
-        let place = self.room().place(rows);
-        let size = CGSize::new(FRAME_WIDTH as f64 * place.scale, rows as f64 * place.scale);
-        self.ivars().canvas.setFrame(CGRect::new(CGPoint::new(place.x, place.y), size));
+    /// Puts the picture, which has so many rows and so many more of sky `above` it, in its place.
+    fn hang(&self, place: Place, above: usize, rows: usize) {
+        let [above, rows] = [above, above + rows].map(|rows| rows as f64 * place.scale);
+        let size = CGSize::new(FRAME_WIDTH as f64 * place.scale, rows);
+        self.ivars().canvas.setFrame(CGRect::new(CGPoint::new(place.x, place.y - above), size));
     }
 
     fn tell_the_fingers(&self, fingers: &NSSet<UITouch>, phase: Phase) {

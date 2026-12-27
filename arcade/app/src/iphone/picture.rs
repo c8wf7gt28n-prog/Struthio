@@ -1,4 +1,5 @@
 //! The game's picture, in a form that the screen takes.
+use crate::sky;
 use objc2::runtime::AnyObject;
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::{
@@ -9,7 +10,7 @@ use objc2_ui_kit::UIView;
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 use std::sync::{Arc, Mutex, PoisonError};
-use struthio::gfx::Surface;
+use struthio::gfx::{Surface, colour};
 
 /// Sheets that wait to be used again. More are never wanted at once.
 const SPARE_SHEETS: usize = 3;
@@ -30,17 +31,21 @@ impl Printer {
         Printer { colours: CGColorSpace::with_name(Some(srgb)), spares: Arc::default() }
     }
 
-    /// Shows a picture in a view, as large as the view is. The system does the stretching.
-    pub fn show(&self, picture: &Surface, view: &UIView) {
-        let image = self.print(picture);
+    /// Shows a picture in a view, and so many rows of sky above it, as large as the view is. The system does the
+    /// stretching.
+    pub fn show(&self, picture: &Surface, above: usize, view: &UIView) {
+        let image = self.print(picture, above);
         let contents: Option<&AnyObject> = image.as_deref().map(AsRef::as_ref);
         // SAFETY: an image is what the contents of a layer can be.
         unsafe { view.layer().setContents(contents) };
     }
 
-    pub fn print(&self, picture: &Surface) -> Option<CFRetained<CGImage>> {
+    pub fn print(&self, picture: &Surface, above: usize) -> Option<CFRetained<CGImage>> {
         let mut sheet = lock(&self.spares).pop().unwrap_or_default();
         sheet.clear();
+        for light in (0..above).map(|row| sky::light(row, above)) {
+            sheet.extend(picture.row(0).iter().map(|pixel| as_the_screen_has_it(colour::scaled(*pixel, light))));
+        }
         sheet.extend(picture.pixels().iter().map(|pixel| as_the_screen_has_it(*pixel)));
         let sheet = Box::new(Sheet { pixels: sheet, spares: self.spares.clone() });
         let (pixels, bytes) = (sheet.pixels.as_ptr().cast::<c_void>(), size_of_val(sheet.pixels.as_slice()));
@@ -51,7 +56,7 @@ impl Printer {
         unsafe {
             CGImage::new(
                 picture.width(),
-                picture.height(),
+                above + picture.height(),
                 8,
                 32,
                 picture.width() * 4,

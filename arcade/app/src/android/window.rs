@@ -1,13 +1,14 @@
 //! The window, and the game's picture in it. The picture is handed over as the game drew it, and the system stretches
 //! it to the window: it has hardware for that.
 use crate::room::{Place, Room};
+use crate::sky;
 use ndk::hardware_buffer_format::HardwareBufferFormat;
 use ndk::native_window::{FrameRateCompatibility, NativeWindow};
 use std::{io, slice};
-use struthio::gfx::Surface;
+use struthio::gfx::{Surface, colour};
 use struthio::host::{FRAME_WIDTH, TALLEST_FRAME};
 
-/// Around the picture.
+/// Beside the picture.
 const BLACK: u32 = 0xFF00_0000;
 
 pub struct Window {
@@ -56,17 +57,18 @@ impl Window {
         // SAFETY: the system says that there are so many pixels, of four bytes each, and that they are ours for now.
         let pixels = unsafe { slice::from_raw_parts_mut(buffer.bits().cast::<u32>(), stride * lines) };
         for (line, y) in pixels.chunks_exact_mut(stride).zip(0..) {
-            let line = &mut line[..width.min(stride)];
-            match (top..top + rows).contains(&y) {
-                true => {
-                    let (before, rest) = line.split_at_mut(left);
-                    let (within, after) = rest.split_at_mut(FRAME_WIDTH);
-                    before.fill(BLACK);
-                    within.copy_from_slice(picture.row(y - top));
-                    after.fill(BLACK);
+            let (before, rest) = line[..width].split_at_mut(left);
+            let (within, after) = rest.split_at_mut(FRAME_WIDTH);
+            before.fill(BLACK);
+            match y {
+                _ if y < top => {
+                    let light = sky::light(y, top);
+                    within.iter_mut().zip(picture.row(0)).for_each(|(to, from)| *to = colour::scaled(*from, light));
                 }
-                false => line.fill(BLACK),
+                _ if y < top + rows => within.copy_from_slice(picture.row(y - top)),
+                _ => within.fill(BLACK),
             }
+            after.fill(BLACK);
         }
         Ok(())
     }

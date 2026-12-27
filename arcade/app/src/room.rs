@@ -34,6 +34,11 @@ impl Room {
 }
 
 impl Place {
+    /// So many more rows reach from the picture to the upper edge of the screen.
+    pub fn rows_above(&self) -> usize {
+        (self.y / self.scale).ceil().max(0.0) as usize
+    }
+
     /// A point of the screen as a point of the picture. It may lie outside.
     pub fn on_picture(&self, x: f64, y: f64) -> (f32, f32) {
         (((x - self.x) / self.scale) as f32, ((y - self.y) / self.scale) as f32)
@@ -49,6 +54,7 @@ mod tests {
         let under_a_camera = Room { x: 0.0, y: 60.0, width: 384.0, height: 800.0 };
         let place = under_a_camera.place(1600);
         assert_eq!(place, Place { x: 0.0, y: 60.0, scale: 0.5 });
+        assert_eq!(place.rows_above(), 120);
         assert_eq!(place.on_picture(0.0, 60.0), (0.0, 0.0));
         assert_eq!(place.on_picture(384.0, 860.0), (768.0, 1600.0));
         assert_eq!(place.on_picture(10.0, 0.0), (20.0, -120.0));

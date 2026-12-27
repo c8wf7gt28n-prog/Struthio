@@ -6,13 +6,14 @@ final class PlayTests: XCTestCase {
 
     func testAFlight() {
         app.launch()
-        look("1 the title", after: 6)
-        look("2 it plays to itself", after: 26)
+        look("1 it plays to itself", after: 30)
         tap(0.5, 0.5)
-        look("3 the title again", after: 2)
-        tap(0.5, 0.86)
-        look("4 a run begins", after: 2)
-        for _ in 0..<6 { tap(0.25, 0.9) }
+        look("2 the title", after: 2)
+        tap(0.5, 0.835)
+        look("3 a run begins", after: 1)
+        for _ in 0..<8 { tap(0.5, 0.91) }
+        look("4 both wings", after: 0)
+        for _ in 0..<3 { tap(0.25, 0.91) }
         look("5 one wing", after: 0)
         XCUIDevice.shared.press(.home)
         app.activate()
@@ -25,8 +26,8 @@ final class PlayTests: XCTestCase {
     }
 
     private func look(_ name: String, after seconds: TimeInterval) {
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60))
         Thread.sleep(forTimeInterval: seconds)
-        XCTAssertEqual(app.state, .runningForeground)
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = name
         picture.lifetime = .keepAlways

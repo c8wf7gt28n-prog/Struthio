@@ -36,7 +36,7 @@ impl Device {
 
     /// Writes the picture to a file, for the player to do with as they like.
     fn file_of(name: &str, picture: &Surface) -> Option<Retained<NSURL>> {
-        let png = UIImage::imageWithCGImage(&*Printer::new().print(picture)?).png_representation()?;
+        let png = UIImage::imageWithCGImage(&*Printer::new().print(picture, 0)?).png_representation()?;
         let file = NSTemporaryDirectory().to_string() + name;
         let file = NSURL::fileURLWithPath(&NSString::from_str(&file));
         png.writeToURL_atomically(&file, true).then_some(file)
