@@ -15,6 +15,7 @@ use crate::sim::physics::{self, WRAP, short_way};
 use crate::sim::rivals::Plan;
 use crate::sim::rules::{BIRD, FLAP_COOLDOWN};
 use crate::sim::state::{Actor, Body, Lava, Life, Platform};
+use crate::view::camera::ACROSS;
 use std::collections::BTreeMap;
 
 /// A rider not seen for longer than this starts again from rest.
@@ -39,8 +40,9 @@ const WING_BEAT: [(Move, i64); 3] = [(Move::Impulse, 4), (Move::Flap, 12), (Move
 
 /// Faster than this on the ground, in subpixels a tick, is running.
 const RUN_SPEED: i64 = 20;
-/// One cycle of the running poses covers this much ground, in subpixels.
-const RUN_CYCLE: f64 = 256.0 * 4.0 * 20.0;
+/// One round of the running poses covers this much ground, in subpixels, and in pixels of the frame.
+const RUN_CYCLE: f64 = 256.0 * 80.0;
+pub(super) const RUN_GROUND: f32 = RUN_CYCLE as f32 / 256.0 * ACROSS as f32;
 /// Standing still plays the neutral poses over this many ticks.
 const IDLE_TICKS: i64 = 96;
 /// Rivals standing about do not shuffle in step: each starts this many ticks
@@ -96,7 +98,7 @@ const TUMBLE_TICKS: i64 = 24;
 /// let mut gait = Gait::new();
 /// step(&mut state, &Input::default());
 /// gait.watch(&state, false);
-/// assert_eq!(gait.player().map(Move::of), Some(Move::Landing), "a run begins by touching down");
+/// assert_eq!(gait.player().map(Move::of), Some(Move::Touchdown), "a run begins by touching down");
 /// assert_eq!(gait.rival(1), None, "no rival has arrived yet");
 /// ```
 #[derive(Clone, Debug, Default)]
@@ -279,9 +281,9 @@ impl Stride {
 
     fn on_the_ground(&self, now: &Doing, age: impl Fn(Option<i64>) -> i64) -> (Move, f64) {
         if age(self.landed) < LANDING_TICKS {
-            (Move::Landing, share(age(self.landed), LANDING_TICKS))
+            (Move::Touchdown, share(age(self.landed), LANDING_TICKS))
         } else if age(self.turned) < TURN_TICKS {
-            (Move::GroundAir, share(age(self.turned), TURN_TICKS))
+            (Move::Turn, share(age(self.turned), TURN_TICKS))
         } else if now.body.vx.abs() > RUN_SPEED {
             (Move::Run, self.run as f64 / RUN_CYCLE % 1.0)
         } else {
@@ -297,7 +299,7 @@ impl Stride {
         } else if age(self.launched) < TAKEOFF_TICKS && self.beat <= self.launched {
             (Move::Takeoff, share(age(self.launched), TAKEOFF_TICKS))
         } else if age(self.dropped) < DROP_TICKS && self.beat < self.dropped {
-            (Move::GroundAir, share(age(self.dropped), DROP_TICKS))
+            (Move::StepOff, share(age(self.dropped), DROP_TICKS))
         } else if let Some(beating) = wing_beat(beat_age) {
             beating
         } else if let Some(gap) = now.landing_gap {
@@ -305,7 +307,7 @@ impl Stride {
         } else if vy >= DART_FALL {
             (Move::Dart, cycle(now.tick - self.beat.unwrap_or(0).max(0), DART_TICKS))
         } else if now.jousting {
-            (Move::Dart, if vx.abs() > LANCE_CHARGE_SPEED { LANCE_CHARGING_PHASE } else { LANCE_LEVEL_PHASE })
+            (Move::Charge, if vx.abs() > LANCE_CHARGE_SPEED { LANCE_CHARGING_PHASE } else { LANCE_LEVEL_PHASE })
         } else if age(self.banked) < BANK_TICKS && vx.abs() > BANK_SPEED {
             (if vx < 0 { Move::BankLeft } else { Move::BankRight }, share(age(self.banked), BANK_TICKS))
         } else if vy < -CLIMB_FROM {

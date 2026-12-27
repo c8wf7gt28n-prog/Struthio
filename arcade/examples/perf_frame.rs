@@ -80,7 +80,7 @@ fn main() {
 
     let backdrop = RefCell::new(Backdrop::load());
     let islands = Islands::load_in(Look::Shown);
-    let riders = Riders::load_in(Look::Shown);
+    let riders = Riders::load();
     let started = Instant::now();
     let world = RefCell::new(World::load());
     println!("the world's art, loaded as the game loads it: {:.0} ms", started.elapsed().as_secs_f64() * 1e3);
@@ -338,10 +338,10 @@ fn draw_riders(riders: &Riders, frame: &mut Surface, playfield: Rect) {
         let side = if rider % 2 == 0 { Side::Right } else { Side::Left };
         let spot = [(20 + rider * 26) * 256, (40 + rider * 16) * 256];
         let picture = riders.picture(livery, pose);
-        for cell in riders::places(spot, View { top: 0 }) {
-            let left = (cell.left + picture.left(side)) as i32 + playfield.x;
-            let top = (cell.top + picture.top()) as i32 + playfield.y;
-            frame.lay(picture.cutout(), left, top, Stamp::OVER.mirrored(side == Side::Left), playfield);
+        for place in riders::places(spot, View { top: 0 }) {
+            let (left, top) = picture.corner(place.standing(), side);
+            let ink = Stamp::OVER.mirrored(side == Side::Left);
+            frame.lay(picture.cutout(), left + playfield.x, top + playfield.y, ink, playfield);
         }
     }
 }

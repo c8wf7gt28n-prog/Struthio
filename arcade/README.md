@@ -33,8 +33,9 @@ and plays without a network.
 - **The little moon** turns with the big one. The six rings of the round stand
   beside it and light up as you take them. When all are lit, the gold ring
   closes around it: that is where it hangs, at the moon.
-- **The helmet** counts the lives you have left, and the line under it the
-  rivals you have unseated.
+- **The jouster** counts the lives you have left: it reels when you lose one
+  and lands anew when you win one. The line under it counts the rivals you have
+  unseated.
 - **The line at the right** is the whole tower. The arrow is you, the fainter
   one your ghost, and the bright rings are those still to take.
 

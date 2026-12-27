@@ -1,16 +1,12 @@
 //! The riders: the player and three classes of rival, pose by pose.
 //!
-//! One bird and its rider were painted in 192 poses. `Riders::load` dyes
-//! that sheet once in each of four liveries (the player's, and one for each
-//! class of rival), so that drawing a rider is copying a small picture. As the
-//! game shows them the birds are also outlined, lit, and feathered as the
-//! player likes: see `Riders::load_in` and `Riders::dress_player`. A `Gait`
-//! watches the game and says which pose each rider shows; `places` says where
-//! on the playfield its cell goes.
+//! They are all the bird and the knight from the box of the game, cut out of its painting and put on joints: see
+//! `puppet`. `dance` says how they hold themselves in each pose, and a `Rider` is one of them in its livery and at the
+//! size it is drawn: the first time a pose of it is wanted its picture is made and kept, and from then on drawing it is
+//! copying a small picture. A `Gait` watches the game and says which pose each rider shows; `places` says where on the
+//! playfield it goes.
 //!
-//! A picture is trimmed to its ink and painted facing right. To draw a
-//! rider, put the picture at its place in the cell, mirrored if the rider
-//! faces left:
+//! A picture faces right. For a rider that faces left it is laid down mirrored:
 //!
 //! ```
 //! use struthio::art::riders::{Gait, Livery, Riders, places};
@@ -30,116 +26,118 @@
 //! if let Some(pose) = gait.player() {
 //!     let facing = Side::of(state.player.facing);
 //!     let picture = riders.picture(Livery::Player, pose);
-//!     for cell in places(steady::player(&state), view) {
-//!         let (left, top) = (cell.left + picture.left(facing), cell.top + picture.top());
+//!     for place in places(steady::player(&state), view) {
+//!         let (left, top) = picture.corner(place.standing(), facing);
 //!         // ...lay `picture.cutout()` at (left, top), mirrored when `facing` is `Side::Left`.
-//!         assert!(left >= cell.left && top >= cell.top);
 //!     }
 //! }
 //! ```
 //!
 //! Rivals are drawn the same way while they are `Life::Mounted`, in
 //! `Livery::of(rival.class)` and the pose `gait.rival(rival.id)`.
+mod dance;
 mod gait;
-mod light;
 mod livery;
 mod pose;
-mod sheet;
+mod posture;
+mod puppet;
 
 pub use gait::Gait;
 pub use livery::{Feathers, Livery, PLAYERS_OWN};
 pub use pose::{Move, Pose};
-pub use sheet::CELL;
 
-use crate::art::look::Look;
-use crate::gfx::surface::CLEAR;
 use crate::gfx::{Cutout, Surface};
 use crate::sim::rules::BIRD;
 use crate::sim::state::Side;
 use crate::view::camera::{ACROSS, View, column};
 use crate::view::steady::Spot;
-use sheet::{Cut, Patch, Sheet};
-use std::collections::BTreeMap;
+use livery::Dress;
+use puppet::{Puppet, Sheet};
+use std::array;
+use std::cell::OnceCell;
 
-/// Every pose of every livery, ready to draw.
+/// The side of a rider's cell, in pixels: 32 of the world's, three to each. A bird stands in the middle of it, and its
+/// feathers and its lance may reach past its edges.
+pub const CELL: usize = 96;
+
+/// One pixel of the painting is this much of the frame's where the riders play.
+const SCALE: f32 = 0.23;
+/// No bird reaches further than this from the middle of its feet, in pixels of the painting: to either side, up, and
+/// down.
+const REACH: [f32; 3] = [370.0, 590.0, 40.0];
+
+/// A bird and its rider, in one livery and at one size.
+pub struct Rider {
+    puppet: Puppet,
+    /// One pixel of the painting is this much of the picture's.
+    scale: f32,
+    /// The pictures made of it so far, by their pose.
+    pictures: [OnceCell<Picture>; Pose::COUNT],
+}
+
+impl Rider {
+    /// The player's bird in these feathers, at `share` of the size it plays at.
+    pub fn of_the_player(feathers: &Feathers, share: f32) -> Rider {
+        Rider::dressed(&Sheet::read(), &Dress::new(Livery::Player, feathers), SCALE * share)
+    }
+
+    fn dressed(sheet: &Sheet, dress: &Dress, scale: f32) -> Rider {
+        Rider { puppet: Puppet::dressed(sheet, dress), scale, pictures: array::from_fn(|_| OnceCell::new()) }
+    }
+
+    pub fn picture(&self, pose: Pose) -> &Picture {
+        self.pictures[pose.number()].get_or_init(|| self.struck(pose))
+    }
+
+    fn struck(&self, pose: Pose) -> Picture {
+        let [side, up, down] = REACH.map(|far| (far * self.scale).ceil());
+        let size = [2 * side as usize, (up + down) as usize];
+        let (picture, [left, top]) = self.puppet.strike(&dance::posture(pose), self.scale, [side, up], size);
+        Picture { cutout: Cutout::of(picture), left: left - side as i32, top: top - up as i32 }
+    }
+}
+
+/// Every rider in the tower, ready to draw.
 pub struct Riders {
-    look: Look,
     sheet: Sheet,
-    /// The pictures of each livery, in the order of `Livery::ALL`.
-    liveries: [Vec<Picture>; Livery::ALL.len()],
+    /// In the order of `Livery::ALL`.
+    riders: [Rider; Livery::ALL.len()],
     /// What the player's bird is feathered in.
     worn: Feathers,
 }
 
 impl Riders {
-    /// Reads the sheet built into the game and dyes it in every livery, in the
-    /// colours the old game painted them. This
-    /// is the slow part (a few tens of milliseconds): do it once.
+    /// Reads the painting built into the game and dyes it in every livery.
     pub fn load() -> Riders {
-        Riders::load_in(Look::Painted)
+        let sheet = Sheet::read();
+        let riders = Livery::ALL.map(|livery| Rider::dressed(&sheet, &Dress::new(livery, &livery.feathers()), SCALE));
+        Riders { sheet, riders, worn: Livery::Player.feathers() }
     }
 
-    /// The same, in a look: `Look::Shown` is what the game draws.
-    pub fn load_in(look: Look) -> Riders {
-        let sheet = Sheet::read(look);
-        let liveries = Livery::ALL.map(|livery| pictures(&sheet, livery, &livery.feathers(), look));
-        Riders { look, sheet, liveries, worn: Livery::Player.feathers() }
-    }
-
-    /// Dyes the player's bird in other feathers, from their lights to their shadows, if it does not wear them
-    /// already. The old game's look has no choice of them.
+    /// Dyes the player's bird in other feathers, from their lights to their shadows, if it does not wear them already.
     pub fn dress_player(&mut self, feathers: &Feathers) {
         if *feathers != self.worn {
-            self.liveries[Livery::Player as usize] = pictures(&self.sheet, Livery::Player, feathers, self.look);
+            let dress = Dress::new(Livery::Player, feathers);
+            self.riders[Livery::Player as usize] = Rider::dressed(&self.sheet, &dress, SCALE);
             self.worn = *feathers;
         }
     }
 
     /// One pose in one livery.
     pub fn picture(&self, livery: Livery, pose: Pose) -> &Picture {
-        &self.liveries[livery as usize][Sheet::number(pose)]
+        self.riders[livery as usize].picture(pose)
     }
 }
 
-/// Every cut of the sheet in one livery.
-fn pictures(sheet: &Sheet, livery: Livery, feathers: &Feathers, look: Look) -> Vec<Picture> {
-    // The painter used a handful of colours, so each is dyed once, and most pixels have the colour of the last.
-    let mut dyes = BTreeMap::new();
-    let mut last = (Patch::Clear, CLEAR);
-    let mut dye = |patch: Patch| {
-        if patch != last.0 {
-            let dyed = dyes.entry(patch).or_insert_with(|| match look {
-                Look::Painted => livery.dye(patch),
-                Look::Shown => livery.show(patch, feathers),
-            });
-            last = (patch, *dyed);
-        }
-        last.1
-    };
-    let picture = |cut: &Cut| {
-        let mut bird = Surface::new(cut.width, cut.height);
-        for (pixel, patch) in bird.pixels_mut().iter_mut().zip(&cut.patches) {
-            *pixel = dye(*patch);
-        }
-        if look == Look::Shown {
-            light::fall_on(&mut bird, cut);
-        }
-        Picture { cutout: Cutout::of(bird), left: cut.left, top: cut.top }
-    };
-    sheet.0.iter().map(picture).collect()
-}
-
-/// One pose in one livery: the picture, trimmed to what is inked, and where
-/// it sits inside its `CELL`.
+/// One pose of one rider: the picture, and where its corner is from the middle of the feet of a standing bird.
 pub struct Picture {
     cutout: Cutout,
-    left: usize,
-    top: usize,
+    left: i32,
+    top: i32,
 }
 
 impl Picture {
-    /// The picture, painted facing right. For a rider facing left the caller
-    /// mirrors it, left to right.
+    /// The picture, facing right. For a rider facing left it is laid down mirrored.
     pub fn cutout(&self) -> &Cutout {
         &self.cutout
     }
@@ -149,19 +147,14 @@ impl Picture {
         self.cutout.picture()
     }
 
-    /// Pixels from the left edge of the cell to the left edge of the picture,
-    /// as it lies once drawn for a rider facing this way.
-    pub fn left(&self, facing: Side) -> i64 {
+    /// Where to lay the picture of a rider that faces this way, for one that would have the middle of its feet at
+    /// `standing` if it stood there.
+    pub fn corner(&self, (x, y): (i32, i32), facing: Side) -> (i32, i32) {
         let left = match facing {
             Side::Right => self.left,
-            Side::Left => CELL - self.left - self.surface().width(),
+            Side::Left => -self.left - self.surface().width() as i32,
         };
-        left as i64
-    }
-
-    /// Pixels from the top edge of the cell to the top edge of the picture.
-    pub fn top(&self) -> i64 {
-        self.top as i64
+        (x + left, y + self.top)
     }
 }
 
@@ -180,175 +173,150 @@ pub struct Place {
     pub top: i64,
 }
 
-/// Where to draw the cell of a rider at `spot`, seen from `view`.
+impl Place {
+    /// Where the middle of a rider's feet is, if it stands.
+    pub fn standing(self) -> (i32, i32) {
+        ((self.left + CELL as i64 / 2) as i32, (self.top + FEET_AT) as i32)
+    }
+
+    /// The middle of the cell.
+    pub fn middle(self) -> (i32, i32) {
+        ((self.left + CELL as i64 / 2) as i32, (self.top + CELL as i64 / 2) as i32)
+    }
+}
+
+/// Where to draw a rider at `spot`, seen from `view`.
 ///
 /// The world wraps, so a rider near either edge is in two places at once:
 /// draw it at each.
 pub fn places([x, y]: Spot, view: View) -> impl Iterator<Item = Place> {
     let left = column(x) - PAINTED_AT;
     let top = view.row(y + BIRD.bottom * 256) - FEET_AT;
+    let past = (REACH[0] * SCALE) as i64 - CELL as i64 / 2;
     [0, -AROUND, AROUND]
         .into_iter()
         .map(move |turn| left + turn)
-        .filter(|left| (1 - CELL as i64..AROUND).contains(left))
+        .filter(move |left| (1 - CELL as i64 - past..AROUND + past).contains(left))
         .map(move |left| Place { left, top })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::Pixel;
     use crate::gfx::colour::rgb;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::surface::CLEAR;
     use crate::sim::State;
-    use crate::sim::digest::sha256_hex;
     use crate::sim::tower::GROUND_Y;
-    use std::collections::BTreeSet;
 
-    /// Every livery's pictures may take this much memory between them.
-    const MEMORY_BUDGET_BYTES: usize = 12 << 20;
+    const JADE: Feathers = [rgb(0xDFFFEC), rgb(0x86F2BE), rgb(0x34CC90), rgb(0x12865F)];
 
-    fn inked(picture: &Picture) -> usize {
-        picture.surface().pixels().iter().filter(|&&pixel| pixel != CLEAR).count()
+    fn painted(picture: &Picture) -> impl Iterator<Item = (i32, i32, Pixel)> {
+        let rows = picture.surface().rows().zip(picture.top..);
+        let pixels = rows.flat_map(|(row, y)| row.iter().zip(picture.left..).map(move |(pixel, x)| (x, y, *pixel)));
+        pixels.filter(|(.., pixel)| *pixel != CLEAR)
     }
 
     #[test]
-    fn every_pose_of_every_livery_is_inked_and_lies_inside_its_cell() {
+    fn every_pose_is_a_whole_bird_and_none_of_them_is_cut_off() {
         assert_eq!(Livery::ALL.map(|livery| livery as usize), [0, 1, 2, 3], "the liveries are kept in this order");
-        let both = [Riders::load(), Riders::load_in(Look::Shown)];
-        for (riders, livery) in both.iter().flat_map(|riders| Livery::ALL.map(|livery| (riders, livery))) {
-            for pose in Pose::all() {
-                let picture = riders.picture(livery, pose);
-                let (width, height) = (picture.surface().width() as i64, picture.surface().height() as i64);
-                assert!(inked(picture) > 900, "{livery:?} {pose:?} is a whole bird");
-                for facing in [Side::Left, Side::Right] {
-                    assert!(picture.left(facing) >= 0 && picture.left(facing) + width <= CELL as i64);
-                }
-                assert!(picture.top() >= 0 && picture.top() + height <= CELL as i64);
-                assert_eq!(picture.left(Side::Left) + width, CELL as i64 - picture.left(Side::Right), "mirrored");
-            }
-        }
-    }
-
-    #[test]
-    fn a_picture_has_no_empty_edge_and_no_pixel_half_there() {
         let riders = Riders::load();
-        let any = |mut pixels: Box<dyn Iterator<Item = u32> + '_>| pixels.any(|pixel| pixel != CLEAR);
-        for picture in riders.liveries.iter().flatten() {
-            let surface = picture.surface();
-            let (bottom, right) = (surface.height() - 1, surface.width() - 1);
-            assert!(any(Box::new(surface.row(0).iter().copied())), "the top row");
-            assert!(any(Box::new(surface.row(bottom).iter().copied())), "the bottom row");
-            assert!(any(Box::new(surface.rows().map(|row| row[0]))), "the left column");
-            assert!(any(Box::new(surface.rows().map(|row| row[right]))), "the right column");
-            assert!(surface.pixels().iter().all(|&pixel| matches!(unpack(pixel)[3], 0 | 255)));
-        }
-    }
-
-    #[test]
-    fn the_liveries_share_a_shape_and_differ_in_colour() {
-        let riders = Riders::load();
+        let [side, up, down] = REACH.map(|far| (far * SCALE) as i32);
         for pose in Pose::all() {
-            let player = riders.picture(Livery::Player, pose);
-            for (index, livery) in Livery::ALL.into_iter().enumerate() {
-                let picture = riders.picture(livery, pose);
-                assert_eq!((picture.left, picture.top), (player.left, player.top));
-                let pairs = || picture.surface().pixels().iter().zip(player.surface().pixels());
-                assert!(pairs().all(|(one, other)| (*one == CLEAR) == (*other == CLEAR)), "the same silhouette");
-                for other in &Livery::ALL[..index] {
-                    let other_picture = riders.picture(*other, pose);
-                    let pairs = picture.surface().pixels().iter().zip(other_picture.surface().pixels());
-                    let (differing, total) = (pairs.filter(|(one, other)| one != other).count(), inked(picture));
-                    assert!(differing * 2 > total, "{livery:?} and {other:?} differ over most of {pose:?}");
-                    assert!(differing < total, "{livery:?} and {other:?} carry the same steel in {pose:?}");
-                }
-            }
+            let picture = riders.picture(Livery::Player, pose);
+            assert!(painted(picture).count() > 3000, "{pose:?} is a whole bird");
+            let far = |of: fn((i32, i32)) -> i32| painted(picture).map(|(x, y, _)| of((x, y))).max().unwrap();
+            let far = [far(|(x, _)| x.abs()), far(|(_, y)| -y), far(|(_, y)| y)];
+            assert!(
+                far[0] < side && far[1] < up && far[2] < down,
+                "{pose:?} reaches {far:?} of {:?}",
+                [side, up, down]
+            );
         }
     }
 
     #[test]
-    fn each_livery_wears_plumage_of_its_own_colour() {
-        let (sheet, riders) = (Sheet::read(Look::Painted), Riders::load());
-        for pose in Pose::all() {
-            let cut = &sheet.0[Sheet::number(pose)];
-            let plumage = |livery| {
-                let pixels = riders.picture(livery, pose).surface().pixels().iter().zip(&cut.patches);
-                pixels.filter(|(_, patch)| matches!(patch, Patch::Plumage { .. })).map(|(pixel, _)| unpack(*pixel))
-            };
-            assert!(plumage(Livery::Player).all(|[red, green, blue, _]| blue > green && green > red), "blue");
-            assert!(plumage(Livery::Bounder).all(|[red, green, blue, _]| red > green && green > blue), "brown");
-            assert!(plumage(Livery::Hunter).all(|[red, green, blue, _]| red > 3 * green && red > 3 * blue), "red");
-            assert!(plumage(Livery::Shadow).all(|[red, green, blue, _]| blue > red && red > green), "violet");
-        }
-    }
-
-    /// Fingerprints of every pose of each livery, taken when the pictures
-    /// agreed, pixel for pixel, with those of the old game.
-    const AS_THE_OLD_GAME_DYED_THEM: [(Livery, &str); 4] = [
-        (Livery::Player, "03eb6fcd95597342"),
-        (Livery::Bounder, "008f8a00acbb323b"),
-        (Livery::Hunter, "f0cc2e9a2cf9fc99"),
-        (Livery::Shadow, "8e8a0d5753e42639"),
-    ];
-
-    #[test]
-    fn the_liveries_are_the_colours_the_old_game_drew() {
+    fn whoever_stands_or_runs_has_a_foot_on_the_ground() {
         let riders = Riders::load();
-        for (livery, recorded) in AS_THE_OLD_GAME_DYED_THEM {
-            let mut seen = Vec::new();
-            for pose in Pose::all() {
-                let picture = riders.picture(livery, pose);
-                seen.extend([picture.left as u8, picture.top as u8, picture.surface().width() as u8]);
-                seen.extend(picture.surface().to_rgba());
-            }
-            assert_eq!(&sha256_hex(&seen)[..16], recorded, "{livery:?}");
+        for pose in Pose::all().filter(|pose| matches!(Move::of(*pose), Move::Neutral | Move::Run | Move::Turn)) {
+            let lowest = painted(riders.picture(Livery::Player, pose)).map(|(_, y, _)| y).max();
+            assert!((-6..=1).contains(&lowest.unwrap()), "the lowest of {pose:?} is {lowest:?}");
         }
     }
 
     #[test]
-    fn as_the_game_shows_them_the_birds_are_outlined_and_lit() {
-        let (sheet, riders) = (Sheet::read(Look::Shown), Riders::load_in(Look::Shown));
-        for (cut, picture) in sheet.0.iter().zip(&riders.liveries[Livery::Player as usize]) {
-            let pixels = || picture.surface().pixels().iter().zip(&cut.patches);
-            let shades = |wanted: fn(&Patch) -> bool| -> BTreeSet<u32> {
-                pixels().filter(|(_, patch)| wanted(patch)).map(|(pixel, _)| *pixel).collect()
-            };
-            assert_eq!(shades(|patch| *patch == Patch::Ink).len(), 1, "one ink");
-            assert!(shades(|patch| matches!(patch, Patch::Plumage { .. })).len() > 40, "and feathers of many shades");
-            assert!(pixels().all(|(pixel, patch)| (*pixel == CLEAR) == (*patch == Patch::Clear)));
+    fn a_picture_is_made_once_and_kept() {
+        let riders = Riders::load();
+        let twice = [0, 1].map(|_| riders.picture(Livery::Hunter, Pose::IDLE).surface().pixels().as_ptr());
+        assert_eq!(twice[0], twice[1]);
+    }
+
+    #[test]
+    fn a_rider_that_faces_left_is_the_mirror_of_one_that_faces_right() {
+        let riders = Riders::load();
+        for one in [Move::Neutral, Move::Dart, Move::Hit] {
+            let picture = riders.picture(Livery::Player, one.at(0.5));
+            let width = picture.surface().width() as i32;
+            let [(right, top), (left, same)] =
+                [Side::Right, Side::Left].map(|facing| picture.corner((200, 300), facing));
+            assert_eq!((left + width - 200, same), (200 - right, top), "as far to one side as to the other");
+        }
+    }
+
+    #[test]
+    fn a_small_rider_is_the_same_bird() {
+        let [large, small] = [1.0, 0.5].map(|share| Rider::of_the_player(&JADE, share));
+        for pose in [Pose::IDLE, Move::Flap.at(0.5)] {
+            let [paint, half] = [&large, &small].map(|rider| painted(rider.picture(pose)).count());
+            assert!((paint / 4..paint / 3).contains(&half), "{half} of {paint}");
         }
     }
 
     #[test]
     fn the_player_is_dressed_in_the_feathers_chosen_and_nobody_else_is() {
-        let jade = [0xDFFFEC, 0x86F2BE, 0x34CC90, 0x12865F].map(rgb);
-        let (blue, mut dressed) = (Riders::load_in(Look::Shown), Riders::load_in(Look::Shown));
-        dressed.dress_player(&jade);
+        let (azure, mut dressed) = (Riders::load(), Riders::load());
         let as_before = |riders: &Riders| {
             Livery::ALL.map(|livery| {
-                riders.picture(livery, Pose::IDLE).surface() == blue.picture(livery, Pose::IDLE).surface()
+                riders.picture(livery, Pose::IDLE).surface() == azure.picture(livery, Pose::IDLE).surface()
             })
         };
+        dressed.dress_player(&JADE);
         assert_eq!(as_before(&dressed), [false, true, true, true]);
+        let jade = Rider::of_the_player(&JADE, 1.0);
+        assert!(jade.picture(Pose::IDLE).surface() == dressed.picture(Livery::Player, Pose::IDLE).surface());
         dressed.dress_player(&PLAYERS_OWN);
         assert_eq!(as_before(&dressed), [true; 4], "and can change back");
     }
 
     #[test]
-    fn all_the_liveries_fit_in_twelve_megabytes() {
-        let riders = Riders::load_in(Look::Shown);
-        let bytes: usize =
-            riders.liveries.iter().flatten().map(|picture| size_of_val(picture.surface().pixels())).sum();
-        assert!(bytes < MEMORY_BUDGET_BYTES, "{bytes} bytes");
+    fn the_liveries_share_a_shape_and_differ_in_colour() {
+        let riders = Riders::load();
+        for pose in [Pose::IDLE, Move::Glide.at(0.0), Move::Dart.at(0.0)] {
+            let [player, bounder, hunter, shadow] = Livery::ALL.map(|livery| riders.picture(livery, pose));
+            for other in [bounder, hunter, shadow] {
+                let shape =
+                    |picture: &Picture| painted(picture).map(|(x, y, pixel)| (x, y, pixel >> 24)).collect::<Vec<_>>();
+                assert!(shape(player) == shape(other), "one silhouette");
+            }
+            for (one, other) in [(player, bounder), (bounder, hunter), (hunter, shadow), (shadow, player)] {
+                let pairs = painted(one).zip(painted(other));
+                let differing = pairs.filter(|((.., one), (.., other))| one != other).count();
+                let total = painted(one).count();
+                assert!(differing * 2 > total && differing < total, "other feathers and the same steel: {differing}");
+            }
+        }
     }
 
     #[test]
     fn a_rider_stands_with_its_feet_where_the_tower_puts_them() {
         let state = State::new(1);
         let view = View::centred_on(&state);
-        let cells: Vec<Place> = places([state.player.body.x, state.player.body.y], view).collect();
-        assert_eq!(cells.len(), 1, "in the middle of the world it is drawn once");
-        assert_eq!(cells[0].top + FEET_AT, view.row(GROUND_Y * 256), "on the grid floor");
-        assert_eq!(cells[0].left, (state.player.body.x / 256 - 1) * 3);
+        let places: Vec<Place> = places([state.player.body.x, state.player.body.y], view).collect();
+        let [place] = places[..] else { panic!("in the middle of the world it is drawn once: {places:?}") };
+        assert_eq!(place.left, (state.player.body.x / 256 - 1) * 3);
+        let (x, y) = place.standing();
+        assert_eq!(i64::from(y), view.row(GROUND_Y * 256), "on the grid floor");
+        assert_eq!((x, y - 39), place.middle());
     }
 
     #[test]
@@ -356,8 +324,8 @@ mod tests {
         let lefts = |x: i64| places([x, 0], View { top: 0 }).map(|place| place.left).collect::<Vec<_>>();
         assert_eq!(lefts(100 * 256), [297]);
         assert_eq!(lefts(240 * 256), [717, -51], "leaving on the right, arriving on the left");
-        assert_eq!(lefts(0), [-3, 765], "its last empty columns still show on the right");
-        assert_eq!(lefts(256), [0]);
+        assert_eq!(lefts(0), [-3, 765], "its lance still shows on the right");
+        assert_eq!(lefts(16 * 256), [45], "and then it does not");
         assert_eq!(lefts(100 * 256 + 86), [298], "it moves by single pixels of the frame");
     }
 

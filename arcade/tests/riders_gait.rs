@@ -7,7 +7,7 @@
 //! first the poses of every picture when one is drawn each tick, then when
 //! pictures come at a ragged cadence (doubled, skipped, and after long stalls).
 use std::fmt::Write;
-use struthio::art::riders::Gait;
+use struthio::art::riders::{Gait, Move, Pose};
 use struthio::sim::digest::sha256_hex;
 use struthio::sim::state::Life;
 use struthio::sim::{Event, Input, State, step};
@@ -18,13 +18,40 @@ const HURT_TICKS: i64 = 8;
 const RAGGED_CADENCE: [usize; 10] = [1, 1, 2, 1, 3, 6, 1, 0, 4, 9];
 const WINDOW_TICKS: usize = 600;
 
+/// The number of the drawing the old game's sheet had for a pose. The sheet had 192 of them: one run of drawings for
+/// coming down and for touching down, one for stepping off an edge and for turning round, one for a dive and for a
+/// charge, and a third as many for running.
+fn drawing(pose: Pose) -> usize {
+    let one = Move::of(pose);
+    let (first, poses_to_a_drawing) = match one {
+        Move::Neutral => (0, 1),
+        Move::Flap => (8, 1),
+        Move::Impulse => (32, 1),
+        Move::Glide => (44, 1),
+        Move::Climb => (54, 1),
+        Move::Descent => (64, 1),
+        Move::BankLeft => (74, 1),
+        Move::BankRight => (84, 1),
+        Move::Run => (94, 3),
+        Move::Takeoff => (114, 1),
+        Move::Landing | Move::Touchdown => (124, 1),
+        Move::AirTransition => (134, 1),
+        Move::StepOff | Move::Turn => (150, 1),
+        Move::Dart | Move::Charge => (162, 1),
+        Move::Hit => (172, 1),
+        Move::Death => (178, 1),
+        Move::VerticalAscent => (186, 1),
+    };
+    first + (pose.number() - usize::from(one.span().0)) / poses_to_a_drawing
+}
+
 /// The poses on show: the player's, then each mounted rival's by its id.
 fn poses(gait: &mut Gait, state: &State, hurt: bool) -> String {
     gait.watch(state, hurt);
-    let mut line = gait.player().map_or("-".to_string(), |pose| pose.number().to_string());
+    let mut line = gait.player().map_or("-".to_string(), |pose| drawing(pose).to_string());
     for rival in state.actors.iter().filter(|actor| actor.life == Life::Mounted) {
         let pose = gait.rival(rival.id).expect("a mounted rival has a pose");
-        write!(line, " {}:{}", rival.id, pose.number()).unwrap();
+        write!(line, " {}:{}", rival.id, drawing(pose)).unwrap();
     }
     line + "\n"
 }

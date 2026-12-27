@@ -3,8 +3,8 @@
 //! player.
 //!
 //! In its middle is the moon, turning with the one in the sky, with the six rings of the round beside it. On the left
-//! are the score and the record to beat, on the right the lives that are left and the rivals unseated. The crystal
-//! under the island is the strength of the player's wings: it goes dark from the edges inwards as that is spent. At
+//! are the score and the record to beat, on the right the lives that are left, counted by a jouster on a struthio in
+//! the plumage the player chose, and the rivals unseated. The crystal under the island is the strength of the player's wings: it goes dark from the edges inwards as that is spent. At
 //! the edge of the playfield stands the altimeter.
 //!
 //! What changes shows for a moment that it does, and then the HUD is quiet again.
@@ -19,6 +19,7 @@ use super::layout::HUD_ROWS;
 use super::masonry::{EAVES_ROWS, Masonry};
 use super::palette::{CREAM, GOLD, LAVA, LAVA_PALE, QUIET, WHITE};
 use super::theme::Theme;
+use crate::art::riders::{Move, Pose, Rider};
 use crate::art::rings::Rings;
 use crate::gfx::colour::mix;
 use crate::gfx::text::grouped;
@@ -28,7 +29,7 @@ use crate::save::Plumage;
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::rules::WING_MAX;
-use crate::sim::state::Flap;
+use crate::sim::state::{Flap, Side};
 use altimeter::Altimeter;
 use crystals::{Crystals, Pulse, Strength};
 use round::{Motion, RINGS_IN_A_ROUND, Round};
@@ -49,6 +50,11 @@ const FIGURES_AT: i32 = 8;
 const WORDS_AT: i32 = 56;
 /// Between a picture and the figures that belong to it.
 const APART: i32 = 10;
+/// The jouster beside the lives: how large it is beside those in the tower, how far the middle of its feet is from the
+/// lives, and the row it stands on.
+const JOUSTER_SHARE: f32 = 0.6;
+const JOUSTER_AHEAD: i32 = 50;
+const JOUSTER_AT: i32 = 56;
 /// The button to pause with, and where a finger presses for it: more than it covers, and right into the corner.
 const PAUSE: (i32, i32) = (708, 5);
 const PAUSE_SPOT: Rect = Rect::new(676, 0, 92, HUD_ROWS);
@@ -64,6 +70,8 @@ const TIRED: f32 = 0.25;
 const LIFE_TICKS: u32 = 45;
 const RIVAL_TICKS: u32 = 60;
 const POINTS_TICKS: u32 = 24;
+/// The jouster reels from a lost life for so many of them, and then finds its feet.
+const REELING_TICKS: u32 = 15;
 /// A lost life shakes what counts them by so much, from side to side as its news grows older by so much.
 const SHAKES_BY: i32 = 4;
 const SHAKE: u32 = 17;
@@ -98,7 +106,8 @@ pub struct Hud {
     crystals: Crystals,
     altimeter: Altimeter,
     round: Round,
-    helmet: Surface,
+    /// The player's own bird and rider, made small.
+    jouster: Rider,
     pause: Surface,
     /// Ticks this HUD has seen.
     age: u32,
@@ -166,7 +175,7 @@ impl Hud {
             crystals: Crystals::new(masonry, &theme),
             altimeter: Altimeter::new(&theme),
             round: Round::new(rings),
-            helmet: pictures::helmet(),
+            jouster: Rider::of_the_player(&theme.feathers, JOUSTER_SHARE),
             pause: pictures::pause(),
             age: 0,
             seen: Seen { score: 0, lives: 0, round: 0, ring_mask: 0, rivals: 0, strength: 1.0 },
@@ -185,6 +194,7 @@ impl Hud {
             self.horizon = horizon::horizon(masonry, &theme);
             self.crystals = Crystals::new(masonry, &theme);
             self.altimeter = Altimeter::new(&theme);
+            self.jouster = Rider::of_the_player(&theme.feathers, JOUSTER_SHARE);
         }
     }
 
@@ -252,6 +262,18 @@ impl Hud {
         self.draw_tally(frame, strip, state, notes);
     }
 
+    /// How the jouster holds itself: it stands at rest, unless a life was just won, when it lands with its wings thrown
+    /// up, or lost, when it reels before it does.
+    fn bearing(&self) -> Pose {
+        let reeling = if self.life_lost { REELING_TICKS } else { 0 };
+        let share = |ticks: u32, of: u32| f64::from(ticks) / f64::from(of);
+        match self.since.life {
+            since if since < reeling => Move::Hit.at(share(since, reeling)),
+            since if since < LIFE_TICKS => Move::Touchdown.at(share(since - reeling, LIFE_TICKS - reeling)),
+            _ => Pose::IDLE,
+        }
+    }
+
     /// The score, and under it the record to beat, or what kind of flight this is.
     fn draw_score(&self, frame: &mut Surface, strip: Rect, state: &State, notes: &Notes) {
         let score = grouped(self.counted);
@@ -270,7 +292,8 @@ impl Hud {
         frame.write(&words, strip.x + MARGIN, strip.y + WORDS_AT, Align::Left, &WORDS, ink);
     }
 
-    /// The lives that are left, beside a rider's helmet, and under them the rivals unseated; and the button to pause.
+    /// The lives that are left, beside the jouster they belong to, and under them the rivals unseated; and the button to
+    /// pause.
     fn draw_tally(&self, frame: &mut Surface, strip: Rect, state: &State, notes: &Notes) {
         let right = strip.x + if notes.touch { BEFORE_THE_BUTTON } else { strip.w - MARGIN };
         let throb = (notes.beat.clamp(0.0, 1.0) * 255.0) as u32;
@@ -281,9 +304,9 @@ impl Hud {
         let (lives, [figures, _]) = (state.lives.to_string(), &FIGURES);
         let left = right - figures.width(&lives) + shake;
         frame.write(&lives, left, strip.y + FIGURES_AT, Align::Left, figures, ink);
-        let Rect { w, h, .. } = Rect::of(&self.helmet);
-        let level = strip.y + FIGURES_AT + (figures.height() - h) / 2;
-        frame.stamp(&self.helmet, left - APART - w, level, Stamp::OVER);
+        let jouster = self.jouster.picture(self.bearing());
+        let (x, y) = jouster.corner((left - JOUSTER_AHEAD, strip.y + JOUSTER_AT), Side::Right);
+        frame.lay(jouster.cutout(), x, y, Stamp::OVER, strip);
 
         let ink = mix(QUIET, GOLD, fresh(self.since.rival, RIVAL_TICKS));
         let unseated = format!("UNSEATED {}", state.climb.kills);
@@ -480,6 +503,26 @@ mod tests {
             shown.pixels().iter().filter(|pixel| **pixel == LAVA).count()
         };
         assert!(reds(FEW_LIVES) == 0 && reds(FEW_LIVES - 1) > 100);
+    }
+
+    #[test]
+    fn the_jouster_reels_from_a_life_lost_lands_with_one_won_and_then_stands_still() {
+        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        state.lives = 6;
+        hud.begin(&state);
+        assert_eq!(hud.bearing(), Pose::IDLE);
+        for (lives, at_first) in [(5, Move::Hit), (6, Move::Touchdown)] {
+            state.lives = lives;
+            let poses: Vec<Pose> = std::iter::repeat_with(|| {
+                hud.tick(&state, &[]);
+                hud.bearing()
+            })
+            .take(LIFE_TICKS as usize + 1)
+            .collect();
+            assert_eq!(Move::of(poses[0]), at_first);
+            assert_eq!(poses[LIFE_TICKS as usize - 1], Move::Touchdown.at(1.0), "on its feet");
+            assert_eq!(poses[LIFE_TICKS as usize], Pose::IDLE);
+        }
     }
 
     #[test]

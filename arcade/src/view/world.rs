@@ -80,7 +80,7 @@ impl Loading {
         } else if self.islands.is_none() {
             self.islands = Some(Islands::load_in(Look::Shown));
         } else if self.riders.is_none() {
-            self.riders = Some(Riders::load_in(Look::Shown));
+            self.riders = Some(Riders::load());
         } else if self.small_things.is_none() {
             self.small_things = Some((Props::load_in(Look::Shown), Rings::load_in(Look::Shown)));
         }
@@ -335,9 +335,9 @@ impl World {
         let Some(pose) = self.gait.player() else { return };
         let (at, facing) = (shot.places.player, state.player.facing);
         let shield = shield_light(state.player.invulnerable);
-        for cell in riders::places(at, shot.places.view) {
-            let middle = |corner: i64| corner as i32 + riders::CELL as i32 / 2;
-            let centre = (middle(cell.left) + shot.playfield.x, middle(cell.top) + shot.playfield.y);
+        for place in riders::places(at, shot.places.view) {
+            let (across, down) = place.middle();
+            let centre = (across + shot.playfield.x, down + shot.playfield.y);
             draw_light(frame, &self.halo, centre, Stamp::LIGHT.inked(self.halo_ink), shot.playfield);
             if shield > 0 {
                 let centre = [centre.0 as f32, centre.1 as f32];
@@ -437,7 +437,7 @@ impl World {
         let field = shot.playfield;
         let sight = shot.overhang..field.h;
         for place in riders::places(at, shot.places.view) {
-            let centre = place.left as i32 + riders::CELL as i32 / 2;
+            let (centre, _) = place.middle();
             let (words, down) = ghost_tag(place.top as i32, &sight, GHOST_TAG.height());
             if (0..field.w).contains(&centre) {
                 let half = GHOST_TAG.width(words) / 2 + 4;
@@ -451,10 +451,9 @@ impl World {
         let side = Side::of(mount.facing);
         let picture = self.riders.picture(mount.livery, mount.pose);
         let ink = mount.ink.mirrored(side == Side::Left);
-        for cell in riders::places(mount.at, shot.places.view) {
-            let left = (cell.left + picture.left(side)) as i32 + shot.playfield.x;
-            let top = (cell.top + picture.top()) as i32 + shot.playfield.y;
-            frame.lay(picture.cutout(), left, top, ink, shot.playfield);
+        for place in riders::places(mount.at, shot.places.view) {
+            let (left, top) = picture.corner(place.standing(), side);
+            frame.lay(picture.cutout(), left + shot.playfield.x, top + shot.playfield.y, ink, shot.playfield);
         }
     }
 }

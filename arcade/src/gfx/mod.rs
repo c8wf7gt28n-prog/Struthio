@@ -17,6 +17,7 @@
 //! frame.write("11/11", 48, 8, Align::Centre, &Typeface::light(14), rgb(0xFFFFFF));
 //! assert_eq!(frame.at(0, 24), rgb(0xFFC040));
 //! ```
+pub mod affine;
 pub mod alphabet;
 pub mod brush;
 pub mod chance;
@@ -37,6 +38,7 @@ pub mod stamp;
 pub mod surface;
 pub mod text;
 
+pub use affine::Affine;
 pub use cutout::Cutout;
 pub use ease::ease;
 pub use globe::Globe;
