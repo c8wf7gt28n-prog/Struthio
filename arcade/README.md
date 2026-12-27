@@ -56,6 +56,21 @@ its climb and its photo from the first wing beat. If the browser has no room to
 keep the run, the pause card says NOT SAVED. High scores from STRUTHIO ARCADE
 1.x are still there.
 
+## The app
+
+`app` is the same game with no browser around it, for iPhone and iPad (iOS 15
+or later) and for Android 11 or later. The game draws and sounds the same in
+all of them: only what holds it is another.
+
+    app/android/apk.sh                  builds target/android/STRUTHIO.apk
+    open app/ios/Struthio.xcodeproj     on a Mac: name your team under Signing, and run it on your phone
+
+GitHub builds both whenever `app` changes, and plays them on simulated phones.
+What came out, and pictures of it, are kept with each run under Actions.
+
+The game keeps a run, the records and the settings on the phone. It asks for
+nothing, and sends nothing anywhere.
+
 ## Desk mode
 
 For play at a desk with a keyboard (Graphite opens the game this way), add
@@ -101,6 +116,7 @@ You start with 11 Joust Marks (lives), the maximum.
     art                      the paintings, built into the game
     assets                   what the page itself loads: the music, the icons
     tests                    tests/golden holds what version 1.9.0 did, and this game is held to it
+    app                      the game as an app; app/src/lib.rs says what each module is
     examples                 pictures, sounds and timings of single parts
     tools                    build, serve, measure
 
@@ -114,7 +130,7 @@ You need Rust 1.88 or later with its browser target
 (`rustup target add wasm32-unknown-unknown`).
 
     tools/build.sh              builds struthio.wasm and stamps its version
-    cargo test                  the rules, the pictures, the sounds, the saves
+    cargo test --workspace      the rules, the pictures, the sounds, the saves, the app
     node tests/page.mjs         the page in a real browser (needs Playwright)
     node tools/perf/run.mjs     how long a frame takes there, on a phone and slower
 
