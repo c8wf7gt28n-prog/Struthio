@@ -6,7 +6,7 @@
 //! brightest, and stands on a [`Point`], which may lie between two pixels: a
 //! light that moves slowly moves smoothly.
 use super::colour::{lit, scaled};
-use super::{Pixel, Rect, Surface};
+use super::{Pixel, Point, Rect, Surface};
 use std::ops::Range;
 
 /// How steeply a glow falls off: at its rim less than half a 255th of it is left, which is nothing.
@@ -16,9 +16,6 @@ const FALL_OFF: f32 = 6.3;
 pub fn dimmed(light: Pixel, share: f32) -> Pixel {
     scaled(light, (share.clamp(0.0, 1.0) * 255.0) as u32)
 }
-
-/// A place on a surface, across and down in pixels. The middle of its first pixel is at a half and a half.
-pub type Point = [f32; 2];
 
 /// A circle of light, or an ellipse of it.
 #[derive(Clone, Copy, Debug)]

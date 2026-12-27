@@ -7,10 +7,9 @@
 //! nobody sees them. What is seen is the painting nearly as bright as it was
 //! painted, taken on a colour journey: the night is red with embers near the
 //! lava, teal over the city, blue above it and violet under the moon.
-use super::waves::ease;
 use crate::art::look::Look;
-use crate::gfx::Surface;
 use crate::gfx::surface::{CLEAR, straight};
+use crate::gfx::{Surface, ease};
 
 /// Red, green and blue light, each 0 to 1.
 pub(super) type Light = [f32; 3];

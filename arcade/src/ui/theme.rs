@@ -11,11 +11,11 @@ pub struct Theme {
     pub feathers: [Pixel; 4],
     /// Rings and letters.
     pub metal: [Pixel; 3],
-    /// The dashes of the gauge, and the ticks across the ring.
-    pub sparks: [Pixel; 2],
-    /// The dark inside the ring, and what falls through it.
+    /// The light of the gauge, and around a wing.
+    pub spark: Pixel,
+    /// The night behind the wings, inside their rings and out, and the light that stands in it.
     pub well: Pixel,
-    pub rain: [Pixel; 2],
+    pub haze: Pixel,
     /// The stripes on either side of the wings, from the top one down.
     pub stripes: [Pixel; 4],
     /// The light of the bird's lamp, at the foot of the tower and at its summit.
@@ -32,45 +32,45 @@ impl Theme {
             Plumage::Blue => Theme {
                 feathers: PLAYERS_OWN,
                 metal: GOLD,
-                sparks: [rgb(0x48B8FF), rgb(0x1E74E4)],
+                spark: rgb(0x48B8FF),
                 well: rgb(0x030A18),
-                rain: [rgb(0x1058C4), rgb(0x08306C)],
+                haze: rgb(0x08306C),
                 stripes: SUNSET,
                 lamp: [rgb(0x5A5CFF), rgb(0x2CC8FF)],
             },
             Plumage::Ember => Theme {
                 feathers: [rgb(0xFFF6C8), rgb(0xFFCE52), rgb(0xFF9A20), rgb(0xE05A10)],
                 metal: GOLD,
-                sparks: [rgb(0xFF8A3C), rgb(0xB8401A)],
+                spark: rgb(0xFF8A3C),
                 well: rgb(0x140603),
-                rain: [rgb(0x7A2408), rgb(0x441206)],
+                haze: rgb(0x441206),
                 stripes: SUNSET,
                 lamp: [rgb(0xFF2E1A), rgb(0xFFB020)],
             },
             Plumage::Violet => Theme {
                 feathers: [rgb(0xF3DEFF), rgb(0xCFA2FF), rgb(0x9F62F2), rgb(0x6A32C4)],
                 metal: GOLD,
-                sparks: [rgb(0xB583FF), rgb(0x6C40D4)],
+                spark: rgb(0xB583FF),
                 well: rgb(0x0B0618),
-                rain: [rgb(0x4522A0), rgb(0x261258)],
+                haze: rgb(0x261258),
                 stripes: [rgb(0xFF9BE0), rgb(0xD95BE0), rgb(0x9440E0), rgb(0x5A2CC8)],
                 lamp: [rgb(0x6A3CFF), rgb(0xFF6AD8)],
             },
             Plumage::Jade => Theme {
                 feathers: [rgb(0xDFFFEC), rgb(0x86F2BE), rgb(0x34CC90), rgb(0x12865F)],
                 metal: GOLD,
-                sparks: [rgb(0x62E8B2), rgb(0x1F9A72)],
+                spark: rgb(0x62E8B2),
                 well: rgb(0x03110C),
-                rain: [rgb(0x0F5C46), rgb(0x093427)],
+                haze: rgb(0x093427),
                 stripes: [rgb(0xF4E04A), rgb(0x8CD644), rgb(0x2CB46C), rgb(0x0E7F78)],
                 lamp: [rgb(0x0E9C8C), rgb(0x9CF04A)],
             },
             Plumage::Moon => Theme {
                 feathers: [rgb(0xFFFFFF), rgb(0xD8E4F2), rgb(0xA4B6CC), rgb(0x687C96)],
                 metal: [rgb(0xFFFFFF), rgb(0xCED8E6), rgb(0x8492A6)],
-                sparks: [rgb(0xBFD4EE), rgb(0x6A7F9C)],
+                spark: rgb(0xBFD4EE),
                 well: rgb(0x060910),
-                rain: [rgb(0x36485E), rgb(0x1E2A3A)],
+                haze: rgb(0x1E2A3A),
                 stripes: [rgb(0xF2F6FC), rgb(0xB4C6DC), rgb(0x7289AC), rgb(0x42567C)],
                 lamp: [rgb(0x5874B8), rgb(0xE8F0FF)],
             },
@@ -88,14 +88,14 @@ impl Theme {
         fn up<const N: usize>(inks: [Pixel; N], share: u32) -> [Pixel; N] {
             inks.map(|ink| mix(ink, WHITE, share))
         }
-        let Theme { feathers, metal, sparks, well, rain, stripes, lamp } = *self;
+        let Theme { feathers, metal, spark, well, haze, stripes, lamp } = *self;
         Theme {
             feathers: up(feathers, share),
             metal: up(metal, share),
-            sparks: up(sparks, share),
-            // The dark inside the ring takes a touch of its rain, not of white: it glows, and stays dark.
-            well: mix(well, rain[0], share),
-            rain: up(rain, share),
+            spark: mix(spark, WHITE, share),
+            // The night takes a touch of its own haze, not of white: it glows, and stays dark.
+            well: mix(well, haze, share),
+            haze: mix(haze, WHITE, share),
             stripes: up(stripes, share),
             lamp: up(lamp, share),
         }
@@ -119,6 +119,6 @@ mod tests {
         let theme = Theme::of(Plumage::Blue);
         assert_eq!(theme.lit(0), theme);
         assert_eq!(theme.lit(255).feathers, [WHITE; 4]);
-        assert_eq!(theme.lit(255).well, theme.rain[0]);
+        assert_eq!(theme.lit(255).well, theme.haze);
     }
 }

@@ -5,9 +5,10 @@
 //! therefore smooth at any size. Every turn is moved to a whole pixel first, which keeps upright and level strokes
 //! sharp.
 use super::alphabet::{FOOT, Letter, Turn};
+use super::brush::covered;
 use super::colour::{WHITE, over, rgb, scaled};
-use super::light::Point;
-use super::{Pixel, Surface};
+use super::plane::{cross, direction, dot, length_of, moved};
+use super::{Pixel, Point, Surface};
 
 /// The colour of the thin dark line around every letter, which sets it off from whatever is behind it.
 const EDGE_INK: Pixel = rgb(0x01020A);
@@ -188,34 +189,6 @@ impl Piece {
             }
         }
     }
-}
-
-/// How much of a pixel is covered, of 255, if its middle is so far outside an edge.
-fn covered(outside: f32) -> u32 {
-    ((0.5 - outside).clamp(0.0, 1.0) * 255.0) as u32
-}
-
-fn dot(a: Point, b: Point) -> f32 {
-    a[0] * b[0] + a[1] * b[1]
-}
-
-fn cross(a: Point, b: Point) -> f32 {
-    a[0] * b[1] - a[1] * b[0]
-}
-
-fn length_of(way: Point) -> f32 {
-    dot(way, way).sqrt()
-}
-
-fn moved(from: Point, way: Point, by: f32) -> Point {
-    [from[0] + way[0] * by, from[1] + way[1] * by]
-}
-
-/// The way from one point to another, and how far it is.
-fn direction(from: Point, to: Point) -> (Point, f32) {
-    let way = [to[0] - from[0], to[1] - from[1]];
-    let length = length_of(way);
-    if length > 0.0 { (way.map(|part| part / length), length) } else { ([1.0, 0.0], 0.0) }
 }
 
 #[cfg(test)]

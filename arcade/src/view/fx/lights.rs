@@ -2,9 +2,9 @@
 //! struck, a wave that runs out from there, and the light that both throw on
 //! everything about them.
 use super::air::{Passing, Sight, Throw};
-use crate::gfx::Pixel;
 use crate::gfx::colour::WHITE;
-use crate::gfx::light::{Hoop, Point, dimmed};
+use crate::gfx::light::{Hoop, dimmed};
+use crate::gfx::{Pixel, Point};
 
 /// A gleam and a flash take this long to flare up.
 const FLARE_TICKS: f32 = 2.0;

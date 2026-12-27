@@ -116,7 +116,7 @@ fn main() {
         to_beat: Some(20_000),
     };
     let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false };
-    let pulse = Pulse { beat: 0.5, age: 0, lively: true };
+    let pulse = Pulse { beat: 0.5, age: 0 };
     let layers = vec![
         layer("the world, at the floor", |frame| {
             draw_world(&mut world.borrow_mut(), frame, &state, &shot(&at_the_floor, playfield));

@@ -18,14 +18,17 @@
 //! assert_eq!(frame.at(0, 24), rgb(0xFFC040));
 //! ```
 pub mod alphabet;
+pub mod brush;
 pub mod chance;
 pub mod colour;
 pub mod cutout;
+pub mod ease;
 pub mod globe;
 pub mod light;
 pub mod nudge;
 pub mod pen;
 pub mod pixel_art;
+pub mod plane;
 pub mod png;
 pub mod rect;
 pub mod resize;
@@ -35,7 +38,9 @@ pub mod surface;
 pub mod text;
 
 pub use cutout::Cutout;
+pub use ease::ease;
 pub use globe::Globe;
+pub use plane::Point;
 pub use rect::Rect;
 pub use stamp::{Blend, Stamp};
 pub use surface::{Pixel, Surface};

@@ -13,9 +13,8 @@
 //! player chooses theirs.
 use super::sheet::Patch;
 use crate::art::look::Look;
-use crate::gfx::Pixel;
-use crate::gfx::colour;
 use crate::gfx::surface::{CLEAR, opaque};
+use crate::gfx::{Pixel, colour, ease};
 use crate::sim::state::Class;
 
 /// Whose colours a rider wears.
@@ -211,20 +210,20 @@ impl Ink {
         let hue = hue_degrees(paint, brightest, spread);
         let luma = red * LUMA[0] + green * LUMA[1] + blue * LUMA[2];
 
-        let feather = (1.0 - smoothstep(14.0, 26.0, hue.abs())) * smoothstep(0.30, 0.55, saturation);
-        let yellow = smoothstep(0.40, 0.55, red - blue).max(smoothstep(0.24, 0.34, green - blue));
-        let horn = smoothstep(16.0, 24.0, hue) * (1.0 - smoothstep(58.0, 70.0, hue)) * yellow * (1.0 - feather);
-        let warm = smoothstep(12.0, 20.0, hue) * (1.0 - smoothstep(62.0, 72.0, hue));
-        let body = smoothstep(0.06, 0.14, saturation) * smoothstep(0.08, 0.16, brightest) * warm;
+        let feather = (1.0 - ease(14.0, 26.0, hue.abs())) * ease(0.30, 0.55, saturation);
+        let yellow = ease(0.40, 0.55, red - blue).max(ease(0.24, 0.34, green - blue));
+        let horn = ease(16.0, 24.0, hue) * (1.0 - ease(58.0, 70.0, hue)) * yellow * (1.0 - feather);
+        let warm = ease(12.0, 20.0, hue) * (1.0 - ease(62.0, 72.0, hue));
+        let body = ease(0.06, 0.14, saturation) * ease(0.08, 0.16, brightest) * warm;
         let body = body * (1.0 - feather) * (1.0 - horn);
 
         let mut dyed = paint;
         dyed = mix(dyed, clamped(scale(self.body, luma / BODY_REFERENCE_LUMA)), body * self.body_mix);
         dyed = mix(dyed, clamped(scale(self.horn, luma / HORN_REFERENCE_LUMA * HORN_DIM)), horn * self.horn_mix);
-        let pale = smoothstep(0.2, 0.6, 1.0 - saturation) * smoothstep(0.6, 1.0, brightest);
+        let pale = ease(0.2, 0.6, 1.0 - saturation) * ease(0.6, 1.0, brightest);
         dyed = mix(dyed, mix(self.ramp(brightest), self.highlight, pale), feather);
         if let Some(glint) = self.glint {
-            let vivid = smoothstep(0.985, 0.998, brightest) * smoothstep(0.72, 0.80, saturation);
+            let vivid = ease(0.985, 0.998, brightest) * ease(0.72, 0.80, saturation);
             dyed = mix(dyed, glint, feather * vivid);
         }
         clamped(dyed)
@@ -233,9 +232,9 @@ impl Ink {
     /// The feather ramp at a brightness: shadow to mid, then mid to light.
     fn ramp(&self, brightness: f32) -> Colour {
         if brightness < 0.5 {
-            mix(self.shadow, self.mid, smoothstep(0.06, 0.5, brightness))
+            mix(self.shadow, self.mid, ease(0.06, 0.5, brightness))
         } else {
-            mix(self.mid, self.light, smoothstep(0.5, 0.95, brightness))
+            mix(self.mid, self.light, ease(0.5, 0.95, brightness))
         }
     }
 }
@@ -251,12 +250,6 @@ fn hue_degrees([red, green, blue]: Colour, brightest: f32, spread: f32) -> f32 {
         ((red - green) / spread + 4.0) * 60.0
     };
     if hue > 180.0 { hue - 360.0 } else { hue }
-}
-
-/// 0 below `low`, 1 above `high`, and an easy curve between.
-fn smoothstep(low: f32, high: f32, value: f32) -> f32 {
-    let t = ((value - low) / (high - low)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 fn mix(from: Colour, to: Colour, share: f32) -> Colour {

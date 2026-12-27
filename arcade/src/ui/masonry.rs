@@ -36,9 +36,14 @@ impl Masonry {
         &self.towers
     }
 
+    /// The same from so far off that all of it has the shades of the crystal.
+    pub fn skyline(&self, crystal: &Crystal) -> Surface {
+        dyed(&self.towers, crystal, |_, _| true)
+    }
+
     /// The lip and everything that hangs from it.
     pub fn vaults(&self, crystal: &Crystal) -> Surface {
-        dyed(&self.vaults, crystal)
+        dyed(&self.vaults, crystal, is_crystal)
     }
 
     /// The lip and the crystal below it drawn up short, to hang over the sky.
@@ -48,7 +53,7 @@ impl Masonry {
         let below = self.vaults.part(Rect::new(0, LIP_ROWS, w, h - LIP_ROWS));
         let short = below.resized(w as usize, (EAVES_ROWS - LIP_ROWS) as usize);
         eaves.stamp(&short, 0, LIP_ROWS, Stamp::REPLACE);
-        dyed(&eaves, crystal)
+        dyed(&eaves, crystal, is_crystal)
     }
 }
 
@@ -66,12 +71,17 @@ fn mirrored_about(picture: &Surface, middle: usize) -> Surface {
     whole
 }
 
-/// The picture with its crystal, which is whatever is bluer than it is red, in other colours. Gold stays gold.
-fn dyed(picture: &Surface, crystal: &Crystal) -> Surface {
+/// Crystal is whatever is bluer than it is red. Gold is not.
+fn is_crystal(red: u32, blue: u32) -> bool {
+    blue >= red
+}
+
+/// The picture with other colours wherever what is so red and so blue is `chosen`.
+fn dyed(picture: &Surface, crystal: &Crystal, chosen: impl Fn(u32, u32) -> bool) -> Surface {
     let mut dyed = picture.clone();
     for pixel in dyed.pixels_mut() {
         let [red, green, blue, alpha] = unpack(*pixel).map(u32::from);
-        if blue >= red && alpha > 0 {
+        if alpha > 0 && chosen(red, blue) {
             // Light as an eye sees it, an eighth of the whole range brighter than it is.
             let light = (3 * red + 5 * green + 2 * blue) * 255 / (8 * alpha);
             *pixel = scaled(tone(crystal, light.min(255)), alpha);
@@ -113,7 +123,8 @@ mod tests {
     fn the_stone_is_the_same_on_both_sides() {
         let masonry = Masonry::of(Islands::load().art(GROUND));
         let crystal = Theme::of(Plumage::Blue).crystal();
-        for stone in [masonry.towers(), &masonry.vaults(&crystal), &masonry.eaves(&crystal)] {
+        let cut = [masonry.towers().clone(), masonry.skyline(&crystal), masonry.vaults(&crystal)];
+        for stone in cut.into_iter().chain([masonry.eaves(&crystal)]) {
             assert_eq!(stone.width(), 768);
             assert!(stone.rows().all(|row| row.iter().eq(row.iter().rev())));
         }

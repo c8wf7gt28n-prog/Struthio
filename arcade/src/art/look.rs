@@ -2,8 +2,8 @@
 //!
 //! The old game gave its light to every frame, on the graphics card, once the frame was drawn. Here each colour of the
 //! art is given it once, as the art loads, and a frame needs no finishing pass at all.
-use crate::gfx::Pixel;
 use crate::gfx::surface::{pack, unpack};
+use crate::gfx::{Pixel, ease};
 use std::sync::LazyLock;
 
 /// Which colours loaded art has.
@@ -96,8 +96,7 @@ fn gathered([red, green, blue]: [f32; 3]) -> [f32; 3] {
     let hue =
         if brightest == green { ((blue - red) / spread + 2.0) * 60.0 } else { ((red - green) / spread + 4.0) * 60.0 };
     let saturation = spread / brightest;
-    let blueness =
-        smoothstep(160.0, 178.0, hue) * (1.0 - smoothstep(228.0, 245.0, hue)) * smoothstep(0.10, 0.25, saturation);
+    let blueness = ease(160.0, 178.0, hue) * (1.0 - ease(228.0, 245.0, hue)) * ease(0.10, 0.25, saturation);
     if blueness == 0.0 {
         return [red, green, blue];
     }
@@ -108,11 +107,6 @@ fn gathered([red, green, blue]: [f32; 3]) -> [f32; 3] {
         let sector = if sector >= 6.0 { sector - 6.0 } else { sector };
         brightest - spread * sector.min(4.0 - sector).clamp(0.0, 1.0)
     })
-}
-
-fn smoothstep(from: f32, to: f32, value: f32) -> f32 {
-    let along = ((value - from) / (to - from)).clamp(0.0, 1.0);
-    along * along * (3.0 - 2.0 * along)
 }
 
 #[cfg(test)]

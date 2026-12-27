@@ -1,9 +1,8 @@
 //! The points that rise from where they were won.
 use super::air::{Passing, Sight, way};
 use crate::gfx::colour::{rgba, scaled};
-use crate::gfx::light::Point;
 use crate::gfx::text::grouped;
-use crate::gfx::{Align, Typeface};
+use crate::gfx::{Align, Point, Typeface};
 
 /// What points are written in, and those worth shouting about.
 static FIGURES: [Typeface; 2] = [Typeface::heavy(30), Typeface::heavy(50)];

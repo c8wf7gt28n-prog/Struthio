@@ -6,9 +6,9 @@ use super::WIDTH;
 use super::grade::Graded;
 use super::light::{lit, scaled};
 use super::night::HORIZON;
-use super::waves::{chance, ease, fraction, phase, wave};
-use crate::gfx::Pixel;
+use super::waves::{chance, fraction, phase, wave};
 use crate::gfx::surface::opaque;
+use crate::gfx::{Pixel, ease};
 use std::ops::Range;
 
 /// The sky is the plate rows above this one: it clears the tallest spire.

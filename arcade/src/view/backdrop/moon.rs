@@ -8,11 +8,11 @@
 //! land in sight, and it is seen to turn.
 use super::WIDTH;
 use super::grade::{Graded, REAR, grade_in, mood_at};
-use super::waves::{billows, ease};
+use super::waves::billows;
 use crate::gfx::chance::chance;
 use crate::gfx::colour::rgba;
 use crate::gfx::surface::opaque;
-use crate::gfx::{Cutout, Globe, Pixel, Rect, Stamp, Surface};
+use crate::gfx::{Cutout, Globe, Pixel, Rect, Stamp, Surface, ease};
 use std::f32::consts::{PI, SQRT_2};
 use std::ops::Range;
 
@@ -78,7 +78,7 @@ impl Moon {
         let [at_the_floor, at_the_summit] = DOWN.map(|down| down as f64);
         let down = (at_the_floor + (at_the_summit - at_the_floor) * climb).round() as usize;
         let left = ACROSS - HALO;
-        for (line, row) in rows.chunks_exact_mut(WIDTH).skip(down - HALO).take(2 * HALO).enumerate() {
+        for (line, row) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().skip(down - HALO).take(2 * HALO).enumerate() {
             self.halo.lay_row(line, 0..WIDTH - left, false, &mut row[left..]);
         }
         self.globe.draw(rows, WIDTH, (ACROSS as i32, down as i32), turn);
@@ -226,7 +226,8 @@ mod tests {
         for (climb, down) in [(0.0, 190), (0.5, 222), (1.0, 254)] {
             let mut rows = vec![BLACK; WIDTH * PLAYFIELD_ROWS];
             moon.draw(&mut rows, climb, 0.3);
-            let around = rows.chunks_exact(WIDTH).skip(down - half).flat_map(|row| &row[ACROSS - half..][..2 * half]);
+            let around =
+                rows.as_chunks::<WIDTH>().0[down - half..].iter().flat_map(|row| &row[ACROSS - half..][..2 * half]);
             let solid = disc.pixels().iter().zip(around).filter(|(disc, _)| unpack(**disc)[3] == 255);
             assert!(solid.into_iter().all(|(disc, seen)| disc == seen), "with the camera at {climb}");
         }

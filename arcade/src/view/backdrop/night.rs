@@ -6,10 +6,10 @@ use super::grade::Graded;
 use super::light::{FULL_GAIN, dim, glow_of, lift};
 use super::spans::Spans;
 use super::tide::Lit;
-use super::waves::{ease, fraction, hump, phase};
+use super::waves::{fraction, hump, phase};
 use super::{PLATE_ROWS, WIDTH};
 use crate::gfx::surface::opaque;
-use crate::gfx::{Cutout, Pixel, Surface};
+use crate::gfx::{Cutout, Pixel, Surface, ease};
 use std::f32::consts::TAU;
 
 /// The plate row where the grid floor meets the city.

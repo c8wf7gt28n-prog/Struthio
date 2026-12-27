@@ -64,7 +64,7 @@ impl Surface {
     }
 
     /// The part of each row that lies inside `area`, with the row's number.
-    fn runs_within(&mut self, area: Rect) -> impl Iterator<Item = (i32, &mut [Pixel])> {
+    pub(super) fn runs_within(&mut self, area: Rect) -> impl Iterator<Item = (i32, &mut [Pixel])> {
         let seen = area.intersection(Rect::of(self));
         let columns = if seen.is_empty() { 0..0 } else { seen.x as usize..seen.right() as usize };
         let rows = if seen.is_empty() { 0..0 } else { seen.y..seen.bottom() };

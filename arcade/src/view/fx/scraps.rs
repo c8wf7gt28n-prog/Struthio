@@ -7,8 +7,7 @@
 use super::air::{Drift, Passing, Sight, Throw};
 use crate::art::riders::Feathers;
 use crate::gfx::colour::{over, rgb, scaled};
-use crate::gfx::light::Point;
-use crate::gfx::{Pixel, Rect, Surface};
+use crate::gfx::{Pixel, Point, Rect, Surface};
 use std::f32::consts::{PI, TAU};
 
 /// A shape is a square of this many frame pixels.

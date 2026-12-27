@@ -3,8 +3,7 @@
 //! as the air lets it. So where a thing is depends on nothing but how it was
 //! thrown and how long ago.
 use super::scraps::Shapes;
-use crate::gfx::light::Point;
-use crate::gfx::{Rect, Surface};
+use crate::gfx::{Point, Rect, Surface};
 
 /// The world is this many frame pixels round.
 const AROUND: f32 = 768.0;

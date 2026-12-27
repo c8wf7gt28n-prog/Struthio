@@ -1,6 +1,7 @@
 //! Waves and chance: the shapes everything alive in the backdrop moves to.
 //! They are the old shader's own, so a star twinkles and a pulse swells
 //! exactly as it did.
+use crate::gfx::ease;
 
 /// The part of a number after the point, counted up from the whole number below.
 pub(super) fn fraction(x: f32) -> f32 {
@@ -16,12 +17,6 @@ pub(super) fn hump(x: f32) -> f32 {
 pub(super) fn wave(x: f32) -> f32 {
     let along = fraction(x);
     if along < 0.5 { hump(along * 2.0) } else { -hump(along * 2.0 - 1.0) }
-}
-
-/// A ramp from 0 at `from` to 1 at `to`, eased at both ends.
-pub(super) fn ease(from: f32, to: f32, x: f32) -> f32 {
-    let along = ((x - from) / (to - from)).clamp(0.0, 1.0);
-    along * along * (3.0 - 2.0 * along)
 }
 
 /// A number from 0 to 1 that looks like chance but is always the same for

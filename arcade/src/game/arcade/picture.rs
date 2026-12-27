@@ -169,7 +169,7 @@ impl Arcade {
             strength: if choosing { 1.0 } else { self.flyer().player.wing as f32 / WING_MAX as f32 },
             resting: menu_up && !choosing,
         };
-        let pulse = Pulse { beat: self.beat(), age: self.age, lively: !cabinet.calm };
+        let pulse = Pulse { beat: self.beat(), age: self.age };
         // On a frame with no deck a card has the wings' place, unless it is choosing how they look.
         let shown = cabinet.touched() && (layout.has_deck() || choosing || !menu_up);
         self.deck.draw(frame, layout, shown.then_some(&hands), &pulse)

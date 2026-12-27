@@ -11,7 +11,7 @@ pub fn painted(art: &[&str], scale: i32, colour_of: impl Fn(u8) -> Pixel) -> Sur
 }
 
 /// Every pixel of the art that is not clear: where it is, and its letter.
-pub fn inked<'a>(art: &'a [&str]) -> impl Iterator<Item = (i32, i32, u8)> + 'a {
+fn inked<'a>(art: &'a [&str]) -> impl Iterator<Item = (i32, i32, u8)> + 'a {
     (0..)
         .zip(art)
         .flat_map(|(y, row)| (0..).zip(row.bytes()).map(move |(x, ink)| (x, y, ink)))

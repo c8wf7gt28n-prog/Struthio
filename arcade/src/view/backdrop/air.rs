@@ -5,8 +5,9 @@
 //! size and laid over the plate for good, once, as it loads. A frame pays nothing for it.
 use super::grade::{Graded, Light, mix, mood_at};
 use super::night::HORIZON;
-use super::waves::{billows, ease};
+use super::waves::billows;
 use super::{PLATE_ROWS, WIDTH};
+use crate::gfx::ease;
 
 /// A cell of the grid is this many pixels of the plate square.
 const CELL: usize = 4;

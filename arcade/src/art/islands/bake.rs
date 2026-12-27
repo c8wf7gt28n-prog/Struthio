@@ -9,7 +9,7 @@ use super::glow::Glow;
 use super::sheet::{CAP_ROWS, Master};
 use crate::art::look::Look;
 use crate::gfx::surface::{CLEAR, opaque, pack, unpack};
-use crate::gfx::{Pixel, Surface};
+use crate::gfx::{Pixel, Surface, ease};
 use std::ops::Range;
 
 /// The thin bright line along the lip of every standing island.
@@ -190,11 +190,9 @@ fn island_palette([red, green, blue]: [f32; 3], look: Look) -> [f32; 3] {
     }
     let hue = if brightest == red { (green - blue) / spread * 60.0 } else { ((blue - red) / spread + 2.0) * 60.0 };
     let saturation = spread / brightest;
-    let lit = smoothstep(0.10, 0.20, brightest);
-    let crimson =
-        smoothstep(-48.0, -32.0, hue) * (1.0 - smoothstep(20.0, 32.0, hue)) * smoothstep(0.28, 0.45, saturation) * lit;
-    let lemon =
-        smoothstep(34.0, 42.0, hue) * (1.0 - smoothstep(66.0, 76.0, hue)) * smoothstep(0.25, 0.40, saturation) * lit;
+    let lit = ease(0.10, 0.20, brightest);
+    let crimson = ease(-48.0, -32.0, hue) * (1.0 - ease(20.0, 32.0, hue)) * ease(0.28, 0.45, saturation) * lit;
+    let lemon = ease(34.0, 42.0, hue) * (1.0 - ease(66.0, 76.0, hue)) * ease(0.25, 0.40, saturation) * lit;
     let hue = hue + (tip_hue(look) - hue) * crimson - GOLD_TURN * lemon;
     let saturation = saturation * (1.0 - RED_SOFTENING * crimson);
     [5.0, 3.0, 1.0].map(|offset| {
@@ -209,9 +207,4 @@ fn burning([red, green, blue]: [f32; 3]) -> f32 {
     let fissure = red > 0.55 && green < 0.40 && red > blue * 1.4;
     let core = if blue >= 0.6 { ((green.min(blue) - red - 0.15) / 0.35).clamp(0.0, 1.0) } else { 0.0 };
     if fissure { 1.0 } else { core }
-}
-
-fn smoothstep(from: f32, to: f32, value: f32) -> f32 {
-    let along = ((value - from) / (to - from)).clamp(0.0, 1.0);
-    along * along * (3.0 - 2.0 * along)
 }
