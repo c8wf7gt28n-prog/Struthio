@@ -9,7 +9,7 @@ use super::tide::Lit;
 use super::waves::{fraction, hump, phase};
 use super::{PLATE_ROWS, WIDTH};
 use crate::gfx::surface::opaque;
-use crate::gfx::{Cutout, Pixel, Surface, ease};
+use crate::gfx::{Cutout, Pixel, Stamp, Surface, ease};
 use std::f32::consts::TAU;
 
 /// The plate row where the grid floor meets the city.
@@ -92,7 +92,7 @@ impl Night {
                 }
             })
             .collect();
-        Night { plate: Lit::new(Cutout::of(plate)), glow, glowing, floor }
+        Night { plate: Lit::new(Cutout::of(&plate)), glow, glowing, floor }
     }
 
     /// Fills `rows` with the plate from row `top` down, lit for this moment.
@@ -100,21 +100,15 @@ impl Night {
     pub fn draw(&mut self, rows: &mut [Pixel], top: usize, ticks: f64, beat: f32, alive: bool) {
         let hour = Hour::at(ticks, beat);
         for (out, row) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().zip(top..) {
-            let gain = if alive && row >= CITY_TOP { self.gain(row, &hour) } else { 0 };
             let plate = if alive { self.plate.at(row, ticks) } else { self.plate.still() };
-            let painted = plate.picture().row(row);
-            if gain == 0 {
-                out.copy_from_slice(painted);
-                continue;
+            plate.lay_row(row, 0..WIDTH, Stamp::OVER, out);
+            let gain = if alive && row >= CITY_TOP { self.gain(row, &hour) } else { 0 };
+            if gain != 0 {
+                let glow = &self.glow[(row - CITY_TOP) * WIDTH..][..WIDTH];
+                for span in self.glowing.of(row - CITY_TOP) {
+                    swell(&mut out[span.clone()], &glow[span], gain);
+                }
             }
-            let glow = &self.glow[(row - CITY_TOP) * WIDTH..][..WIDTH];
-            let mut done = 0;
-            for span in self.glowing.of(row - CITY_TOP) {
-                out[done..span.start].copy_from_slice(&painted[done..span.start]);
-                swell(&mut out[span.clone()], &painted[span.clone()], &glow[span.clone()], gain);
-                done = span.end;
-            }
-            out[done..].copy_from_slice(&painted[done..]);
         }
     }
 
@@ -146,15 +140,14 @@ impl Hour {
     }
 }
 
-/// Writes a stretch of a row: the paint with `gain` 256ths of its glow added,
-/// or taken away when the gain is below nothing.
-fn swell(out: &mut [Pixel], painted: &[Pixel], glow: &[Pixel], gain: i32) {
+/// Adds `gain` 256ths of its glow to a stretch of a row, or takes it away when the gain is below nothing.
+fn swell(row: &mut [Pixel], glow: &[Pixel], gain: i32) {
     let share = gain.unsigned_abs().min(FULL_GAIN);
-    let points = out.iter_mut().zip(painted).zip(glow);
+    let points = row.iter_mut().zip(glow);
     if gain > 0 {
-        points.for_each(|((out, &painted), &glow)| *out = lift(painted, glow, share));
+        points.for_each(|(point, &glow)| *point = lift(*point, glow, share));
     } else {
-        points.for_each(|((out, &painted), &glow)| *out = dim(painted, glow, share));
+        points.for_each(|(point, &glow)| *point = dim(*point, glow, share));
     }
 }
 
@@ -178,9 +171,7 @@ mod tests {
     fn added(night: &mut Night, top: usize, ticks: f64, beat: f32) -> Vec<i32> {
         let red = |pixel: Pixel| (pixel & 0xff) as i32;
         let rows = drawn(night, top, ticks, beat);
-        (0..200)
-            .map(|row| red(rows[row * WIDTH]) - red(night.plate.at(top + row, ticks).picture().row(top + row)[0]))
-            .collect()
+        (0..200).map(|row| red(rows[row * WIDTH]) - red(night.plate.row(top + row, ticks)[0])).collect()
     }
 
     #[test]

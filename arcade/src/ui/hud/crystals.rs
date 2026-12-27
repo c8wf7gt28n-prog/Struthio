@@ -85,7 +85,7 @@ impl Crystals {
             places: facets(&lit),
             lit: brightened(&lit),
             burning: brightened(&masonry.eaves(&BURNING)),
-            dark: Cutout::of(masonry.eaves(&DARK)),
+            dark: Cutout::of(&masonry.eaves(&DARK)),
             glints: GLINT
                 .map(|art| painted(art, SCALE, |ink| if ink == b'W' { rgb(0xFFFFFF) } else { theme.feathers[0] })),
         }
@@ -157,7 +157,7 @@ fn brightened(eaves: &Surface) -> [Cutout; BEAT_STEPS] {
     std::array::from_fn(|step| {
         let mut bright = eaves.clone();
         bright.stamp(eaves, 0, 0, Stamp::LIGHT.faded((step * BEAT_LIGHT / (BEAT_STEPS - 1)) as u8));
-        Cutout::of(bright)
+        Cutout::of(&bright)
     })
 }
 

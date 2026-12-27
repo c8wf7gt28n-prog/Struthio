@@ -42,8 +42,7 @@ fn main() {
     let load_ms = started.elapsed().as_secs_f64() * 1000.0;
     let started = Instant::now();
     let pictures = Livery::ALL.into_iter().flat_map(|livery| Pose::all().map(move |pose| (livery, pose)));
-    let bytes: usize =
-        pictures.map(|(livery, pose)| size_of_val(riders.picture(livery, pose).surface().pixels())).sum();
+    let bytes: usize = pictures.map(|(livery, pose)| riders.picture(livery, pose).cutout().bytes()).sum();
     let each_ms = started.elapsed().as_secs_f64() * 1000.0 / (Livery::ALL.len() * Pose::COUNT) as f64;
     println!("loaded in {load_ms:.1} ms; {each_ms:.2} ms to a picture; {:.1} MB in all", bytes as f64 / 1048576.0);
 

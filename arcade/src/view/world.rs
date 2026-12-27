@@ -358,7 +358,7 @@ impl World {
             let art = self.islands.art(number);
             for [left, top] in art.places(spot, shot.places.view) {
                 let (left, top) = (left as i32 + shot.playfield.x, top as i32 + shot.playfield.y);
-                let shown = Rect::of(art.picture()).moved(left, top).intersection(shot.playfield);
+                let shown = art.cutout.bounds().moved(left, top).intersection(shot.playfield);
                 if shown.is_empty() {
                     continue;
                 }

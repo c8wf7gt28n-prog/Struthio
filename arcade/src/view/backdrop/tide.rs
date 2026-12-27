@@ -11,6 +11,8 @@
 use super::WIDTH;
 use crate::gfx::surface::pack;
 use crate::gfx::{Cutout, Pixel};
+#[cfg(test)]
+use crate::gfx::{Stamp, surface::CLEAR};
 use std::f32::consts::TAU;
 
 /// How many ticks a row keeps the light it was given.
@@ -49,7 +51,7 @@ impl Lit {
     pub fn new(paint: Cutout) -> Lit {
         Lit {
             lit: paint.clone(),
-            lit_for: vec![None; paint.picture().height()],
+            lit_for: vec![None; paint.height()],
             paint,
             // Each wave swings about half an even gain, so that the two of them together swing about a whole one.
             waves: [COLD, WARM].map(|wave| {
@@ -71,10 +73,17 @@ impl Lit {
         let turn = tick - (tick + row as i64) % TURN;
         if self.lit_for[row].replace(turn) != Some(turn) {
             let gains = self.gains(row, turn);
-            let paint = self.paint.picture().row(row);
-            self.lit.repaint(row, |from, lit| light(lit, &paint[from..], &gains[from..]));
+            self.lit.repaint(row, &self.paint, |from, paint, lit| light(lit, paint, &gains[from..]));
         }
         &self.lit
+    }
+
+    /// One row in the light of a moment, on a clear ground.
+    #[cfg(test)]
+    pub fn row(&mut self, row: usize, ticks: f64) -> Vec<Pixel> {
+        let mut lit = vec![CLEAR; WIDTH];
+        self.at(row, ticks).lay_row(row, 0..WIDTH, Stamp::OVER, &mut lit);
+        lit
     }
 
     /// How much every point of a row gains at a tick.
@@ -125,11 +134,7 @@ mod tests {
     const ROWS: usize = 24;
 
     fn plate(pixel: Pixel) -> Lit {
-        Lit::new(Cutout::of(Surface::filled(WIDTH, ROWS, pixel)))
-    }
-
-    fn row(plate: &mut Lit, row: usize, ticks: f64) -> Vec<Pixel> {
-        plate.at(row, ticks).picture().row(row).to_vec()
+        Lit::new(Cutout::of(&Surface::filled(WIDTH, ROWS, pixel)))
     }
 
     /// One channel of a row of pixels.
@@ -147,15 +152,14 @@ mod tests {
         }
         let mut fresh = plate(opaque(90, 130, 170));
         for at in 0..ROWS {
-            assert_eq!(row(&mut watched, at, 100.0), row(&mut fresh, at, 100.0), "row {at}");
+            assert_eq!(watched.row(at, 100.0), fresh.row(at, 100.0), "row {at}");
         }
     }
 
     #[test]
     fn the_rows_take_turns_to_be_lit() {
         let mut plate = plate(opaque(90, 130, 170));
-        let mut lit_at =
-            |tick: i32| -> Vec<Vec<Pixel>> { (0..ROWS).map(|at| row(&mut plate, at, tick.into())).collect() };
+        let mut lit_at = |tick: i32| -> Vec<Vec<Pixel>> { (0..ROWS).map(|at| plate.row(at, tick.into())).collect() };
         let mut before = lit_at(200);
         for tick in 201..240 {
             let now = lit_at(tick);
@@ -169,7 +173,7 @@ mod tests {
     fn cold_light_and_warm_light_travel_apart() {
         let mut plate = plate(opaque(100, 100, 100));
         let mut crest = |of: usize, at: usize| {
-            let row = row(&mut plate, at, 0.0);
+            let row = plate.row(at, 0.0);
             let peak = channel(&row, of).max();
             channel(&row, of).position(|light| Some(light) == peak).expect("a row has a brightest point")
         };
@@ -184,7 +188,7 @@ mod tests {
         for of in 0..3 {
             let seen: Vec<u32> = (0..ROUND)
                 .step_by(40)
-                .flat_map(|tick| channel(&row(&mut plate, 5, tick as f64), of).map(u32::from).collect::<Vec<_>>())
+                .flat_map(|tick| channel(&plate.row(5, tick as f64), of).map(u32::from).collect::<Vec<_>>())
                 .collect();
             let mean = seen.iter().sum::<u32>() / seen.len() as u32;
             assert!((118..=121).contains(&mean), "channel {of} is {mean} on the whole, for paint of 120");
@@ -198,7 +202,7 @@ mod tests {
         let glass = premultiply(250, 250, 250, 100);
         let mut plate = plate(glass);
         for tick in (0..ROUND).step_by(50) {
-            assert!(row(&mut plate, 3, tick as f64).iter().all(|&pixel| {
+            assert!(plate.row(3, tick as f64).iter().all(|&pixel| {
                 let [red, green, blue, alpha] = unpack(pixel);
                 alpha == 100 && red.max(green).max(blue) <= alpha
             }));
@@ -208,9 +212,9 @@ mod tests {
     #[test]
     fn the_tide_comes_round_and_no_clock_is_too_late_for_it() {
         let mut plate = plate(opaque(90, 130, 170));
-        assert_eq!(row(&mut plate, 7, 123.0), row(&mut plate, 7, 123.0 + 9.0 * ROUND as f64));
+        assert_eq!(plate.row(7, 123.0), plate.row(7, 123.0 + 9.0 * ROUND as f64));
         for ticks in [1e300, -1e300, -5.5, f64::from(u32::MAX) * 60.0] {
-            assert_eq!(row(&mut plate, 7, ticks).len(), WIDTH);
+            assert_eq!(plate.row(7, ticks).len(), WIDTH);
         }
         assert!([COLD, WARM].iter().all(|wave| ROUND % wave.ticks == 0) && ROUND % TURN == 0);
     }

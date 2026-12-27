@@ -101,7 +101,7 @@ fn every_island_is_cut_as_the_old_game_cut_it() {
     for (number, old) in OLD.iter().enumerate() {
         let art = islands.art(number);
         assert_eq!(art.offset[1], -(old.decoration as i64), "{}: rows of decoration", old.id);
-        assert_eq!(art.picture().height(), old.decoration + old.depth, "{}: rows in all", old.id);
+        assert_eq!(art.cutout.height(), old.decoration + old.depth, "{}: rows in all", old.id);
     }
 }
 
@@ -111,9 +111,9 @@ fn every_island_is_the_colour_the_old_game_showed() {
         |[red, green, blue, alpha]: [usize; 4]| [red, green, blue].map(|channel| channel * 255 / alpha.max(1));
     let islands = Islands::load();
     for (number, old) in OLD.iter().enumerate() {
-        let art = islands.art(number);
+        let (art, picture) = (islands.art(number), islands.art(number).picture());
         for [column, row, theirs @ ..] in old.probes {
-            let ours = unpack(art.picture().at(column + art.offset[0].unsigned_abs() as usize, row)).map(usize::from);
+            let ours = unpack(picture.at(column + art.offset[0].unsigned_abs() as usize, row)).map(usize::from);
             let apart = painted(ours).iter().zip(painted(theirs)).map(|(ours, theirs)| ours.abs_diff(theirs)).max();
             assert!(
                 apart <= Some(STEPS_APART),

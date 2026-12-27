@@ -306,7 +306,7 @@ fn draw_islands(islands: &Islands, frame: &mut Surface, state: &State, playfield
         let art = islands.art(number);
         for [left, top] in art.places(spot, view) {
             let (left, top) = (left as i32 + playfield.x, top as i32 + playfield.y);
-            let shown = Rect::of(art.picture()).moved(left, top).intersection(playfield);
+            let shown = art.cutout.bounds().moved(left, top).intersection(playfield);
             if shown.is_empty() {
                 continue;
             }

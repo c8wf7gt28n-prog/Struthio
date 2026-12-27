@@ -113,9 +113,9 @@ impl Deck {
             plumage,
             theme,
             undercroft: Undercroft::new(masonry, &theme),
-            wings: [left, right].map(|side| side.map(Cutout::of)),
-            halos: lights.map(|(colour, strength)| Cutout::of(tinted(&halo, scaled(colour, strength)))),
-            both: [theme, lit].map(|theme| Cutout::of(emblem::both(&theme))),
+            wings: [left, right].map(|side| side.each_ref().map(Cutout::of)),
+            halos: lights.map(|(colour, strength)| Cutout::of(&tinted(&halo, scaled(colour, strength)))),
+            both: [theme, lit].map(|theme| Cutout::of(&emblem::both(&theme))),
             gauge: emblem::gauge(),
             shown: None,
         }
@@ -226,7 +226,7 @@ impl Deck {
 
 /// Lays a cutout with its middle at `centre`.
 fn lay_centred(frame: &mut Surface, cutout: &Cutout, (x, y): (i32, i32), how: Stamp, within: Rect) {
-    let Rect { w, h, .. } = Rect::of(cutout.picture());
+    let Rect { w, h, .. } = cutout.bounds();
     frame.lay(cutout, x - w / 2, y - h / 2, how, within);
 }
 

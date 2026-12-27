@@ -69,11 +69,7 @@ impl Surface {
         let columns = first as usize..(first + seen.w) as usize;
         for row in 0..seen.h {
             let from = &picture.row((part.y + seen.y - y + row) as usize)[columns.clone()];
-            let onto = &mut self.row_mut((seen.y + row) as usize)[seen.x as usize..seen.right() as usize];
-            match how.mirror {
-                false => lay(onto, from.iter(), how),
-                true => lay(onto, from.iter().rev(), how),
-            }
+            lay(&mut self.row_mut((seen.y + row) as usize)[seen.x as usize..seen.right() as usize], from, how);
         }
     }
 
@@ -105,11 +101,14 @@ impl Surface {
 }
 
 /// Lays a run of a picture's pixels on a run of a row.
-fn lay<'a>(onto: &mut [Pixel], from: impl Iterator<Item = &'a Pixel>, how: Stamp) {
-    if how.tint == WHITE {
-        meet(onto, from.copied(), how.blend);
-    } else {
-        meet(onto, from.map(|&pixel| tinted(pixel, how.tint)), how.blend);
+pub(super) fn lay(onto: &mut [Pixel], from: &[Pixel], how: Stamp) {
+    let (from, plain) = (from.iter().copied(), how.tint == WHITE);
+    let dyed = |pixel| tinted(pixel, how.tint);
+    match (how.mirror, plain) {
+        (false, true) => meet(onto, from, how.blend),
+        (true, true) => meet(onto, from.rev(), how.blend),
+        (false, false) => meet(onto, from.map(dyed), how.blend),
+        (true, false) => meet(onto, from.rev().map(dyed), how.blend),
     }
 }
 

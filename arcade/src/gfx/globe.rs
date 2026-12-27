@@ -1,6 +1,6 @@
 //! A globe: a map wrapped right round a ball and seen from in front, as it turns in a light that does not.
 use super::colour::{mix, over, rgb, rgba, scaled};
-use super::{Cutout, Pixel, Surface};
+use super::{Cutout, Pixel, Stamp, Surface};
 use std::f32::consts::{FRAC_1_SQRT_2, PI, TAU};
 use std::ops::Range;
 
@@ -57,12 +57,12 @@ impl Globe {
             let map_row = ((down.asin() / PI + 0.5) * map.height() as f32) as usize;
             chords.push(Chord { row, left, longitudes: from..longitudes.len(), map_row });
         }
-        Globe { map, chords, longitudes, light: Cutout::of(light(radius)) }
+        Globe { map, chords, longitudes, light: Cutout::of(&light(radius)) }
     }
 
     /// How far from its middle the globe can touch a pixel, across and down.
     pub fn reach(&self) -> i32 {
-        self.light.picture().width() as i32 / 2
+        self.light.width() as i32 / 2
     }
 
     /// Draws the globe `turn` turns round, its middle at (`x`, `y`), into rows that are `width` pixels long. Rows of it
@@ -86,7 +86,7 @@ impl Globe {
         let shown = across.min(width - left);
         for line in 0..across {
             let Some(row) = row_of(rows, width, top + line as i32) else { continue };
-            self.light.lay_row(line, 0..shown, false, &mut row[left..][..shown]);
+            self.light.lay_row(line, 0..shown, Stamp::OVER, &mut row[left..][..shown]);
         }
     }
 }

@@ -79,7 +79,7 @@ impl Moon {
         let down = (at_the_floor + (at_the_summit - at_the_floor) * climb).round() as usize;
         let left = ACROSS - HALO;
         for (line, row) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().skip(down - HALO).take(2 * HALO).enumerate() {
-            self.halo.lay_row(line, 0..WIDTH - left, false, &mut row[left..]);
+            self.halo.lay_row(line, 0..WIDTH - left, Stamp::OVER, &mut row[left..]);
         }
         self.globe.draw(rows, WIDTH, (ACROSS as i32, down as i32), turn);
     }
@@ -109,7 +109,7 @@ fn halo() -> Cutout {
             }
         }
     }
-    Cutout::of(halo)
+    Cutout::of(&halo)
 }
 
 /// Puts sky from further down the plate where the moon is painted, and wherever its paint shines.

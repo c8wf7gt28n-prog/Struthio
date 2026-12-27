@@ -26,7 +26,7 @@ pub struct Masonry {
 impl Masonry {
     /// Cuts the painting of the ground.
     pub fn of(ground: &IslandArt) -> Masonry {
-        let (whole, lip) = (mirrored_about(ground.picture(), MIDDLE), -ground.offset[1] as i32);
+        let (whole, lip) = (mirrored_about(&ground.picture(), MIDDLE), -ground.offset[1] as i32);
         let Rect { w, h, .. } = Rect::of(&whole);
         Masonry { towers: whole.part(Rect::new(0, 0, w, lip)), vaults: whole.part(Rect::new(0, lip, w, h - lip)) }
     }

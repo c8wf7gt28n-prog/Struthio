@@ -46,7 +46,7 @@ pub use gait::Gait;
 pub use livery::{Feathers, Livery, PLAYERS_OWN};
 pub use pose::{Move, Pose};
 
-use crate::gfx::{Cutout, Surface};
+use crate::gfx::Cutout;
 use crate::sim::rules::BIRD;
 use crate::sim::state::Side;
 use crate::view::camera::{ACROSS, View, column};
@@ -93,7 +93,7 @@ impl Rider {
         let [side, up, down] = REACH.map(|far| (far * self.scale).ceil());
         let size = [2 * side as usize, (up + down) as usize];
         let (picture, [left, top]) = self.puppet.strike(&dance::posture(pose), self.scale, [side, up], size);
-        Picture { cutout: Cutout::of(picture), left: left - side as i32, top: top - up as i32 }
+        Picture { cutout: Cutout::of(&picture), left: left - side as i32, top: top - up as i32 }
     }
 }
 
@@ -142,17 +142,12 @@ impl Picture {
         &self.cutout
     }
 
-    /// The picture's pixels.
-    pub fn surface(&self) -> &Surface {
-        self.cutout.picture()
-    }
-
     /// Where to lay the picture of a rider that faces this way, for one that would have the middle of its feet at
     /// `standing` if it stood there.
     pub fn corner(&self, (x, y): (i32, i32), facing: Side) -> (i32, i32) {
         let left = match facing {
             Side::Right => self.left,
-            Side::Left => -self.left - self.surface().width() as i32,
+            Side::Left => -self.left - self.cutout.width() as i32,
         };
         (x + left, y + self.top)
     }
@@ -211,10 +206,13 @@ mod tests {
 
     const JADE: Feathers = [rgb(0xDFFFEC), rgb(0x86F2BE), rgb(0x34CC90), rgb(0x12865F)];
 
+    /// The paint of a picture, and where it is from the middle of the feet of a standing bird.
     fn painted(picture: &Picture) -> impl Iterator<Item = (i32, i32, Pixel)> {
-        let rows = picture.surface().rows().zip(picture.top..);
-        let pixels = rows.flat_map(|(row, y)| row.iter().zip(picture.left..).map(move |(pixel, x)| (x, y, *pixel)));
-        pixels.filter(|(.., pixel)| *pixel != CLEAR)
+        let surface = picture.cutout.picture();
+        let across = surface.width() as i32;
+        let place = move |at: usize| (picture.left + at as i32 % across, picture.top + at as i32 / across);
+        let pixels = surface.pixels().to_vec().into_iter().enumerate().filter(|(_, pixel)| *pixel != CLEAR);
+        pixels.map(move |(at, pixel)| (place(at).0, place(at).1, pixel))
     }
 
     #[test]
@@ -247,8 +245,8 @@ mod tests {
     #[test]
     fn a_picture_is_made_once_and_kept() {
         let riders = Riders::load();
-        let twice = [0, 1].map(|_| riders.picture(Livery::Hunter, Pose::IDLE).surface().pixels().as_ptr());
-        assert_eq!(twice[0], twice[1]);
+        let picture = || riders.picture(Livery::Hunter, Pose::IDLE);
+        assert!(std::ptr::eq(picture(), picture()));
     }
 
     #[test]
@@ -256,7 +254,7 @@ mod tests {
         let riders = Riders::load();
         for one in [Move::Neutral, Move::Dart, Move::Hit] {
             let picture = riders.picture(Livery::Player, one.at(0.5));
-            let width = picture.surface().width() as i32;
+            let width = picture.cutout.width() as i32;
             let [(right, top), (left, same)] =
                 [Side::Right, Side::Left].map(|facing| picture.corner((200, 300), facing));
             assert_eq!((left + width - 200, same), (200 - right, top), "as far to one side as to the other");
@@ -276,14 +274,13 @@ mod tests {
     fn the_player_is_dressed_in_the_feathers_chosen_and_nobody_else_is() {
         let (azure, mut dressed) = (Riders::load(), Riders::load());
         let as_before = |riders: &Riders| {
-            Livery::ALL.map(|livery| {
-                riders.picture(livery, Pose::IDLE).surface() == azure.picture(livery, Pose::IDLE).surface()
-            })
+            Livery::ALL
+                .map(|livery| riders.picture(livery, Pose::IDLE).cutout == azure.picture(livery, Pose::IDLE).cutout)
         };
         dressed.dress_player(&JADE);
         assert_eq!(as_before(&dressed), [false, true, true, true]);
         let jade = Rider::of_the_player(&JADE, 1.0);
-        assert!(jade.picture(Pose::IDLE).surface() == dressed.picture(Livery::Player, Pose::IDLE).surface());
+        assert!(jade.picture(Pose::IDLE).cutout == dressed.picture(Livery::Player, Pose::IDLE).cutout);
         dressed.dress_player(&PLAYERS_OWN);
         assert_eq!(as_before(&dressed), [true; 4], "and can change back");
     }

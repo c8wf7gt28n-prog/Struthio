@@ -91,8 +91,8 @@ impl Glass {
             let [across, down] = art.offset.map(|side| side as f32 * shrunk);
             let left = (x * COLUMNS_A_PIXEL * shrunk + across).round() as i32;
             let top = ((y - summit) / WORLD_HEIGHT * (PANES as i32 * area.h) as f32 + down).round() as i32;
-            let [width, height] = [art.picture().width(), art.picture().height()]
-                .map(|side| (side as f32 * shrunk).round().max(1.0) as usize);
+            let [width, height] =
+                [art.cutout.width(), art.cutout.height()].map(|side| (side as f32 * shrunk).round().max(1.0) as usize);
             if top < area.h && top + height as i32 > 0 {
                 let picture = art.picture().resized(width, height);
                 for around in [-area.w, 0, area.w] {

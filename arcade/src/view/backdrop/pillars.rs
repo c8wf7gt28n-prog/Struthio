@@ -7,7 +7,7 @@ use super::tide::Lit;
 use super::waves::{hump, phase};
 use super::{PLAYFIELD_ROWS, WIDTH};
 use crate::gfx::surface::premultiply;
-use crate::gfx::{Cutout, Pixel, Surface};
+use crate::gfx::{Cutout, Pixel, Stamp, Surface};
 
 /// Paint this solid, of 255, is stone: the night does not show through it.
 const STONE: u8 = 240;
@@ -72,7 +72,7 @@ impl Pillars {
             .map(|step| (hump((step as f32 + 0.5) / GLINT_STEPS as f32).powi(12) * FULL_GAIN as f32).round() as u16)
             .collect();
         Pillars {
-            plate: Lit::new(Cutout::of(plate)),
+            plate: Lit::new(Cutout::of(&plate)),
             gold: Sparks::find(graded, |point| GLINT_LIGHT * goldness(point)),
             cyan: Sparks::find(graded, |point| SHIMMER_LIGHT * cyanness(point)),
             glint,
@@ -85,11 +85,11 @@ impl Pillars {
         for (out, line) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().zip(0..) {
             let row = top + plate_row(line);
             if alive {
-                self.plate.at(row, ticks).lay_row(row, 0..WIDTH, false, out);
+                self.plate.at(row, ticks).lay_row(row, 0..WIDTH, Stamp::OVER, out);
                 self.glint(out, row, ticks, beat);
                 self.shimmer(out, row, ticks);
             } else {
-                self.plate.still().lay_row(row, 0..WIDTH, false, out);
+                self.plate.still().lay_row(row, 0..WIDTH, Stamp::OVER, out);
             }
         }
     }
@@ -212,7 +212,7 @@ mod tests {
         let mut lit = drawn.clone();
         for (out, line) in lit.as_chunks_mut::<WIDTH>().0.iter_mut().zip(0..) {
             let row = TOP + plate_row(line);
-            out.copy_from_slice(pillars.plate.at(row, ticks).picture().row(row));
+            out.copy_from_slice(&pillars.plate.row(row, ticks));
         }
         [drawn, lit]
     }

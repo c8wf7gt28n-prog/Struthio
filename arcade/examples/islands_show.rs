@@ -60,9 +60,9 @@ fn sheet(islands: &Islands) -> Surface {
     for (number, [left, top]) in corners.into_iter().enumerate() {
         let art = islands.art(number);
         let walkable_top = (top - art.offset[1]) as usize;
-        let reach = left as usize - MARGIN / 2..left as usize + art.picture().width() + MARGIN / 2;
+        let reach = left as usize - MARGIN / 2..left as usize + art.cutout.width() + MARGIN / 2;
         sheet.row_mut(walkable_top)[reach].fill(FAINT);
-        blend(&mut sheet, art.picture(), [left, top]);
+        blend(&mut sheet, &art.picture(), [left, top]);
         number_at(&mut sheet, number, [left - 12, walkable_top as i64 + 12]);
     }
     sheet
@@ -80,7 +80,7 @@ fn tower(islands: &Islands) -> Surface {
         let art: &IslandArt = islands.art(number);
         let spot = [island.rect[0] * 256, island.rect[1] * 256];
         for place in art.places(spot, whole) {
-            blend(&mut tower, art.picture(), place);
+            blend(&mut tower, &art.picture(), place);
         }
         number_at(&mut tower, number, [column(spot[0]) + 4, whole.row(spot[1]) + 30]);
     }
@@ -93,13 +93,13 @@ const SHOWN_GLOWING: usize = 6;
 /// One island dark, then with the glow of a beat landing on the crest of a
 /// breath, then its light alone at full strength.
 fn glowing(art: &IslandArt) -> Surface {
-    let (width, height) = (art.picture().width() + MARGIN, art.picture().height() + 2 * MARGIN);
+    let (width, height) = (art.cutout.width() + MARGIN, art.cutout.height() + 2 * MARGIN);
     let mut shown = Surface::filled(3 * width + MARGIN, height, NIGHT);
     let crest = (0..252).map(|tick| glow_gain(tick, 1.0)).fold(0.0, f32::max);
     for (place, (pictured, gain)) in [(true, 0.0), (true, crest), (false, 1.0)].into_iter().enumerate() {
         let corner = [(MARGIN + place * width) as i64, MARGIN as i64];
         if pictured {
-            blend(&mut shown, art.picture(), corner);
+            blend(&mut shown, &art.picture(), corner);
         }
         light(&mut shown, &art.glow, corner, gain);
     }
