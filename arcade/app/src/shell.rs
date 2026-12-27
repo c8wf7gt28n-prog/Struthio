@@ -19,6 +19,9 @@ pub trait Phone {
 
     /// Offers the player a picture, to keep or to send to somebody.
     fn offer(&self, name: &str, picture: &Surface);
+
+    /// Lets the player out of the game, if that is up to the game here.
+    fn leave(&self);
 }
 
 pub struct Shell<P> {
@@ -108,6 +111,7 @@ impl<P: Phone> Shell<P> {
                         self.phone.offer(name, picture);
                     }
                 }
+                Request::Leave => self.phone.leave(),
             }
         }
     }

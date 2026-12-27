@@ -1,0 +1,54 @@
+# STRUTHIO for Android: built, and played on the oldest Android it runs on and on the newest.
+name: STRUTHIO for Android
+on:
+  push:
+    paths: ["arcade/app/**", "!arcade/app/ios/**", "!arcade/app/src/iphone/**", ".github/workflows/struthio-android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: struthio-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: ["android-30;google_apis", "android-37.2;google_apis_ps16k"]
+    defaults:
+      run:
+        working-directory: arcade
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build it
+        run: |
+          rustup target add x86_64-linux-android aarch64-linux-android
+          app/android/apk.sh aarch64 x86_64
+      - name: A phone
+        run: |
+          sudo chmod 666 /dev/kvm
+          image="system-images;${{ matrix.phone }};x86_64"
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $tools/sdkmanager --install emulator "$image" >/dev/null
+          echo no | $tools/avdmanager create avd --name phone --package "$image" --device pixel_7
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >emulator.log 2>&1 &
+          timeout 600 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'
+          adb shell cmd overlay enable com.android.internal.display.cutout.emulation.tall
+          adb shell input keyevent KEYCODE_WAKEUP
+          sleep 20
+      - name: Play it
+        run: app/android/play.sh target/android/STRUTHIO.apk pictures
+      - name: What the phone wrote down
+        if: always()
+        run: mkdir -p pictures && adb logcat -d >pictures/logcat.txt; cp emulator.log pictures/ || true
+      - name: The name of its pictures
+        if: always()
+        run: echo "NAME=$(cut -d';' -f1 <<<'${{ matrix.phone }}')" >>"$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ env.NAME }}
+          path: arcade/pictures

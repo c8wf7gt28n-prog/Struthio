@@ -488,6 +488,7 @@ impl Arcade {
                 let menu = self.screen.menu(&self.facts(cabinet));
                 self.chosen = menu.and_then(|menu| menu.acts.iter().position(|act| *act == came_by)).unwrap_or(0);
             }
+            Act::Leave => cabinet.requests.push(Request::Leave),
             Act::Turn(setting) => self.turn(setting, true, cabinet),
         }
     }

@@ -24,6 +24,10 @@ impl Phone for Notebook {
     fn offer(&self, name: &str, picture: &Surface) {
         self.0.borrow_mut().push(format!("offer {name} {}", picture.width()));
     }
+
+    fn leave(&self) {
+        self.0.borrow_mut().push("leave".to_string());
+    }
 }
 
 /// An app that runs at sixty frames a second, faster than time.
@@ -72,6 +76,17 @@ impl App {
         self.run(4);
     }
 
+    fn press(&mut self, code: &str) {
+        for down in [true, false] {
+            self.shell.tell(Signal::Key { code: code.to_string(), down, repeat: false });
+            self.run(4);
+        }
+    }
+
+    fn asked_to_leave(&self) -> bool {
+        self.notes.0.borrow().contains(&"leave".to_string())
+    }
+
     fn said(&self, words: &str) -> bool {
         self.notes.0.borrow().iter().any(|note| note.starts_with("say ") && note.contains(words))
     }
@@ -111,6 +126,27 @@ fn a_run_is_played_put_away_and_taken_up_again() {
     app.tap(FIRST_CHOICE);
     app.run(30);
     assert!(app.said("PAUSED"), "the run waits where it was left");
+    fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn the_way_back_leads_out_of_the_game_only_from_its_title() {
+    let folder = folder("back");
+    let mut app = App::open(&folder);
+    app.run(200);
+    app.tap(FIRST_CHOICE);
+    app.run(30);
+    app.press("Escape");
+    assert!(app.said("PAUSED"));
+    app.press("Escape");
+    app.run(30);
+    assert!(!app.asked_to_leave(), "from the pause it leads to the run again");
+    drop(app);
+
+    let mut app = App::open(&folder);
+    app.run(200);
+    app.press("Escape");
+    assert!(app.asked_to_leave());
     fs::remove_dir_all(folder).unwrap();
 }
 

@@ -49,6 +49,8 @@ pub enum Act {
     ToSettings,
     /// Back to the screen the player came from.
     Back,
+    /// Out of the game, where whatever runs it lets the player go.
+    Leave,
     Turn(Setting),
 }
 
@@ -227,7 +229,7 @@ fn title(facts: &Facts) -> Laid {
         (Choice::small("RECORDS"), Act::ToRecords),
         (Choice::small("SETTINGS"), Act::ToSettings),
     ];
-    chosen_from(Card { note, ..Card::default() }, first.into_iter().chain(others), None)
+    chosen_from(Card { note, ..Card::default() }, first.into_iter().chain(others), Some(Act::Leave))
 }
 
 /// The desk's title: the keys, over the tower that waits.

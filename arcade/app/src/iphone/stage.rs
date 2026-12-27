@@ -3,6 +3,7 @@ use super::device::Device;
 use super::keys;
 use super::picture::Printer;
 use crate::pace::{self, Pace};
+use crate::room::Room;
 use crate::shell::Shell;
 use crate::speaker::Speaker;
 use objc2::rc::Retained;
@@ -19,7 +20,7 @@ use objc2_ui_kit::{
 use std::cell::{OnceCell, RefCell};
 use std::path::PathBuf;
 use std::time::Instant;
-use struthio::host::{FRAME_WIDTH, Phase, Signal, Tool};
+use struthio::host::{FRAME_WIDTH, Phase, Signal, TALLEST_FRAME, Tool};
 
 /// The game, and what it is played with.
 struct Play {
@@ -27,7 +28,7 @@ struct Play {
     speaker: Speaker,
     printer: Printer,
     pace: Pace,
-    /// Rows in the game's pictures at present.
+    /// Rows in the game's last picture.
     rows: usize,
 }
 
@@ -71,9 +72,8 @@ define_class!(
         fn is_laid_out(&self) {
             // SAFETY: that is what an override of this method begins with.
             let () = unsafe { msg_send![super(self), layoutSubviews] };
-            let CGSize { width, height } = self.room().size;
             let mut play = self.ivars().play.borrow_mut();
-            play.shell.tell(Signal::Viewport { width: width as f32, height: height as f32 });
+            play.shell.tell(self.room().signal());
             self.fit(play.rows);
         }
 
@@ -146,8 +146,13 @@ impl Stage {
 
         let calm = UIAccessibilityIsReduceMotionEnabled();
         let (shell, mixer) = Shell::open(&saves(), calm, Device::new(controller, main_thread));
-        let play =
-            Play { shell, speaker: Speaker::new(mixer), printer: Printer::new(), pace: Pace::default(), rows: 0 };
+        let play = Play {
+            shell,
+            speaker: Speaker::new(mixer),
+            printer: Printer::new(),
+            pace: Pace::default(),
+            rows: TALLEST_FRAME,
+        };
         let canvas = UIView::new(main_thread);
         canvas.setUserInteractionEnabled(false);
         let parts = Parts { play: RefCell::new(play), canvas, beat: OnceCell::new() };
@@ -219,42 +224,32 @@ impl Stage {
     }
 
     /// Where the picture may be: everywhere but under the camera. At the foot it goes to the edge.
-    fn room(&self) -> CGRect {
-        let whole = self.bounds();
+    fn room(&self) -> Room {
+        let CGSize { width, height } = self.bounds().size;
         let edges = self.safeAreaInsets();
-        CGRect::new(
-            CGPoint::new(whole.origin.x + edges.left, whole.origin.y + edges.top),
-            CGSize::new(whole.size.width - edges.left - edges.right, whole.size.height - edges.top),
-        )
+        Room { x: edges.left, y: edges.top, width: width - edges.left - edges.right, height: height - edges.top }
     }
 
-    /// Makes the picture as large as fits, in the middle of its room.
+    /// Puts the picture, which has so many rows, in its place.
     fn fit(&self, rows: usize) {
-        let room = self.room();
-        let (width, height) = (FRAME_WIDTH as f64, rows.max(1) as f64);
-        let scale = (room.size.width / width).min(room.size.height / height);
-        let size = CGSize::new(width * scale, height * scale);
-        let middle = |start: f64, room: f64, size: f64| start + (room - size) / 2.0;
-        let corner = CGPoint::new(
-            middle(room.origin.x, room.size.width, size.width),
-            middle(room.origin.y, room.size.height, size.height),
-        );
-        self.ivars().canvas.setFrame(CGRect::new(corner, size));
+        let place = self.room().place(rows);
+        let size = CGSize::new(FRAME_WIDTH as f64 * place.scale, rows as f64 * place.scale);
+        self.ivars().canvas.setFrame(CGRect::new(CGPoint::new(place.x, place.y), size));
     }
 
     fn tell_the_fingers(&self, fingers: &NSSet<UITouch>, phase: Phase) {
-        let canvas = &self.ivars().canvas;
-        let pixels = FRAME_WIDTH as f64 / canvas.bounds().size.width;
         let mut play = self.ivars().play.borrow_mut();
+        let place = self.room().place(play.rows);
         for finger in fingers {
-            let CGPoint { x, y } = finger.locationInView(Some(canvas));
+            let CGPoint { x, y } = finger.locationInView(Some(self));
+            let (x, y) = place.on_picture(x, y);
             play.shell.tell(Signal::Pointer {
                 // A touch is one object from the first to the last, and objects lie sixteen bytes apart.
                 id: (Retained::as_ptr(&finger).addr() >> 4) as u32,
                 phase,
                 tool: if finger.r#type() == UITouchType::Pencil { Tool::Pen } else { Tool::Finger },
-                x: (x * pixels) as f32,
-                y: (y * pixels) as f32,
+                x,
+                y,
             });
         }
     }

@@ -84,4 +84,7 @@ impl Phone for Device {
         // SAFETY: the block runs on the main thread, where it was made.
         unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&show) };
     }
+
+    /// An app does not leave an iPhone's screen by itself.
+    fn leave(&self) {}
 }

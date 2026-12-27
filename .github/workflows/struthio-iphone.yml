@@ -1,19 +1,24 @@
-# STRUTHIO as an app: built and played where there is a Mac.
-name: STRUTHIO app
+# STRUTHIO for the iPhone: built, and played in Apple's simulator, where there is a Mac.
+name: STRUTHIO for iPhone
 on:
   push:
-    paths: ["arcade/app/**", ".github/workflows/struthio-app.yml"]
+    paths: ["arcade/app/**", "!arcade/app/android/**", "!arcade/app/src/android/**", ".github/workflows/struthio-iphone.yml"]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: struthio-app-${{ github.ref }}
+  group: struthio-iphone-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   iphone:
-    runs-on: macos-latest
-    timeout-minutes: 45
+    # GitHub does not always have a Mac to spare. Whichever of the two is free first is enough.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-latest, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: arcade/app/ios
@@ -31,7 +36,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures
+          name: pictures-${{ matrix.mac }}
           path: arcade/app/ios/build/pictures
       - name: Build it for the phone
         run: |
@@ -40,5 +45,5 @@ jobs:
           cd build && zip -qry STRUTHIO-unsigned.ipa Payload && ls -l STRUTHIO-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: iphone
+          name: iphone-${{ matrix.mac }}
           path: arcade/app/ios/build/STRUTHIO-unsigned.ipa

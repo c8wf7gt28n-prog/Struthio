@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="night">#05070F</color>
+
+    <!-- The game draws every pixel of its window, under the camera too. Until it does, the window is as dark as its night. -->
+    <style name="Struthio" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:windowSplashScreenBackground">@color/night</item>
+    </style>
+</resources>

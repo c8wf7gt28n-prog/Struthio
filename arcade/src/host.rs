@@ -113,6 +113,8 @@ pub enum Request {
     Picture { name: String, picture: Surface },
     /// The player wants to keep the last picture.
     KeepPicture,
+    /// The player went back from where there is nothing further back: out of the game.
+    Leave,
 }
 
 /// The music loop's mix. The host glides from the old mix to the new one.

@@ -17,13 +17,18 @@ nanomp3 = "0.2"
 # Only for the date where the player is.
 libc = "0.2"
 
-# The loudspeaker.
-[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
-cpal = "0.18"
+# Android's own interfaces, in C and in Java, as they are.
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+cpal = { version = "0.18", features = ["realtime"] }
+jni = "0.22"
+ndk = { version = "0.9", default-features = false, features = ["api-level-30", "bitmap", "nativewindow"] }
+ndk-sys = "0.6"
 
 # Apple's own frameworks, as they are.
 [target.'cfg(target_os = "ios")'.dependencies]
 block2 = "0.6"
+cpal = "0.18"
 objc2 = "0.6"
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColorSpace", "CGDataProvider", "CGImage"] }
