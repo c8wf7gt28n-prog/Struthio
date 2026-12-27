@@ -1,0 +1,20 @@
+[package]
+name = "struthio-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version = "1.89"
+description = "STRUTHIO as an app of its own, for iPhone and Android"
+
+[dependencies]
+struthio = { path = ".." }
+# The music is an MP3; this decoder is safe Rust.
+nanomp3 = "0.2"
+# Only for the date where the player is.
+libc = "0.2"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

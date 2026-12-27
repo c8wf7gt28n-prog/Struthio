@@ -296,7 +296,7 @@ fn paused(facts: &Facts) -> Card {
         lines: vec![(format!("SCORE {} · ROUND {}", grouped(facts.score), facts.round), Tone::Plain)],
         choices: vec![Choice::new("RESUME"), Choice::new("SETTINGS"), Choice::new("END RUN")],
         note: match (facts.at_risk, facts.keys) {
-            (true, _) => small_print("NOT SAVED: KEEP THIS TAB OPEN"),
+            (true, _) => small_print("NOT SAVED: KEEP STRUTHIO OPEN"),
             (false, true) => small_print(KEYS),
             (false, false) => None,
         },
@@ -412,7 +412,7 @@ mod tests {
     fn a_paused_run_that_is_not_saved_says_so_rather_than_which_key_does_what() {
         let note = |at_risk, keys| paused(&Facts { at_risk, keys, ..Facts::default() }).note.map(|(words, _)| words);
         assert_eq!([note(false, false), note(false, true)], [None, Some(KEYS.to_string())]);
-        assert_eq!(note(true, false).as_deref(), Some("NOT SAVED: KEEP THIS TAB OPEN"));
+        assert_eq!(note(true, false).as_deref(), Some("NOT SAVED: KEEP STRUTHIO OPEN"));
         assert_eq!(note(true, false), note(true, true));
     }
 

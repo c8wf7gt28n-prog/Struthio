@@ -1,10 +1,18 @@
-[package]
-name = "struthio"
+[workspace]
+members = ["app"]
+
+[workspace.package]
 version = "2.0.0"
 edition = "2024"
+publish = false
+
+[package]
+name = "struthio"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
 rust-version = "1.88"
 description = "STRUTHIO: joust your way up a tower of floating islands to the moon"
-publish = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
