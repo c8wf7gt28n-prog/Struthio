@@ -14,11 +14,11 @@ mod show;
 mod words;
 
 use crate::audio::Instrument;
-use crate::gfx::colour::BLACK;
 use crate::gfx::{Rect, Surface};
 use crate::host::{FRAME_WIDTH, Frame, Game, Request, Signal};
 use crate::input::{Mode, WingPads};
 use crate::ui::Title;
+use crate::ui::palette::NIGHT;
 use crate::view::world::{Loading, World};
 use arcade::Arcade;
 use cabinet::Cabinet;
@@ -77,7 +77,7 @@ impl Struthio {
     pub fn new() -> Struthio {
         let cabinet = Cabinet::new();
         Struthio {
-            frame: Surface::filled(FRAME_WIDTH, cabinet.layout.height, BLACK),
+            frame: Surface::filled(FRAME_WIDTH, cabinet.layout.height, NIGHT),
             cabinet,
             clock: Clock::default(),
             now_ms: 0.0,
@@ -91,7 +91,7 @@ impl Struthio {
         self.cabinet.fit();
         let another_frame = self.frame.height() != self.cabinet.layout.height;
         if another_frame {
-            self.frame = Surface::filled(FRAME_WIDTH, self.cabinet.layout.height, BLACK);
+            self.frame = Surface::filled(FRAME_WIDTH, self.cabinet.layout.height, NIGHT);
         }
         self.place_wing_pads();
         another_frame
