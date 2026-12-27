@@ -224,7 +224,7 @@ fn banking(share: f32, side: f32) -> Posture {
 }
 
 /// The strides in one round of the poses of a run, and how much of each a foot is on the ground.
-const STRIDES: f32 = 3.0;
+const STRIDES: f32 = 4.0;
 const ON_THE_GROUND: f32 = 0.42;
 /// A foot comes down so far ahead of where it stands at rest and leaves the ground as far behind it. In between the
 /// ground goes by beneath the bird exactly as fast, so the foot stays where it came down.

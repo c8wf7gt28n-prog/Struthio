@@ -60,8 +60,9 @@ use std::cell::OnceCell;
 /// feathers and its lance may reach past its edges.
 pub const CELL: usize = 96;
 
-/// One pixel of the painting is this much of the frame's where the riders play.
-const SCALE: f32 = 0.23;
+/// One pixel of the painting is this much of the frame's where the riders play: a bird that stands is as tall as it was
+/// in the first arcade, which is also as tall as the body the rules give it.
+const SCALE: f32 = 0.17;
 /// No bird reaches further than this from the middle of its feet, in pixels of the painting: to either side, up, and
 /// down.
 const REACH: [f32; 3] = [370.0, 590.0, 40.0];
@@ -222,7 +223,7 @@ mod tests {
         let [side, up, down] = REACH.map(|far| (far * SCALE) as i32);
         for pose in Pose::all() {
             let picture = riders.picture(Livery::Player, pose);
-            assert!(painted(picture).count() > 3000, "{pose:?} is a whole bird");
+            assert!(painted(picture).count() > 1800, "{pose:?} is a whole bird");
             let far = |of: fn((i32, i32)) -> i32| painted(picture).map(|(x, y, _)| of((x, y))).max().unwrap();
             let far = [far(|(x, _)| x.abs()), far(|(_, y)| -y), far(|(_, y)| y)];
             assert!(

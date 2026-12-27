@@ -96,8 +96,8 @@ impl Move {
             Move::Neutral | Move::Death => 8,
             Move::Flap => 24,
             Move::Impulse | Move::StepOff | Move::Turn => 12,
-            // Three strides, and as many poses to each as tell one tick of a run from the next.
-            Move::Run => 60,
+            // Four strides, and as many poses to each as tell one tick of a run from the next.
+            Move::Run => 80,
             Move::AirTransition => 16,
             Move::Hit | Move::VerticalAscent => 6,
             _ => 10,
@@ -167,7 +167,7 @@ mod tests {
             assert_eq!(one.at(7.5).number(), usize::from(last), "after the end is the end");
             assert_eq!(one.at(f64::NAN).number(), usize::from(first), "nonsense is the start");
         }
-        assert_eq!(Move::Run.at(0.5).number(), usize::from(Move::Run.span().0) + 30);
+        assert_eq!(Move::Run.at(0.5).number(), usize::from(Move::Run.span().0) + 40);
     }
 
     #[test]

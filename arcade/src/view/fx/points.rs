@@ -5,17 +5,17 @@ use crate::gfx::text::grouped;
 use crate::gfx::{Align, Point, Typeface};
 
 /// What points are written in, and those worth shouting about.
-static FIGURES: [Typeface; 2] = [Typeface::heavy(30), Typeface::heavy(50)];
+static FIGURES: [Typeface; 2] = [Typeface::heavy(24), Typeface::heavy(40)];
 
 /// Points leap up this many frame pixels, by this share of what is left of it in a tick, and then rise slowly.
-const LEAP: f32 = 34.0;
+const LEAP: f32 = 28.0;
 const LEAP_SHARE: f32 = 0.2;
 const RISE: f32 = 0.45;
 const TICKS: f32 = 58.0;
 /// They fade over their last ticks.
 const FADE_TICKS: f32 = 14.0;
 /// Frame pixels that are left clear between points, across and down.
-const APART: [f32; 2] = [16.0, 14.0];
+const APART: [f32; 2] = [13.0, 11.0];
 
 /// Points just won.
 pub struct Points {

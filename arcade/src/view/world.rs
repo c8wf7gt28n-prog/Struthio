@@ -42,7 +42,7 @@ const TRAIL_EVERY: f64 = 2.0;
 const TRAIL_LIGHT: f64 = 130.0;
 /// The light that shields a bird just come back: how wide it is, how bright, of 255, when it is whole and just before
 /// it is gone, and for how many ticks it then blinks.
-const SHIELD: Hoop = Hoop { radius: 52.0, reach: 7.0, squash: 1.0 };
+const SHIELD: Hoop = Hoop { radius: 45.0, reach: 6.0, squash: 1.0 };
 const SHIELD_LIGHT: [i64; 2] = [190, 110];
 const SHIELD_BLINKS: i64 = 48;
 /// A ring further than this from the playfield, in frame pixels, is not drawn.

@@ -20,7 +20,7 @@ const WINDOW_TICKS: usize = 600;
 
 /// The number of the drawing the old game's sheet had for a pose. The sheet had 192 of them: one run of drawings for
 /// coming down and for touching down, one for stepping off an edge and for turning round, one for a dive and for a
-/// charge, and a third as many for running.
+/// charge, and a quarter as many for running.
 fn drawing(pose: Pose) -> usize {
     let one = Move::of(pose);
     let (first, poses_to_a_drawing) = match one {
@@ -32,7 +32,7 @@ fn drawing(pose: Pose) -> usize {
         Move::Descent => (64, 1),
         Move::BankLeft => (74, 1),
         Move::BankRight => (84, 1),
-        Move::Run => (94, 3),
+        Move::Run => (94, 4),
         Move::Takeoff => (114, 1),
         Move::Landing | Move::Touchdown => (124, 1),
         Move::AirTransition => (134, 1),

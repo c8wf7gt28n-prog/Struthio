@@ -11,7 +11,7 @@ use crate::gfx::{Pixel, Point, Rect, Surface};
 use std::f32::consts::{PI, TAU};
 
 /// A shape is a square of this many frame pixels.
-const SIDE: usize = 36;
+const SIDE: usize = 28;
 /// A shape is drawn at this many turns, and as broad as it looks at each of these tilts.
 const TURNS: usize = 24;
 const TILTS: [f32; 3] = [1.0, 0.62, 0.28];
@@ -55,8 +55,8 @@ impl Kind {
     /// The shade of a scrap at a point of it, so far along it and so far aside: none where it is not.
     fn shade(self, along: f32, aside: f32) -> Option<u8> {
         match self {
-            Kind::Feather => feather(along, aside),
-            Kind::Down => feather(along * 1.55, aside * 1.45),
+            Kind::Feather => feather(along * 1.35, aside * 1.3),
+            Kind::Down => feather(along * 2.0, aside * 1.85),
             Kind::Shell => shell(along, aside),
         }
     }
@@ -268,7 +268,7 @@ mod tests {
                 assert!([at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].iter().all(|beside| *beside != CLEAR));
             }
             let count = painted.count();
-            assert!(count > 12, "there is something of it at every turn and tilt, not only {count} pixels");
+            assert!(count > 8, "there is something of it at every turn and tilt, not only {count} pixels");
         }
     }
 

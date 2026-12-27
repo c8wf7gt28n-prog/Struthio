@@ -52,7 +52,7 @@ const WORDS_AT: i32 = 56;
 const APART: i32 = 10;
 /// The jouster beside the lives: how large it is beside those in the tower, how far the middle of its feet is from the
 /// lives, and the row it stands on.
-const JOUSTER_SHARE: f32 = 0.6;
+const JOUSTER_SHARE: f32 = 0.75;
 const JOUSTER_AHEAD: i32 = 50;
 const JOUSTER_AT: i32 = 56;
 /// The button to pause with, and where a finger presses for it: more than it covers, and right into the corner.

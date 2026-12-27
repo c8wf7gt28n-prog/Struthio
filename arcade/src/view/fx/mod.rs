@@ -43,7 +43,7 @@ const POINTS_CREAM: u32 = 0xFBEBD3;
 const POINTS_GOLD: u32 = 0xFFC83C;
 const POINTS_CYAN: u32 = 0x5CD8FF;
 /// Points stand this far above the middle of a bird, in frame pixels.
-const OVERHEAD: f32 = 56.0;
+const OVERHEAD: f32 = 48.0;
 /// An egg chain this long is worth shouting about.
 const LONG_CHAIN: i64 = 4;
 
