@@ -18,6 +18,9 @@ final class PlayTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         app.activate()
         look("6 the run waits", after: 2)
+        // An iPad's picture turns with it; an iPhone's stays upright.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        look("7 on its side", after: 3)
     }
 
     /// A place on the screen, as parts of its width and height.

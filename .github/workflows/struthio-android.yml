@@ -11,13 +11,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  play:
     strategy:
       fail-fast: false
       matrix:
-        phone: ["android-30;google_apis", "android-37.2;google_apis_ps16k"]
+        include:
+          - { android: "30", image: google_apis }
+          - { android: "37.2", image: google_apis_ps16k }
+    name: Android ${{ matrix.android }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: arcade
@@ -31,7 +34,7 @@ jobs:
       - name: A phone
         run: |
           sudo chmod 666 /dev/kvm
-          image="system-images;${{ matrix.phone }};x86_64"
+          image="system-images;android-${{ matrix.android }};${{ matrix.image }};x86_64"
           tools=$ANDROID_HOME/cmdline-tools/latest/bin
           export ANDROID_AVD_HOME=$RUNNER_TEMP/phones
           mkdir -p "$ANDROID_AVD_HOME"
@@ -52,11 +55,13 @@ jobs:
           cp emulator.log pictures/
           timeout 30 adb logcat -d >pictures/logcat.txt
           timeout 30 adb exec-out screencap -p >pictures/last.png
-      - name: The name of its pictures
-        if: always()
-        run: echo "NAME=$(cut -d';' -f1 <<<'${{ matrix.phone }}')" >>"$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ env.NAME }}
+          name: pictures-${{ matrix.android }}
           path: arcade/pictures
+      - uses: actions/upload-artifact@v4
+        if: matrix.android == '30'
+        with:
+          name: app
+          path: arcade/target/android/STRUTHIO.apk

@@ -1,4 +1,4 @@
-# STRUTHIO for the iPhone: built, and played in Apple's simulator, where there is a Mac.
+# STRUTHIO for the iPhone and the iPad: built, and played on both in Apple's simulator, where there is a Mac.
 name: STRUTHIO for iPhone
 on:
   push:
@@ -12,12 +12,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  iphone:
-    # GitHub does not always have a Mac to spare. Whichever of the two is free first is enough.
+  play:
+    # GitHub does not always have a Mac of one kind to spare: each kind plays on a device of its own.
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-latest, macos-26-intel]
+        include:
+          - { device: iPhone, model: 'iPhone [0-9]+ Pro', mac: macos-latest }
+          - { device: iPad, model: 'iPad Pro 11-inch \(M[0-9]+\)', mac: macos-26-intel }
+    name: ${{ matrix.device }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     defaults:
@@ -29,22 +32,25 @@ jobs:
         run: xcodebuild -version && cargo --version && xcrun simctl list devices available
       - name: Play it in the simulator
         run: |
-          phone=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcodebuild test -project Struthio.xcodeproj -scheme Struthio -destination "id=$phone" -derivedDataPath build -resultBundlePath build/Play.xcresult
+          device=$(xcrun simctl list devices available | grep -oE '${{ matrix.model }} \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -project Struthio.xcodeproj -scheme Struthio -destination "id=$device" -derivedDataPath build -resultBundlePath build/Play.xcresult
       - name: What it looked like
         if: always()
         run: xcrun xcresulttool export attachments --path build/Play.xcresult --output-path build/pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ matrix.mac }}
+          name: pictures-${{ matrix.device }}
           path: arcade/app/ios/build/pictures
+      # One app is for both.
       - name: Build it for the phone
+        if: matrix.device == 'iPhone'
         run: |
           xcodebuild build -project Struthio.xcodeproj -scheme Struthio -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO
           mkdir -p build/Payload && cp -R build/Build/Products/Release-iphoneos/Struthio.app build/Payload
           cd build && zip -qry STRUTHIO-unsigned.ipa Payload && ls -l STRUTHIO-unsigned.ipa
       - uses: actions/upload-artifact@v4
+        if: matrix.device == 'iPhone'
         with:
-          name: iphone-${{ matrix.mac }}
+          name: app
           path: arcade/app/ios/build/STRUTHIO-unsigned.ipa
