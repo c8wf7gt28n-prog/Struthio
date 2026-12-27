@@ -24,11 +24,11 @@ tap() { adb shell input tap $(($1 * width / 1000)) $(($2 * height / 1000)); }
 
 is_in_front() { adb shell dumpsys activity activities | grep -i 'resumedactivity' | grep -q $app; }
 
+# Android tells everybody once how to get out of a full screen, and that lies over the game.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb install -r "$apk"
 adb logcat -c
 IFS=x read -r width height < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')
-# Android tells everybody once how to get out of a full screen, and that lies over the game.
-adb shell settings put secure immersive_mode_confirmations confirmed
 
 adb shell am start -W -n $activity
 process=$(adb shell pidof $app)

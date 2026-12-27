@@ -126,7 +126,7 @@ knows that a browser exists.
 
 ## Working on it
 
-You need Rust 1.88 or later with its browser target
+You need Rust 1.89 or later with its browser target
 (`rustup target add wasm32-unknown-unknown`).
 
     tools/build.sh              builds struthio.wasm and stamps its version
