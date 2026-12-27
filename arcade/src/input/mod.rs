@@ -492,7 +492,10 @@ impl Controls {
 
     fn key_down(&mut self, code: &str, now_ms: f64) {
         let Some(key) = keys::named(code) else { return };
-        self.device = Device::Keys;
+        // A phone's own way back is told as Escape: it does not mean that there is a keyboard.
+        if key.in_flight != InFlight::Pause {
+            self.device = Device::Keys;
+        }
         if self.mode == Mode::Menu {
             self.say(key.in_menu);
             return;
@@ -765,6 +768,8 @@ mod tests {
             ],
         );
         assert_eq!(controls.device(), Device::Pad, "nor has a key the game does not know, a release or a moving mouse");
+        controls.signal(&key("Escape", true), 0.0);
+        assert_eq!(controls.device(), Device::Pad, "nor has the way back, which a phone has without a keyboard");
         controls.signal(&key("KeyA", true), 0.0);
         assert_eq!(controls.device(), Device::Keys);
     }

@@ -3,55 +3,61 @@
 #
 #   app/android/play.sh STRUTHIO.apk pictures
 #
-# The title comes up, a run is flown, put away and taken up again. It fails if the app dies on the way, or if nothing
-# of the run was saved when it was put away.
+# The title comes up, a run is flown, put away and taken up again, and the app is left and opened anew. It fails if the
+# app dies on the way.
 set -euo pipefail
 apk=$1 pictures=$2
 app=struthio.arcade
+activity=$app/android.app.NativeActivity
 mkdir -p "$pictures"
 
-picture() { adb exec-out screencap -p >"$pictures/$1.png"; }
-
-# A thumb at a point of the screen, in thousandths of its width and of its height.
-tap() { adb shell input tap $(($1 * width / 1000)) $(($2 * height / 1000)); }
-
-alive() {
+# Waits so many seconds, takes a picture, and sees to it that the app is still the one that was started.
+look() {
+    sleep "$2"
+    adb exec-out screencap -p >"$pictures/$1.png"
     [ "$(adb shell pidof $app)" = "$process" ] && return
     echo "the app died:" && adb logcat -d -b crash && exit 1
 }
 
+# A thumb at a point of the screen, in thousandths of its width and of its height.
+tap() { adb shell input tap $(($1 * width / 1000)) $(($2 * height / 1000)); }
+
+is_in_front() { adb shell dumpsys activity activities | grep -i 'resumedactivity' | grep -q $app; }
+
 adb install -r "$apk"
 adb logcat -c
 IFS=x read -r width height < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')
+# Android tells everybody once how to get out of a full screen, and that lies over the game.
+adb shell settings put secure immersive_mode_confirmations confirmed
 
-adb shell am start -W -n $app/android.app.NativeActivity
-sleep 8
+adb shell am start -W -n $activity
 process=$(adb shell pidof $app)
-picture 1-title
-sleep 22
-picture 2-attract
+look 01-title 8
+look 02-it-plays-to-itself 22
 tap 500 500
-sleep 2
-picture 3-title-again
+look 03-title-again 2
 
-tap 500 860
-sleep 2
+tap 500 830
+look 04-a-run-begins 1
 for _ in 1 2 3 4 5 6; do tap 250 900 && tap 750 900; done
-picture 4-flying
-alive
+look 05-flying 0
 
 adb shell input keyevent KEYCODE_HOME
-sleep 2
-picture 5-put-away
-adb shell am start -W -n $app/android.app.NativeActivity
-sleep 2
-picture 6-taken-up-again
-alive
-
-# The way back: from the pause to the flight, where it pauses again.
+look 06-put-away 2
+adb shell am start -W -n $activity
+look 07-the-run-waits 2
 adb shell input keyevent KEYCODE_BACK
-sleep 1
-picture 7-back
-alive
+look 08-and-goes-on 1
+
+# Android may throw the activity away and make another, while the app lives on.
+adb shell am start -W -f 0x10008000 -n $activity
+look 09-made-anew 8
+
+adb shell input keyevent KEYCODE_BACK
+look 10-left 2
+if is_in_front; then echo "the way back does not lead out of the title" && exit 1; fi
+adb shell am start -W -n $activity
+look 11-opened-again 2
+is_in_front
 
 adb logcat -d -s RustStdoutStderr:V DEBUG:V AndroidRuntime:E | tee "$pictures/words.txt"

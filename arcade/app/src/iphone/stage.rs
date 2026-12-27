@@ -6,6 +6,7 @@ use super::picture::Printer;
 use crate::pace::{self, Pace};
 use crate::room::{Place, Room};
 use crate::shell::Shell;
+use crate::sky::NIGHT;
 use crate::speaker::Speaker;
 use objc2::rc::Retained;
 use objc2::runtime::NSObject;
@@ -160,7 +161,8 @@ impl Stage {
 
         // SAFETY: that is how a view is made.
         let stage: Retained<Stage> = unsafe { msg_send![super(Stage::alloc(main_thread).set_ivars(parts)), init] };
-        stage.setBackgroundColor(Some(&UIColor::colorWithRed_green_blue_alpha(0.0, 0.0, 0.0, 1.0)));
+        let [red, green, blue, alpha] = NIGHT.to_le_bytes().map(|part| f64::from(part) / 255.0);
+        stage.setBackgroundColor(Some(&UIColor::colorWithRed_green_blue_alpha(red, green, blue, alpha)));
         stage.setMultipleTouchEnabled(true);
         stage.addSubview(&stage.ivars().canvas);
 

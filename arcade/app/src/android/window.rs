@@ -1,15 +1,12 @@
 //! The window, and the game's picture in it. The picture is handed over as the game drew it, and the system stretches
 //! it to the window: it has hardware for that.
 use crate::room::{Place, Room};
-use crate::sky;
+use crate::sky::{self, NIGHT};
 use ndk::hardware_buffer_format::HardwareBufferFormat;
 use ndk::native_window::{FrameRateCompatibility, NativeWindow};
 use std::{io, slice};
-use struthio::gfx::{Surface, colour};
+use struthio::gfx::Surface;
 use struthio::host::{FRAME_WIDTH, TALLEST_FRAME};
-
-/// Beside the picture.
-const BLACK: u32 = 0xFF00_0000;
 
 pub struct Window {
     native: NativeWindow,
@@ -59,16 +56,13 @@ impl Window {
         for (line, y) in pixels.chunks_exact_mut(stride).zip(0..) {
             let (before, rest) = line[..width].split_at_mut(left);
             let (within, after) = rest.split_at_mut(FRAME_WIDTH);
-            before.fill(BLACK);
+            before.fill(NIGHT);
             match y {
-                _ if y < top => {
-                    let light = sky::light(y, top);
-                    within.iter_mut().zip(picture.row(0)).for_each(|(to, from)| *to = colour::scaled(*from, light));
-                }
+                _ if y < top => within.iter_mut().zip(sky::row(picture, y, top)).for_each(|(to, from)| *to = from),
                 _ if y < top + rows => within.copy_from_slice(picture.row(y - top)),
-                _ => within.fill(BLACK),
+                _ => within.fill(NIGHT),
             }
-            after.fill(BLACK);
+            after.fill(NIGHT);
         }
         Ok(())
     }

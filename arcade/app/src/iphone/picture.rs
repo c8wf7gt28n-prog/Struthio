@@ -10,7 +10,7 @@ use objc2_ui_kit::UIView;
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 use std::sync::{Arc, Mutex, PoisonError};
-use struthio::gfx::{Surface, colour};
+use struthio::gfx::Surface;
 
 /// Sheets that wait to be used again. More are never wanted at once.
 const SPARE_SHEETS: usize = 3;
@@ -43,9 +43,7 @@ impl Printer {
     pub fn print(&self, picture: &Surface, above: usize) -> Option<CFRetained<CGImage>> {
         let mut sheet = lock(&self.spares).pop().unwrap_or_default();
         sheet.clear();
-        for light in (0..above).map(|row| sky::light(row, above)) {
-            sheet.extend(picture.row(0).iter().map(|pixel| as_the_screen_has_it(colour::scaled(*pixel, light))));
-        }
+        (0..above).for_each(|row| sheet.extend(sky::row(picture, row, above).map(as_the_screen_has_it)));
         sheet.extend(picture.pixels().iter().map(|pixel| as_the_screen_has_it(*pixel)));
         let sheet = Box::new(Sheet { pixels: sheet, spares: self.spares.clone() });
         let (pixels, bytes) = (sheet.pixels.as_ptr().cast::<c_void>(), size_of_val(sheet.pixels.as_slice()));
