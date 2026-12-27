@@ -13,6 +13,8 @@
 const canvas = document.getElementById('game');
 const room = document.getElementById('room');
 const pen = canvas.getContext('2d', { alpha: false });
+const sky = document.getElementById('sky');
+const skyPen = sky.getContext('2d', { alpha: false });
 const MUSIC_FILE = './assets/audio/tarmac-at-midnight-loop.mp3';
 /** The module is asked for by this script's own version: the two are only ever used together. */
 const GAME_FILE = `./struthio.wasm${new URL(import.meta.url).search}`;
@@ -355,6 +357,15 @@ function fitTheCanvas(width, height) {
   return another;
 }
 
+/** What is free above the picture, beside a phone's camera, shows its sky going on: the uppermost row, drawn out. */
+function goOnAbove(picture) {
+  const { left, top, width } = canvas.getBoundingClientRect();
+  sky.hidden = top <= 0;
+  if (sky.hidden) return;
+  Object.assign(sky.style, { left: `${left}px`, width: `${width}px`, height: `${top}px` });
+  skyPen.putImageData(picture, 0, 0, 0, 0, picture.width, 1);
+}
+
 function run(game) {
   const { memory } = game;
   const deliver = () => {
@@ -376,6 +387,7 @@ function run(game) {
       const picture = new ImageData(new Uint8ClampedArray(memory.buffer, game.struthio_picture(), width * height * 4), width, height);
       const rows = fitTheCanvas(width, height) ? height : game.struthio_fresh_rows();
       pen.putImageData(picture, 0, 0, 0, 0, width, rows);
+      goOnAbove(picture);
       document.getElementById('waking').hidden = true;
     }
     obey();

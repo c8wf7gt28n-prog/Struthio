@@ -4,11 +4,13 @@
 //
 // The game itself is tested in Rust. This is about what only a browser can
 // show: that the page starts without a word on the console, that the box it
-// shows meanwhile is where the game draws it, that it plays by touch and by
-// key and is heard, that what it stores is still there after a reload, that a
+// shows meanwhile is where the game draws it, that the sky goes on above the
+// picture beside a phone's camera, that it plays by touch and by key and is
+// heard, that what it stores is still there after a reload, that a
 // photograph of a run can be kept, that all this works inside another page too,
 // that it plays on without a network, and that a browser too old for it says so
-// in words. It needs Playwright and its Chromium.
+// in words; and that docs, which GitHub Pages can serve, holds the same page. It
+// needs Playwright and its Chromium.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -82,7 +84,17 @@ async function theBoxComesIntoFocusWhereItIs(page, rooms) {
   }
 }
 
+/** docs holds the whole site once more, for GitHub Pages: tools/build.sh keeps the two alike. */
+async function theCopyIsTheSame() {
+  for (const name of ['index.html', 'manifest.webmanifest', 'struthio.js', 'struthio.wasm', 'sw.js']) {
+    const [here, there] = await Promise.all(['../', '../../docs/'].map((folder) => readFile(new URL(folder + name, import.meta.url))));
+    assert.ok(here.equals(there), `docs/${name} is of another build: run tools/build.sh`);
+  }
+  console.log('ok  docs holds the same page');
+}
+
 try {
+  await theCopyIsTheSame();
   await Promise.all([
     visit('a phone plays by touch, and the run is still there after a reload', PHONE, async (page) => {
       await open(page, '/');
@@ -135,6 +147,21 @@ try {
 
     visit('on a phone the box comes into focus where it is', PHONE, (page) =>
       theBoxComesIntoFocusWhereItIs(page, [[390, 844], [393, 659], [360, 900], [844, 390]])),
+
+    visit('the picture reaches the foot of a phone, and beside its camera the sky goes on', PHONE, async (page, context) => {
+      const phone = await context.newCDPSession(page);
+      await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+      await open(page, '/');
+      const [sky, game] = await page.evaluate(() => ['sky', 'game'].map((id) => {
+        const canvas = document.getElementById(id);
+        const { left, top, right, bottom } = canvas.getBoundingClientRect();
+        return { left, top, right, bottom, row: [...canvas.getContext('2d').getImageData(0, 0, canvas.width, 1).data] };
+      }));
+      assert.ok(game.top >= 59 && game.top < 60, `the picture begins at ${game.top}`);
+      assert.ok(Math.abs(game.bottom - PHONE.viewport.height) <= 1, `the picture ends at ${game.bottom}`);
+      assert.deepEqual([sky.left, sky.top, sky.right, sky.bottom], [game.left, 0, game.right, game.top]);
+      assert.deepEqual(sky.row, game.row);
+    }),
 
     visit('on a desktop the box comes into focus where it is', DESKTOP, (page) =>
       theBoxComesIntoFocusWhereItIs(page, [[1280, 800], [700, 1100]])),

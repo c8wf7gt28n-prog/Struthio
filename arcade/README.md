@@ -16,7 +16,8 @@ Serve the folder and open the address in any current browser:
 
 The browser needs WebAssembly with SIMD: Chrome or Edge 91, Firefox 89,
 Safari 16.4, or anything later. Served over https, the game installs as an app
-and plays without a network.
+and plays without a network: on an iPhone, open the address in Safari and choose
+Share, then Add to Home Screen.
 
 | Action | Touch | Keys | Controller |
 | --- | --- | --- | --- |
@@ -118,6 +119,7 @@ You start with 11 Joust Marks (lives), the maximum.
     src                      the game; src/lib.rs says what each module is
     art                      the paintings, built into the game
     assets                   what the page itself loads: the music, the icons
+    ../docs                  the page and all it needs once more, for GitHub Pages
     tests                    tests/golden holds what version 1.9.0 did, and this game is held to it
     app                      the game as an app; app/src/lib.rs says what each module is
     examples                 pictures, sounds and timings of single parts
@@ -139,9 +141,12 @@ You need Rust 1.89 or later with its browser target
 
 ## Release
 
+GitHub can serve the game itself: under Settings, Pages, choose this branch and
+the folder `/docs`, where `tools/build.sh` keeps a copy of the site.
+
     tools/build.sh zip
 
 builds the game and packs `dist/STRUTHIO_ARCADE_<version>.zip`: unpack it
-wherever static files are served. `_headers` is for Cloudflare Pages and
+wherever else static files are served. `_headers` is for Cloudflare Pages and
 Netlify; elsewhere, mirror its rules, so that `sw.js` is never served from a
 cache.

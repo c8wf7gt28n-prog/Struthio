@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<meta name="description" content="STRUTHIO arcade adventure: joust your way up a tower of floating islands to the moon.">
+<meta name="author" content="R.A. Peddycoart">
+<meta property="og:type" content="website">
+<meta property="og:title" content="STRUTHIO · ARCADE">
+<meta property="og:description" content="Climb the tower. Take the six rings. Take the gold ring at the moon.">
+<meta property="og:image" content="./assets/share-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="STRUTHIO box art: a knight on a war bird jousts a rival above floating crystal islands.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="STRUTHIO">
+<title>STRUTHIO · ARCADE</title>
+<style>
+  /* The page is a dark room with one picture in it. The game draws everything
+     inside the picture; this only keeps the room still and the picture whole. */
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #05070f;
+    color: #f4f7ff;
+    font: 600 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: 0.12em;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  #room {
+    position: fixed;
+    /* All of the screen but for its camera. The bar at the foot of an iPhone lies over scenery. */
+    inset: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    display: grid;
+    grid-template: 100% / 100%;
+    place-items: center;
+    container-type: size;
+  }
+  #game, #waking { grid-area: 1 / 1; }
+  #game {
+    display: block;
+    /* Its size in the room is set by struthio.js: as large as fits, in its own shape. */
+    touch-action: none;
+    outline: none;
+  }
+  /* What is free above the picture, beside a phone's camera: the picture's uppermost row goes on there, and fades into
+     the night. */
+  #sky {
+    position: fixed;
+    top: 0;
+    pointer-events: none;
+    mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.06) 25%, rgb(0 0 0 / 0.25) 50%, rgb(0 0 0 / 0.56) 75%, black);
+  }
+  /* Until the game draws its first picture: the front of its box, out of focus, in the place and the shape the
+     picture will have. That is 768 across and, down, as many as the room is tall, but within these bounds. */
+  #waking {
+    --shortest: 1264;
+    --tallest: 1664;
+    width: min(100cqw, 100cqh * 768 / var(--shortest));
+    height: min(100cqh, 100cqw * var(--tallest) / 768);
+    position: relative;
+    container-type: size;
+    margin: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transition: opacity 0.4s, visibility 0s 0.4s;
+  }
+  @media (pointer: coarse) and (orientation: portrait) { #waking { --shortest: 1480; } }
+  #waking::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url(data:image/webp;base64,UklGRqIBAABXRUJQVlA4IJYBAAAwCQCdASoYACsAPwFysFKrJqSiqqgBYCAJbACdM6Y/ctJ9oueW01VQOzpci+tbLAiZ1Fey1yw21RTA02gdAYnijUYsTz/qOmRfmIjA84TPV97AAP7pXrfRfKLoPGZ/KqJsP2Vsb6CQkx2BSGsUtOPvTJjtfbYz1nG1I9UIg1F8ZWVwKp9hS/QJ95I+qAgl9kncj135vkpHcts9A2bGsh/Ahwk37Oi9nSSioL9Qq9xu5GsE8AW1ExcwVvitVyjacp8vpUxE5J1P5QbfTu3xPQcvjMGF6tDcQxMjir+SsDGpCEu5kgMaACEJjDJxXv90WlTfrG16llqXr0wGdLgIG7VUosBjKmq+o1EWEoY4fqdBf3bbAyYkUuTYw0THRoYW0LpFp6tY445DvEZJBPpVKLnn8nD3mG+94icfqkc5YtiT6aU6Td2tkgn9JNBVW4f3eMskNUzWkQ9GS/PMb/ANLKd5r5WtaIqAek0bRAbt3qtx/+uxHtEOEdeb8FXmZFtjNx/SG6VYpSJoG7IQ61pGdGT1P4AAAAAA) top / 100% auto no-repeat;
+    filter: blur(6px);
+  }
+  /* The first words, drawn as the game draws them, where it goes on to write them itself. One of its tests
+     (ui::card) keeps the two alike. */
+  #waking svg {
+    --pixel: calc(100cqw / 768);
+    position: absolute;
+    inset: auto 0 calc(24 * var(--pixel));
+    margin: 0 auto;
+    width: calc(313 * var(--pixel));
+    fill: none;
+    stroke: #968d82;
+    stroke-width: 3;
+  }
+  #waking[hidden] { display: block; opacity: 0; visibility: hidden; }
+  #trouble {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1.2em;
+    padding: 2em;
+    text-align: center;
+    background: #05070f;
+  }
+  #trouble[hidden] { display: none; }
+  #trouble h1 { margin: 0; font-size: 1.4em; color: #ff5a36; }
+  #trouble p { margin: 0; max-width: 34em; color: #7c8aa8; overflow-wrap: anywhere; }
+  #trouble button {
+    font: inherit;
+    letter-spacing: inherit;
+    padding: 0.9em 1.6em;
+    color: #05070f;
+    background: #ffc83c;
+    border: 0;
+    border-radius: 4px;
+  }
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+</style>
+</head>
+<body>
+<canvas id="sky" width="768" height="1" aria-hidden="true" hidden></canvas>
+<main id="room">
+  <canvas id="game" width="768" height="1264" tabindex="0" aria-label="STRUTHIO, the game"></canvas>
+  <p id="waking" role="status">
+    <svg viewBox="0 0 313 21" role="img" aria-label="Waking the birds"><path d="M0.5 -4.5L5.8 19.2A0.8 0.8 0 0 0 7.3 19.3L10.7 5.6A0.8 0.8 0 0 1 12.3 5.6L15.7 19.3A0.8 0.8 0 0 0 17.2 19.2L22.5 -4.5M26.5 25.5L33.4 2.1A1.1 1.1 0 0 1 35.6 2.1L42.5 25.5M30.5 14.5L39.5 14.5M51.5 -1.5L51.5 22.5M52.5 12.5L66.5 -4.5M56.5 9.5L66.5 25.5M73.5 -1.5L73.5 22.5M83.5 22.5L83.5 2.2A0.8 0.8 0 0 1 85 1.8L96 19.2A0.8 0.8 0 0 0 97.5 18.8L97.5 -1.5M122 1.5L112.7 1.5A6.2 6.2 0 0 0 106.5 7.7L106.5 13.3A6.2 6.2 0 0 0 112.7 19.5L118.7 19.5A1.8 1.8 0 0 0 120.5 17.7L120.5 11.6A1.1 1.1 0 0 0 119.4 10.5L113.5 10.5M142 1.5L158 1.5M149.5 1.5L149.5 22.5M165.5 -1.5L165.5 22.5M178.5 -1.5L178.5 22.5M165.5 10.5L178.5 10.5M200 1.5L193.7 1.5A6.2 6.2 0 0 0 187.5 7.7L187.5 13.3A6.2 6.2 0 0 0 193.7 19.5L200 19.5M187.5 10.5L200 10.5M222.5 -1.5L222.5 22.5M222.5 1.5L230.2 1.5A4.3 4.3 0 0 1 234.5 5.8L234.5 6.2A4.3 4.3 0 0 1 230.2 10.5L222.5 10.5M222.5 10.5L230.8 10.5A4.7 4.7 0 0 1 235.5 15.2L235.5 14.8A4.7 4.7 0 0 1 230.8 19.5L222.5 19.5M244.5 -1.5L244.5 22.5M254.5 -1.5L254.5 22.5M254.5 1.5L262.6 1.5A5 5 0 0 1 267.5 6.5L267.5 6.6A5 5 0 0 1 262.6 11.5L254.5 11.5M260.5 11.5L268.5 25.5M276.5 -1.5L276.5 22.5M276.5 1.5L283.5 1.5A7 7 0 0 1 290.5 8.5L290.5 12.5A7 7 0 0 1 283.5 19.5L276.5 19.5M313 1.5L303.9 1.5A4.4 4.4 0 0 0 299.5 5.9L299.5 6.1A4.4 4.4 0 0 0 303.9 10.5L307 10.5A4.5 4.5 0 0 1 311.5 15L311.5 15A4.5 4.5 0 0 1 307 19.5L298 19.5"/></svg>
+  </p>
+</main>
+<section id="trouble" role="alert" hidden>
+  <h1>STRUTHIO CANNOT RUN</h1>
+  <p id="trouble-words"></p>
+  <button id="trouble-again" type="button">TRY AGAIN</button>
+</section>
+<p id="spoken" class="unseen" aria-live="polite"></p>
+<script type="module" src="./struthio.js?v=1031257731"></script>
+</body>
+</html>
