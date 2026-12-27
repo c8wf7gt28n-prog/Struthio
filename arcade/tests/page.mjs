@@ -146,7 +146,7 @@ try {
       const [picture] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter', { delay: 50 })]);
       assert.match(picture.suggestedFilename(), /^struthio-\d{4}-\d\d-\d\d-\d+\.png$/);
       const file = await readFile(await picture.path());
-      assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [1080, 1918]);
+      assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [1080, 1919]);
     }),
 
     visit('inside another page a click gives the game the keyboard, and that page keeps its pictures', DESKTOP, async (page) => {

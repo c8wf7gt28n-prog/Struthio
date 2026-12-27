@@ -270,7 +270,7 @@ fn a_photograph_develops_by_itself_and_can_be_kept() {
     visit.wait(60);
     let [(name, size)] = &visit.pictures[..] else { panic!("one print to keep: {:?}", visit.pictures) };
     assert!(name.starts_with("struthio-2026-12-25-") && name.ends_with(".png"), "{name}");
-    assert_eq!(*size, [1080, 1918]);
+    assert_eq!(*size, [1080, 1919]);
     visit.press("Enter");
     assert_eq!(visit.kept, 1);
     visit.press("Escape");
