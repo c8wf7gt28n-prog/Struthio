@@ -4,8 +4,8 @@
 //! drives down and folds on its way up, feet that reach for the ground and take the weight, a neck that keeps the head
 //! level when the body tilts.
 use super::SCALE;
-use super::gait::RUN_GROUND;
-use super::pose::{Move, Pose};
+use super::gait::{RUN_GROUND, wing_beat};
+use super::pose::{Move, Pose, UPRIGHT};
 use super::posture::{Leg, Posture, Wing};
 use super::puppet::FOOT_HEIGHT;
 use crate::gfx::ease;
@@ -35,7 +35,9 @@ const GLIDING: Posture = Posture {
     body: [0.0, 0.0],
     tilt: 2.0,
     neck: 0.0,
+    head: 0.0,
     tail: 0.0,
+    turned: 0.0,
     near_wing: SPREAD,
     far_wing: SPREAD,
     near_leg: TRAILING[0],
@@ -124,7 +126,7 @@ pub fn posture(pose: Pose) -> Posture {
         Move::Charge => CHARGING,
         Move::Hit => reeling(share),
         Move::Death => sinking(turn),
-        Move::VerticalAscent => ascending(turn),
+        Move::VerticalAscent => ascending(pose.risen()),
     };
     Posture { flutter: step / 8.0, ..posture }
 }
@@ -327,17 +329,47 @@ fn sinking(turn: f32) -> Posture {
     }
 }
 
-/// Straight up: the whole bird stands on its tail and beats its wings as far as they go.
-fn ascending(turn: f32) -> Posture {
+/// Rising straight up: so many steps out of level flight, so many ticks after the wings began to beat.
+fn ascending((steps, beat_age): (i64, i64)) -> Posture {
+    let reared = steps as f32 / UPRIGHT as f32;
+    let level = wing_beat(beat_age).map_or(falling(0.0), |(one, phase)| posture(one.at(phase)));
+    let upright = upright(beat_age as f32);
+    let posture = level.towards(upright, reared);
+    // The bird turns its back as it rears: the far wing comes over to the other side, wherever the body points.
+    let turned = |of: fn(&Posture) -> Wing| {
+        let [from, to] = [level, upright].map(|posture| of(&posture).swung(posture.tilt));
+        from.turned_over(to, reared).swung(-posture.tilt)
+    };
+    let (near_wing, far_wing) = (turned(|posture| posture.near_wing), turned(|posture| posture.far_wing));
+    Posture { near_wing, far_wing, ..posture }
+}
+
+/// Upright in the air: the neck, the beak and the lance point to the sky, and a wing beats on either side.
+fn upright(beat_age: f32) -> Posture {
+    /// The wings go through a beat in so many ticks, but stop on their way up and are held there.
+    const BEAT_TICKS: f32 = 15.0;
+    const HELD_FROM: f32 = 0.85;
+    const TILT: f32 = 78.0;
+    let turn = (beat_age / BEAT_TICKS).min(HELD_FROM);
+    let wing = wing(turn);
+    let lift = (TAU * (turn - 0.1)).sin();
     Posture {
-        tilt: 36.0,
-        neck: -10.0,
-        near_leg: HANGING[0],
-        far_leg: HANGING[1],
-        lance: 8.0,
-        cape: 14.0,
-        ribbons: 14.0,
-        ..beating(turn)
+        body: [24.0, 40.0 + 10.0 * lift],
+        tilt: TILT,
+        neck: -60.0,
+        head: 54.0,
+        tail: 0.0,
+        turned: 1.0,
+        near_wing: wing.swung(-TILT),
+        far_wing: wing.mirrored().swung(-TILT),
+        near_leg: Leg::new(-34.0, -14.0, -88.0),
+        far_leg: Leg::new(-20.0, -30.0, -92.0),
+        lean: -60.0,
+        lance: 90.5,
+        cape: 0.0,
+        ribbons: 60.0,
+        wind: 1.0,
+        flutter: 0.0,
     }
 }
 
@@ -345,22 +377,57 @@ fn ascending(turn: f32) -> Posture {
 mod tests {
     use super::*;
 
+    /// Where the lance points in the painting.
+    const LANCE_ON_THE_BOX: f32 = -18.5;
+
     /// The postures of a move, one after the other.
     fn danced(one: Move) -> Vec<Posture> {
         Pose::all().filter(|pose| Move::of(*pose) == one).map(posture).collect()
     }
 
+    /// Nothing is further from one of these postures to the next than a bird can move in a tick.
+    fn flows(postures: &[Posture], what: &str) {
+        for (n, pair) in postures.windows(2).enumerate() {
+            let far = |of: fn(&Posture) -> f32| (of(&pair[1]) - of(&pair[0])).abs();
+            assert!(far(|posture| posture.tilt) < 10.0, "{what} {n}: the body");
+            assert!(far(|posture| posture.neck) < 8.0, "{what} {n}: the neck");
+            assert!(far(|posture| posture.head) < 8.0, "{what} {n}: the head");
+            assert!(far(|posture| posture.lance) < 16.0, "{what} {n}: the lance");
+            assert!(far(|posture| posture.lean) < 10.0, "{what} {n}: the knight");
+            assert!(far(|posture| posture.body[1]) < 26.0, "{what} {n}: its height");
+        }
+    }
+
     #[test]
     fn nothing_jumps_from_one_pose_of_a_move_to_the_next() {
-        for one in Move::ALL {
-            for (n, pair) in danced(one).windows(2).enumerate() {
-                let far = |of: fn(&Posture) -> f32| (of(&pair[1]) - of(&pair[0])).abs();
-                assert!(far(|posture| posture.tilt) < 8.0, "{one:?} {n}: the body");
-                assert!(far(|posture| posture.neck) < 8.0, "{one:?} {n}: the neck");
-                assert!(far(|posture| posture.lance) < 16.0, "{one:?} {n}: the lance");
-                assert!(far(|posture| posture.lean) < 10.0, "{one:?} {n}: the knight");
-                assert!(far(|posture| posture.body[1]) < 26.0, "{one:?} {n}: its height");
-            }
+        for one in Move::ALL.into_iter().filter(|one| *one != Move::VerticalAscent) {
+            flows(&danced(one), &format!("{one:?}"));
+        }
+    }
+
+    #[test]
+    fn a_bird_rises_upright_and_sinks_back_without_a_jump() {
+        let rising = |poses: Vec<(i64, i64)>| {
+            poses.into_iter().map(|(reared, age)| posture(Pose::rising(reared, age))).collect::<Vec<_>>()
+        };
+        for reared in 1..=UPRIGHT {
+            flows(&rising((0..40).map(|age| (reared, age)).collect()), &format!("a beat {reared} steps up"));
+        }
+        let sinking = rising((1..=UPRIGHT).rev().zip(16..).collect());
+        flows(&[sinking, vec![falling(0.0)]].concat(), "sinking back");
+        let level = posture(Move::Impulse.at(0.0));
+        assert!((posture(Pose::rising(1, 0)).tilt - level.tilt).abs() < 10.0, "it rears out of the beat it flies with");
+    }
+
+    #[test]
+    fn an_upright_bird_points_to_the_sky_and_has_a_wing_on_either_side() {
+        for age in 0..24 {
+            let bird = posture(Pose::rising(UPRIGHT, age));
+            let lance = LANCE_ON_THE_BOX + bird.tilt + bird.lean + bird.lance;
+            assert!((lance - 90.0).abs() < 1.0, "the lance is at {lance}");
+            let [near, far] = [bird.near_wing, bird.far_wing].map(|wing| wing.swung(bird.tilt).span.end());
+            assert!(near[0] < -80.0 && far[0] > 80.0, "{age}: {near:?} and {far:?}");
+            assert!((near[0] + far[0]).abs() < 1.0 && (near[1] - far[1]).abs() < 1.0, "{age}: they beat together");
         }
     }
 

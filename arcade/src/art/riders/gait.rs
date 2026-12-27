@@ -9,7 +9,7 @@
 //! It keeps no time of its own: what it shows depends only on the states it
 //! was shown and the ticks they carry, so a replay moves exactly as the
 //! flight did. A rider that is out of sight is forgotten at once.
-use super::pose::{Move, Pose};
+use super::pose::{Move, Pose, UPRIGHT};
 use crate::sim::State;
 use crate::sim::physics::{self, WRAP, short_way};
 use crate::sim::rivals::Plan;
@@ -49,11 +49,12 @@ const IDLE_TICKS: i64 = 96;
 /// further in for every one of its id.
 const IDLE_STAGGER_TICKS: i64 = 17;
 
-/// Rising faster than this, with less drift than `STRAIGHT_UP_DRIFT`, is
-/// rising straight up.
-const STRAIGHT_UP_RISE: i64 = 360;
-const STRAIGHT_UP_DRIFT: i64 = 140;
-const STRAIGHT_UP_TICKS: i64 = 18;
+/// To rise straight up a bird rears by so many steps a tick, of `UPRIGHT`,
+/// and sinks back by so many when that is over: by more if it is torn out of
+/// it by a beat to one side, for as long as that beat drives down.
+const REARING_STEPS: i64 = 3;
+const LEVELLING_STEPS: i64 = 1;
+const TORN_OUT_STEPS: i64 = 2;
 
 /// The feet reach for an island this many pixels before they touch it.
 const LANDING_REACH_PX: i64 = 30;
@@ -220,6 +221,8 @@ struct Stride {
     struck: Option<i64>,
     /// When its wing last began a beat.
     beat: Option<i64>,
+    /// How many steps it has reared out of level flight, of `UPRIGHT`.
+    reared: i64,
     pose: Pose,
 }
 
@@ -242,6 +245,7 @@ impl Stride {
             banked: None,
             struck: None,
             beat: None,
+            reared: if now.body.rises_straight_up() { UPRIGHT } else { 0 },
             pose: Pose::IDLE,
         }
     }
@@ -263,22 +267,42 @@ impl Stride {
         if !now.grounded && !new_beat && (jolted || turned) {
             self.banked = Some(now.tick);
         }
+        self.reared = (self.reared + self.rearing(now) * elapsed).clamp(0, UPRIGHT);
     }
 
-    /// The move to show now, and how far through it.
-    fn bearing(&self, now: &Doing) -> (Move, f64) {
+    /// The steps it rears by in a tick, or sinks back by. It begins to rear when it rises with no drift at all, so
+    /// that a bird that only turns round in the air does not, and it stays up for as long as the rules call that
+    /// straight up.
+    fn rearing(&self, now: &Doing) -> i64 {
+        if now.grounded || now.body.vy >= DART_FALL {
+            -UPRIGHT
+        } else if now.body.rises_straight_up() && (self.reared > 0 || now.body.vx == 0) {
+            REARING_STEPS
+        } else if self.beat.is_some_and(|beat| now.tick - beat < WING_BEAT[0].1) {
+            -TORN_OUT_STEPS
+        } else {
+            -LEVELLING_STEPS
+        }
+    }
+
+    /// The pose to show now.
+    fn posing(&self, now: &Doing) -> Pose {
         let age = |since: Option<i64>| since.map_or(i64::MAX, |tick| now.tick - tick);
-        if now.tumbling {
+        let (showing, phase) = if now.tumbling {
             (Move::Death, cycle(now.tick, TUMBLE_TICKS))
         } else if age(self.struck) < HIT_TICKS {
             (Move::Hit, share(age(self.struck), HIT_TICKS))
         } else if now.grounded {
             self.on_the_ground(now, age)
+        } else if self.reared > 0 {
+            return Pose::rising(self.reared, age(self.beat));
         } else {
             self.in_the_air(now, age)
-        }
+        };
+        showing.at(phase)
     }
 
+    /// The move to show of a bird on its feet, and how far through it.
     fn on_the_ground(&self, now: &Doing, age: impl Fn(Option<i64>) -> i64) -> (Move, f64) {
         if age(self.landed) < LANDING_TICKS {
             (Move::Touchdown, share(age(self.landed), LANDING_TICKS))
@@ -291,12 +315,11 @@ impl Stride {
         }
     }
 
+    /// The same in level flight, or nearly.
     fn in_the_air(&self, now: &Doing, age: impl Fn(Option<i64>) -> i64) -> (Move, f64) {
         let Body { vx, vy, .. } = now.body;
         let beat_age = age(self.beat);
-        if vy < -STRAIGHT_UP_RISE && vx.abs() < STRAIGHT_UP_DRIFT {
-            (Move::VerticalAscent, cycle(now.tick, STRAIGHT_UP_TICKS))
-        } else if age(self.launched) < TAKEOFF_TICKS && self.beat <= self.launched {
+        if age(self.launched) < TAKEOFF_TICKS && self.beat <= self.launched {
             (Move::Takeoff, share(age(self.launched), TAKEOFF_TICKS))
         } else if age(self.dropped) < DROP_TICKS && self.beat < self.dropped {
             (Move::StepOff, share(age(self.dropped), DROP_TICKS))
@@ -340,7 +363,6 @@ fn follow(before: Option<Stride>, now: &Doing) -> Stride {
     if now.hurt && !stride.hurt {
         stride.struck = Some(now.tick);
     }
-    let (showing, phase) = stride.bearing(now);
     Stride {
         tick: now.tick,
         x: now.body.x,
@@ -348,13 +370,13 @@ fn follow(before: Option<Stride>, now: &Doing) -> Stride {
         facing: now.facing,
         grounded: now.grounded,
         hurt: now.hurt,
-        pose: showing.at(phase),
+        pose: stride.posing(now),
         ..stride
     }
 }
 
 /// The part of a wing beat that shows at this age, if the beat is not over.
-fn wing_beat(age: i64) -> Option<(Move, f64)> {
+pub(super) fn wing_beat(age: i64) -> Option<(Move, f64)> {
     let mut from = 0;
     for (part, until) in WING_BEAT {
         if age < until {
@@ -423,8 +445,8 @@ fn landing_gap(body: &Body, world: &[Platform]) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sim::rules::{RESPAWN_HIDDEN, SHIMMER};
-    use crate::sim::state::Class;
+    use crate::sim::rules::{RESPAWN_HIDDEN, SHIMMER, VERTICAL_VX};
+    use crate::sim::state::{Class, Flap};
     use crate::sim::{Input, fly_player, step};
 
     /// A run a few ticks old, the player standing on the grid floor.
@@ -435,6 +457,27 @@ mod tests {
         }
         assert!(state.player.grounded.is_some());
         state
+    }
+
+    /// The player's bird alone, beating its wings at these ticks, as it is shown for so many ticks: its pose, and how
+    /// it moved.
+    fn flown(state: &mut State, beats: &[(i64, Flap)], ticks: i64) -> Vec<(Pose, Body)> {
+        let mut gait = Gait::new();
+        gait.watch(state, false);
+        let mut fly = |tick: i64| {
+            let flap = beats.iter().find(|(at, _)| *at == tick).map(|(_, flap)| *flap);
+            // Only the player flies, so that no rival comes to spoil the flight.
+            fly_player(state, &Input { flap, ..Input::default() });
+            state.tick += 1;
+            gait.watch(state, false);
+            (gait.player().expect("the player is in sight"), state.player.body)
+        };
+        (0..ticks).map(&mut fly).collect()
+    }
+
+    /// How many steps the bird has reared in each of the poses.
+    fn reared(flight: &[(Pose, Body)]) -> Vec<i64> {
+        flight.iter().map(|(pose, _)| pose.risen().0).collect()
     }
 
     /// A mounted rival placed in the open air beside the player.
@@ -475,24 +518,80 @@ mod tests {
 
     #[test]
     fn a_wing_beat_from_the_ground_is_a_takeoff_and_touching_down_a_landing() {
+        for (flap, off_the_ground) in [(Flap::Right, Move::Takeoff), (Flap::Straight, Move::VerticalAscent)] {
+            let flight = flown(&mut standing_start(), &[(0, flap)], 200);
+            let mut moves: Vec<Move> = flight.iter().map(|(pose, _)| Move::of(*pose)).collect();
+            moves.dedup();
+            assert_eq!(moves.first(), Some(&off_the_ground));
+            assert!(moves.contains(&Move::Landing), "it came down again: {moves:?}");
+            assert_eq!(moves.last(), Some(&Move::Neutral));
+        }
+    }
+
+    #[test]
+    fn both_wings_lift_a_bird_upright_until_it_rises_no_more() {
+        let flight = flown(&mut standing_start(), &[(0, Flap::Straight), (9, Flap::Straight)], 60);
+        let risen = flight.iter().take_while(|(_, body)| body.rises_straight_up()).count();
+        assert!(risen > 20, "it rises for {risen} ticks");
+        let reared = reared(&flight);
+        assert_eq!(reared[..3], [3, 6, UPRIGHT], "it is up in three ticks");
+        assert!(reared[3..risen].iter().all(|steps| *steps == UPRIGHT), "and stays up while it rises");
+        assert_eq!(reared[risen..risen + 8], [7, 6, 5, 4, 3, 2, 1, 0], "then it sinks back");
+        assert!(reared[risen + 8..].iter().all(|steps| *steps == 0));
+        assert_eq!(flight[9].0, Pose::rising(UPRIGHT, 0), "its wings beat again without its leaving the pose");
+    }
+
+    #[test]
+    fn a_beat_to_one_side_tears_a_bird_out_of_its_rise() {
+        let flight = flown(&mut standing_start(), &[(0, Flap::Straight), (8, Flap::Left)], 20);
+        assert_eq!(reared(&flight)[7..13], [UPRIGHT, 6, 4, 2, 0, 0]);
+        assert_eq!(Move::of(flight[12].0), Move::Flap, "and the beat goes on in level flight");
+    }
+
+    #[test]
+    fn a_bird_that_only_turns_round_in_the_air_does_not_rear() {
         let mut state = standing_start();
+        flown(&mut state, &[(0, Flap::Right), (8, Flap::Plain)], 9);
         let mut gait = Gait::new();
         gait.watch(&state, false);
-        let mut moves = Vec::new();
-        for tick in 0..200 {
-            let flap = (tick == 0).then_some(crate::sim::state::Flap::Straight);
-            // Only the player flies, so that no rival comes to spoil the landing.
-            fly_player(&mut state, &Input { flap, ..Input::default() });
+        let turning = (0..60).map(|_| {
+            fly_player(&mut state, &Input { left: true, ..Input::default() });
             state.tick += 1;
             gait.watch(&state, false);
-            let showing = Move::of(gait.player().expect("the player is in sight"));
-            if moves.last() != Some(&showing) {
-                moves.push(showing);
+            (gait.player().expect("the player is in sight"), state.player.body)
+        });
+        let turning: Vec<_> = turning.collect();
+        assert!(
+            turning.iter().any(|(_, body)| body.rises_straight_up()),
+            "for a moment it has no speed to either side"
+        );
+        assert_eq!(reared(&turning), [0; 60]);
+    }
+
+    #[test]
+    fn a_bird_upright_wins_whomever_it_meets() {
+        let mut state = State::new(77);
+        let mut gait = Gait::new();
+        let mut upright = 0;
+        for byte in include_bytes!("../../../tests/golden/wild_mortal.frames") {
+            step(&mut state, &Input::from_byte(*byte));
+            gait.watch(&state, false);
+            if gait.player().is_some_and(|pose| pose.risen().0 == UPRIGHT) {
+                let Body { vx, vy, .. } = state.player.body;
+                assert!(vy < 0 && vx.abs() <= VERTICAL_VX, "tick {}: {vx} across and {vy} down", state.tick);
+                upright += 1;
             }
         }
-        assert_eq!(moves.first(), Some(&Move::Takeoff));
-        assert!(moves.contains(&Move::Landing), "it came down again: {moves:?}");
-        assert_eq!(moves.last(), Some(&Move::Neutral));
+        assert!(upright > 100, "it stood upright for {upright} ticks");
+    }
+
+    #[test]
+    fn whoever_is_first_seen_in_the_middle_of_a_rise_is_upright() {
+        let mut state = standing_start();
+        flown(&mut state, &[(0, Flap::Straight)], 4);
+        let mut gait = Gait::new();
+        gait.watch(&state, false);
+        assert_eq!(gait.player().map(|pose| pose.risen().0), Some(UPRIGHT));
     }
 
     #[test]

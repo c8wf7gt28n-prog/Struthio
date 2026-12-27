@@ -27,6 +27,8 @@ and plays without a network.
 
 ### What the screen tells you
 
+- **Your bird upright**, neck and lance to the sky and a wing to either side: it
+  rises straight up, and whoever it meets now is beaten.
 - **The crystal** hanging along the top is the strength in your wings. Flapping
   spends it, from the edges inwards, and it comes back on any island. When it
   burns red, land.
@@ -91,7 +93,8 @@ published practice:
 - **Mercy invincibility:** 2.5 s after a respawn, as long as Super Mario Bros.
   after a hit (158 frames).
 - **Straight up wins:** rising straight up (a both-wings flap, no sideways
-  drift) always wins a contact with a rival, whatever the heights.
+  drift) always wins a contact with a rival, whatever the heights. The bird
+  stands upright in the air only while that holds.
 - **Two thumbs, one flap:** nobody's thumbs land together to the tick. If the
   second comes up to a tenth of a second late, the flap is straightened in the
   air at once, and up to 0.16 s late it still lifts you straight up. When they

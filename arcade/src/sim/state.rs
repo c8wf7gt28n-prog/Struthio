@@ -115,6 +115,12 @@ pub struct Body {
     pub vx: i64,
     pub vy: i64,
 }
+impl Body {
+    /// Rising with next to no drift. Whoever meets the player's bird while it does is beaten.
+    pub fn rises_straight_up(&self) -> bool {
+        self.vy < 0 && self.vx.abs() <= VERTICAL_VX
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Player {

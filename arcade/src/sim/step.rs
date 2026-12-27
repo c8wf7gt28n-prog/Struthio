@@ -342,8 +342,7 @@ impl Tick<'_> {
     fn verdict(&self, rival: usize) -> Verdict {
         let p = &self.s.player;
         let below = p.body.y - self.s.actors[rival].body.y;
-        let straight_up = p.body.vy < 0 && p.body.vx.abs() <= VERTICAL_VX;
-        if straight_up || below < -LANCE_TIE_BAND {
+        if p.body.rises_straight_up() || below < -LANCE_TIE_BAND {
             Verdict::Won
         } else if below > LANCE_TIE_BAND + PLAYER_GRACE && p.invulnerable == 0 {
             Verdict::Lost

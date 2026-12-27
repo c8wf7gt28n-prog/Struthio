@@ -127,7 +127,7 @@ impl Dress {
     /// A pixel of a piece in these colours.
     pub(super) fn dyed(&self, part: Part, pixel: Pixel) -> Pixel {
         match part {
-            Part::Wing | Part::Body | Part::Neck | Part::Tail | Part::Thigh => self.feathers.on(pixel),
+            Part::Wing | Part::Body | Part::Neck | Part::Face | Part::Tail | Part::Thigh => self.feathers.on(pixel),
             Part::Cape | Part::Ribbons => self.silk.on(pixel),
             Part::Shank | Part::Foot => self.horn.on(pixel),
             Part::Knight | Part::Head => mix(pixel, self.silk.on(pixel), redness(pixel)),

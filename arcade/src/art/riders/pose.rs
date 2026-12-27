@@ -22,11 +22,33 @@ impl Pose {
         usize::from(self.0)
     }
 
+    /// The pose of a bird that rises straight up: it has reared so many steps out of level flight, of `UPRIGHT`, and
+    /// its wings last beat so many ticks ago.
+    pub fn rising(reared: i64, beat_age: i64) -> Pose {
+        let soared = beat_age - ASCENT_TICKS;
+        let tick = if soared < 0 { beat_age.max(0) } else { ASCENT_TICKS - SOARING_TICKS + soared % SOARING_TICKS };
+        Pose(Move::VerticalAscent.span().0 + ((reared.clamp(1, UPRIGHT) - 1) * ASCENT_TICKS + tick) as u16)
+    }
+
+    /// How many steps a bird has reared in this pose, and how many ticks it is into a wing beat. It has reared none in
+    /// any pose but those of `rising`.
+    pub(super) fn risen(self) -> (i64, i64) {
+        let step = i64::from(self.0) - i64::from(Move::VerticalAscent.span().0);
+        if Move::of(self) == Move::VerticalAscent { (step / ASCENT_TICKS + 1, step % ASCENT_TICKS) } else { (0, 0) }
+    }
+
     /// Every pose, in the order of their numbers.
     pub fn all() -> impl Iterator<Item = Pose> {
         (0..Pose::COUNT as u16).map(Pose)
     }
 }
+
+/// The steps in which a bird rears up out of level flight, until it stands upright in the air.
+pub const UPRIGHT: i64 = 8;
+/// In each of them it has a pose for so many ticks of a wing beat...
+const ASCENT_TICKS: i64 = 24;
+/// ...the last of which come round again for as long as it soars.
+const SOARING_TICKS: i64 = 8;
 
 /// Something a bird does, as a run of poses.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -56,7 +78,7 @@ pub enum Move {
     Hit,
     /// Tumbling in the lava.
     Death,
-    /// Rising straight up.
+    /// Rising straight up: a wing beat for every step that the bird has reared. See `Pose::rising`.
     VerticalAscent,
     /// Taking the weight of a landing.
     Touchdown,
@@ -99,7 +121,8 @@ impl Move {
             // Four strides, and as many poses to each as tell one tick of a run from the next.
             Move::Run => 80,
             Move::AirTransition => 16,
-            Move::Hit | Move::VerticalAscent => 6,
+            Move::Hit => 6,
+            Move::VerticalAscent => (UPRIGHT * ASCENT_TICKS) as u16,
             _ => 10,
         }
     }
@@ -168,6 +191,25 @@ mod tests {
             assert_eq!(one.at(f64::NAN).number(), usize::from(first), "nonsense is the start");
         }
         assert_eq!(Move::Run.at(0.5).number(), usize::from(Move::Run.span().0) + 40);
+    }
+
+    #[test]
+    fn a_bird_that_rises_straight_up_has_a_pose_for_every_step_and_every_tick() {
+        let poses = (1..=UPRIGHT).flat_map(|reared| (0..ASCENT_TICKS).map(move |age| (reared, age)));
+        let all: Vec<_> = Pose::all().filter(|pose| Move::of(*pose) == Move::VerticalAscent).collect();
+        assert_eq!(poses.clone().map(|(reared, age)| Pose::rising(reared, age)).collect::<Vec<_>>(), all);
+        assert!(poses.zip(&all).all(|(risen, pose)| pose.risen() == risen));
+        assert_eq!(Pose::IDLE.risen(), (0, 0));
+    }
+
+    #[test]
+    fn a_bird_that_soars_goes_through_its_last_poses_again_and_again() {
+        let soaring =
+            |from: i64| (from..from + SOARING_TICKS).map(|age| Pose::rising(UPRIGHT, age)).collect::<Vec<_>>();
+        assert_eq!(soaring(ASCENT_TICKS), soaring(ASCENT_TICKS - SOARING_TICKS));
+        assert_eq!(soaring(ASCENT_TICKS + 5 * SOARING_TICKS), soaring(ASCENT_TICKS));
+        assert_eq!(Move::of(Pose::rising(UPRIGHT, i64::MAX)), Move::VerticalAscent, "nobody saw its wings beat");
+        assert_eq!(Pose::rising(0, -1), Pose::rising(1, 0));
     }
 
     #[test]

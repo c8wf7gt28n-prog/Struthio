@@ -27,6 +27,8 @@ pub enum Part {
     Body,
     Collar,
     Neck,
+    /// What of the bird's head is feathers; the crest, the brow and the beak are the `Head`.
+    Face,
     Head,
     Tail,
     Thigh,
@@ -40,11 +42,12 @@ pub enum Part {
 }
 
 impl Part {
-    pub const ALL: [Part; 14] = [
+    pub const ALL: [Part; 15] = [
         Part::Wing,
         Part::Body,
         Part::Collar,
         Part::Neck,
+        Part::Face,
         Part::Head,
         Part::Tail,
         Part::Thigh,
@@ -75,6 +78,7 @@ const KNEE: Point = [181.0, 364.0];
 const ANKLE: Point = [146.0, 441.0];
 const MIDDLE: Point = [262.0, 288.0];
 const NAPE: Point = [336.0, 286.0];
+const THROAT: Point = [379.0, 205.0];
 const BROW: Point = [384.0, 196.0];
 const SEAT: Point = [275.0, 226.0];
 const GRIP: Point = [303.0, 164.0];
@@ -94,19 +98,20 @@ impl Part {
     const fn piece(self) -> Piece {
         match self {
             Part::Wing => piece([0, 88, 135, 58], [7.0, 41.0], SHOULDER, [-0.6893, -0.7245]),
-            Part::Body => piece([112, 0, 76, 63], [38.0, 31.0], MIDDLE, AHEAD),
-            Part::Collar => piece([135, 63, 49, 48], [12.0, 21.0], MIDDLE, AHEAD),
-            Part::Neck => piece([64, 0, 48, 76], [5.0, 63.0], NAPE, AHEAD),
-            Part::Head => piece([135, 111, 40, 36], [16.0, 26.0], BROW, AHEAD),
-            Part::Tail => piece([85, 147, 58, 32], [4.0, 18.0], RUMP, BEHIND),
-            Part::Thigh => piece([143, 147, 47, 24], [10.0, 12.0], HIP, [-0.7282, 0.6854]),
-            Part::Shank => piece([0, 214, 43, 14], [2.0, 7.0], KNEE, [-0.4138, 0.9104]),
-            Part::Foot => piece([83, 179, 31, 18], [7.0, 9.0], ANKLE, [-0.1215, 0.9926]),
+            Part::Body => piece([64, 0, 76, 63], [38.0, 31.0], MIDDLE, AHEAD),
+            Part::Collar => piece([140, 55, 49, 48], [12.0, 21.0], MIDDLE, AHEAD),
+            Part::Neck => piece([140, 0, 34, 55], [5.0, 42.0], NAPE, AHEAD),
+            Part::Face => piece([135, 139, 33, 36], [8.0, 29.0], THROAT, AHEAD),
+            Part::Head => piece([135, 103, 40, 36], [16.0, 26.0], BROW, AHEAD),
+            Part::Tail => piece([85, 175, 58, 32], [4.0, 18.0], RUMP, BEHIND),
+            Part::Thigh => piece([143, 175, 47, 24], [10.0, 12.0], HIP, [-0.7282, 0.6854]),
+            Part::Shank => piece([0, 232, 43, 14], [2.0, 7.0], KNEE, [-0.4138, 0.9104]),
+            Part::Foot => piece([34, 199, 31, 18], [7.0, 9.0], ANKLE, [-0.1215, 0.9926]),
             Part::Cape => piece([0, 146, 85, 33], [4.0, 13.0], SADDLE, BEHIND),
             Part::Ribbons => piece([0, 179, 83, 20], [3.0, 14.0], HELMET, [-0.922, -0.3872]),
             Part::Knight => piece([0, 0, 64, 88], [34.0, 65.0], SEAT, AHEAD),
-            Part::Lance => piece([0, 199, 152, 15], [52.0, 7.0], GRIP, [0.9481, 0.3179]),
-            Part::Hands => piece([143, 171, 34, 20], [16.0, 9.0], GRIP, AHEAD),
+            Part::Lance => piece([34, 217, 152, 15], [52.0, 7.0], GRIP, [0.9481, 0.3179]),
+            Part::Hands => piece([0, 199, 34, 20], [16.0, 9.0], GRIP, AHEAD),
         }
     }
 }
@@ -189,8 +194,10 @@ impl Puppet {
         };
         let swinging = |size: f32, late: f32| Swing { size: size * posture.wind, turn: posture.flutter - late };
 
-        stage.shade = FAR_SHADE;
-        stage.lay(Part::Wing, wing(posture.far_wing, FAR_SIDE).then(body));
+        stage.shade = FAR_SHADE - (FAR_SHADE as f32 / 2.0 * posture.turned) as u32;
+        let far_shoulder =
+            [0, 1].map(|axis| FAR_SIDE[axis] + (ACROSS_ITS_BACK[axis] - FAR_SIDE[axis]) * posture.turned);
+        stage.lay(Part::Wing, wing(posture.far_wing, far_shoulder).then(body));
         stage.lay_leg(&posture.far_leg, FAR_LEG, body);
         stage.shade = 0;
         let knight = Affine::turned(SEAT, posture.lean).then(body);
@@ -205,7 +212,9 @@ impl Puppet {
         let neck = Affine::turned(NAPE, posture.neck).then(body);
         stage.lay(Part::Neck, Part::Neck.piece().as_painted().then(neck));
         stage.lay(Part::Collar, joined(Part::Collar, 0.0));
-        stage.lay(Part::Head, Part::Head.piece().as_painted().then(neck));
+        let head = Affine::turned(THROAT, posture.head).then(neck);
+        stage.lay(Part::Face, Part::Face.piece().as_painted().then(head));
+        stage.lay(Part::Head, Part::Head.piece().as_painted().then(head));
         stage.lay_leg(&posture.near_leg, NEAR_LEG, body);
         stage.lay(Part::Knight, Part::Knight.piece().as_painted().then(knight));
         let lance = Affine::turned(GRIP, posture.lance).then(knight);
@@ -221,9 +230,11 @@ const STANDING: Point = [265.0, 474.0];
 /// How far the joints of the far side are from those of the near side, for the wing and for the leg.
 const NEAR_SIDE: Point = [0.0, 0.0];
 const FAR_SIDE: Point = [26.0, -10.0];
+/// The far shoulder of a bird that shows its back.
+const ACROSS_ITS_BACK: Point = [35.0, 34.0];
 const NEAR_LEG: Point = [0.0, 0.0];
 const FAR_LEG: Point = [18.0, -8.0];
-/// The night lies on the far side, by this much of 255.
+/// The night lies on the far side, by this much of 255, and by half as much on a bird that shows its back.
 const NIGHT: Pixel = rgb(0x0A1230);
 const FAR_SHADE: u32 = 118;
 /// The line around a bird.
