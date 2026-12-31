@@ -30,6 +30,10 @@ jobs:
           device=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" pidgins/ios/build/Build/Products/Debug-iphonesimulator/Pidgins.app
+          # A simulator can take longer over an app's first launch than a test will wait for one, so the first is here.
+          xcrun simctl launch "$device" com.peddycoart.pidgins.nativegame || true
+          sleep 5
+          xcrun simctl terminate "$device" com.peddycoart.pidgins.nativegame || true
           mkdir -p play
           test=(-project .github/pidgins-iphone/Play.xcodeproj -scheme Play -destination "id=$device" -derivedDataPath play/build)
           xcodebuild build-for-testing "${test[@]}"
