@@ -4,12 +4,12 @@
 
 6.1 is the game of 6.0: the same rooms, rivals, scoring, flight timing and saves. It changes how the game looks, where it runs and how its code is laid out. The sections after this one are the 6.0 notes, brought up to date where 6.1 changed a fact. The [art credits](ART_CREDITS.md) say how each picture was made.
 
-* **One painted flock.** All ten birds fly in the painted body of the cover, in all 67 poses. Pidgin’s sheets are unchanged, pixel for pixel. The four rivals are the same painting in their own feathers and vests, and each boss wears the head of its own portrait. The toy models no longer draw any bird.
+* **One painted flock.** All ten birds fly in the painted body of the cover, in all 67 poses. Pidgin’s flight drawings are unchanged, byte for byte. Bounder, Hunter, Shadow and the Messenger are the same painting in their own feathers and vests, and each boss wears the head of its own portrait. The toy models no longer draw any bird.
 * **A face for every line.** Every bird has all 14 portraits, 140 in all. In 6.0 twelve story lines were spoken beside an empty ring.
 * **Sharper films.** The 96 story panels are kept at 768 × 438 and shown as kept. 6.0 kept them at half that size and doubled each one on the phone.
 * **One store.** The view from above and the parking lot show the round tower and the glass upper floor of the entrance painting.
-* **A top bar without words.** The score sits over the rooms of the climb as fifteen pips, beside the level’s two goals and Pidgin with his lives and the strength of his wings. The words LEVEL, LIVES and BOTH are gone. A fine cream edge marks out the pilot among the flock.
-* **To the edges of the glass.** On a phone with a notch, every screen paints behind the notch and the home bar. On the title the cover’s sky is carried on above the painting. Nothing to read or touch moves.
+* **A top bar without words.** The score sits over the rooms of the climb as fifteen pips, beside the level’s two goals, and Pidgin beside the lives left and the strength of the wings. The words LEVEL, LIVES and BOTH are gone. A fine cream edge marks out the pilot among the flock.
+* **To the edges of the glass.** On a phone with a notch, every screen paints behind the notch and the home bar. On the title the cover’s sky is carried on above the painting, sun and all. Nothing to read or touch moves.
 * **Round circles.** The wing buttons, the pause button and the medals are drawn with as many sides as their size needs. 6.0 drew every circle with twenty.
 * **In a browser.** `cargo xtask web` builds the game and its page into `target/web`. The page shows how much of the game has arrived, and offers another try if the line drops.
 * **An iPhone build without a Mac at hand.** The workflow `pidgins-iphone.yml` builds the Xcode project on a hosted Mac, plays the game in Apple’s simulator with real touches, and keeps its pictures, a film and the unsigned app. The Xcode project now hands Xcode an object to link. Without one it made an app with no program in it.
@@ -28,7 +28,7 @@
 * Flights the recordings never fly are pinned to checksums taken from 6.0’s own engine before it was removed: wandering pilots, every room in the data, every film, old saves, the edges of the rules, and the sound each flight makes.
 * The rules were broken in 159 places, one at a time, to see what the proofs would catch. They caught 143. Six more are pinned now, two were stores that nothing read and are gone, and eight change nothing that can be seen.
 * `cargo run --release --locked -- --capture DIR` photographs 58 screens along the recorded flights on Linux, for comparing one build with another. `--capture DIR iphone` photographs them on an iPhone’s glass, notch and home bar included.
-* `cargo test --locked` runs 89 tests. The bird studio and the icon tool keep their own, as below.
+* `cargo test --locked` runs 92 tests. The bird studio and the icon tool keep their own, as below.
 
 6.1 has not run on a real iPhone. The build is unsigned, and Apple’s simulator is as far as it has gone.
 

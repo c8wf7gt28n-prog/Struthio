@@ -6,7 +6,7 @@ R. A. Peddycoart created the original PIDGINS game and supplied its artwork and 
 
 ## The sky above the cover
 
-On a phone with a notch, the title's sky runs on above the painting, behind the notch. That sky is not painted. The game makes it as it starts, from the colours along the cover's top edge: the clouds are taken out, the open sky is carried up column by column, and the sun's glow is laid over it around the painting's top left corner. A few fading rows soften the clouds the edge cuts through. `src/art/sky.rs` does this, and the cover file is unchanged.
+On a phone with a notch, the title's sky runs on above the painting, behind the notch. That sky is not painted. The game makes it as it starts, from the painting's top edge. The open sky's colour along the edge is carried up, and settles to one blue that deepens as fast as the painting's own sky does. The sun sits in the painting's top left corner, so its glow is laid round that corner, as bright at each distance as it is along the edge. A few fading rows soften the clouds the edge cuts through. `src/art/sky.rs` does this, and the cover file is unchanged.
 
 ## A face for every line
 
