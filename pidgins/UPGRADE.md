@@ -30,7 +30,7 @@
 * `cargo run --release --locked -- --capture DIR` photographs 58 screens along the recorded flights on Linux, for comparing one build with another. `--capture DIR iphone` photographs them on an iPhone’s glass, notch and home bar included.
 * `cargo test --locked` runs 92 tests. The bird studio and the icon tool keep their own, as below.
 
-6.1 has not run on a real iPhone. The build is unsigned, and Apple’s simulator is as far as it has gone.
+6.1 has not run on a real iPhone. The build is unsigned, and Apple’s simulator is as far as it has gone. The Android app has not been built or run in 6.1. Its code passes the compiler’s checks and the linter for Android, and no more is claimed for it.
 
 ## The Rust conversion
 
