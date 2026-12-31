@@ -24,6 +24,8 @@ Each panel was enlarged four times from the 6.0 panel with the Real-ESRGAN x4plu
 
 The view from above and the parking lot now show the round tower and the glass upper floor of the entrance painting, so the three outdoor stages read as one building. Both additions were made on the existing paintings. The signs on the tower are scaled copies of the sign already on each painting's storefront, and the flowers are cut from the entrance painting's planter. The glass, the pale bands and the tower's shade were painted by a script to each picture's own light. The entrance painting is unchanged. The two retouched files were encoded once more from the shipped textures at quality 92.
 
+The story's films show the store from afar in eight panels: the prologue's first look, the two frames on the ledge, the first ring, the three frames of the flight over the lot, and the view from the cart corral. Each has the same glass upper floor now, made the same way. The tower stands where nothing is in front of its place. On the ledge the birds and a palm are, so those two frames have the glass floor alone. The prologue's first panel had left the sign off the storefront, and it has one now. Every small sign in these panels is a scaled copy of the sign on the storefront in the cart-corral panel. The other 88 panels are the same bytes as before.
+
 ## One painted flock
 
 All ten birds now fly in the painted body of the cover, in all 67 poses. Pidgin is unchanged, pixel for pixel.
