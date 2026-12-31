@@ -2,8 +2,7 @@
 //! file before replacing the older generation, keeping the last good save.
 use super::*;
 use std::{
-    fs,
-    io::{self, Write},
+    io,
     path::{Path, PathBuf},
 };
 pub struct Book {
@@ -16,8 +15,41 @@ fn empty() -> V {
     json!({"buzz":true,"sound":true,"hints":true,"motion":true,"bold":false,"birds":513,"score":0,
     "chain":0,"level":1,"records":[0,0,0,0,0,0],"campaign":null})
 }
-fn read(path: &Path) -> Option<(u64, V)> {
-    let bytes = fs::read(path).ok()?;
+/// Where one generation of the save is kept: a file beside its sibling, or
+/// in a browser the page's own storage.
+#[cfg(not(target_arch = "wasm32"))]
+mod shelf {
+    use super::*;
+    use std::{fs, io::Write};
+    pub fn kept(folder: &Path, generation: u64) -> Option<Vec<u8>> {
+        fs::read(folder.join(format!("flight{generation}.json"))).ok()
+    }
+    pub fn keep(folder: &Path, generation: u64, bytes: &[u8]) -> io::Result<()> {
+        fs::create_dir_all(folder)?;
+        let tmp = folder.join("flight.tmp");
+        let mut file = fs::File::create(&tmp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(tmp, folder.join(format!("flight{generation}.json")))
+    }
+}
+#[cfg(target_arch = "wasm32")]
+mod shelf {
+    use super::*;
+    pub fn kept(_: &Path, generation: u64) -> Option<Vec<u8>> {
+        crate::platform::kept(generation as u32)
+    }
+    pub fn keep(_: &Path, generation: u64, bytes: &[u8]) -> io::Result<()> {
+        if crate::platform::keep(generation as u32, bytes) {
+            Ok(())
+        } else {
+            Err(io::Error::other("the page keeps no saves"))
+        }
+    }
+}
+fn read(folder: &Path, generation: u64) -> Option<(u64, V)> {
+    let bytes = shelf::kept(folder, generation)?;
     let record: V = serde_json::from_slice(&bytes).ok()?;
     let data = &record["data"];
     let encoded = serde_json::to_vec(data).ok()?;
@@ -41,7 +73,7 @@ impl Book {
     pub fn load(path: PathBuf) -> Self {
         let (generation, data) = [0, 1]
             .into_iter()
-            .filter_map(|i| read(&path.join(format!("flight{i}.json"))))
+            .filter_map(|i| read(&path, i))
             .max_by_key(|(g, _)| *g)
             .unwrap_or_else(|| (0, empty()));
         Self {
@@ -52,19 +84,10 @@ impl Book {
         }
     }
     fn write(&mut self) -> io::Result<()> {
-        fs::create_dir_all(&self.path)?;
         let generation = self.generation + 1;
         let crc = crc32fast::hash(&serde_json::to_vec(&self.data)?);
         let record = json!({"format":1,"generation":generation,"crc":crc,"data":self.data});
-        let tmp = self.path.join("flight.tmp");
-        let mut file = fs::File::create(&tmp)?;
-        file.write_all(&serde_json::to_vec(&record)?)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(
-            tmp,
-            self.path.join(format!("flight{}.json", generation % 2)),
-        )?;
+        shelf::keep(&self.path, generation % 2, &serde_json::to_vec(&record)?)?;
         self.generation = generation;
         Ok(())
     }
@@ -84,6 +107,7 @@ impl Book {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     #[test]
     fn previous_generation_survives_interruption() {
         let path = std::env::temp_dir().join(format!("pidgins-{}-save-test", std::process::id()));

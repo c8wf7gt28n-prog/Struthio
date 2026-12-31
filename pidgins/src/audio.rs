@@ -1,11 +1,14 @@
 //! Stereo game audio. One device worker owns the MP3 decoder, mixer and output.
 //! The main loop only sends cues. Neither decoding nor a slow device blocks input.
 use serde_json::Value;
+#[cfg(any(test, not(target_arch = "wasm32")))]
+use std::sync::mpsc::Receiver;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    mpsc::{self, Receiver, SyncSender},
+    mpsc::{self, SyncSender},
     Arc,
 };
+#[cfg(any(test, not(target_arch = "wasm32")))]
 use std::time::Duration;
 #[cfg(target_os = "android")]
 #[path = "audio/android.rs"]
@@ -18,9 +21,14 @@ mod device;
 mod device;
 mod mixer;
 mod space;
-use mixer::{Cue, Mixer};
+#[cfg(target_arch = "wasm32")]
+mod web;
+use mixer::Cue;
+#[cfg(not(target_arch = "wasm32"))]
+use mixer::Mixer;
 
 const RATE: u32 = 44100;
+#[cfg(not(target_arch = "wasm32"))]
 const FRAMES: usize = 256;
 static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
 /// Called by platform lifecycle callbacks, even when rendering is suspended.
@@ -49,10 +57,16 @@ impl Audio {
         let (tx, rx) = mpsc::sync_channel(48);
         let running = Arc::new(AtomicBool::new(false));
         let active = running.clone();
+        #[cfg(not(target_arch = "wasm32"))]
         let thread = std::thread::Builder::new()
             .name("pidgins-mix".into())
             .spawn(move || worker(rx, active))
             .ok();
+        #[cfg(target_arch = "wasm32")]
+        let thread = {
+            web::listen(rx, active);
+            None
+        };
         Self {
             tx: Some(tx),
             thread,
@@ -310,6 +324,7 @@ impl Drop for Audio {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn worker(rx: Receiver<Cue>, running: Arc<AtomicBool>) {
     let mut mixer = Mixer::new();
     let mut out = None;

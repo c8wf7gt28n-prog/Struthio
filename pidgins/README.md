@@ -44,6 +44,7 @@ The audit checks for all 55 runtime resources. If the artwork is missing, check 
 | --- | --- |
 | [iPhone](ios/README.md) | On a Mac, run `cargo xtask ios device`. Open `ios/Pidgins.xcodeproj` in Xcode 26.x, choose a team and sign the app. Requires iOS 16 or newer. |
 | [Android](android/README.md) | With the SDK, NDK and JDK configured, run `cargo xtask android arm64-v8a`. For an emulator use `x86_64`. Requires Android 9 or newer. |
+| Browser | Run `cargo xtask web`, then serve `target/web` from any web server and open it on a phone. Needs the `wasm32-unknown-unknown` Rust target. Sound starts at the first touch, and the Flight Book is kept by the browser. |
 | Linux | Install X11, OpenGL and the PulseAudio simple client library. Run `cargo run --locked --release`. |
 
 The mobile builds embed the artwork, six films and soundtrack. They play offline and save progress locally. An upgrade needs matching app identifiers and signing credentials to keep access to existing saves.

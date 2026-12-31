@@ -4,6 +4,7 @@ mod apple;
 mod fonts;
 mod media;
 mod release;
+mod web;
 
 use std::{
     env,
@@ -18,6 +19,7 @@ const USAGE: &str = "PIDGINS • cargo xtask
   android arm64-v8a|x86_64|both [output.apk]  Compile, check and sign a test build
   ios device|simulator|check                  Make an archive or run Xcode checks
   ios strip input.a output.a                  Verify and compact an iOS static library
+  web [output-dir]                            Build the game and its page for a browser
   birds [output-dir]                          Render and encode every bird sheet
   fonts path/to/4.0 [output-dir]              Bake both variable typefaces
   audio original.mp3 [output-dir]             Remaster, loop and encode music
@@ -44,6 +46,8 @@ fn main() -> Result {
         }
         ("ios", [verb]) => apple::build(verb.to_str().ok_or(USAGE)?)?,
         ("ios", [cmd, src, dst]) if cmd == Path::new("strip") => apple::compact(src, dst)?,
+        ("web", []) => web::build(&target_dir()?.join("web"))?,
+        ("web", [out]) => web::build(out)?,
         ("birds", []) => media::birds(Path::new("assets/art/birds"))?,
         ("birds", [dest]) => media::birds(dest)?,
         ("fonts", [tree, ..]) if rest.len() <= 2 => fonts::bake(tree, &output(rest, "assets"))?,
@@ -200,6 +204,9 @@ fn audit() -> Result {
     walk(Path::new("."), &mut paths)?;
     let mut rust = 0;
     for p in &paths {
+        if web::SHELL.iter().any(|shell| p == &Path::new(".").join(shell)) {
+            continue;
+        }
         let ext = p
             .extension()
             .and_then(|s| s.to_str())
@@ -237,5 +244,6 @@ fn audit() -> Result {
     println!(
         "{rust} first-party Rust files. 55 runtime resources. No legacy implementation files."
     );
+    println!("The browser shell is the only code outside Rust: {} files.", web::SHELL.len());
     Ok(())
 }

@@ -170,7 +170,11 @@ use art::{hex, texture, Art};
 use android as platform;
 #[cfg(target_os = "ios")]
 use ios as platform;
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_arch = "wasm32")]
+use web as platform;
+#[cfg(not(any(target_os = "ios", target_os = "android", target_arch = "wasm32")))]
 mod platform {
     use std::{env, path::PathBuf};
     pub fn save_dir() -> PathBuf {

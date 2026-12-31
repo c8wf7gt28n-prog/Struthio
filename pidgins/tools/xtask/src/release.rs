@@ -53,6 +53,7 @@ fn source(path: &Path) -> bool {
         "android/",
         "audio-tools/",
         "vendor/miniquad/",
+        "web/",
     ]
     .iter()
     .any(|s| name.starts_with(s))
@@ -77,7 +78,8 @@ fn source(path: &Path) -> bool {
                     | "xcscheme"
                     | "xml"
             )
-        ) || name == "notices/symphonia-source.zip"
+        ) || web::SHELL.contains(&name)
+            || name == "notices/symphonia-source.zip"
             || path.file_name().is_some_and(|s| {
                 s.to_string_lossy().starts_with("LICENSE")
                     || s.to_string_lossy().starts_with("COPYING")
