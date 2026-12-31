@@ -107,6 +107,10 @@ impl Flight {
     pub fn count(&self, kind: &str) -> usize {
         self.seen.get(kind).copied().unwrap_or(0)
     }
+    /// Put the flight somewhere else, as only a save can.
+    pub fn set(&mut self, state: State) {
+        self.state = state;
+    }
 }
 
 /// One checksum for several flights.
@@ -433,3 +437,664 @@ const TURNS: [u32; 24] = [
     0xcea61cb8, 0xddbb265d, 0x3e1b1e79, 0x5f591df2, 0xabcd542c, 0xeb153f4b, 0x3f593b02, 0xfc5dd228,
     0x7d9a9e67, 0xccfd4bd6, 0xc36a70ac, 0xe3e21db9, 0xb9fff1f3, 0x9076fef9, 0x6549299c, 0xe8cd874b,
 ];
+
+/// A rival that has made up its mind to do nothing for fifty ticks. Put in
+/// the air with the pilot's own speed it falls as the pilot falls, and the
+/// two end the tick exactly as far apart as they were put.
+const SETTLED: i64 = 50 << 7;
+
+/// Each line and a 256th of a pixel to either side of it.
+fn around(lines: &[i64]) -> Vec<i64> {
+    lines
+        .iter()
+        .flat_map(|&line| [line - 1, line, line + 1])
+        .collect()
+}
+
+/// The first room, with the pilot falling through the open air above its
+/// perches and one settled rival for company.
+fn open_air(rules: &Rules) -> State {
+    let mut state = rules.begin();
+    state.player = Pilot::at([120, 50]);
+    state.player.body.vy = 100;
+    state.actors = vec![Rival {
+        phase: SETTLED,
+        ..Rival::new(1, Class::Hunter, Habit::Chase, 2, [120, 50])
+    }];
+    state.objectives.spawn_cursor = 1;
+    state.objectives.authorized_actor_ids = vec![1];
+    state.sim.next_actor_id = 2;
+    state
+}
+
+/// The same flight with its first rival this far from the pilot and moving
+/// as the pilot moves.
+fn apart(state: &State, dx: i64, dy: i64) -> State {
+    let mut state = state.clone();
+    let pilot = state.player.body;
+    state.actors[0].body = Body {
+        x: (pilot.x + dx).rem_euclid(WIDTH),
+        y: pilot.y + dy,
+        ..pilot
+    };
+    state
+}
+
+/// Every pairing of the one with the other.
+fn each<'a>(across: &'a [i64], down: &'a [i64]) -> impl Iterator<Item = (i64, i64)> + 'a {
+    across
+        .iter()
+        .flat_map(move |&dx| down.iter().map(move |&dy| (dx, dy)))
+}
+
+/// Lances a 256th of a pixel above and below every line the rules draw:
+/// where two birds touch, where the higher lance wins, where the pilot's
+/// grace runs out, and where coming back shields the pilot. In a room and
+/// with a boss, struck fresh, reeling, and for the last time.
+#[test]
+fn lances_cross_as_they_did() {
+    let rules = Rules::authored();
+    let idle = PilotInput::default();
+    let k = &rules.game().flight;
+    let level = k.lance_tie_band;
+    let heights = around(&[-11 * UNIT, -level, 0, level + k.player_grace, 11 * UNIT]);
+    let sides = around(&[-13 * UNIT, 0, 13 * UNIT]);
+    // A coarser net, should 6.0 have drawn a line where none is known.
+    let quarters: Vec<i64> = (-52..=52).map(|quarter| quarter * UNIT / 4).collect();
+    let strides: Vec<i64> = (-5..=5).map(|stride| stride * 3 * UNIT).collect();
+
+    let base = open_air(&rules);
+    let mut room = Flight::of(base.clone());
+    for (shield, speed) in [0, 1, 2, 91, 92]
+        .into_iter()
+        .flat_map(|shield| [(shield, 100), (shield, -600)])
+    {
+        for (paid, x) in [(None, 120), (Some(true), 120), (None, 2)] {
+            let mut start = base.clone();
+            start.player.invulnerable_ticks = shield;
+            start.player.body.vy = speed;
+            start.player.body.x = x * UNIT;
+            start.actors[0].joust_awarded = paid;
+            for (dx, dy) in each(&sides, &heights) {
+                room.set(apart(&start, dx, dy));
+                room.tick(&idle);
+            }
+        }
+    }
+    for speed in [100, -600] {
+        let mut start = base.clone();
+        start.player.body.vy = speed;
+        for (dx, dy) in each(&strides, &quarters) {
+            room.set(apart(&start, dx, dy));
+            room.tick(&idle);
+        }
+    }
+    // Three rivals in a heap with the pilot, listed as a flight lists them
+    // and in every order a save could.
+    for order in [
+        [1, 2, 3],
+        [1, 3, 2],
+        [2, 1, 3],
+        [2, 3, 1],
+        [3, 1, 2],
+        [3, 2, 1],
+    ] {
+        let mut state = base.clone();
+        let pilot = state.player.body;
+        let rival = |id: i64| Rival {
+            phase: SETTLED,
+            body: Body {
+                x: pilot.x + (id - 2) * 6 * UNIT,
+                y: pilot.y + (id - 2) * 3 * UNIT,
+                ..pilot
+            },
+            ..Rival::new(id, Class::Hunter, Habit::Chase, 2, [0, 0])
+        };
+        state.actors = order.map(rival).to_vec();
+        state.objectives.spawn_cursor = 3;
+        state.objectives.authorized_actor_ids = order.to_vec();
+        state.sim.next_actor_id = 4;
+        room.set(state);
+        room.tick(&idle);
+        room.tick(&idle);
+    }
+    for kind in ["JOUST_CLASH", "JOUST_WIN", "PLAYER_DEATH"] {
+        assert!(room.count(kind) > 0, "no lance came to {kind}");
+    }
+
+    let mut sums = vec![room.checksum()];
+    for boss in [0, 4] {
+        let mut duel = Flight::of(rules.challenge(boss));
+        let mut tape = RUSH[boss].iter();
+        while duel.state().boss.phase != Showdown::Duel {
+            duel.tick(&input(*tape.next().expect("a duel on the tape")));
+        }
+        let mut base = duel.state().clone();
+        let arena = rules.arena(&base);
+        base.world
+            .set_clock(arena.as_lair().expect("a lair").duel_starts);
+        base.player = Pilot::at([120, 150]);
+        base.player.body.vy = 100;
+        base.actors[0].phase = SETTLED;
+        for (hits, hurt) in [0, 2]
+            .into_iter()
+            .flat_map(|hits| [0, 1, 2].map(|hurt| (hits, hurt)))
+        {
+            for (shield, speed) in [(0, 100), (0, -600), (2, 100), (2, -600)] {
+                let mut start = base.clone();
+                start.boss.hits = hits;
+                start.boss.hurt = hurt;
+                start.player.invulnerable_ticks = shield;
+                start.player.body.vy = speed;
+                for (dx, dy) in each(&sides, &heights) {
+                    duel.set(apart(&start, dx, dy));
+                    duel.tick(&idle);
+                }
+            }
+        }
+        for (dx, dy) in each(&strides, &quarters) {
+            duel.set(apart(&base, dx, dy));
+            duel.tick(&idle);
+        }
+        // A boss on its last lance whose reward a save says was paid.
+        let mut paid = base.clone();
+        paid.boss.hits = 2;
+        paid.one_time.boss_rewards.push(paid.boss.milestone);
+        for dy in [-4 * UNIT, 6 * UNIT] {
+            duel.set(apart(&paid, 0, dy));
+            duel.tick(&idle);
+            duel.tick(&idle);
+        }
+        for kind in ["JOUST_CLASH", "BOSS_HIT", "BOSS_CLEAR", "PLAYER_DEATH"] {
+            assert!(duel.count(kind) > 0, "no lance came to {kind}");
+        }
+        sums.push(duel.checksum());
+    }
+    told(&sums, &LANCES);
+}
+const LANCES: [u32; 3] = [0xbf9c59d2, 0x3df286fe, 0xb80e892d];
+
+/// Eggs and thrown riders at the edge of the pilot's reach: a rider in the
+/// ticks before it can be caught, an egg on the tick it would hatch, a
+/// rival that is not to be caught at all, and a pilot not yet back.
+#[test]
+fn eggs_and_riders_are_caught_as_they_were() {
+    let rules = Rules::authored();
+    let idle = PilotInput::default();
+    let soonest = rules.game().timers.dismount_minimum - 6;
+    let heights = [around(&[-12 * UNIT, 20 * UNIT]), vec![0]].concat();
+    let sides = [around(&[-16 * UNIT, 16 * UNIT]), vec![0]].concat();
+    let lives = [
+        (Life::Egg, Kind::Egg, 200),
+        (Life::Egg, Kind::Egg, 1),
+        (Life::Dismounted, Kind::Rider, soonest),
+        (Life::Dismounted, Kind::Rider, soonest + 1),
+        (Life::Dismounted, Kind::Rider, soonest + 2),
+        (Life::Hatching, Kind::Egg, 30),
+        (Life::Remounting, Kind::Egg, 30),
+        (Life::Spawning, Kind::Rival, 30),
+    ];
+    let base = open_air(&rules);
+    let mut flight = Flight::of(base.clone());
+    for (lifecycle, kind, timer) in lives {
+        for (shield, x) in [(0, 120), (0, 2), (91, 120), (92, 120)] {
+            let mut start = base.clone();
+            start.player.invulnerable_ticks = shield;
+            start.player.body.x = x * UNIT;
+            let rival = &mut start.actors[0];
+            (rival.lifecycle, rival.kind, rival.timer) = (lifecycle, kind, timer);
+            for (dx, dy) in each(&sides, &heights) {
+                flight.set(apart(&start, dx, dy));
+                flight.tick(&idle);
+            }
+        }
+    }
+    for kind in ["EGG", "HATCH"] {
+        assert!(flight.count(kind) > 0, "no catch came to {kind}");
+    }
+    told(&[flight.checksum()], &CATCHES);
+}
+const CATCHES: [u32; 1] = [0xe06d94fa];
+
+/// Darts at a rival on every edge of the dive: straight below, as far
+/// aside as down, at the limits of reach, and two rivals equally near.
+#[test]
+fn darts_find_their_mark_as_they_did() {
+    let rules = Rules::authored();
+    let base = open_air(&rules);
+    let mut flight = Flight::of(base.clone());
+    let depths = [around(&[4 * UNIT, 104 * UNIT]), vec![50 * UNIT]].concat();
+    for wing in [Wing::Left, Wing::Right] {
+        let dart = PilotInput {
+            dart: Some(wing),
+            ..PilotInput::default()
+        };
+        let side = wing.sign();
+        for &dy in &depths {
+            for (aside, speed) in each(&around(&[0, dy, 72 * UNIT]), &[0, 300]) {
+                let mut start = base.clone();
+                start.player.body.vx = speed;
+                flight.set(apart(&start, side * aside, dy));
+                flight.tick(&dart);
+            }
+        }
+        // Two equally near, counting across and down, listed as a flight
+        // lists them and as only a save could.
+        for order in [[1, 2], [2, 1]] {
+            let mut state = base.clone();
+            let pilot = state.player.body;
+            let rival = |id: i64| {
+                let [across, down] = [[20, 40], [30, 30]][id as usize - 1];
+                Rival {
+                    phase: SETTLED,
+                    body: Body {
+                        x: pilot.x + side * across * UNIT,
+                        y: pilot.y + down * UNIT,
+                        ..pilot
+                    },
+                    ..Rival::new(id, Class::Hunter, Habit::Chase, 2, [0, 0])
+                }
+            };
+            state.actors = order.map(rival).to_vec();
+            state.objectives.spawn_cursor = 2;
+            state.objectives.authorized_actor_ids = order.to_vec();
+            state.sim.next_actor_id = 3;
+            flight.set(state);
+            flight.tick(&dart);
+        }
+    }
+    assert!(flight.count("DART") > 0, "no dart was thrown");
+    told(&[flight.checksum()], &DARTS);
+}
+const DARTS: [u32; 1] = [0x2b381317];
+
+/// A flight at the door of a room, of the climb or off it, as it is on
+/// arriving there.
+fn at_the_door(rules: &Rules, level: i64) -> State {
+    let mut state = rules.begin();
+    state.circuit.level_cursor = level;
+    state.circuit.wave_cursor = level;
+    state.boss.cleared = MILESTONES
+        .into_iter()
+        .filter(|&boss| boss < level)
+        .collect();
+    arena::activate(rules.game(), &mut state, &mut Vec::new());
+    state
+}
+
+/// In every room: a rival due on the room's beat and a tick off it, with
+/// each count of Sparks flown, behind one still arriving with every count
+/// left to go, into a room as full as it may be, and while a pilot who
+/// fell is on the way back.
+#[test]
+fn rivals_arrive_as_they_did() {
+    let rules = Rules::authored();
+    let idle = PilotInput::default();
+    let visitor = |id: i64, lifecycle: Life, timer: i64, place: [i64; 2]| Rival {
+        lifecycle,
+        timer,
+        phase: SETTLED,
+        ..Rival::new(id, Class::Bounder, Habit::Chase, 1, place)
+    };
+    let mut sums = Vec::new();
+    let mut arrivals = 0;
+    for level in (1..29).filter(|level| !MILESTONES.contains(level)) {
+        let base = at_the_door(&rules, level);
+        let arena = rules.arena(&base);
+        let room = arena.as_room().expect("a room").clone();
+        let all = arena.roster.len() as i64;
+        let mut flight = Flight::of(base.clone());
+        for beat in [3 * room.cadence, 3 * room.cadence + 1] {
+            let mut on_beat = base.clone();
+            on_beat.sim.tick = beat;
+            // No one about, and so many of the room's Sparks flown.
+            for (flown, cursor) in
+                (1..=5).flat_map(|flown| (0..all).map(move |cursor| (flown, cursor)))
+            {
+                let mut state = on_beat.clone();
+                state.objectives.ring_mask = (1 << flown) - 1;
+                state.objectives.spawn_cursor = cursor;
+                flight.set(state);
+                flight.tick(&idle);
+            }
+            // From here on five Sparks are flown, and every rival is due.
+            on_beat.objectives.ring_mask = 0b11111;
+            for (cursor, shield) in [0, 1]
+                .into_iter()
+                .flat_map(|cursor| (128..=132).map(move |shield| (cursor, shield)))
+            {
+                let mut state = on_beat.clone();
+                state.objectives.spawn_cursor = cursor;
+                state.player.invulnerable_ticks = shield;
+                flight.set(state);
+                flight.tick(&idle);
+            }
+            for (cursor, timer) in [1, all - 1]
+                .into_iter()
+                .flat_map(|cursor| (0..=40).map(move |timer| (cursor, timer)))
+            {
+                let mut state = on_beat.clone();
+                state.objectives.spawn_cursor = cursor;
+                state.objectives.authorized_actor_ids = vec![cursor];
+                state.sim.next_actor_id = cursor + 1;
+                state.actors = vec![visitor(cursor, Life::Spawning, timer, [200, 40])];
+                flight.set(state);
+                flight.tick(&idle);
+            }
+            for crowd in [room.max_mounted - 1, room.max_mounted] {
+                let mut state = on_beat.clone();
+                state.objectives.spawn_cursor = crowd;
+                state.objectives.authorized_actor_ids = (1..=crowd).collect();
+                state.sim.next_actor_id = crowd + 1;
+                state.actors = (1..=crowd)
+                    .map(|id| visitor(id, Life::Mounted, 5, [40 * id, 40]))
+                    .collect();
+                flight.set(state);
+                flight.tick(&idle);
+            }
+        }
+        arrivals += flight.count("SPAWN");
+        sums.push(flight.checksum());
+    }
+    assert!(arrivals > 0, "no rival arrived");
+    told(&sums, &ARRIVALS);
+}
+const ARRIVALS: [u32; 24] = [
+    0x4687a1b9, 0x906f6446, 0x89bb969d, 0xfcf48a95, 0xdaf704d2, 0xc47e31fc, 0x00582606, 0xeb7e5821,
+    0xe72a3099, 0x94660249, 0x72ec5a6c, 0x3444213f, 0x31789990, 0x28272336, 0xc0f321ed, 0xa932d1b3,
+    0x6e443295, 0xf8ae6735, 0x0681ed2d, 0x5ad5b87d, 0xfa7c89a8, 0x23ec9a68, 0xa5f72603, 0xfc06f28b,
+];
+
+/// The three Sparks of each trial with a pilot hanging at the edge of each:
+/// just inside and just outside, rising, falling and at rest, at the start
+/// of the trial, on its last tick and after it.
+#[test]
+fn trial_sparks_are_taken_as_they_were() {
+    let rules = Rules::authored();
+    let idle = PilotInput::default();
+    let gravity = rules.game().flight.gravity;
+    let mut sums = Vec::new();
+    for boss in 0..5 {
+        let base = rules.challenge(boss);
+        let arena = rules.arena(&base);
+        let mut flight = Flight::of(base.clone());
+        for ring in &arena.rings {
+            let radius = ring.radius * UNIT;
+            let below = [
+                around(&[-radius, 2 * UNIT, radius, 22 * UNIT]),
+                vec![12 * UNIT, 16 * UNIT],
+            ]
+            .concat();
+            for (clock, drift) in [0, rings::TRIAL - 1, rings::TRIAL]
+                .into_iter()
+                .flat_map(|clock| [-1, 0, 1].map(|drift| (clock, drift)))
+            {
+                for (dx, dy) in each(&[0, 5 * UNIT], &below) {
+                    let mut state = base.clone();
+                    state.world.set_clock(clock);
+                    // Gravity is undone, so that the pilot ends the tick
+                    // where it is put, moving by a hair or not at all.
+                    state.player.body = Body {
+                        x: ring.center[0] * UNIT - 29 * UNIT / 2 + dx,
+                        y: ring.center[1] * UNIT - 39 * UNIT / 2 + dy - drift,
+                        vx: 0,
+                        vy: drift - gravity,
+                    };
+                    flight.set(state);
+                    flight.tick(&idle);
+                }
+            }
+        }
+        for kind in ["RING", "BOSS_TRIAL_TIMEOUT"] {
+            assert!(flight.count(kind) > 0, "no trial came to {kind}");
+        }
+        sums.push(flight.checksum());
+    }
+    told(&sums, &SPARKS);
+}
+const SPARKS: [u32; 5] = [0xcaa5ec43, 0x141f6ea4, 0xf671f1b3, 0x8c33a98a, 0xfdedf377];
+
+/// What no room of the game has and only a save could hold: two perches
+/// level and side by side. Where a bird comes down on both, 6.0 went by
+/// their names, whichever the save listed first.
+#[test]
+fn level_perches_side_by_side_are_met_as_they_would_have_been() {
+    let rules = Rules::authored();
+    let idle = PilotInput::default();
+    let perch = |id: &str, left: i64| Perch {
+        id: id.into(),
+        phase: Motion::Static,
+        tick: 0,
+        rect: [left, 60, 20, 8],
+        collidable: true,
+    };
+    let mut flight = Flight::of(rules.begin());
+    for pair in [
+        [perch("B", 100), perch("A", 120)],
+        [perch("A", 120), perch("B", 100)],
+        [perch("A", 100), perch("B", 120)],
+    ] {
+        let mut base = open_air(&rules);
+        base.world.platforms.extend(pair);
+        // The pilot comes down across the seam, from a hair above it and
+        // from further.
+        for (x, gap) in each(
+            &[around(&[99 * UNIT, 112 * UNIT]), vec![105 * UNIT]].concat(),
+            &[1, 100],
+        ) {
+            let mut state = base.clone();
+            state.actors.clear();
+            state.objectives.authorized_actor_ids.clear();
+            state.player.body = Body {
+                x,
+                y: 35 * UNIT - gap,
+                vx: 0,
+                vy: 300,
+            };
+            flight.set(state);
+            flight.tick(&idle);
+        }
+        // A thrown rider slides off the one and onto the other as its time
+        // runs out, with the pilot well away.
+        base.player.body.x = 220 * UNIT;
+        for x in (100 * UNIT..=112 * UNIT).step_by(64) {
+            for (vx, timer) in [(393, 1), (393, 2), (-393, 1), (-393, 2)] {
+                let mut state = base.clone();
+                let rider = &mut state.actors[0];
+                (rider.lifecycle, rider.kind, rider.timer) = (Life::Dismounted, Kind::Rider, timer);
+                rider.body = Body {
+                    x,
+                    y: 35 * UNIT,
+                    vx,
+                    vy: 0,
+                };
+                flight.set(state);
+                flight.tick(&idle);
+            }
+        }
+    }
+    told(&[flight.checksum()], &SEAMS);
+}
+const SEAMS: [u32; 1] = [0x33a0a414];
+
+/// A rival making up its mind with its mark on every line it judges by:
+/// dead ahead and a hair to either side, level with the height it keeps
+/// and a hair above and below, at the edge of a shy one's nerve, over the
+/// ground it fears, with the pilot away, and stale enough to hunt. Every
+/// breed and habit, timid and bold, on several rolls of the dice.
+#[test]
+fn rivals_make_up_their_minds_as_they_did() {
+    let rules = Rules::authored();
+    let idle = PilotInput::default();
+    let base = open_air(&rules);
+    let breeds = [Class::Bounder, Class::Hunter, Class::Shadow];
+    let habits = [Habit::Chase, Habit::Ambush, Habit::Mirror, Habit::Shy];
+    // A rival about to decide, and a pilot at rest where the rival's habit
+    // puts its mark this far from it.
+    let decide =
+        |class: Class, habit: Habit, tier: i64, dice: u32, [x, y]: [i64; 2], dx: i64, dy: i64| {
+            let mut state = base.clone();
+            state.rng.gameplay_state = dice;
+            state.actors[0] = Rival {
+                body: Body { x, y, vx: 0, vy: 0 },
+                ..Rival::new(1, class, habit, tier, [0, 0])
+            };
+            let (mx, my) = (x + dx, y + dy);
+            let (px, py) = match habit {
+                Habit::Mirror => (WIDTH - mx, 384 * UNIT - my),
+                _ => (mx, my),
+            };
+            state.player.body = Body {
+                x: px.rem_euclid(WIDTH),
+                y: py,
+                vx: 0,
+                vy: 0,
+            };
+            state
+        };
+    let home = [120 * UNIT, 150 * UNIT];
+    let ahead = [around(&[-2 * UNIT, 2 * UNIT]), vec![-40 * UNIT, 40 * UNIT]].concat();
+    let above = [
+        around(&[-10 * UNIT, -2 * UNIT, 4 * UNIT]),
+        vec![-40 * UNIT, 40 * UNIT],
+    ]
+    .concat();
+    let nerve = around(&[-72 * UNIT, 72 * UNIT]);
+    let mut flight = Flight::of(base.clone());
+    for (class, habit) in breeds
+        .into_iter()
+        .flat_map(|class| habits.map(|habit| (class, habit)))
+    {
+        for (tier, dice) in [0, 5]
+            .into_iter()
+            .flat_map(|tier| [1, 7, 0x51ed_270b, 0x9e37_79b9].map(|dice| (tier, dice)))
+        {
+            for (dx, dy) in each(&ahead, &above)
+                .chain(each(&nerve, &[0]))
+                .chain(each(&[0], &nerve))
+            {
+                flight.set(decide(class, habit, tier, dice, home, dx, dy));
+                flight.tick(&idle);
+            }
+            // Over the ground it fears.
+            for y in around(&[303 * UNIT]) {
+                flight.set(decide(
+                    class,
+                    habit,
+                    tier,
+                    dice,
+                    [home[0], y],
+                    60 * UNIT,
+                    -200 * UNIT,
+                ));
+                flight.tick(&idle);
+            }
+            // With the pilot away, or back this very tick.
+            for (y, shield) in each(&around(&[192 * UNIT]), &[91, 92]) {
+                let mut state = decide(class, habit, tier, dice, [home[0], y], 60 * UNIT, 0);
+                state.player.invulnerable_ticks = shield;
+                flight.set(state);
+                flight.tick(&idle);
+            }
+            // Flying so long that it drops its habit and hunts.
+            for age in [1198, 1199] {
+                let mut state = decide(class, habit, tier, dice, home, 60 * UNIT, 30 * UNIT);
+                state.actors[0].timer = age;
+                flight.set(state);
+                flight.tick(&idle);
+            }
+        }
+    }
+    told(&[flight.checksum()], &MINDS);
+}
+const MINDS: [u32; 1] = [0x8c61252d];
+
+/// A boss through every part of its round, a tick to either side of each
+/// change: with the pilot dead ahead and a hair to either side, at the
+/// heights where it beats its wings to wind up, to charge and to reel.
+#[test]
+fn bosses_charge_as_they_did() {
+    let rules = Rules::authored();
+    let idle = PilotInput::default();
+    let mut sums = Vec::new();
+    for boss in [0, 4] {
+        let mut duel = Flight::of(rules.challenge(boss));
+        let mut tape = RUSH[boss].iter();
+        while duel.state().boss.phase != Showdown::Duel {
+            duel.tick(&input(*tape.next().expect("a duel on the tape")));
+        }
+        let base = duel.state().clone();
+        let arena = rules.arena(&base);
+        let starts = arena.as_lair().expect("a lair").duel_starts;
+        let [scout, windup, commit, rest] = Round::of_act(arena.act).parts;
+        let beats = [
+            around(&[0, windup, windup + commit]),
+            vec![
+                -scout,
+                12,
+                windup + 8,
+                windup + 9,
+                windup + 10,
+                windup + commit + rest - 1,
+                windup + commit + rest,
+            ],
+        ]
+        .concat();
+        // The boss at this height, and the pilot at that one and this far
+        // across from it.
+        let meet = |y: i64, py: i64, dx: i64| {
+            let mut state = base.clone();
+            state.player = Pilot::at([0, 0]);
+            state.player.body = Body {
+                x: 120 * UNIT + dx,
+                y: py,
+                vx: 0,
+                vy: 0,
+            };
+            let boss = &mut state.actors[0];
+            boss.phase = SETTLED;
+            boss.body = Body {
+                x: 120 * UNIT,
+                y,
+                vx: 0,
+                vy: 0,
+            };
+            state
+        };
+        // The heights it judges by: one of its own to wind up, and one
+        // twelve pixels over the pilot to charge, kept within bounds.
+        let heights: Vec<(i64, i64)> = around(&[260 * UNIT])
+            .into_iter()
+            .map(|y| (y, 200 * UNIT))
+            .chain(around(&[188 * UNIT]).into_iter().map(|y| (y, 200 * UNIT)))
+            .chain(around(&[72 * UNIT]).into_iter().map(|y| (y, 40 * UNIT)))
+            .chain(around(&[280 * UNIT]).into_iter().map(|y| (y, 310 * UNIT)))
+            .collect();
+        for &beat in &beats {
+            for &(y, py) in &heights {
+                for dx in [-1, 0, 1, 40 * UNIT] {
+                    let mut state = meet(y, py, dx);
+                    state.world.set_clock(starts + scout + beat);
+                    duel.set(state);
+                    duel.tick(&idle);
+                }
+            }
+        }
+        // Reeling from a lance, it backs away and beats its wings by turns.
+        for (y, hurt) in each(&around(&[140 * UNIT]), &[9, 10]) {
+            for dx in [-1, 0, 1] {
+                let mut state = meet(y, 200 * UNIT, dx);
+                state.world.set_clock(starts);
+                state.boss.hurt = hurt;
+                duel.set(state);
+                duel.tick(&idle);
+            }
+        }
+        for kind in ["BOSS_WINDUP", "BOSS_COMMIT"] {
+            assert!(duel.count(kind) > 0, "no boss came to {kind}");
+        }
+        sums.push(duel.checksum());
+    }
+    told(&sums, &CHARGES);
+}
+const CHARGES: [u32; 2] = [0x818df79f, 0xa1b0e0ea];
