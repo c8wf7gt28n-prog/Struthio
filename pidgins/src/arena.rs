@@ -1780,8 +1780,13 @@ impl View<'_> {
                     );
                 }
             }
-            self.art
-                .flying_bird(role, frame, x * K, self.top + cy * K, size * K, flip, WHITE);
+            let (px, py) = (x * K, self.top + cy * K);
+            if pilot.is_some() {
+                self.art.pilot(frame, px, py, size * K, flip);
+            } else {
+                self.art
+                    .flying_bird(role, frame, px, py, size * K, flip, WHITE);
+            }
             if let Some(phase) = beat {
                 self.crest(s, x, cy, d, phase);
             }

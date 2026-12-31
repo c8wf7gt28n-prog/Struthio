@@ -2,6 +2,7 @@
 //! Keep only four regular roles, one boss, one extra character and two active
 //! portrait banks resident. The icon grid lets the Book show everyone at once.
 use super::{blit, texture, POSES};
+use ::image::RgbaImage;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 use std::num::NonZeroU32;
@@ -13,8 +14,27 @@ static FLIGHT: [&[u8]; 10] = pages!("flight", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
 static FACE: [&[u8]; 10] = pages!("face", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
 const ICONS: &[u8] = include_bytes!("../../assets/art/birds/icons.webp");
 type Page = (usize, Texture2D);
+/// The drawings in a flight bank.
+const POSE_COUNT: usize = 67;
+/// The dark rim that parts a bird from the scenery behind it.
+const RIM: Color = Color::new(0.035, 0.08, 0.24, 0.40);
+/// The pilot's pale edge, between the bird and that rim.
+const EDGE: Color = Color::new(1., 0.97, 0.88, 0.96);
+
+/// What a bird is shown against.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Setting {
+    /// A page of the Book, or the title: the painting alone.
+    Page,
+    /// A room, as one of the flock: a dark rim parts it from the scenery.
+    Room,
+    /// A room, as the pilot: a pale edge inside that rim, so that the eye
+    /// finds its own bird at once.
+    Pilot,
+}
 pub(super) struct Birds {
     flying: [RefCell<Option<Page>>; 6],
+    edge: Texture2D,
     gallery: RefCell<Vec<Page>>,
     icons: Texture2D,
 }
@@ -41,12 +61,15 @@ fn cell(index: usize, columns: usize, size: f32) -> Rect {
 // scale about the same actor center on takeoff, in the arena and in the
 // Book alike. Only the visible quad grows, so the physical contacts and
 // the camera remain unchanged.
-fn flight_bounds(index: usize, rect: Rect) -> Rect {
-    let factor = match index {
+fn spread(index: usize) -> f32 {
+    match index {
         4..=30 | 39..=41 | 45..=47 | 50..=53 | 62..=65 => 0.1265 / 0.085,
         54..=56 => 0.1265 / 0.078,
-        _ => return rect,
-    };
+        _ => 1.,
+    }
+}
+fn flight_bounds(index: usize, rect: Rect) -> Rect {
+    let factor = spread(index);
     Rect::new(
         rect.x - rect.w * (factor - 1.) * 0.5,
         rect.y - rect.h * (factor - 1.) * 0.5,
@@ -55,45 +78,110 @@ fn flight_bounds(index: usize, rect: Rect) -> Rect {
     )
 }
 
-fn load_bank(role: usize) -> Texture2D {
-    let img = ::image::load_from_memory(FLIGHT[role])
+fn bank(role: usize) -> RgbaImage {
+    ::image::load_from_memory(FLIGHT[role])
         .expect("flight bank")
-        .into_rgba8();
-    // Downsample once on low-density screens. Weight by alpha so fully
-    // transparent pixels never darken the feather tips.
-    if screen_width() < 670. {
-        let (w, h) = (img.width() / 2, img.height() / 2);
-        let src = img.as_raw();
-        let mut out = vec![0u8; (w * h * 4) as usize];
-        let stride = w as usize * 8;
-        for (i, p) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let a = (i / w as usize) * 2 * stride + (i % w as usize) * 8;
-            let mut sum = [0u32; 4];
-            for k in [a, a + 4, a + stride, a + stride + 4] {
-                let alpha = src[k + 3] as u32;
-                for c in 0..3 {
-                    sum[c] += src[k + c] as u32 * alpha;
-                }
-                sum[3] += alpha;
-            }
-            // Four clear pixels stay clear.
-            let Some(weight) = NonZeroU32::new(sum[3]) else {
-                continue;
-            };
-            for c in 0..3 {
-                p[c] = ((sum[c] + sum[3] / 2) / weight) as u8;
-            }
-            p[3] = sum[3].div_ceil(4) as u8;
+        .into_rgba8()
+}
+
+/// The pilot's pale edge: the outline of every drawing in its bank, grown
+/// by a hair and rounded off. Under the bird it parts the pilot from a busy
+/// room, as the white border of a sticker would, and leaves the painting
+/// as it is.
+fn grown(bank: &RgbaImage) -> RgbaImage {
+    let size = bank.width() / 9;
+    let mut edge = RgbaImage::new(bank.width(), bank.height());
+    let mut cell = vec![0f32; (size * size) as usize];
+    for index in 0..POSE_COUNT {
+        let place = |i: usize| {
+            let (i, index) = (i as u32, index as u32);
+            (index % 9 * size + i % size, index / 9 * size + i / size)
+        };
+        for (i, v) in cell.iter_mut().enumerate() {
+            let (x, y) = place(i);
+            *v = bank.get_pixel(x, y)[3] as f32 / 255.;
         }
-        Texture2D::from_rgba8(w as u16, h as u16, &out)
-    } else {
-        Texture2D::from_rgba8(img.width() as u16, img.height() as u16, &img)
+        soften(&mut cell, size as usize, size as usize / 64);
+        // The softened outline keeps less of its ink the farther it is from
+        // the drawing, and the edge ends where it holds this much. A spread
+        // wing is shown larger, so its edge ends nearer to look as wide.
+        let hold = if spread(index) > 1. { 0.23 } else { 0.13 };
+        for (i, v) in cell.iter().enumerate() {
+            let (x, y) = place(i);
+            let cover = ((v - hold) / 0.1 + 0.5).clamp(0., 1.);
+            edge.put_pixel(x, y, [255, 255, 255, (255. * cover) as u8].into());
+        }
     }
+    edge
+}
+/// Blur a square drawing three times each way: near enough to a bell curve.
+fn soften(cell: &mut [f32], size: usize, reach: usize) {
+    let span = (2 * reach + 1) as f32;
+    let mut next = vec![0f32; cell.len()];
+    // Along the rows, then down the columns.
+    for step in [1, size, 1, size, 1, size] {
+        for (i, v) in next.iter_mut().enumerate() {
+            let at = i / step % size;
+            let (from, to) = (at.saturating_sub(reach), (at + reach).min(size - 1));
+            let line = i - at * step;
+            *v = (from..=to).map(|k| cell[line + k * step]).sum::<f32>() / span;
+        }
+        cell.copy_from_slice(&next);
+    }
+}
+
+fn load_bank(role: usize) -> Texture2D {
+    upload(&fitted(bank(role)))
+}
+fn upload(img: &RgbaImage) -> Texture2D {
+    Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img)
+}
+/// A bank at the size this screen can show.
+fn fitted(img: RgbaImage) -> RgbaImage {
+    if screen_width() < 670. {
+        halved(&img)
+    } else {
+        img
+    }
+}
+/// Downsample once on low-density screens. Weight by alpha so fully
+/// transparent pixels never darken the feather tips.
+fn halved(img: &RgbaImage) -> RgbaImage {
+    let (w, h) = (img.width() / 2, img.height() / 2);
+    let src = img.as_raw();
+    let mut out = vec![0u8; (w * h * 4) as usize];
+    let stride = w as usize * 8;
+    for (i, p) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let a = (i / w as usize) * 2 * stride + (i % w as usize) * 8;
+        let mut sum = [0u32; 4];
+        for k in [a, a + 4, a + stride, a + stride + 4] {
+            let alpha = src[k + 3] as u32;
+            for c in 0..3 {
+                sum[c] += src[k + c] as u32 * alpha;
+            }
+            sum[3] += alpha;
+        }
+        // Four clear pixels stay clear.
+        let Some(weight) = NonZeroU32::new(sum[3]) else {
+            continue;
+        };
+        for c in 0..3 {
+            p[c] = ((sum[c] + sum[3] / 2) / weight) as u8;
+        }
+        p[3] = sum[3].div_ceil(4) as u8;
+    }
+    RgbaImage::from_raw(w, h, out).expect("a halved bank")
 }
 impl Birds {
     pub fn load() -> Self {
+        let pilot = fitted(bank(0));
+        let edge = upload(&grown(&pilot));
+        // The four regular roles stay resident; the other slots fill on demand.
+        let resident = [upload(&pilot), load_bank(1), load_bank(2), load_bank(3)];
+        let mut resident = resident.into_iter().enumerate();
         Self {
-            flying: std::array::from_fn(|i| RefCell::new((i < 4).then(|| (i, load_bank(i))))),
+            edge,
+            flying: std::array::from_fn(|_| RefCell::new(resident.next())),
             gallery: RefCell::new(Vec::with_capacity(2)),
             icons: texture(ICONS),
         }
@@ -105,10 +193,10 @@ impl Birds {
         rect: Rect,
         flip: bool,
         tint: Color,
-        scene: bool,
+        setting: Setting,
     ) {
         // The large title and gallery poses use the full portrait master.
-        if !scene && matches!(frame, 194 | 195) {
+        if setting == Setting::Page && matches!(frame, 194 | 195) {
             self.portrait(role, frame - 188, rect, flip, tint);
             return;
         }
@@ -125,26 +213,30 @@ impl Birds {
         let index = pose(frame);
         let src = cell(index, 9, tex.width() / 9.);
         let rect = flight_bounds(index, rect);
-        if scene {
-            // A narrow contact rim on the scenery side of the silhouette.
-            // The original bird is drawn once at full opacity on top.
-            // A painting has no ink line of its own, so the rim is a firm one.
+        let faded = |color: Color| Color::new(color.r, color.g, color.b, color.a * tint.a);
+        // A narrow contact rim on the scenery side of the silhouette. A
+        // painting has no ink line of its own, so the rim is a firm one.
+        // The pilot's rim goes around its pale edge. The bird itself goes
+        // on top, once, at full opacity.
+        let outline = match setting {
+            Setting::Page => None,
+            Setting::Room => Some(tex),
+            Setting::Pilot => Some(&self.edge),
+        };
+        if let Some(outline) = outline {
             let d = rect.w * 0.022;
-            let shadow = Color::new(0.035, 0.08, 0.24, 0.40 * tint.a);
             for (x, y) in [
                 (-d, 0.42 * d),
                 (d, 0.42 * d),
                 (0., -0.82 * d),
                 (0., 1.35 * d),
             ] {
-                blit(
-                    tex,
-                    Some(src),
-                    Rect::new(rect.x + x, rect.y + y, rect.w, rect.h),
-                    flip,
-                    shadow,
-                );
+                let rect = Rect::new(rect.x + x, rect.y + y, rect.w, rect.h);
+                blit(outline, Some(src), rect, flip, faded(RIM));
             }
+        }
+        if setting == Setting::Pilot {
+            blit(&self.edge, Some(src), rect, flip, faded(EDGE));
         }
         blit(tex, Some(src), rect, flip, tint)
     }
@@ -200,6 +292,30 @@ mod tests {
                 flight_bounds(greeting, r) == r,
                 !(62..=65).contains(&greeting)
             );
+        }
+    }
+    #[test]
+    fn the_pilots_edge_is_wider_than_the_pilot_and_stays_in_its_own_cell() {
+        let full = bank(0);
+        for bank in [halved(&full), full] {
+            let edge = grown(&bank);
+            let size = bank.width() / 9;
+            for pose in 0..POSE_COUNT as u32 {
+                let (left, top) = (pose % 9 * size, pose / 9 * size);
+                let covered = |img: &RgbaImage| {
+                    let cells = (0..size * size).map(|i| (left + i % size, top + i / size));
+                    cells.filter(|&(x, y)| img.get_pixel(x, y)[3] > 127).count()
+                };
+                let (ink, pale) = (covered(&bank), covered(&edge));
+                assert!(pale > ink + ink / 12, "pose {pose}: {pale} over {ink}");
+                assert!(pale < ink + ink / 2, "pose {pose}: {pale} over {ink}");
+                // Nothing for a neighbouring drawing to pick up.
+                for i in 0..size {
+                    for (x, y) in [(0, i), (size - 1, i), (i, 0), (i, size - 1)] {
+                        assert_eq!(edge.get_pixel(left + x, top + y)[3], 0, "pose {pose}");
+                    }
+                }
+            }
         }
     }
     #[test]

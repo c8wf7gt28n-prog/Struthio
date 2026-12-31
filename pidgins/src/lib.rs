@@ -68,10 +68,14 @@ mod platform {
 pub fn main() {
     use macroquad::prelude::*;
     #[cfg(target_os = "linux")]
-    let width = if std::env::args().nth(1).as_deref() == Some("--record") {
-        720
-    } else {
-        468
+    let width = match std::env::args().nth(1).as_deref() {
+        Some("--record") => 720,
+        // `--capture DIR [WIDTH]`: 468 is the width the comparisons are kept at.
+        Some("--capture") => std::env::args()
+            .nth(3)
+            .and_then(|width| width.parse().ok())
+            .unwrap_or(468),
+        _ => 468,
     };
     #[cfg(not(target_os = "linux"))]
     let width = 468;

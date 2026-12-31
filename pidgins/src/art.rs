@@ -4,6 +4,7 @@ use macroquad::prelude::*;
 use std::cell::{Ref, RefCell};
 include!("frames.rs");
 mod birds;
+use birds::Setting;
 
 type Plates = (Texture2D, Texture2D);
 macro_rules! stage {
@@ -217,7 +218,7 @@ impl Art {
             Rect::new(cx - size / 2., cy - size / 2., size, size),
             flip,
             tint,
-            false,
+            Setting::Page,
         )
     }
     #[allow(clippy::too_many_arguments)]
@@ -237,11 +238,23 @@ impl Art {
             Rect::new(cx - size / 2., cy - size / 2., size, size),
             flip,
             tint,
-            true,
+            Setting::Room,
+        )
+    }
+    /// Pidgin in flight, as the bird the player flies.
+    pub fn pilot(&self, frame: usize, cx: f32, cy: f32, size: f32, flip: bool) {
+        self.birds.draw(
+            0,
+            frame,
+            Rect::new(cx - size / 2., cy - size / 2., size, size),
+            flip,
+            WHITE,
+            Setting::Pilot,
         )
     }
     pub fn bird_rect(&self, role: usize, frame: usize, rect: Rect, flip: bool, tint: Color) {
-        self.birds.draw(role, frame, rect, flip, tint, false)
+        self.birds
+            .draw(role, frame, rect, flip, tint, Setting::Page)
     }
     pub fn portrait(&self, role: usize, pose: usize, x: f32, y: f32, size: f32) {
         self.birds.portrait(
