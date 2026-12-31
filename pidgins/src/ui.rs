@@ -968,44 +968,61 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
     );
     draw_rectangle(0., 0., 390., 2., hex(0x3eabf1));
     draw_rectangle(0., 50., 390., 2., gold());
-    for (x, w) in [(6., 91.), (148., 71.), (223., 71.)] {
+    for (x, w) in [(6., 100.), (112., 78.), (196., 78.), (280., 104.)] {
         panel(x, 6., w, 38., 8., hex(0x427fbc));
         panel(x + 1., 7., w - 2., 36., 7., hex(0x041d47));
     }
+    // The score, over the rooms of the climb: flown, in flight, still ahead.
     if let Some(rd) = g.round {
         art.type_at(
             &art.font,
             &clock(rd.total + g.tick()),
-            51.,
-            25.,
-            19.,
+            56.,
+            20.,
+            18.,
             gold(),
-            85.,
+            90.,
         );
     } else {
         art.type_at(
             &art.font,
             &format!("{:05}", n(&s["sim"]["score"])),
-            51.,
-            25.,
-            21.,
+            56.,
+            20.,
+            20.,
             gold(),
-            84.,
+            90.,
         )
     }
-    art.body(
-        if g.round.is_some() { "RUSH" } else { "LEVEL" },
-        122.,
-        15.,
-        11.,
-        blue(),
-    );
-    art.text(&format!("{:02}", leg), 122., 33., 16., WHITE);
-    star(163., 25., 10., gold());
+    // A rival waits in every third room of the climb. Rush is its five rivals.
+    let (rooms, room) = match g.round {
+        Some(rd) => (5, rd.index),
+        None => (15, leg as usize - 1),
+    };
+    let pitch = 86. / rooms as f32;
+    for i in 0..rooms {
+        let rival = g.round.is_none() && i % 3 == 2;
+        let tall = if rival { 8. } else { 4. };
+        panel(
+            13.6 + i as f32 * pitch,
+            37. - tall / 2.,
+            pitch - 1.8,
+            tall,
+            1.2,
+            if i < room {
+                gold()
+            } else if i == room {
+                WHITE
+            } else {
+                hex(0x2c5590)
+            },
+        )
+    }
+    star(128., 25., 10., gold());
     let size = if big { 19. } else { 17. };
     art.text(
         &format!("{}/{}", r.count_ones(), arr(&g.c["rings"]).len()),
-        194.,
+        161.,
         25.,
         size,
         WHITE,
@@ -1013,7 +1030,7 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
     if trial {
         art.text(
             &format!("{}s", ((1140 - clock_tick).max(0) + 59) / 60),
-            258.,
+            235.,
             25.,
             20.,
             if clock_tick >= 900 {
@@ -1023,32 +1040,32 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
             },
         );
     } else if boss {
-        art.text(&format!("{}/3", n(&b["hits"])), 268., 25., size, WHITE);
-        art.portrait(g.stage().min(4) + 4, 0, 237., 25., 33.);
+        art.text(&format!("{}/3", n(&b["hits"])), 247., 25., size, WHITE);
+        art.portrait(g.stage().min(4) + 4, 0, 214., 25., 33.);
     } else {
         let count = (n(&s["objectives"]["spawnCursor"])
             - arr(&s["objectives"]["authorizedActorIds"]).len() as i64)
             .max(0);
-        draw_ellipse(238., 25., 7., 10., 0., WHITE);
-        draw_circle(239., 29., 2., navy());
-        draw_circle(236., 21., 1.7, hex(0x448edf));
+        draw_ellipse(213., 25., 7., 10., 0., WHITE);
+        draw_circle(214., 29., 2., navy());
+        draw_circle(211., 21., 1.7, hex(0x448edf));
         art.text(
             &format!("{}/{}", count, arr(&g.c["rosterList"]).len()),
-            270.,
+            247.,
             25.,
             size,
             WHITE,
         );
     }
-    art.body("LIVES", 320., 17., 12., blue());
-    art.text(&n(&s["sim"]["lives"]).to_string(), 364., 17., 18., WHITE);
-    panel(302., 31., 80., 9., 4., hex(0x011331));
+    // Pidgin: the lives left, over the strength left in the wings.
+    art.portrait(0, 0, 300., 25., 34.);
+    art.text(&n(&s["sim"]["lives"]).to_string(), 348., 19., 18., WHITE);
+    panel(318., 31., 60., 9., 4., hex(0x011331));
     for i in 0..16 {
-        let x = 304. + i as f32 * 4.8;
         draw_rectangle(
-            x,
+            320. + i as f32 * 3.5,
             33.,
-            3.8,
+            2.7,
             5.,
             if wing_left > i * 4 {
                 if wing_left > 10 {
@@ -1132,12 +1149,16 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
         wing(art, x, y - 2., 45. * k, -side as f32);
     }
     pause(u, 195., action + 35., 21.);
-    let y = action + 84.
+    // Both wings together: a winged arrow, which lifts while both are held.
+    let y = action + 94.
         - if g.wings.held(-1) && g.wings.held(1) {
             5.
         } else {
             0.
         };
+    for side in [-1., 1.] {
+        wing(art, 195. + side * 17., y + 4., 13., -side);
+    }
     draw_line(195., y + 11., 195., y - 8., 5., gold());
     draw_triangle(
         vec2(183., y - 3.),
@@ -1145,7 +1166,6 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
         vec2(195., y - 15.),
         gold(),
     );
-    art.body("BOTH", 195., action + 109., 14., WHITE);
 }
 fn card(_u: &Ui<'_>, y: f32, h: f32) {
     panel(16., y - h * 0.5 + 6., 358., h, 30., hex(0x02153a));
