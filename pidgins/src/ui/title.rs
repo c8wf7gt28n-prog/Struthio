@@ -112,7 +112,14 @@ pub(super) fn draw(g: &Game, u: &mut Ui<'_>) {
     if saved {
         u.button(195., shelf + 23., 211., 33., "New Game", Action::New, false);
     } else {
-        art.text("6.0  •  Flight Edition", 195., shelf + 26., 21., WHITE)
+        // The edition is the crate's own number.
+        let edition = concat!(
+            env!("CARGO_PKG_VERSION_MAJOR"),
+            ".",
+            env!("CARGO_PKG_VERSION_MINOR"),
+            "  •  Flight Edition"
+        );
+        art.text(edition, 195., shelf + 26., 21., WHITE)
     }
     let y = shelf + 79.;
     u.button(

@@ -1,4 +1,4 @@
-# PIDGINS 6.0 for iPhone
+# PIDGINS 6.1 for iPhone
 
 The ARM64 library includes the Rust app entry point, gameplay, graphics, music and sound effects. Rust calls UIKit, AVFAudio, Audio Queue Services and libdispatch on the phone. The app uses Apple’s Objective-C runtime through Rust bindings. All PIDGINS host code is Rust.
 

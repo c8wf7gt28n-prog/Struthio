@@ -7,15 +7,32 @@ use std::{
     process::Stdio,
 };
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
-const VERSION: &str = "PIDGINS-6.0";
+/// The edition, from these tools' own number. The audit holds that number
+/// to the game's.
+const EDITION: &str = concat!(
+    env!("CARGO_PKG_VERSION_MAJOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_MINOR")
+);
+const VERSION: &str = concat!(
+    "PIDGINS-",
+    env!("CARGO_PKG_VERSION_MAJOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_MINOR")
+);
 const STATIC: &str = "ios/lib/aarch64-apple-ios/libpidgins.a";
-const PHONE: &str = "PIDGINS 6.0 for iPhone
+/// What the iPhone kit says first.
+fn iphone_note() -> String {
+    format!(
+        "PIDGINS {EDITION} for iPhone
 
 Open ios/Pidgins.xcodeproj on a Mac with Xcode 26.x.
 Choose your signing team and connected iPhone, then press Command-R.
 The ARM64 library includes the Rust entry point and the complete game.
 Keep the ios folder intact. See ios/README.md for setup and signing.
-";
+"
+    )
+}
 fn source(path: &Path) -> bool {
     if path.components().any(|p| p.as_os_str() == "xcuserdata") {
         return false;
@@ -103,7 +120,7 @@ fn make_zip(to: &Path, base: &str, root: &str, files: &[PathBuf], kit: Option<&P
         .compression_level(Some(6));
     if let Some(lib) = kit {
         z.start_file(format!("{base}/START-HERE.txt"), options)?;
-        z.write_all(PHONE.as_bytes())?;
+        z.write_all(iphone_note().as_bytes())?;
         z.start_file(format!("{base}/{STATIC}"), options)?;
         io::copy(&mut File::open(lib)?, &mut z)?;
     }
@@ -137,7 +154,7 @@ fn make_zip(to: &Path, base: &str, root: &str, files: &[PathBuf], kit: Option<&P
             .ok_or("Missing project prefix")?;
         let expected = match name {
             STATIC => fs::read(kit.ok_or("Library in source ZIP")?)?,
-            "START-HERE.txt" => PHONE.as_bytes().to_owned(),
+            "START-HERE.txt" => iphone_note().into_bytes(),
             _ => fs::read(Path::new(root).join(name))?,
         };
         if bytes != expected {
@@ -214,7 +231,7 @@ pub fn package(apk: &Path, lib: &Path, out: &Path) -> Result {
     }
     create_parent(&tree.join(STATIC))?;
     fs::copy(lib, tree.join(STATIC))?;
-    fs::write(tree.join("START-HERE.txt"),format!("PIDGINS 6.0\n\nAndroid 9 or later on ARM64\nOpen {name} to install the development-signed build.\n\n{PHONE}\nRust developers\nAll sources and tools are included. See README.md.\n"))?;
+    fs::write(tree.join("START-HERE.txt"),format!("PIDGINS {EDITION}\n\nAndroid 9 or later on ARM64\nOpen {name} to install the development-signed build.\n\n{}\nRust developers\nAll sources and tools are included. See README.md.\n", iphone_note()))?;
     let tar = work.path("project.tar");
     run(tool("tar")
         .current_dir(&work.0)

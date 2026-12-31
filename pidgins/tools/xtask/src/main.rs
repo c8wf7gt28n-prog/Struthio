@@ -201,6 +201,50 @@ fn verify_assets(library: &[u8]) -> Result {
     println!("All {} runtime resources are embedded.", files.len());
     Ok(())
 }
+/// One number for the edition wherever it is written down: the game, these
+/// tools, the Android manifest and the Xcode project. The two phones count
+/// their builds alike as well.
+fn edition() -> Result<String> {
+    const MANIFEST: &str = "android/AndroidManifest.xml";
+    const XCODE: &str = "ios/Pidgins.xcodeproj/project.pbxproj";
+    // Every value that follows `before` in a file, up to `end`.
+    let written = |file: &str, before: &str, end: char| -> Result<Vec<String>> {
+        let text = fs::read_to_string(file)?;
+        let found: Vec<String> = text
+            .split(before)
+            .skip(1)
+            .filter_map(|rest| rest.split(end).next())
+            .map(|value| value.trim().to_owned())
+            .collect();
+        if found.is_empty() {
+            return Err(format!("{file} has no {before}").into());
+        }
+        Ok(found)
+    };
+    let game = written("Cargo.toml", "\nversion = \"", '"')?.swap_remove(0);
+    for (file, versions) in [
+        (
+            "tools/xtask/Cargo.toml",
+            vec![env!("CARGO_PKG_VERSION").to_owned()],
+        ),
+        (MANIFEST, written(MANIFEST, "android:versionName=\"", '"')?),
+        (XCODE, written(XCODE, "MARKETING_VERSION = ", ';')?),
+    ] {
+        if let Some(other) = versions.iter().find(|version| **version != game) {
+            return Err(format!("{file} says {other}; the game is {game}").into());
+        }
+    }
+    let builds = [
+        written(MANIFEST, "android:versionCode=\"", '"')?,
+        written(XCODE, "CURRENT_PROJECT_VERSION = ", ';')?,
+    ]
+    .concat();
+    if builds.iter().any(|build| build != &builds[0]) {
+        return Err(format!("The phones count their builds differently: {builds:?}").into());
+    }
+    Ok(format!("{game}, build {}", builds[0]))
+}
+
 fn audit() -> Result {
     let mut paths = Vec::new();
     walk(Path::new("."), &mut paths)?;
@@ -248,6 +292,10 @@ fn audit() -> Result {
     }
     println!(
         "{rust} first-party Rust files. 55 runtime resources. No legacy implementation files."
+    );
+    println!(
+        "PIDGINS {} in the game, its tools and both phone projects.",
+        edition()?
     );
     println!(
         "The browser shell is the only code outside Rust: {} files.",

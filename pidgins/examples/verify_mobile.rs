@@ -41,18 +41,11 @@ fn read(file: &Path) -> RgbaImage {
         .unwrap_or_else(|e| panic!("{} {e}", file.display()))
         .into_rgba8()
 }
-// Redesigned cells must keep their dimensions, their slots and their empty
-// padding. Their painted outlines are intentionally different from 5.3.
-fn check_redrawn(old: &RgbaImage, new: &RgbaImage, edge: u32) {
+// The flock was painted anew in 6.1, with a portrait in every cell that had
+// been spare, so a bird sheet is held to 5.3 only in its size. The example
+// check_flock looks over the sheets themselves.
+fn check_repainted(old: &RgbaImage, new: &RgbaImage) {
     assert_eq!(old.dimensions(), new.dimensions());
-    for y in (0..old.height()).step_by(edge as usize) {
-        for x in (0..old.width()).step_by(edge as usize) {
-            let painted = |img: &RgbaImage| {
-                (y..y + edge).any(|row| (x..x + edge).any(|col| img[(col, row)][3] != 0))
-            };
-            assert_eq!(painted(old), painted(new), "Changed cell at {x},{y}");
-        }
-    }
 }
 fn main() {
     let root =
@@ -77,14 +70,14 @@ fn main() {
             }
             let before = read(&old);
             let after = read(&f);
-            match (dir, f.file_stem().and_then(|n| n.to_str())) {
-                ("birds", Some("flight0")) => check_redrawn(&before, &after, 192),
-                ("birds", Some("face0")) => check_redrawn(&before, &after, 384),
-                ("birds", Some("icons")) => check_redrawn(&before, &after, 128),
+            match dir {
+                "birds" => check_repainted(&before, &after),
                 _ => totals.add(&before, &after),
             }
         }
-        totals.report(if dir.is_empty() { "menu" } else { dir });
+        if dir != "birds" {
+            totals.report(if dir.is_empty() { "menu" } else { dir });
+        }
     }
     let mut total = Counts::default();
     let sheet = read(&root.join("cinema-panels.webp"));

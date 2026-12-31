@@ -4,6 +4,10 @@ R. A. Peddycoart created the original PIDGINS game and supplied its artwork and 
 
 # PIDGINS 6.1 credits
 
+## The sky above the cover
+
+On a phone with a notch, the title's sky runs on above the painting, behind the notch. That sky is not painted. The game makes it as it starts, from the colours along the cover's top edge: the clouds are taken out, the open sky is carried up column by column, and the sun's glow is laid over it around the painting's top left corner. A few fading rows soften the clouds the edge cuts through. `src/art/sky.rs` does this, and the cover file is unchanged.
+
 ## A face for every line
 
 In a film the speaker's portrait follows the line: a wink, a shout, wings out. In 6.0 each bird had eleven of the fourteen portraits and four birds had one more, so ten of Pidgin's lines and two of the Messenger's were spoken beside an empty ring. Every bird now has all fourteen.

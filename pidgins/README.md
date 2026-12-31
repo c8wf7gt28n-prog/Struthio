@@ -1,4 +1,4 @@
-# PIDGINS 6.0 · Flight Edition
+# PIDGINS 6.1 · Flight Edition
 
 A game by R. A. Peddycoart. Fly through 15 rooms, take on five rivals, and meet all ten birds in the Flight Book. The native game, mobile entry points, artwork generator and build tools are written in Rust.
 
@@ -65,7 +65,7 @@ All 21 finished sheets are in `assets/art/birds`. To try a change, install FFmpe
 cargo xtask birds target/studio
 ```
 
-This generates 670 flight drawings and 114 portraits. Run `cargo xtask birds` without a destination only when you want to replace the in-game sheets.
+This generates 670 flight drawings and 140 portraits. Run `cargo xtask birds` without a destination only when you want to replace the in-game sheets.
 
 ## Project map
 

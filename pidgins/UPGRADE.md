@@ -1,20 +1,52 @@
-# PIDGINS 6.0 | Flight Edition
+# PIDGINS 6.1 | Flight Edition
+
+## New in 6.1
+
+6.1 is the game of 6.0: the same rooms, rivals, scoring, flight timing and saves. It changes how the game looks, where it runs and how its code is laid out. The sections after this one are the 6.0 notes, brought up to date where 6.1 changed a fact. The [art credits](ART_CREDITS.md) say how each picture was made.
+
+* **One painted flock.** All ten birds fly in the painted body of the cover, in all 67 poses. Pidgin’s sheets are unchanged, pixel for pixel. The four rivals are the same painting in their own feathers and vests, and each boss wears the head of its own portrait. The toy models no longer draw any bird.
+* **A face for every line.** Every bird has all 14 portraits, 140 in all. In 6.0 twelve story lines were spoken beside an empty ring.
+* **Sharper films.** The 96 story panels are kept at 768 × 438 and shown as kept. 6.0 kept them at half that size and doubled each one on the phone.
+* **One store.** The view from above and the parking lot show the round tower and the glass upper floor of the entrance painting.
+* **A top bar without words.** The score sits over the rooms of the climb as fifteen pips, beside the level’s two goals and Pidgin with his lives and the strength of his wings. The words LEVEL, LIVES and BOTH are gone. A fine cream edge marks out the pilot among the flock.
+* **To the edges of the glass.** On a phone with a notch, every screen paints behind the notch and the home bar. On the title the cover’s sky is carried on above the painting. Nothing to read or touch moves.
+* **Round circles.** The wing buttons, the pause button and the medals are drawn with as many sides as their size needs. 6.0 drew every circle with twenty.
+* **In a browser.** `cargo xtask web` builds the game and its page into `target/web`. The page shows how much of the game has arrived, and offers another try if the line drops.
+* **An iPhone build without a Mac at hand.** The workflow `pidgins-iphone.yml` builds the Xcode project on a hosted Mac, plays the game in Apple’s simulator with real touches, and keeps its pictures, a film and the unsigned app. The Xcode project now hands Xcode an object to link. Without one it made an app with no program in it.
+
+### The code
+
+* The rules are typed Rust in `src/sim`. The flight’s state, the game’s data and a tick’s events are plain types, and no JSON is read or written in a tick. The engine that worked on loose JSON is gone.
+* The Flight Book’s save, the story and the arena’s two picture sheets are typed in the same way. A save is worded byte for byte as 6.0 worded it.
+* Two kinds of save are read differently. A save that says something is still owed at a boss’s door goes on to the boss, where 6.0 stopped. A save whose two halves of the climb are more than a level apart, or whose switches or feats are of the wrong kind, is passed over for the generation before it.
+* The arena’s drawing, the screens and the Flight Book have a file to each part. The developer’s screenshot and recording tools are in `src/game/studio.rs` and are compiled for Linux only.
+* `cargo xtask audit` also holds the game, its tools, the Android manifest and the Xcode project to one version.
+
+### Proof
+
+* The recorded campaign and the five Rush duels come to the checksums of 6.0, state and events alike.
+* Flights the recordings never fly are pinned to checksums taken from 6.0’s own engine before it was removed: wandering pilots, every room in the data, every film, old saves, the edges of the rules, and the sound each flight makes.
+* The rules were broken in 159 places, one at a time, to see what the proofs would catch. They caught 143. Six more are pinned now, two were stores that nothing read and are gone, and eight change nothing that can be seen.
+* `cargo run --release --locked -- --capture DIR` photographs 58 screens along the recorded flights on Linux, for comparing one build with another. `--capture DIR iphone` photographs them on an iPhone’s glass, notch and home bar included.
+* `cargo test --locked` runs 89 tests. The bird studio and the icon tool keep their own, as below.
+
+6.1 has not run on a real iPhone. The build is unsigned, and Apple’s simulator is as far as it has gone.
 
 ## The Rust conversion
 
-The [Rust bird studio](tools/birds/main.rs) renders each character into RGBA before packing. Pidgin now uses the [original title illustration](tools/birds/painting/cover.webp) as his texture in every pose. The [renderer](tools/birds/painting/mod.rs) traces the contours of his body, wings, tail and feet, attaches them to a skeleton and draws them with a depth buffer. The face, beak and vest use the original source coordinates throughout. The wing feathers use their own local scale at the two shoulders. The illustration shows one view. Folding the wings, standing, blinking and stepping require approximations where the source hides a surface. The other nine characters retain their 6.0 sheets. The [icon tool](tools/birds/icons.rs) blends colours by opacity before downsampling.
+The [Rust bird studio](tools/birds/main.rs) renders each character into RGBA before packing. Pidgin now uses the [original title illustration](tools/birds/painting/cover.webp) as his texture in every pose. The [renderer](tools/birds/painting/mod.rs) traces the contours of his body, wings, tail and feet, attaches them to a skeleton and draws them with a depth buffer. The face, beak and vest use the original source coordinates throughout. The wing feathers use their own local scale at the two shoulders. The illustration shows one view. Folding the wings, standing, blinking and stepping require approximations where the source hides a surface. Since 6.1 the other nine birds are drawn from the same painting. The [icon tool](tools/birds/icons.rs) blends colours by opacity before downsampling.
 
 The [Rust build tools](tools/xtask/src/main.rs) replace the former helper scripts. The tools invoke the appropriate SDK programs and media codecs. Android builds require the SDK, NDK and JDK for signing utilities. Device installation on iPhone requires Xcode 26.x and Apple signing. The Android and iPhone build guides cover platform-specific setup. No optional asset tools run on either phone.
 
-The frame sampler and input recordings use the same small Rust input type. A correction to an existing stroke is separate from starting a new flap. The simulation compares borrowed arena keys, avoiding a temporary JSON array on steady frames. The Android render thread waits while suspended and releases EGL surfaces before acknowledging destruction. The mixer closes its channel and joins its worker at shutdown.
+The frame sampler and input recordings use the same small Rust input type. A correction to an existing stroke is separate from starting a new flap. Since 6.1 the simulation is typed Rust and handles no JSON in a tick. The Android render thread waits while suspended and releases EGL surfaces before acknowledging destruction. The mixer closes its channel and joins its worker at shutdown.
 
 ## Smaller downloads
 
 Install only the package for your device. All fifteen rooms, all five bosses, all six films, the full soundtrack and the bird art are embedded. The emulator package, standalone comparison, video and lossless soundtrack are optional. The native game never requests these downloads.
 
 * The 6.0 ARM64 APK is about 21 MB. The 5.3 APK was 85.4 MB. Android can load the aligned native library directly from the APK. The build uses Rust link-time optimization and a single code generation unit.
-* The full asset directory went from 79.7 MB to 19.3 MB. The artwork retains the dimensions of 5.3. Colors use lossy WebP compression. The sprite masks use lossless alpha. The [comparison](reports/mobile-textures.txt) reports absolute brightness change on a 0–255 scale and peak signal-to-noise ratio, both weighted by opacity. The report separates the 18 unchanged bird sheets from the earlier full set. The pose and flock tests cover the redrawn pilot.
-* Film data occupies 2.09 MB, previously 17.07 MB. All 96 used panels are encoded independently. The game keeps the six cover textures and one active frame. A single 384 × 219 RGB panel is about 252 kB. This replaces a persistent 28.3 MB decoded RGB sheet. Temporary decoding and GPU memory are separate.
+* The full asset directory went from 79.7 MB to 19.3 MB. In 6.1 it is 21.2 MB, for the larger film panels and the added portraits. The artwork retains the dimensions of 5.3. Colors use lossy WebP compression. The sprite masks use lossless alpha. The [comparison](reports/mobile-textures.txt) reports absolute brightness change on a 0–255 scale and peak signal-to-noise ratio, both weighted by opacity. The report separates the 18 unchanged bird sheets from the earlier full set. The pose and flock tests cover the redrawn pilot.
+* Film data occupies 4.43 MB. It was 2.09 MB in 6.0, at half the size each way, and 17.07 MB before. All 96 used panels are encoded independently. The game keeps the six cover textures and one active frame. A single 768 × 438 RGB panel is about 1 MB. This replaces a persistent 28.3 MB decoded RGB sheet. Temporary decoding and GPU memory are separate.
 * The game streams an approximately 205 kbps, 44.1 kHz stereo MP3 made from the remaster. The [soundtrack measurements](audio-tools/README.md) compare it with the lossless file. The game keeps the full duration and sample rate. Compression is lossy.
 * The optional iOS packaging pass in `cargo xtask ios strip` removes redundant bitcode and debug data before distribution. It compares symbol lists and linked ARM64 test images before accepting the smaller archive. Xcode still has to link and sign the app on a Mac.
 
@@ -26,14 +58,14 @@ The shoulder, elbow, wrist and tip checks follow the landmark approach in the [M
 
 ## The ten birds
 
-Pidgin, Messenger, Bounder, Hunter and Shadow have narrower bodies, higher necks, closer shoulders and a tighter fold to the wings and tail. The head and accessories scale together. The primary feathers still reach full extension. All five bosses retain their broad 5.2 shapes and have gold braid around the coat hem.
+In 6.0 Pidgin, Messenger, Bounder, Hunter and Shadow gained narrower bodies, higher necks, closer shoulders and a tighter fold to the wings and tail, and the five bosses kept their broad 5.2 shapes. Since 6.1 all ten share one body, the cover’s. The primary feathers still reach full extension.
 
 The [pilot’s skeleton](tools/birds/painting/joints.rs) rotates his head, beak, breast and jacket together. The inner wings pivot at the armholes. The outer feathers follow at the wrist. A regression test measures distances between landmarks in every one of his 67 poses to guard against stretching. His folded wing rests closer to his side. The title illustration keeps the original aspect ratio on tall displays. In the arena the renderer expands the pilot’s airborne drawing about the same actor center to accommodate the longer feathers. The controller, contact points and save data are unchanged.
 
-The changes apply to animated characters in gameplay and to the matching portraits and icons throughout the interface. The separately painted title and story illustrations remain as in 5.2.
+The changes apply to animated characters in gameplay and to the matching portraits and icons throughout the interface. The separately painted title illustration remains as in 5.2. The story illustrations were enlarged for 6.1 and not redrawn.
 
-* Each of the 670 flight drawings is rendered at 192 × 192, up from 96 × 96. Each of the 114 painted portraits is rendered at 384 × 384, up from 192 × 192. The 26 intentionally unused portrait cells are still transparent. Pidgin’s two sheets use WebP quality 96. Other roles use quality 90 and the shared icons use quality 92. The codec preserves alpha exactly.
-* At narrower display resolutions the renderer downsamples a flight sheet once, weighting the colors by opacity. The mounted bird has a subtle shadow behind its contour to make it easier to pick out against busy scenery. The toe line, sprite canvas sizes and collision boxes stay intact.
+* Each of the 670 flight drawings is rendered at 192 × 192, up from 96 × 96. Each of the 140 painted portraits is rendered at 384 × 384, up from 192 × 192. Every bird has all fourteen. 6.0 had 114 and left 26 cells unused. Pidgin’s two sheets use WebP quality 96. Other roles use quality 90 and the shared icons use quality 92. The codec preserves alpha exactly.
+* At narrower display resolutions the renderer downsamples a flight sheet once, weighting the colors by opacity. The mounted bird has a subtle shadow behind its contour to make it easier to pick out against busy scenery, and since 6.1 the pilot has a fine cream edge inside it. The toe line, sprite canvas sizes and collision boxes stay intact.
 * The Rust renderer tracks animation using simulation ticks. Takeoffs, banks, climbs, impacts, egg hatching and the different rivals’ gestures use the approved poses. A repeated display frame does not advance the stroke.
 * In Book → Birds, tap a portrait to play its 1.56-second greeting. The ten sequences include 74 timed expressions and six hops. Tapping the bird repeats the greeting. Reduced motion uses a static greeting and heart. A chirp accompanies the tap when sound is enabled.
 * Input tests cover simultaneous and staggered thumb presses, held turns, buffering, independent dives and interrupted touches. Death and trial timeout clear pending input. The campaign replay also verifies that all ten birds unlock.
@@ -41,28 +73,28 @@ The changes apply to animated characters in gameplay and to the matching portrai
 
 ### Checking the builds
 
-The [bird report](reports/bird-report.json) compares standing portraits at the same resolution. Each value is the average width covered by the character in the band 65–75% down a 384-pixel cell. The calculation includes folded feathers and weights translucent pixels by opacity. It excludes the widest part of an extended wing. The test also compares the alpha channel of every boss image pixel by pixel against 5.2, checks the toe line and verifies every cell for missing art and visible pixels at the borders.
+The [bird report](reports/bird-report.json) measures the standing portraits. Each value is the average width covered by the character in the band 65–75% down a 384-pixel cell. The calculation includes folded feathers and weights translucent pixels by opacity. It excludes the widest part of an extended wing. The check also holds all ten birds to one toe line and one body, and verifies every cell for missing art and visible pixels at the borders. The 5.2 and 6.0 columns are what those releases measured.
 
-| Bird | Build | 5.2 | 6.0 | Width reduction |
-|---|---|---:|---:|---:|
-| Pidgin | Slim | 222.3 px | 173.4 px | 22.0% |
-| Messenger | Slim | 224.3 px | 177.7 px | 20.8% |
-| Bounder | Slim | 239.6 px | 191.2 px | 20.2% |
-| Hunter | Slim | 223.0 px | 191.8 px | 14.0% |
-| Shadow | Slim | 219.8 px | 189.4 px | 13.8% |
-| The Lot Watcher | Broad | 222.2 px | 222.2 px | 0.0% |
-| The Cart Corral King | Broad | 235.9 px | 235.9 px | 0.0% |
-| The Doorkeeper | Broad | 222.9 px | 222.9 px | 0.0% |
-| The Aisle Captain | Broad | 216.7 px | 216.7 px | 0.0% |
-| The Seed Veteran | Broad | 229.5 px | 229.5 px | 0.0% |
+| Bird | 5.2 | 6.0 | 6.1 |
+|---|---:|---:|---:|
+| Pidgin | 222.3 px | 173.4 px | 173.4 px |
+| Messenger | 224.3 px | 177.7 px | 173.4 px |
+| Bounder | 239.6 px | 191.2 px | 173.4 px |
+| Hunter | 223.0 px | 191.8 px | 173.4 px |
+| Shadow | 219.8 px | 189.4 px | 173.4 px |
+| The Lot Watcher | 222.2 px | 222.2 px | 173.4 px |
+| The Cart Corral King | 235.9 px | 235.9 px | 173.4 px |
+| The Doorkeeper | 222.9 px | 222.9 px | 173.4 px |
+| The Aisle Captain | 216.7 px | 216.7 px | 173.4 px |
+| The Seed Veteran | 229.5 px | 229.5 px | 173.4 px |
 
-Compile the studio with Rust. Run it with FFmpeg on the path to decode the original WebP once. The sheet packaging step also requires the libwebp encoder in FFmpeg. The original cover file in the studio stays out of the runtime packages. To compare against 5.2, supply that version’s source directory to the last command.
+Compile the studio with Rust. Run it with FFmpeg on the path to decode the original WebP once. The sheet packaging step also requires the libwebp encoder in FFmpeg. The original cover file in the studio stays out of the runtime packages. The last command looks over the finished sheets and prints the bird report.
 
 ```
 rustc --edition=2021 -O tools/birds/main.rs -o studio
 ./studio target/raw
 cargo xtask birds target/rebuilt-birds
-cargo run --locked --release --example check_flock -- /path/to/PIDGINS-5.2
+cargo run --locked --release --example check_flock
 ```
 
 Use `cargo xtask birds` without an output argument to replace the in-game sheets. The tool checks all 21 sheets before installing them.
@@ -71,7 +103,7 @@ Use `cargo xtask birds` without an output argument to replace the in-game sheets
 
 * Both wings light on a straight climb. Follow the wing trails and contact shadows to judge a landing. Each area has its own lighting and atmospheric effects. Disable motion in the Flight Book to reduce distractions.
 * The Manual offers interactive tips. The Flight Book shows your progress toward medals, gives unlock clues and lets you greet all ten birds. A fixed width for each score and timer digit keeps the counters steady.
-* All six films use revised transitions, caption treatment and portrait cues. The Rust renderer samples each illustration in isolation, reconstructs the active 384 × 219 panel at 768 × 438, and limits edge overshoot. The GPU holds the active panel and six covers. Enlarging an illustration cannot restore missing source detail.
+* All six films use revised transitions, caption treatment and portrait cues. The Rust renderer samples each illustration in isolation. Since 6.1 a panel is kept at 768 × 438 and shown as kept. The GPU holds the active panel and six covers.
 * Headphones make the directional effects and different reflections in each location easier to hear. Warnings briefly lower the music. The supplied recording has a new stereo master with controlled bass, clearer midrange and a continuous loop. Its final 2.516 seconds of quiet decay now overlap the opening. See the [measurements and rebuild steps](audio-tools/README.md).
 
 ## What stayed consistent
@@ -88,7 +120,7 @@ The iPhone static library and the two Android native libraries each contain all 
 
 ## Optional production tools
 
-All shipping assets are already included. The commands below take original, user-supplied inputs for optional remastering. An explicit output directory keeps the shipped assets unchanged. The texture pass reads the 5.3 lossless master tree. The optional verifier compares the decoded mobile art against those masters. For Pidgin’s redrawn sheets and the portrait icons, it checks dimensions and occupied cells separately from the compression measurements. The font tool reads WOFF2 using Rust, evaluates the variable outlines at the chosen weights and writes two static TrueType fonts. The display face has fixed-width numerals.
+All shipping assets are already included. The commands below take original, user-supplied inputs for optional remastering. An explicit output directory keeps the shipped assets unchanged. The texture pass reads the 5.3 lossless master tree. The optional verifier compares the decoded mobile art against those masters. For the bird sheets, repainted in 6.1, it checks dimensions only. The texture pass knows nothing of 6.1’s work on two backgrounds and the film panels, which those masters do not hold: encode into a folder of its own, and leave `stage-0-rear.webp`, `stage-1-rear.webp` and `film.bin` in the game as they are. The font tool reads WOFF2 using Rust, evaluates the variable outlines at the chosen weights and writes two static TrueType fonts. The display face has fixed-width numerals.
 
 ```
 cargo xtask fonts /path/to/4.0 target/fonts
@@ -126,4 +158,4 @@ rustc --edition=2021 -O --test tools/birds/icons.rs -o target/icon-tests
 ./target/icon-tests
 ```
 
-The audit checks project source extensions, the required resource count, nonempty files and WebP container lengths. Both mobile build tasks compare all 55 game resources with the bytes in their compiled libraries. See the [main guide](README.md) for the results and remaining hardware checks.
+The audit checks project source extensions, the required resource count, nonempty files and WebP container lengths, and that the edition is written as one number everywhere. Both mobile build tasks compare all 55 game resources with the bytes in their compiled libraries. See the [main guide](README.md) for the results and remaining hardware checks.
