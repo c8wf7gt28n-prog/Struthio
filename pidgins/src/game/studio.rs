@@ -1,6 +1,10 @@
 //! The developer's camera, on a Linux desk and never on a phone: every screen
-//! photographed, and a flight recorded with its sound.
+//! photographed, a flight recorded with its sound, and the trailer filmed.
 use super::*;
+use std::{
+    fs::File,
+    io::{BufWriter, Write},
+};
 
 /// The glass the camera photographs, in pixels: `--capture DIR [GLASS [EVERY]]`.
 /// GLASS is a width, 468 where the comparisons are kept and twice as tall, or
@@ -12,14 +16,16 @@ pub struct Glass {
     bottom: f32,
 }
 impl Glass {
+    /// An iPhone 17 Pro's, with its notch and its home bar.
+    pub const IPHONE: Self = Self {
+        width: 1206,
+        height: 2622,
+        top: 186.,
+        bottom: 102.,
+    };
     pub fn asked() -> Self {
         match std::env::args().nth(3).as_deref() {
-            Some("iphone") => Self {
-                width: 1206,
-                height: 2622,
-                top: 186.,
-                bottom: 102.,
-            },
+            Some("iphone") => Self::IPHONE,
             width => {
                 let width = width.and_then(|w| w.parse().ok()).unwrap_or(468);
                 Self {
@@ -137,44 +143,101 @@ pub(super) async fn capture(art: &Art, arena: &mut Arena) {
     println!("Native campaign and Rush captures passed");
 }
 
-/// Reproducible developer recording, never loaded on a phone. Raw RGBA
-/// rows start at the bottom of the OpenGL framebuffer. Audio is stereo f32le.
+/// A recording under way. Each frame that is painted is kept, with its
+/// sixtieth of a second of sound. Raw RGBA rows start at the bottom of the
+/// OpenGL framebuffer. Audio is stereo f32le.
+struct Reel<'a, Mix> {
+    art: &'a Art,
+    arena: &'a mut Arena,
+    display: Display,
+    video: BufWriter<File>,
+    audio: BufWriter<File>,
+    mix: Mix,
+    frames: usize,
+}
+impl<Mix: FnMut(&mut [f32])> Reel<'_, Mix> {
+    /// The time on the recording, in seconds.
+    fn clock(&self) -> f32 {
+        self.frames as f32 / 60.
+    }
+    async fn keep(&mut self, g: &Game) {
+        paint(g, self.art, self.arena, self.display, self.clock(), 1.);
+        self.video.write_all(&get_screen_data().bytes).unwrap();
+        let mut samples = [0.0; 1470];
+        (self.mix)(&mut samples);
+        for s in samples {
+            self.audio.write_all(&s.to_le_bytes()).unwrap();
+        }
+        next_frame().await;
+        self.frames += 1;
+    }
+    async fn hold(&mut self, g: &Game, frames: usize) {
+        for _ in 0..frames {
+            self.keep(g).await
+        }
+    }
+    /// A bird of the Flight Book steps up and says hello.
+    async fn greeting(&mut self, g: &mut Game, sound: &Audio, role: usize, hello: usize) {
+        g.ui_clock = self.clock();
+        g.act(Action::Page(2, role));
+        self.hold(g, 18).await;
+        g.ui_clock = self.clock();
+        g.act(Action::Page(2, role + 10));
+        sound.greet(role);
+        self.hold(g, hello).await;
+    }
+}
+
+/// The recorded pilot's thumbs, shown on the wings for a few frames at each
+/// beat.
+#[derive(Default)]
+struct Thumbs {
+    left: u8,
+    right: u8,
+}
+impl Thumbs {
+    fn show(&mut self, byte: u8, wings: &mut Wings) {
+        if byte & 4 != 0 {
+            if byte & 9 != 0 {
+                self.left = 5
+            }
+            if byte & 10 != 0 {
+                self.right = 5
+            }
+        }
+        *wings = Wings::default();
+        if self.left > 0 {
+            wings.down(1, -1, Vec2::ZERO, 0.);
+            self.left -= 1
+        }
+        if self.right > 0 {
+            wings.down(2, 1, Vec2::ZERO, 0.);
+            self.right -= 1
+        }
+    }
+}
+
+/// Reproducible developer recording, never loaded on a phone.
 pub(super) async fn record(art: &Art, arena: &mut Arena) {
-    use std::{
-        fs::File,
-        io::{BufWriter, Write},
-    };
     let dir = std::path::PathBuf::from(std::env::args().nth(2).expect("--record DIR"));
     std::fs::create_dir_all(&dir).unwrap();
-    let mut video = BufWriter::new(File::create_new(dir.join("flight.rgba")).unwrap());
-    let mut audio = BufWriter::new(File::create_new(dir.join("flight.pcm")).unwrap());
     let mut g = Game::open(dir.join("record-save"));
-    let (mut sound, mut mix) = crate::audio::offline();
+    let (mut sound, mix) = crate::audio::offline();
     let (w, h) = mq::window::screen_size();
     assert_eq!((w, h), (720., 1440.));
-    let d = Display::rect(w, h, 0., 0.);
-    let mut samples = [0.0; 1470];
-    let mut frame = 0;
-    let mut left = 0;
-    let mut right = 0;
+    let mut reel = Reel {
+        art,
+        arena,
+        display: Display::rect(w, h, 0., 0.),
+        video: BufWriter::new(File::create_new(dir.join("flight.rgba")).unwrap()),
+        audio: BufWriter::new(File::create_new(dir.join("flight.pcm")).unwrap()),
+        mix,
+        frames: 0,
+    };
+    let mut thumbs = Thumbs::default();
     // The optional short reel starts in flight, then shows every greeting.
     let flock_only = std::env::args().nth(3).as_deref() == Some("--flock");
-    macro_rules! output {
-        () => {{
-            paint(&g, art, arena, d, frame as f32 / 60., 1.);
-            let shot = get_screen_data();
-            video.write_all(&shot.bytes).unwrap();
-            mix(&mut samples);
-            for s in samples {
-                audio.write_all(&s.to_le_bytes()).unwrap();
-            }
-            next_frame().await;
-            frame += 1;
-        }};
-    }
-    for _ in 0..if flock_only { 0 } else { 90 } {
-        output!()
-    }
+    reel.hold(&g, if flock_only { 0 } else { 90 }).await;
     for i in 0..if flock_only { 1 } else { 2 } {
         let tape = if i == 0 {
             g.act(Action::Replace);
@@ -182,7 +245,7 @@ pub(super) async fn record(art: &Art, arena: &mut Arena) {
             for _ in 0..if flock_only { 0 } else { 192 } {
                 let events = g.step(&PilotInput::default());
                 g.sound(&events, &mut sound);
-                output!()
+                reel.keep(&g).await
             }
             g.act(Action::Skip);
             &include_bytes!("../../tests/campaign.bin")[..if flock_only { 372 } else { 440 }]
@@ -190,66 +253,118 @@ pub(super) async fn record(art: &Art, arena: &mut Arena) {
             g.act(Action::Home);
             g.act(Action::Rush);
             sound.click();
-            for _ in 0..92 {
-                output!()
-            }
+            reel.hold(&g, 92).await;
             g.act(Action::Challenge(4));
             &include_bytes!("../../tests/rush5.bin")[..]
         };
-        arena.reset();
+        reel.arena.reset();
         sound.click();
         for &b in tape {
             let input = crate::replay::input(b);
             let events = g.step(&input);
-            arena.events(&g.state, &g.place, &events);
+            reel.arena.events(&g.state, &g.place, &events);
             sound.update(1. / 60., g.stage());
             g.sound(&events, &mut sound);
-            // Display the input edges recorded by the original pilot.
-            if b & 4 != 0 {
-                if b & 9 != 0 {
-                    left = 5;
-                }
-                if b & 10 != 0 {
-                    right = 5;
-                }
-            }
-            g.wings = Wings::default();
-            if left > 0 {
-                g.wings.down(1, -1, Vec2::ZERO, 0.);
-                left -= 1
-            }
-            if right > 0 {
-                g.wings.down(2, 1, Vec2::ZERO, 0.);
-                right -= 1
-            }
-            output!()
+            thumbs.show(b, &mut g.wings);
+            reel.keep(&g).await
         }
     }
     if !flock_only {
         assert_eq!(g.screen, Screen::Result(true));
-        for _ in 0..120 {
-            output!()
-        }
+        reel.hold(&g, 120).await;
     }
     g.act(Action::Home);
     // A preview-only gallery profile. Never written to a player's save.
     (0..10).for_each(|role| g.book.feats.meet(role));
     for role in [0, 9, 1, 2, 3, 4, 5, 6, 7, 8] {
-        g.ui_clock = frame as f32 / 60.;
-        g.act(Action::Page(2, role));
-        for _ in 0..18 {
-            output!()
-        }
-        g.ui_clock = frame as f32 / 60.;
-        g.act(Action::Page(2, role + 10));
-        sound.greet(role);
-        for _ in 0..102 {
-            output!()
+        reel.greeting(&mut g, &sound, role, 102).await
+    }
+    reel.hold(&g, 48).await;
+    let frames = reel.frames;
+    assert_eq!(frames, if flock_only { 1620 } else { 2880 });
+    println!("Captured {frames} native frames with synchronized sound")
+}
+
+/// The stretches of the recorded climb that the trailer keeps, each as its
+/// first tick and how many follow.
+const CUTS: [(usize, usize); 7] = [
+    // Above the store: three Sparks, then a bonk.
+    (12, 250),
+    // The first rival is named, and struck.
+    (2044, 250),
+    // The lot, the entrance, the aisles and the back of the store.
+    (4310, 250),
+    (9409, 235),
+    (13283, 180),
+    (17069, 195),
+    // The last rival, struck twice.
+    (20793, 160),
+];
+
+/// The trailer, on an iPhone's glass: the title, the first film, the best of
+/// the recorded climb, three of the flock and the title again. The music
+/// plays through the cuts. `trailer.rgba` may be a pipe that an encoder
+/// reads: the frames come to far more than a disk should be asked to hold.
+pub(super) async fn trailer(art: &Art, arena: &mut Arena) {
+    let dir = std::path::PathBuf::from(std::env::args().nth(2).expect("--trailer DIR"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut g = Game::open(dir.join("trailer-save"));
+    let (mut sound, mix) = crate::audio::offline();
+    let glass = Glass::IPHONE;
+    let (w, h) = mq::window::screen_size();
+    assert_eq!((w, h), (glass.width as f32, glass.height as f32));
+    let mut reel = Reel {
+        art,
+        arena,
+        display: Display::rect(w, h, glass.top, glass.bottom),
+        video: BufWriter::new(File::create(dir.join("trailer.rgba")).unwrap()),
+        audio: BufWriter::new(File::create(dir.join("trailer.pcm")).unwrap()),
+        mix,
+        frames: 0,
+    };
+    reel.hold(&g, 150).await;
+    g.act(Action::Replace);
+    sound.click();
+    for _ in 0..170 {
+        let events = g.step(&PilotInput::default());
+        g.sound(&events, &mut sound);
+        reel.keep(&g).await
+    }
+    g.act(Action::Skip);
+    reel.arena.reset();
+    let mut thumbs = Thumbs::default();
+    let last = CUTS
+        .iter()
+        .map(|&(from, ticks)| from + ticks)
+        .max()
+        .unwrap_or(0);
+    for (tick, &b) in include_bytes!("../../tests/campaign.bin")[..last]
+        .iter()
+        .enumerate()
+    {
+        let events = g.step(&crate::replay::input(b));
+        reel.arena.events(&g.state, &g.place, &events);
+        sound.update(1. / 60., g.stage());
+        thumbs.show(b, &mut g.wings);
+        // Only what is seen is heard.
+        if CUTS
+            .iter()
+            .any(|&(from, ticks)| (from..from + ticks).contains(&tick))
+        {
+            g.sound(&events, &mut sound);
+            reel.keep(&g).await
         }
     }
-    for _ in 0..48 {
-        output!()
+    g.act(Action::Home);
+    // A preview-only gallery profile. Never written to a player's save.
+    (0..10).for_each(|role| g.book.feats.meet(role));
+    for role in [0, 9, 8] {
+        reel.greeting(&mut g, &sound, role, 78).await
     }
-    assert_eq!(frame, if flock_only { 1620 } else { 2880 });
-    println!("Captured {frame} native frames with synchronized sound")
+    g.act(Action::Home);
+    reel.hold(&g, 170).await;
+    println!(
+        "Kept {} frames of the trailer with their sound",
+        reel.frames
+    )
 }

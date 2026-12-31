@@ -562,6 +562,7 @@ pub async fn run() {
     #[cfg(target_os = "linux")]
     match std::env::args().nth(1).as_deref() {
         Some("--record") => return studio::record(&art, &mut arena).await,
+        Some("--trailer") => return studio::trailer(&art, &mut arena).await,
         Some("--capture") => return studio::capture(&art, &mut arena).await,
         _ => {}
     }

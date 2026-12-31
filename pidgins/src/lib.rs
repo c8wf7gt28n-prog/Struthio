@@ -54,6 +54,10 @@ pub fn main() {
     #[cfg(target_os = "linux")]
     let (width, height) = match std::env::args().nth(1).as_deref() {
         Some("--record") => (720, 1440),
+        Some("--trailer") => (
+            game::studio::Glass::IPHONE.width,
+            game::studio::Glass::IPHONE.height,
+        ),
         Some("--capture") => {
             let glass = game::studio::Glass::asked();
             (glass.width, glass.height)

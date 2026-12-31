@@ -4,6 +4,7 @@ mod apple;
 mod fonts;
 mod media;
 mod release;
+mod trailer;
 mod web;
 
 use std::{
@@ -25,6 +26,7 @@ const USAGE: &str = "PIDGINS • cargo xtask
   audio original.mp3 [output-dir]             Remaster, loop and encode music
   textures path/to/masters [output-tree]      Encode film panels and other textures
   film path/to/cinema-panels [output-tree]    Pack the film panels from their sheet
+  trailer [output.mp4]                        Film the game's trailer, on Linux
   split output-dir                            Make PIDGINS.zip and art.zip for Files
   package phone.apk device.a output-dir      Make source ZIP, Xcode kit and combined TAR.XZ
   audit                                       Check source and game resources";
@@ -57,6 +59,8 @@ fn main() -> Result {
         }
         ("textures", [src, ..]) if rest.len() <= 2 => media::textures(src, &output(rest, "."))?,
         ("film", [sheet, ..]) if rest.len() <= 2 => media::film(sheet, &output(rest, "."))?,
+        ("trailer", []) => trailer::film(&target_dir()?.join("pidgins-trailer.mp4"))?,
+        ("trailer", [out]) => trailer::film(out)?,
         ("split", [out]) => release::split(out)?,
         ("package", [apk, lib, out]) => release::package(apk, lib, out)?,
         ("audit", []) => audit()?,

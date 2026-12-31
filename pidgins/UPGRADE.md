@@ -28,6 +28,7 @@
 * Flights the recordings never fly are pinned to checksums taken from 6.0’s own engine before it was removed: wandering pilots, every room in the data, every film, old saves, the edges of the rules, and the sound each flight makes.
 * The rules were broken in 159 places, one at a time, to see what the proofs would catch. They caught 143. Six more are pinned now, two were stores that nothing read and are gone, and eight change nothing that can be seen.
 * `cargo run --release --locked -- --capture DIR` photographs 58 screens along the recorded flights on Linux, for comparing one build with another. `--capture DIR iphone` photographs them on an iPhone’s glass, notch and home bar included.
+* `cargo xtask trailer` films the game on Linux: the title, the first film, a few seconds of every stage from the recorded climb, two rivals and three of the flock, on an iPhone’s glass, with the game’s own sound. It needs `xvfb-run` and FFmpeg, and writes `pidgins-trailer.mp4` in the target directory.
 * `cargo test --locked` runs 92 tests. The bird studio and the icon tool keep their own, as below.
 
 6.1 has not run on a real iPhone. The build is unsigned, and Apple’s simulator is as far as it has gone. The Android app has not been built or run in 6.1. Its code passes the compiler’s checks and the linter for Android, and no more is claimed for it.
