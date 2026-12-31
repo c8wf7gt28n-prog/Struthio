@@ -489,8 +489,9 @@ fn each<'a>(across: &'a [i64], down: &'a [i64]) -> impl Iterator<Item = (i64, i6
 
 /// Lances a 256th of a pixel above and below every line the rules draw:
 /// where two birds touch, where the higher lance wins, where the pilot's
-/// grace runs out, and where coming back shields the pilot. In a room and
-/// with a boss, struck fresh, reeling, and for the last time.
+/// grace runs out, where coming back shields the pilot, and where a climb
+/// comes to rest. In a room and with a boss, struck fresh, reeling, and for
+/// the last time.
 #[test]
 fn lances_cross_as_they_did() {
     let rules = Rules::authored();
@@ -525,6 +526,16 @@ fn lances_cross_as_they_did() {
         let mut start = base.clone();
         start.player.body.vy = speed;
         for (dx, dy) in each(&strides, &quarters) {
+            room.set(apart(&start, dx, dy));
+            room.tick(&idle);
+        }
+    }
+    // A lance is held high on the way up and no longer: a tick's fall short
+    // of rest the climb ends at rest, and the lance is level again.
+    for speed in around(&[-k.gravity]) {
+        let mut start = base.clone();
+        start.player.body.vy = speed;
+        for (dx, dy) in each(&sides, &heights) {
             room.set(apart(&start, dx, dy));
             room.tick(&idle);
         }
@@ -612,7 +623,7 @@ fn lances_cross_as_they_did() {
     }
     told(&sums, &LANCES);
 }
-const LANCES: [u32; 3] = [0xbf9c59d2, 0x3df286fe, 0xb80e892d];
+const LANCES: [u32; 3] = [0x3b555b48, 0x3df286fe, 0xb80e892d];
 
 /// Eggs and thrown riders at the edge of the pilot's reach: a rider in the
 /// ticks before it can be caught, an egg on the tick it would hatch, a
@@ -920,8 +931,9 @@ const SEAMS: [u32; 1] = [0x33a0a414];
 /// A rival making up its mind with its mark on every line it judges by:
 /// dead ahead and a hair to either side, level with the height it keeps
 /// and a hair above and below, at the edge of a shy one's nerve, over the
-/// ground it fears, with the pilot away, and stale enough to hunt. Every
-/// breed and habit, timid and bold, on several rolls of the dice.
+/// ground it fears with its mark above it and below, with the pilot away,
+/// and stale enough to hunt. Every breed and habit, timid and bold, on
+/// several rolls of the dice.
 #[test]
 fn rivals_make_up_their_minds_as_they_did() {
     let rules = Rules::authored();
@@ -976,8 +988,9 @@ fn rivals_make_up_their_minds_as_they_did() {
                 flight.set(decide(class, habit, tier, dice, home, dx, dy));
                 flight.tick(&idle);
             }
-            // Over the ground it fears.
-            for y in around(&[303 * UNIT]) {
+            // Over the ground it fears: with its mark above, and with its
+            // mark below, when nothing but the ground makes it climb.
+            for (y, mark) in each(&around(&[303 * UNIT]), &[-200 * UNIT, 30 * UNIT]) {
                 flight.set(decide(
                     class,
                     habit,
@@ -985,7 +998,7 @@ fn rivals_make_up_their_minds_as_they_did() {
                     dice,
                     [home[0], y],
                     60 * UNIT,
-                    -200 * UNIT,
+                    mark,
                 ));
                 flight.tick(&idle);
             }
@@ -1007,7 +1020,82 @@ fn rivals_make_up_their_minds_as_they_did() {
     }
     told(&[flight.checksum()], &MINDS);
 }
-const MINDS: [u32; 1] = [0x8c61252d];
+const MINDS: [u32; 1] = [0x02fbb8c2];
+
+/// What no flight comes to, and a save may hold all the same: a boss fought
+/// while the save lists it as beaten, an unseated rival in a lair from
+/// before falls were marked, rivals of tiers no roster has, and a pilot so
+/// fast that the air stops it within the tick.
+#[test]
+fn a_save_may_hold_what_no_flight_comes_to() {
+    let rules = Rules::authored();
+    let idle = PilotInput::default();
+    let mut sums = Vec::new();
+
+    for (boss, tape) in RUSH.iter().enumerate() {
+        let mut start = rules.challenge(boss);
+        start.boss.cleared.push(start.boss.milestone);
+        assert!(rules.accepts(&start));
+        let mut duel = Flight::of(start);
+        for &frame in tape.iter() {
+            duel.tick(&input(frame));
+        }
+        assert_eq!(duel.count("BOSS_CLEAR"), 1, "boss {boss} stands");
+        sums.push(duel.checksum());
+    }
+
+    let lair = rules.challenge(0);
+    let mut trial = Flight::of(lair.clone());
+    for (lifecycle, kind) in [
+        (Life::Dismounted, Kind::Rider),
+        (Life::Egg, Kind::Egg),
+        (Life::Hatching, Kind::Egg),
+        (Life::Remounting, Kind::Egg),
+    ] {
+        let mut start = lair.clone();
+        start.actors = vec![Rival {
+            lifecycle,
+            kind,
+            timer: 20,
+            ..Rival::new(1, Class::Hunter, Habit::Chase, 2, [40, 60])
+        }];
+        trial.set(start);
+        for _ in 0..240 {
+            trial.tick(&idle);
+        }
+    }
+    sums.push(trial.checksum());
+
+    let base = open_air(&rules);
+    let mut room = Flight::of(base.clone());
+    for (class, tier) in [Class::Bounder, Class::Hunter, Class::Shadow]
+        .into_iter()
+        .flat_map(|class| [-3, 6, 7, 8, 9].map(|tier| (class, tier)))
+    {
+        let mut start = base.clone();
+        start.actors[0] = Rival {
+            body: Body::at([60, 150]),
+            ..Rival::new(1, class, Habit::Chase, tier, [0, 0])
+        };
+        room.set(start);
+        for _ in 0..12 {
+            room.tick(&idle);
+        }
+    }
+    for speed in (32_100..=32_200).chain([651, 5_000, 40_000]) {
+        for way in [-1, 1] {
+            let mut start = base.clone();
+            start.player.body.vx = way * speed;
+            room.set(start);
+            room.tick(&idle);
+        }
+    }
+    sums.push(room.checksum());
+    told(&sums, &ODDITIES);
+}
+const ODDITIES: [u32; 7] = [
+    0x4ac738e8, 0xe0c515f8, 0x412226ff, 0x25e934da, 0x95c8d957, 0x41f99ca0, 0x4ca962e5,
+];
 
 /// A boss through every part of its round, a tick to either side of each
 /// change: with the pilot dead ahead and a hair to either side, at the

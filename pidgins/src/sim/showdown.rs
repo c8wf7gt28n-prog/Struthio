@@ -36,7 +36,6 @@ impl Turn<'_> {
         if phase == Showdown::Rings && t >= TRIAL {
             // Out of time: the trial begins again, at no cost but the time.
             self.state.boss.rings_mask = 0;
-            self.state.player.wing = self.game.flight.wing_max;
             arena::activate(self.game, self.state, self.events);
             let milestone = self.state.boss.milestone;
             self.events.push(Event::BossTrialTimeout { milestone });

@@ -98,7 +98,6 @@ impl Turn<'_> {
             goals.authorized_actor_ids.len() + all.saturating_sub(goals.spawn_cursor as usize);
         goals.ring_mask = 0;
         goals.authorized_actor_ids.clear();
-        goals.spawn_cursor = all as i64;
         goals.hostile_clear = true;
         self.state.actors.clear();
         self.fates.clear();
