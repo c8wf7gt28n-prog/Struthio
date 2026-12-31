@@ -721,7 +721,7 @@ fn theater(u: &mut Ui<'_>) {
 }
 fn film(g: &Game, u: &mut Ui<'_>) {
     let art = u.art;
-    let showing = &g.s.cinema;
+    let showing = &g.state.cinema;
     let name = showing.film_id.as_str();
     let index = showing.shot_index;
     let tick = showing.shot_tick;
@@ -886,7 +886,7 @@ fn pause(u: &mut Ui<'_>, x: f32, y: f32, r: f32) {
 }
 fn dash(g: &Game, u: &mut Ui<'_>) {
     let art = u.art;
-    let s = &g.s;
+    let s = &g.state;
     let phase = s.boss.phase;
     let boss = phase != Showdown::None;
     let trial = phase == Showdown::Rings;
@@ -1020,7 +1020,7 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
     star(128., 25., 10., gold());
     let size = if big { 19. } else { 17. };
     art.text(
-        &format!("{}/{}", r.count_ones(), g.c.rings.len()),
+        &format!("{}/{}", r.count_ones(), g.place.rings.len()),
         161.,
         25.,
         size,
@@ -1047,7 +1047,7 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
         disc(214., 29., 2., navy());
         disc(211., 21., 1.7, hex(0x448edf));
         art.text(
-            &format!("{}/{}", count, g.c.roster.len()),
+            &format!("{}/{}", count, g.place.roster.len()),
             247.,
             25.,
             size,
@@ -1264,7 +1264,7 @@ fn pause_menu(g: &Game, u: &mut Ui<'_>) {
     card(u, y, 552.);
     art.text("Paused", 195., y - 223., 36., gold());
     speaker(u, g, 330., y - 228.);
-    let lvl = level(&g.s);
+    let lvl = level(&g.state);
     let row = if let Some(r) = g.round {
         format!(
             "Rush   •   {}   •   {}",
@@ -1272,21 +1272,21 @@ fn pause_menu(g: &Game, u: &mut Ui<'_>) {
             clock(r.total + g.tick())
         )
     } else {
-        format!("Level {} of 15   •   {} points", lvl, g.s.sim.score)
+        format!("Level {} of 15   •   {} points", lvl, g.state.sim.score)
     };
     art.body(&row, 195., y - 175., 18., WHITE);
     let hint = if g.cinema() {
         "Tap to advance or hold to skip."
     } else {
-        match g.s.boss.phase {
+        match g.state.boss.phase {
             Showdown::Rings => "Find three Sparks before time runs out.",
-            Showdown::Duel | Showdown::Transition => g.c.guide.tip.as_str(),
-            _ if g.s.objectives.ring_mask.count_ones() == 6 => "Catch the remaining eggs.",
-            _ => g.c.guide.tip.as_str(),
+            Showdown::Duel | Showdown::Transition => g.place.guide.tip.as_str(),
+            _ if g.state.objectives.ring_mask.count_ones() == 6 => "Catch the remaining eggs.",
+            _ => g.place.guide.tip.as_str(),
         }
     };
     if !g.cinema() {
-        art.body(&g.c.guide.area, 195., y - 145., 17., gold());
+        art.body(&g.place.guide.area, 195., y - 145., 17., gold());
     }
     art.type_at(&art.body, hint, 195., y - 120., 16., blue(), 322.);
     u.button(195., y - 61., 292., 55., "Resume", Action::Resume, true);
@@ -1433,7 +1433,7 @@ pub fn draw(g: &Game, u: &mut Ui<'_>) {
                 art.portrait(0, 10, 195., y - 108., 153.)
             }
             art.text(
-                &format!("{} points", g.s.sim.score),
+                &format!("{} points", g.state.sim.score),
                 195.,
                 y + 1.,
                 28.,

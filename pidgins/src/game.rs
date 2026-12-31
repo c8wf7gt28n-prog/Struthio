@@ -57,9 +57,11 @@ pub struct Round {
 }
 pub struct Game {
     rules: Rules,
-    pub s: State,
-    pub prev: State,
-    pub c: sim::Arena,
+    /// The flight as it stands, and as it stood a tick ago.
+    pub state: State,
+    pub before: State,
+    /// The room or lair the flight is in.
+    pub place: sim::Arena,
     pub screen: Screen,
     pub book: Book,
     pub wings: Wings,
@@ -81,13 +83,12 @@ impl Game {
     fn open(saves: std::path::PathBuf) -> Self {
         let rules = Rules::authored();
         let book = Book::load(saves, &rules);
-        let s = rules.begin();
-        let c = rules.arena(&s);
+        let state = rules.begin();
         Self {
+            place: rules.arena(&state),
             rules,
-            c,
-            prev: s.clone(),
-            s,
+            before: state.clone(),
+            state,
             screen: Screen::Title,
             book,
             wings: Wings::default(),
@@ -105,14 +106,14 @@ impl Game {
         }
     }
     pub fn tick(&self) -> i64 {
-        self.s.sim.tick
+        self.state.sim.tick
     }
     pub fn cinema(&self) -> bool {
-        self.s.sim.shell == Shell::CinemaSky
+        self.state.sim.shell == Shell::CinemaSky
     }
     /// The film shot on the screen.
     fn shot(&self) -> Option<&sim::Shot> {
-        let film = &self.s.cinema;
+        let film = &self.state.cinema;
         let shots = self.rules.game().film(&film.film_id);
         shots
             .get(film.shot_index as usize)
@@ -121,11 +122,13 @@ impl Game {
     /// The sound a film shot opens with, on the tick it opens. The films'
     /// sounds are no part of the rules, whose count of events a save keeps.
     fn sting(&self) -> Option<Sting> {
-        self.shot().filter(|_| self.s.cinema.shot_tick == 1)?.sting
+        self.shot()
+            .filter(|_| self.state.cinema.shot_tick == 1)?
+            .sting
     }
     /// Sound a tick: what happened in it, heard from where the pilot is.
     fn sound(&self, events: &[Event], audio: &mut Audio) {
-        audio.events(events, self.s.player.body.x as f32 / 256. + 14.);
+        audio.events(events, self.state.player.body.x as f32 / 256. + 14.);
         if let Some(sting) = self.sting() {
             audio.sting(sting)
         }
@@ -134,7 +137,7 @@ impl Game {
         self.book.flight.is_some()
     }
     pub fn stage(&self) -> usize {
-        self.s.boss.cleared.len().min(5)
+        self.state.boss.cleared.len().min(5)
     }
     fn go(&mut self, screen: Screen) {
         self.screen = screen;
@@ -142,23 +145,23 @@ impl Game {
     }
     fn checkpoint(&mut self) {
         if self.live {
-            let flying = self.s.sim.shell != Shell::Winner;
-            self.book.flight = flying.then(|| self.s.clone());
+            let flying = self.state.sim.shell != Shell::Winner;
+            self.book.flight = flying.then(|| self.state.clone());
         }
         self.book.commit();
     }
-    fn load(&mut self, s: State, round: Option<Round>) {
+    fn load(&mut self, state: State, round: Option<Round>) {
         self.live = round.is_none();
         self.round = round;
-        self.c = self.rules.arena(&s);
-        self.prev = s.clone();
-        self.s = s;
+        self.place = self.rules.arena(&state);
+        self.before = state.clone();
+        self.state = state;
         self.chain = 0;
         self.last = -1000;
         self.notice = ("", 0);
         self.entered = self.tick();
         self.paused = false;
-        self.go(if self.s.sim.shell == Shell::Gameover {
+        self.go(if self.state.sim.shell == Shell::Gameover {
             Screen::Out
         } else {
             Screen::Play
@@ -171,7 +174,7 @@ impl Game {
         self.live = false;
         self.round = None;
         self.playlist = index == 6;
-        self.s = self.rules.screening(FILMS[index % 6]);
+        self.state = self.rules.screening(FILMS[index % 6]);
         self.go(Screen::Film(opening));
     }
     fn home(&mut self) {
@@ -221,7 +224,7 @@ impl Game {
                 if let Some(r) = self.round {
                     self.act(Challenge(if r.all { 5 } else { r.index }))
                 } else {
-                    self.rules.carry_on(&mut self.s);
+                    self.rules.carry_on(&mut self.state);
                     self.go(Screen::Play);
                     self.checkpoint();
                 }
@@ -324,9 +327,9 @@ impl Game {
             }
         }
         if self.live {
-            let best = n(&self.book.data["level"]).max(level(&self.s) as i64);
+            let best = n(&self.book.data["level"]).max(level(&self.state) as i64);
             self.book.data["level"] = json!(best);
-            let score = self.s.sim.score;
+            let score = self.state.sim.score;
             if score > n(&self.book.data["score"]) {
                 self.book.data["score"] = json!(score)
             }
@@ -334,11 +337,11 @@ impl Game {
     }
     fn step(&mut self, input: &PilotInput) -> Vec<Event> {
         let film = self.cinema();
-        self.prev.clone_from(&self.s);
-        let events = self.rules.tick(&mut self.s, input);
+        self.before.clone_from(&self.state);
+        let events = self.rules.tick(&mut self.state, input);
         if let Screen::Film(_) = self.screen {
             if !self.cinema() {
-                let shown = FILMS.iter().position(|&x| self.s.cinema.film_id == x);
+                let shown = FILMS.iter().position(|&x| self.state.cinema.film_id == x);
                 let next = shown.expect("a film of the theater") + 1;
                 if self.playlist && next < 6 && !input.held {
                     self.watch(next, false);
@@ -358,15 +361,15 @@ impl Game {
         if self.cinema() != film || events.iter().any(thrown) {
             self.wings = Wings::default()
         }
-        if self.prev.world.content_id != self.s.world.content_id
-            || self.prev.boss.phase != self.s.boss.phase
+        if self.before.world.content_id != self.state.world.content_id
+            || self.before.boss.phase != self.state.boss.phase
         {
-            self.c = self.rules.arena(&self.s);
+            self.place = self.rules.arena(&self.state);
             self.entered = self.tick();
             self.notice = ("", 0);
         }
         self.track(&events);
-        let out = self.s.sim.shell == Shell::Gameover;
+        let out = self.state.sim.shell == Shell::Gameover;
         if let Some(mut r) = self.round {
             let won = events.iter().any(|e| matches!(e, Event::BossClear { .. }));
             if won || out {
@@ -385,7 +388,7 @@ impl Game {
             if out {
                 self.go(Screen::Out)
             }
-            if self.s.sim.shell == Shell::Winner {
+            if self.state.sim.shell == Shell::Winner {
                 self.go(Screen::Won)
             }
             let asked = events.iter().any(|e| matches!(e, Event::Checkpoint(_)));
@@ -523,9 +526,9 @@ fn paint(g: &Game, art: &Art, arena: &mut Arena, display: Display, t: f32, alpha
     if matches!(g.screen, Screen::Play | Screen::Pause | Screen::Out) && !g.cinema() {
         arena.draw(
             art,
-            &g.s,
-            &g.c,
-            &g.prev,
+            &g.state,
+            &g.place,
+            &g.before,
             alpha,
             52.,
             display.h - 192.,
@@ -612,9 +615,9 @@ pub async fn run() {
             lag += dt * 60.;
             while lag >= 1. {
                 lag -= 1.;
-                let input = g.wings.frame(&g.s, g.cinema());
+                let input = g.wings.frame(&g.state, g.cinema());
                 let events = g.step(&input);
-                arena.events(&g.s, &g.c, &events);
+                arena.events(&g.state, &g.place, &events);
                 g.sound(&events, &mut sound);
                 #[cfg(any(target_os = "android", target_os = "ios"))]
                 if flag(&g.book.data["buzz"]) {
@@ -692,7 +695,7 @@ async fn capture(art: &Art, arena: &mut Arena) {
     let mut seen = std::collections::HashSet::new();
     for &byte in include_bytes!("../tests/campaign.bin") {
         let events = g.step(&crate::replay::input(byte));
-        arena.events(&g.s, &g.c, &events);
+        arena.events(&g.state, &g.place, &events);
         if g.tick() == 20 {
             snap!("flight");
             g.act(Action::Pause);
@@ -701,8 +704,8 @@ async fn capture(art: &Art, arena: &mut Arena) {
         }
         if g.tick() % 30 == 0 {
             // Named as a save names them, so that captures of any version compare.
-            let (phase, shell) = (json!(g.s.boss.phase), json!(g.s.sim.shell));
-            let tag = format!("{}-{}-{}", level(&g.s), string(&phase), string(&shell));
+            let (phase, shell) = (json!(g.state.boss.phase), json!(g.state.sim.shell));
+            let tag = format!("{}-{}-{}", level(&g.state), string(&phase), string(&shell));
             if seen.insert(tag.clone()) {
                 snap!(tag);
             }
@@ -807,7 +810,7 @@ async fn record(art: &Art, arena: &mut Arena) {
         for &b in tape {
             let input = crate::replay::input(b);
             let events = g.step(&input);
-            arena.events(&g.s, &g.c, &events);
+            arena.events(&g.state, &g.place, &events);
             sound.update(1. / 60., g.stage());
             g.sound(&events, &mut sound);
             // Display the input edges recorded by the original pilot.
@@ -897,7 +900,7 @@ mod tests {
             g.wings.down(110, -1, Vec2::ZERO, 1.);
             let mut seen = false;
             for i in 0..1800 {
-                let input = if !timeout && g.s.boss.phase != sim::Showdown::Duel {
+                let input = if !timeout && g.state.boss.phase != sim::Showdown::Duel {
                     crate::replay::input(include_bytes!("../tests/rush1.bin")[i])
                 } else {
                     PilotInput::default()
@@ -911,7 +914,7 @@ mod tests {
                 if events.iter().any(awaited) {
                     seen = true;
                     assert!(!g.wings.held(-1));
-                    assert_eq!(g.wings.frame(&g.s, true).flap, None);
+                    assert_eq!(g.wings.frame(&g.state, true).flap, None);
                     break;
                 }
             }
@@ -960,7 +963,7 @@ mod tests {
         for &b in &include_bytes!("../tests/campaign.bin")[..431] {
             g.step(&crate::replay::input(b));
         }
-        let checkpoint = g.s.clone();
+        let checkpoint = g.state.clone();
         g.act(Action::Pause);
         g.act(Action::Page(3, 0));
         g.act(Action::Toggle("sound"));
@@ -999,15 +1002,15 @@ mod tests {
         g.act(Action::Home);
         let mut fresh = Game::open(dir.clone());
         fresh.act(Action::Continue);
-        assert_eq!(fresh.s, checkpoint);
+        assert_eq!(fresh.state, checkpoint);
         assert_eq!(fresh.book.data["records"][5], 3880);
         assert_eq!(fresh.book.data["sound"], false);
-        fresh.s.sim.shell = Shell::Gameover;
-        fresh.s.sim.lives = 0;
+        fresh.state.sim.shell = Shell::Gameover;
+        fresh.state.sim.lives = 0;
         fresh.act(Action::Retry);
         let mut restored = checkpoint;
         restored.sim.lives = 3;
-        assert_eq!(fresh.s, restored);
+        assert_eq!(fresh.state, restored);
         std::fs::remove_dir_all(dir).unwrap()
     }
     #[test]
