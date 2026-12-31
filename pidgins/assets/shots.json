@@ -1,0 +1,3889 @@
+[
+ {
+  "filmId": "PROLOGUE",
+  "shotId": "P_S1_BREAK",
+  "shotIndex": 0,
+  "durationTicks": 114,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "P_S1_BREAK",
+   "layout": "FULL",
+   "cropFrom": [
+    1,
+    0,
+    243,
+    146
+   ],
+   "cropTo": [
+    8.51,
+    5.11,
+    225.99,
+    135.78
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "HERO",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "LOCATION PORTRAIT",
+   "linger": 0.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "P_S1_BREAK",
+     "rect": [
+      1536,
+      657,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "High above the lot."
+  }
+ },
+ {
+  "filmId": "PROLOGUE",
+  "shotId": "P_S1_BREAK_FACE",
+  "shotIndex": 1,
+  "durationTicks": 87,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_0_0",
+   "layout": "FULL",
+   "cropFrom": [
+    33,
+    0,
+    210,
+    146
+   ],
+   "cropTo": [
+    27,
+    0,
+    210,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "MESSENGER",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "STORY PICTURE",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_0_0",
+     "rect": [
+      0,
+      876,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 10,
+     "panelId": "FACE_0_1",
+     "rect": [
+      384,
+      876,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 30,
+     "panelId": "FACE_0_2",
+     "rect": [
+      768,
+      876,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "MESSENGER",
+   "text": "I found bird seed!"
+  }
+ },
+ {
+  "filmId": "PROLOGUE",
+  "shotId": "P_S2_RIDERS",
+  "shotIndex": 2,
+  "durationTicks": 87,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_1_0",
+   "layout": "EYE",
+   "cropFrom": [
+    44,
+    3,
+    171,
+    137
+   ],
+   "cropTo": [
+    46.56,
+    5.06,
+    165.87,
+    132.89
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 18,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "EYE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_1_0",
+     "rect": [
+      1152,
+      876,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 8,
+     "panelId": "FACE_1_1",
+     "rect": [
+      1536,
+      876,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "FACE_1_2",
+     "rect": [
+      1920,
+      876,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Enough for all of us?"
+  }
+ },
+ {
+  "filmId": "PROLOGUE",
+  "shotId": "P_S2_RIDERS_FACE",
+  "shotIndex": 3,
+  "durationTicks": 87,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_9_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    36,
+    0,
+    196,
+    146
+   ],
+   "cropTo": [
+    28,
+    0,
+    196,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "REACT",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_9_0",
+     "rect": [
+      1152,
+      1533,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "FACE_9_1",
+     "rect": [
+      1536,
+      1533,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 46,
+     "panelId": "FACE_9_2",
+     "rect": [
+      1920,
+      1533,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 7,
+   "revealFrames": 10,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "MESSENGER",
+   "text": "Even the tiny ones."
+  }
+ },
+ {
+  "filmId": "PROLOGUE",
+  "shotId": "P_S3_BOND",
+  "shotIndex": 4,
+  "durationTicks": 66,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "ACTION_0_1",
+   "layout": "FULL",
+   "cropFrom": [
+    0,
+    0,
+    214,
+    146
+   ],
+   "cropTo": [
+    7,
+    0,
+    214,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "STORY PICTURE",
+   "silence": true,
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "ACTION_0_1",
+     "rect": [
+      1920,
+      1752,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 19,
+     "panelId": "ACTION_0_2",
+     "rect": [
+      2304,
+      1752,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "PROLOGUE",
+  "shotId": "P_S3_BOND_FACE",
+  "shotIndex": 5,
+  "durationTicks": 105,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_10_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    54,
+    0,
+    196,
+    146
+   ],
+   "cropTo": [
+    54,
+    0,
+    196,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_10_0",
+     "rect": [
+      2304,
+      1533,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 12,
+     "panelId": "FACE_10_1",
+     "rect": [
+      2688,
+      1533,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 49,
+     "panelId": "FACE_10_2",
+     "rect": [
+      0,
+      1752,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Save me a spot."
+  }
+ },
+ {
+  "filmId": "PROLOGUE",
+  "shotId": "P_S4_FIRST_RING",
+  "shotIndex": 6,
+  "durationTicks": 87,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "P_S4_FIRST_RING",
+   "layout": "FULL",
+   "cropFrom": [
+    1,
+    0,
+    235,
+    146
+   ],
+   "cropTo": [
+    20,
+    0,
+    235,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "SPARK",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "STORY PICTURE",
+   "accent": "SPARK",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "P_S4_FIRST_RING",
+     "rect": [
+      2688,
+      657,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "Follow the sparks."
+  }
+ },
+ {
+  "filmId": "PROLOGUE",
+  "shotId": "P_S4_FIRST_RING_FACE",
+  "shotIndex": 7,
+  "durationTicks": 108,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "ACTION_1_0",
+   "layout": "POSTER",
+   "cropFrom": [
+    14,
+    0,
+    221,
+    146
+   ],
+   "cropTo": [
+    31,
+    0,
+    221,
+    146
+   ],
+   "transition": "BLUE_KNIFE",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": true,
+   "beat": "RELEASE",
+   "signature": "DEPARTURE / ARRIVAL",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "ACTION_1_0",
+     "rect": [
+      2688,
+      1752,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 17,
+     "panelId": "ACTION_1_1",
+     "rect": [
+      0,
+      1971,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 38,
+     "panelId": "ACTION_1_2",
+     "rect": [
+      384,
+      1971,
+      384,
+      219
+     ]
+    }
+   ],
+   "motionStart": 8,
+   "linger": 1.3,
+   "expression": 8,
+   "revealFrames": 14,
+   "cutFrames": 10
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S1_WIDE",
+  "shotIndex": 0,
+  "durationTicks": 96,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "LOT_OVERHEAD",
+   "layout": "FULL",
+   "cropFrom": [
+    16,
+    0,
+    210,
+    146
+   ],
+   "cropTo": [
+    16,
+    0,
+    210,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "HERO",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "LOT_OVERHEAD",
+     "rect": [
+      2304,
+      2190,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "Down to the carts."
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S1_WIDE_FACE",
+  "shotIndex": 1,
+  "durationTicks": 87,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_2_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    50,
+    0,
+    197,
+    146
+   ],
+   "cropTo": [
+    50,
+    0,
+    197,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_2_0",
+     "rect": [
+      2304,
+      876,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 11,
+     "panelId": "FACE_2_1",
+     "rect": [
+      2688,
+      876,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 40,
+     "panelId": "FACE_2_2",
+     "rect": [
+      0,
+      1095,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Here goes nothing."
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S2_CLOSE",
+  "shotIndex": 2,
+  "durationTicks": 60,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "CART_WHEEL",
+   "layout": "OBJECT",
+   "cropFrom": [
+    45,
+    20,
+    88,
+    63
+   ],
+   "cropTo": [
+    42.64,
+    21.89,
+    82.72,
+    59.22
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 26,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "DETAIL INSERT",
+   "silence": true,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "CART_WHEEL",
+     "rect": [
+      2688,
+      2190,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S2_CLOSE_FACE",
+  "shotIndex": 3,
+  "durationTicks": 87,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_3_0",
+   "layout": "EYE",
+   "cropFrom": [
+    7,
+    13,
+    242,
+    116
+   ],
+   "cropTo": [
+    13.05,
+    15.9,
+    229.9,
+    110.2
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 18,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "EYE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_3_0",
+     "rect": [
+      384,
+      1095,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 8,
+     "panelId": "FACE_3_1",
+     "rect": [
+      768,
+      1095,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "FACE_3_2",
+     "rect": [
+      1152,
+      1095,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "What was that?"
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S3_SIGNAL",
+  "shotIndex": 4,
+  "durationTicks": 78,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "CART_WHEEL",
+   "layout": "OBJECT",
+   "cropFrom": [
+    5,
+    13,
+    147,
+    122
+   ],
+   "cropTo": [
+    11,
+    13,
+    147,
+    122
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 26,
+   "energy": false,
+   "beat": "REACT",
+   "signature": "DETAIL INSERT",
+   "bigWord": true,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "CART_WHEEL",
+     "rect": [
+      2688,
+      2190,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 7,
+   "revealFrames": 10,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "",
+   "text": "A giant..."
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S3_SIGNAL_FACE",
+  "shotIndex": 5,
+  "durationTicks": 87,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C1_S3_SIGNAL",
+   "layout": "FULL",
+   "cropFrom": [
+    3,
+    0,
+    236,
+    146
+   ],
+   "cropTo": [
+    15,
+    0,
+    236,
+    146
+   ],
+   "transition": "BLUE_KNIFE",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "CUT",
+   "settleTicks": 38,
+   "energy": true,
+   "beat": "TURN",
+   "signature": "LOCATION PORTRAIT",
+   "motionStart": 0,
+   "linger": 0.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C1_S3_SIGNAL",
+     "rect": [
+      768,
+      0,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 10
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "...shopping cart wheel."
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S4_OPPOSITION",
+  "shotIndex": 6,
+  "durationTicks": 60,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_5_0",
+   "layout": "WHITE_HOLD",
+   "cropFrom": [
+    5,
+    2,
+    184,
+    137
+   ],
+   "cropTo": [
+    5,
+    2,
+    184,
+    137
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "QUIET BEAT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_5_0",
+     "rect": [
+      2688,
+      1095,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 18,
+     "panelId": "FACE_5_1",
+     "rect": [
+      0,
+      1314,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 39,
+     "panelId": "FACE_5_2",
+     "rect": [
+      384,
+      1314,
+      384,
+      219
+     ]
+    }
+   ],
+   "silence": true,
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S4_OPPOSITION_FACE",
+  "shotIndex": 7,
+  "durationTicks": 108,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_10_1",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    54,
+    0,
+    182,
+    144
+   ],
+   "cropTo": [
+    54,
+    0,
+    182,
+    144
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_10_1",
+     "rect": [
+      2688,
+      1533,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "FACE_10_2",
+     "rect": [
+      0,
+      1752,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "I knew that."
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S5_CUT",
+  "shotIndex": 8,
+  "durationTicks": 96,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C1_S5_CUT",
+   "layout": "FULL",
+   "cropFrom": [
+    1,
+    0,
+    215,
+    146
+   ],
+   "cropTo": [
+    28,
+    0,
+    215,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C1_S5_CUT",
+     "rect": [
+      1536,
+      0,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "Through the cart corral."
+  }
+ },
+ {
+  "filmId": "SKY_1",
+  "milestone": 5,
+  "shotId": "C1_S5_CUT_FACE",
+  "shotIndex": 9,
+  "durationTicks": 108,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "ACTION_2_0",
+   "layout": "POSTER",
+   "cropFrom": [
+    3,
+    0,
+    199,
+    146
+   ],
+   "cropTo": [
+    20,
+    0,
+    199,
+    146
+   ],
+   "transition": "BLUE_KNIFE",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "SPARK",
+   "settleTicks": 38,
+   "energy": true,
+   "beat": "RELEASE",
+   "signature": "DEPARTURE / ARRIVAL",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "ACTION_2_0",
+     "rect": [
+      768,
+      1971,
+      384,
+      219
+     ]
+    }
+   ],
+   "accent": "SPARK",
+   "motionStart": 8,
+   "linger": 1.3,
+   "expression": 8,
+   "revealFrames": 14,
+   "cutFrames": 10
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S1_WIDE",
+  "shotIndex": 0,
+  "durationTicks": 108,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C2_S1_WIDE",
+   "layout": "FULL",
+   "cropFrom": [
+    1,
+    0,
+    242,
+    146
+   ],
+   "cropTo": [
+    1,
+    0,
+    242,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "HERO",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C2_S1_WIDE",
+     "rect": [
+      1920,
+      0,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "There it is."
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S1_WIDE_FACE",
+  "shotIndex": 1,
+  "durationTicks": 96,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_10_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    55,
+    2,
+    187,
+    140
+   ],
+   "cropTo": [
+    55,
+    2,
+    187,
+    140
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_10_0",
+     "rect": [
+      2304,
+      1533,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "FACE_10_1",
+     "rect": [
+      2688,
+      1533,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Just through those doors."
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S2_ALIGN",
+  "shotIndex": 2,
+  "durationTicks": 48,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C2_S5_OVERLAY",
+   "layout": "FULL",
+   "cropFrom": [
+    160,
+    0,
+    95,
+    78
+   ],
+   "cropTo": [
+    160,
+    0,
+    95,
+    78
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "LOCATION PORTRAIT",
+   "linger": 0.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C2_S5_OVERLAY",
+     "rect": [
+      384,
+      219,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S2_ALIGN_FACE",
+  "shotIndex": 3,
+  "durationTicks": 108,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_4_0",
+   "layout": "EYE",
+   "cropFrom": [
+    47,
+    0,
+    166,
+    129
+   ],
+   "cropTo": [
+    50.32,
+    2.58,
+    159.36,
+    123.84
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 18,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "EYE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_4_0",
+     "rect": [
+      1536,
+      1095,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 8,
+     "panelId": "FACE_4_1",
+     "rect": [
+      1920,
+      1095,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "FACE_4_2",
+     "rect": [
+      2304,
+      1095,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "They look bigger up close."
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S3_RELIEF",
+  "shotIndex": 4,
+  "durationTicks": 78,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "ACTION_2_0",
+   "layout": "SPLIT",
+   "cropFrom": [
+    35,
+    0,
+    126,
+    146
+   ],
+   "cropTo": [
+    35,
+    0,
+    126,
+    146
+   ],
+   "transition": "PANEL_COLLIDE",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "REACT",
+   "signature": "REACTION PAIR",
+   "secondPanel": "FACE_1_1",
+   "secondCrop": [
+    62,
+    0,
+    126,
+    146
+   ],
+   "bigWord": true,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "ACTION_2_0",
+     "rect": [
+      768,
+      1971,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 7,
+   "revealFrames": 10,
+   "cutFrames": 11
+  },
+  "caption": {
+   "who": "",
+   "text": "Oh."
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S3_RELIEF_FACE",
+  "shotIndex": 5,
+  "durationTicks": 60,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_5_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    4,
+    0,
+    203,
+    146
+   ],
+   "cropTo": [
+    4,
+    0,
+    203,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "FACE CUT",
+   "silence": true,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_5_0",
+     "rect": [
+      2688,
+      1095,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 18,
+     "panelId": "FACE_5_2",
+     "rect": [
+      384,
+      1314,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S4_CLOSE",
+  "shotIndex": 6,
+  "durationTicks": 96,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C2_S4_CLOSE",
+   "layout": "FULL",
+   "cropFrom": [
+    5,
+    0,
+    186,
+    146
+   ],
+   "cropTo": [
+    1,
+    0,
+    186,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C2_S4_CLOSE",
+     "rect": [
+      0,
+      219,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Do they see me?"
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S4_CLOSE_FACE",
+  "shotIndex": 7,
+  "durationTicks": 96,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_2_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    66,
+    0,
+    187,
+    146
+   ],
+   "cropTo": [
+    66,
+    0,
+    187,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_2_0",
+     "rect": [
+      2304,
+      876,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 20,
+     "panelId": "FACE_2_1",
+     "rect": [
+      2688,
+      876,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 39,
+     "panelId": "FACE_2_2",
+     "rect": [
+      0,
+      1095,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Time for the big wings."
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S5_OVERLAY",
+  "shotIndex": 8,
+  "durationTicks": 87,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "ACTION_2_0",
+   "layout": "FULL",
+   "cropFrom": [
+    5,
+    0,
+    216,
+    146
+   ],
+   "cropTo": [
+    15,
+    0,
+    216,
+    146
+   ],
+   "transition": "BLUE_KNIFE",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": true,
+   "beat": "PUNCH",
+   "signature": "STORY PICTURE",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "ACTION_2_0",
+     "rect": [
+      768,
+      1971,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 12,
+     "panelId": "ACTION_2_1",
+     "rect": [
+      1152,
+      1971,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 29,
+     "panelId": "ACTION_2_2",
+     "rect": [
+      1536,
+      1971,
+      384,
+      219
+     ]
+    }
+   ],
+   "motionStart": 8,
+   "linger": 1.3,
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 10
+  },
+  "caption": {
+   "who": "",
+   "text": "Up to the entrance."
+  }
+ },
+ {
+  "filmId": "SKY_2",
+  "milestone": 11,
+  "shotId": "C2_S5_OVERLAY_FACE",
+  "shotIndex": 9,
+  "durationTicks": 108,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C2_S2_ALIGN",
+   "layout": "POSTER",
+   "cropFrom": [
+    15,
+    0,
+    220,
+    146
+   ],
+   "cropTo": [
+    20.5,
+    3.65,
+    209,
+    138.7
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "SPARK",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "RELEASE",
+   "signature": "DEPARTURE / ARRIVAL",
+   "accent": "SPARK",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C2_S2_ALIGN",
+     "rect": [
+      2304,
+      0,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 8,
+   "revealFrames": 14,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S1_SPLASH",
+  "shotIndex": 0,
+  "durationTicks": 78,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C3_S2_BIND",
+   "layout": "FULL",
+   "cropFrom": [
+    8,
+    0,
+    237,
+    146
+   ],
+   "cropTo": [
+    8,
+    0,
+    237,
+    146
+   ],
+   "transition": "BLUE_KNIFE",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "HERO",
+   "settleTicks": 38,
+   "energy": true,
+   "beat": "ARRIVE",
+   "signature": "LOCATION PORTRAIT",
+   "motionStart": 0,
+   "linger": 0.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C3_S2_BIND",
+     "rect": [
+      1152,
+      219,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 10
+  },
+  "caption": {
+   "who": "",
+   "text": "The doors slide open."
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S1_SPLASH_FACE",
+  "shotIndex": 1,
+  "durationTicks": 87,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_6_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    46,
+    0,
+    191,
+    146
+   ],
+   "cropTo": [
+    46,
+    0,
+    191,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_6_0",
+     "rect": [
+      768,
+      1314,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 15,
+     "panelId": "FACE_6_1",
+     "rect": [
+      1152,
+      1314,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 36,
+     "panelId": "FACE_6_2",
+     "rect": [
+      1536,
+      1314,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "So many colors."
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S2_BIND",
+  "shotIndex": 2,
+  "durationTicks": 48,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C3_S3_OVERLOAD",
+   "layout": "OBJECT",
+   "cropFrom": [
+    121,
+    39,
+    134,
+    107
+   ],
+   "cropTo": [
+    118.68,
+    41.14,
+    128.64,
+    102.72
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 26,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "DETAIL INSERT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C3_S3_OVERLOAD",
+     "rect": [
+      1536,
+      219,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S2_BIND_FACE",
+  "shotIndex": 3,
+  "durationTicks": 87,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_3_FACE_4_0",
+   "layout": "EYE",
+   "cropFrom": [
+    35,
+    3,
+    177,
+    136
+   ],
+   "cropTo": [
+    35,
+    3,
+    177,
+    136
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 18,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "EYE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_3_FACE_4_0",
+     "rect": [
+      384,
+      2409,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 8,
+     "panelId": "SKY_3_FACE_4_1",
+     "rect": [
+      768,
+      2409,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "SKY_3_FACE_4_2",
+     "rect": [
+      1152,
+      2409,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Where do I even start?"
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S3_OVERLOAD",
+  "shotIndex": 4,
+  "durationTicks": 87,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_7_0",
+   "layout": "WHITE_HOLD",
+   "cropFrom": [
+    1,
+    4,
+    174,
+    137
+   ],
+   "cropTo": [
+    5,
+    4,
+    174,
+    137
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "REACT",
+   "signature": "QUIET BEAT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_7_0",
+     "rect": [
+      1920,
+      1314,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 7,
+   "revealFrames": 10,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "One little bird."
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S3_OVERLOAD_FACE",
+  "shotIndex": 5,
+  "durationTicks": 96,
+  "camera": "pull",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C3_S3_OVERLOAD",
+   "layout": "FULL",
+   "cropFrom": [
+    16.48,
+    8.76,
+    183.04,
+    128.48
+   ],
+   "cropTo": [
+    10,
+    0,
+    208,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "REACT",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C3_S3_OVERLOAD",
+     "rect": [
+      1536,
+      219,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 7,
+   "revealFrames": 10,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "One very big store."
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S4_BLACK_BREAK",
+  "shotIndex": 6,
+  "durationTicks": 60,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_7_1",
+   "layout": "WHITE_HOLD",
+   "cropFrom": [
+    6,
+    0,
+    179,
+    146
+   ],
+   "cropTo": [
+    6,
+    0,
+    179,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "QUIET BEAT",
+   "silence": true,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_7_1",
+     "rect": [
+      2304,
+      1314,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S4_BLACK_BREAK_FACE",
+  "shotIndex": 7,
+  "durationTicks": 108,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_3_FACE_2_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    54,
+    0,
+    194,
+    146
+   ],
+   "cropTo": [
+    54,
+    0,
+    194,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_3_FACE_2_0",
+     "rect": [
+      1536,
+      2409,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 20,
+     "panelId": "SKY_3_FACE_2_1",
+     "rect": [
+      1920,
+      2409,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 39,
+     "panelId": "SKY_3_FACE_2_2",
+     "rect": [
+      2304,
+      2409,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "One breath. one brave flap."
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S5_PRESENT",
+  "shotIndex": 8,
+  "durationTicks": 96,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C4_S1_WIDE",
+   "layout": "FULL",
+   "cropFrom": [
+    105,
+    12,
+    151,
+    120
+   ],
+   "cropTo": [
+    93.51,
+    13.2,
+    147.98,
+    117.6
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C4_S1_WIDE",
+     "rect": [
+      0,
+      438,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "There! the blue door."
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S5_PRESENT_FACE",
+  "shotIndex": 9,
+  "durationTicks": 108,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_3_FACE_4_0",
+   "layout": "EYE",
+   "cropFrom": [
+    31,
+    0,
+    188,
+    146
+   ],
+   "cropTo": [
+    31,
+    0,
+    188,
+    146
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 18,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "EYE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_3_FACE_4_0",
+     "rect": [
+      384,
+      2409,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 12,
+     "panelId": "SKY_3_FACE_4_1",
+     "rect": [
+      768,
+      2409,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 30,
+     "panelId": "SKY_3_FACE_4_2",
+     "rect": [
+      1152,
+      2409,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "I can smell sunflowers!"
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S6_LOOK",
+  "shotIndex": 10,
+  "durationTicks": 87,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "ACTION_3_0",
+   "layout": "FULL",
+   "cropFrom": [
+    4,
+    0,
+    231,
+    146
+   ],
+   "cropTo": [
+    18,
+    0,
+    231,
+    146
+   ],
+   "transition": "BLUE_KNIFE",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": true,
+   "beat": "RELEASE",
+   "signature": "STORY PICTURE",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "ACTION_3_0",
+     "rect": [
+      1920,
+      1971,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 12,
+     "panelId": "ACTION_3_1",
+     "rect": [
+      2304,
+      1971,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 29,
+     "panelId": "ACTION_3_2",
+     "rect": [
+      2688,
+      1971,
+      384,
+      219
+     ]
+    }
+   ],
+   "motionStart": 8,
+   "linger": 1.3,
+   "expression": 8,
+   "revealFrames": 14,
+   "cutFrames": 10
+  },
+  "caption": {
+   "who": "",
+   "text": "For the flock."
+  }
+ },
+ {
+  "filmId": "SKY_3",
+  "milestone": 17,
+  "shotId": "C3_S6_LOOK_FACE",
+  "shotIndex": 11,
+  "durationTicks": 108,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C4_S2_REFUSAL",
+   "layout": "POSTER",
+   "cropFrom": [
+    0,
+    0,
+    217,
+    146
+   ],
+   "cropTo": [
+    29.34,
+    2.92,
+    208.32,
+    140.16
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "SPARK",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "RELEASE",
+   "signature": "DEPARTURE / ARRIVAL",
+   "accent": "SPARK",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C4_S2_REFUSAL",
+     "rect": [
+      384,
+      438,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 8,
+   "revealFrames": 14,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S1_WIDE",
+  "shotIndex": 0,
+  "durationTicks": 96,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "RACK_CANYON",
+   "layout": "FULL",
+   "cropFrom": [
+    2,
+    0,
+    250,
+    146
+   ],
+   "cropTo": [
+    2,
+    0,
+    250,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "HERO",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "RACK_CANYON",
+     "rect": [
+      0,
+      2409,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "Past the last aisle."
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S1_WIDE_FACE",
+  "shotIndex": 1,
+  "durationTicks": 78,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_4_FACE_1_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    39,
+    0,
+    192,
+    146
+   ],
+   "cropTo": [
+    39,
+    0,
+    192,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_4_FACE_1_0",
+     "rect": [
+      2688,
+      2409,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 15,
+     "panelId": "SKY_4_FACE_1_1",
+     "rect": [
+      0,
+      2628,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 36,
+     "panelId": "SKY_4_FACE_1_2",
+     "rect": [
+      384,
+      2628,
+      384,
+      219
+     ]
+    }
+   ],
+   "bigWord": true,
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Seed?"
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S2_REFUSAL",
+  "shotIndex": 2,
+  "durationTicks": 60,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C4_S1_WIDE",
+   "layout": "OBJECT",
+   "cropFrom": [
+    174,
+    20,
+    81,
+    65
+   ],
+   "cropTo": [
+    175.22,
+    20.98,
+    78.57,
+    63.05
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 26,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "DETAIL INSERT",
+   "silence": true,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C4_S1_WIDE",
+     "rect": [
+      0,
+      438,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S2_REFUSAL_FACE",
+  "shotIndex": 3,
+  "durationTicks": 78,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_4_FACE_1_0",
+   "layout": "EYE",
+   "cropFrom": [
+    16,
+    9,
+    214,
+    118
+   ],
+   "cropTo": [
+    19.21,
+    10.77,
+    207.58,
+    114.46
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "CUT",
+   "settleTicks": 18,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "EYE CUT",
+   "bigWord": true,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_4_FACE_1_0",
+     "rect": [
+      2688,
+      2409,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Boxes."
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S3_MEMORY",
+  "shotIndex": 4,
+  "durationTicks": 60,
+  "camera": "pull",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "RACK_CANYON",
+   "layout": "WHITE_HOLD",
+   "cropFrom": [
+    41.54,
+    13.7,
+    169.92,
+    129.6
+   ],
+   "cropTo": [
+    30,
+    11,
+    177,
+    135
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "REACT",
+   "signature": "QUIET BEAT",
+   "silence": true,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "RACK_CANYON",
+     "rect": [
+      0,
+      2409,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 7,
+   "revealFrames": 10,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S3_MEMORY_FACE",
+  "shotIndex": 5,
+  "durationTicks": 87,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_4_FACE_5_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    9,
+    0,
+    193,
+    146
+   ],
+   "cropTo": [
+    9,
+    0,
+    193,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "REACT",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_4_FACE_5_0",
+     "rect": [
+      768,
+      2628,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 15,
+     "panelId": "SKY_4_FACE_5_1",
+     "rect": [
+      1152,
+      2628,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 36,
+     "panelId": "SKY_4_FACE_5_2",
+     "rect": [
+      1536,
+      2628,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 7,
+   "revealFrames": 10,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Very impressive boxes."
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S4_RELEASE",
+  "shotIndex": 6,
+  "durationTicks": 96,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C4_S4_RELEASE",
+   "layout": "FULL",
+   "cropFrom": [
+    9,
+    0,
+    223,
+    146
+   ],
+   "cropTo": [
+    23,
+    0,
+    223,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C4_S4_RELEASE",
+     "rect": [
+      1152,
+      438,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "A spark in the shadows."
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S4_RELEASE_FACE",
+  "shotIndex": 7,
+  "durationTicks": 96,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_8_0",
+   "layout": "EYE",
+   "cropFrom": [
+    11,
+    9,
+    234,
+    128
+   ],
+   "cropTo": [
+    18.02,
+    12.84,
+    219.96,
+    120.32
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 18,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "EYE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_8_0",
+     "rect": [
+      0,
+      1533,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 8,
+     "panelId": "FACE_8_1",
+     "rect": [
+      384,
+      1533,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "FACE_8_2",
+     "rect": [
+      768,
+      1533,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "There it is again."
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S5_CONSENT",
+  "shotIndex": 8,
+  "durationTicks": 87,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C4_S5_CONSENT",
+   "layout": "FULL",
+   "cropFrom": [
+    2,
+    0,
+    224,
+    146
+   ],
+   "cropTo": [
+    19,
+    0,
+    224,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "LOCATION PORTRAIT",
+   "linger": 0.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C4_S5_CONSENT",
+     "rect": [
+      1536,
+      438,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "One last climb."
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S5_CONSENT_FACE",
+  "shotIndex": 9,
+  "durationTicks": 114,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_4_FACE_2_1",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    60,
+    0,
+    192,
+    146
+   ],
+   "cropTo": [
+    60,
+    0,
+    192,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_4_FACE_2_1",
+     "rect": [
+      2304,
+      2628,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 20,
+     "panelId": "SKY_4_FACE_2_2",
+     "rect": [
+      2688,
+      2628,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "One more brave flap."
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S6_CUT",
+  "shotIndex": 10,
+  "durationTicks": 96,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "ACTION_4_0",
+   "layout": "FULL",
+   "cropFrom": [
+    14,
+    0,
+    229,
+    146
+   ],
+   "cropTo": [
+    24,
+    0,
+    229,
+    146
+   ],
+   "transition": "BLUE_KNIFE",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": true,
+   "beat": "RELEASE",
+   "signature": "STORY PICTURE",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "ACTION_4_0",
+     "rect": [
+      0,
+      2190,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 12,
+     "panelId": "ACTION_4_1",
+     "rect": [
+      384,
+      2190,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 29,
+     "panelId": "ACTION_4_2",
+     "rect": [
+      768,
+      2190,
+      384,
+      219
+     ]
+    }
+   ],
+   "motionStart": 8,
+   "linger": 1.3,
+   "expression": 8,
+   "revealFrames": 14,
+   "cutFrames": 10
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "Hang on, little friend."
+  }
+ },
+ {
+  "filmId": "SKY_4",
+  "milestone": 23,
+  "shotId": "C4_S6_CUT_FACE",
+  "shotIndex": 11,
+  "durationTicks": 108,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C4_S6_CUT",
+   "layout": "POSTER",
+   "cropFrom": [
+    36,
+    0,
+    165,
+    121
+   ],
+   "cropTo": [
+    31.13,
+    3.03,
+    156.75,
+    114.95
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "SPARK",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "RELEASE",
+   "signature": "DEPARTURE / ARRIVAL",
+   "accent": "SPARK",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C4_S6_CUT",
+     "rect": [
+      1920,
+      438,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 8,
+   "revealFrames": 14,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S1_VICTORY",
+  "shotIndex": 0,
+  "durationTicks": 108,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C5_S1_VICTORY",
+   "layout": "FULL",
+   "cropFrom": [
+    0,
+    7,
+    134,
+    108
+   ],
+   "cropTo": [
+    0,
+    7,
+    134,
+    108
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "HERO",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C5_S1_VICTORY",
+     "rect": [
+      2304,
+      438,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "At last."
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S1_VICTORY_FACE",
+  "shotIndex": 1,
+  "durationTicks": 96,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_5_FACE_10_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    52,
+    0,
+    194,
+    146
+   ],
+   "cropTo": [
+    52,
+    0,
+    194,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "ARRIVE",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_5_FACE_10_0",
+     "rect": [
+      0,
+      2847,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 15,
+     "panelId": "SKY_5_FACE_10_1",
+     "rect": [
+      384,
+      2847,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 36,
+     "panelId": "SKY_5_FACE_10_2",
+     "rect": [
+      768,
+      2847,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 0,
+   "revealFrames": 16,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "I made it!"
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S2_INSIDE",
+  "shotIndex": 2,
+  "durationTicks": 54,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C5_S2_INSIDE",
+   "layout": "OBJECT",
+   "cropFrom": [
+    113,
+    65,
+    103,
+    81
+   ],
+   "cropTo": [
+    128.55,
+    66.22,
+    99.91,
+    78.57
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "SPARK",
+   "settleTicks": 26,
+   "energy": false,
+   "beat": "DISRUPT",
+   "signature": "DETAIL INSERT",
+   "accent": "SPARK",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C5_S2_INSIDE",
+     "rect": [
+      2688,
+      438,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S2_INSIDE_FACE",
+  "shotIndex": 3,
+  "durationTicks": 108,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C5_S2_INSIDE",
+   "layout": "FULL",
+   "cropFrom": [
+    1,
+    0,
+    234,
+    146
+   ],
+   "cropTo": [
+    22,
+    0,
+    234,
+    146
+   ],
+   "transition": "BLUE_KNIFE",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": true,
+   "beat": "DISRUPT",
+   "signature": "LOCATION PORTRAIT",
+   "motionStart": 0,
+   "linger": 0.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C5_S2_INSIDE",
+     "rect": [
+      2688,
+      438,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 6,
+   "revealFrames": 8,
+   "cutFrames": 10
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "A whole pallet of seed!"
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S3_CONTROL",
+  "shotIndex": 4,
+  "durationTicks": 108,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_5_FACE_0_0",
+   "layout": "FULL",
+   "cropFrom": [
+    13,
+    0,
+    220,
+    146
+   ],
+   "cropTo": [
+    26,
+    0,
+    220,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "MESSENGER",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "REACT",
+   "signature": "STORY PICTURE",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_5_FACE_0_0",
+     "rect": [
+      1152,
+      2847,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 20,
+     "panelId": "SKY_5_FACE_0_1",
+     "rect": [
+      1536,
+      2847,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 45,
+     "panelId": "SKY_5_FACE_0_2",
+     "rect": [
+      1920,
+      2847,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 7,
+   "revealFrames": 10,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "MESSENGER",
+   "text": "Over here!"
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S3_CONTROL_FACE",
+  "shotIndex": 5,
+  "durationTicks": 105,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_5_FACE_9_0",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    32,
+    0,
+    195,
+    146
+   ],
+   "cropTo": [
+    32,
+    0,
+    195,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "REACT",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_5_FACE_9_0",
+     "rect": [
+      2304,
+      2847,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "SKY_5_FACE_9_1",
+     "rect": [
+      2688,
+      2847,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 46,
+     "panelId": "SKY_5_FACE_9_2",
+     "rect": [
+      1920,
+      219,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 7,
+   "revealFrames": 10,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "MESSENGER",
+   "text": "I saved you a spot."
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S4_REFUSAL",
+  "shotIndex": 6,
+  "durationTicks": 105,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_5_FACE_1_0",
+   "layout": "EYE",
+   "cropFrom": [
+    36,
+    0,
+    181,
+    146
+   ],
+   "cropTo": [
+    36,
+    0,
+    181,
+    146
+   ],
+   "transition": "RECEIPT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 18,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "EYE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_5_FACE_1_0",
+     "rect": [
+      2688,
+      2409,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 8,
+     "panelId": "SKY_5_FACE_1_1",
+     "rect": [
+      0,
+      2628,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "SKY_5_FACE_1_2",
+     "rect": [
+      384,
+      2628,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 13
+  },
+  "caption": {
+   "who": "PIDGIN",
+   "text": "How did you get here?"
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S4_REFUSAL_FACE",
+  "shotIndex": 7,
+  "durationTicks": 60,
+  "camera": "hold",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_5_FACE_9_0",
+   "layout": "WHITE_HOLD",
+   "cropFrom": [
+    26,
+    0,
+    191,
+    146
+   ],
+   "cropTo": [
+    26,
+    0,
+    191,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "TURN",
+   "signature": "QUIET BEAT",
+   "silence": true,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_5_FACE_9_0",
+     "rect": [
+      2304,
+      2847,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 5,
+   "revealFrames": 12,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": ""
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S5_BRANCH",
+  "shotIndex": 8,
+  "durationTicks": 108,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "C5_S5_BRANCH",
+   "layout": "FULL",
+   "cropFrom": [
+    0,
+    0,
+    245,
+    146
+   ],
+   "cropTo": [
+    9,
+    0,
+    245,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "STORY PICTURE",
+   "linger": 1.8,
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "C5_S5_BRANCH",
+     "rect": [
+      768,
+      657,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "MESSENGER",
+   "text": "Tiny bird. tiny door."
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S5_BRANCH_FACE",
+  "shotIndex": 9,
+  "durationTicks": 114,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "SKY_5_FACE_9_2",
+   "layout": "PORTRAIT",
+   "cropFrom": [
+    12,
+    0,
+    224,
+    146
+   ],
+   "cropTo": [
+    16.48,
+    2.92,
+    215.04,
+    140.16
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "NONE",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "PUNCH",
+   "signature": "FACE CUT",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "SKY_5_FACE_9_2",
+     "rect": [
+      1920,
+      219,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 9,
+   "revealFrames": 6,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "MESSENGER",
+   "text": "You let the whole flock in."
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S6_CODA",
+  "shotIndex": 10,
+  "durationTicks": 105,
+  "camera": "pan",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "ACTION_5_0",
+   "layout": "FULL",
+   "cropFrom": [
+    6,
+    0,
+    222,
+    146
+   ],
+   "cropTo": [
+    12,
+    0,
+    222,
+    146
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "HERO",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "RELEASE",
+   "signature": "STORY PICTURE",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "ACTION_5_0",
+     "rect": [
+      1152,
+      2190,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 22,
+     "panelId": "ACTION_5_1",
+     "rect": [
+      1536,
+      2190,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 58,
+     "panelId": "ACTION_5_2",
+     "rect": [
+      1920,
+      2190,
+      384,
+      219
+     ]
+    }
+   ],
+   "expression": 8,
+   "revealFrames": 14,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "Enough for everyone."
+  }
+ },
+ {
+  "filmId": "SKY_5",
+  "milestone": 29,
+  "shotId": "C5_S6_CODA_FACE",
+  "shotIndex": 11,
+  "durationTicks": 174,
+  "camera": "push",
+  "transition": "cut",
+  "presentation": {
+   "panelId": "FACE_11_0",
+   "layout": "POSTER",
+   "cropFrom": [
+    29,
+    0,
+    212,
+    146
+   ],
+   "cropTo": [
+    37.42,
+    5.11,
+    197.16,
+    135.78
+   ],
+   "transition": "CUT",
+   "captionAnchor": "BOTTOM",
+   "audioCue": "SPARK",
+   "settleTicks": 38,
+   "energy": false,
+   "beat": "RELEASE",
+   "signature": "DEPARTURE / ARRIVAL",
+   "poses": [
+    {
+     "at": 0,
+     "panelId": "FACE_11_0",
+     "rect": [
+      384,
+      1752,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 28,
+     "panelId": "FACE_11_1",
+     "rect": [
+      768,
+      1752,
+      384,
+      219
+     ]
+    },
+    {
+     "at": 59,
+     "panelId": "FACE_11_2",
+     "rect": [
+      1152,
+      1752,
+      384,
+      219
+     ]
+    }
+   ],
+   "accent": "SPARK",
+   "linger": 1.8,
+   "expression": 8,
+   "revealFrames": 14,
+   "cutFrames": 0
+  },
+  "caption": {
+   "who": "",
+   "text": "Even the tiny ones."
+  }
+ }
+]

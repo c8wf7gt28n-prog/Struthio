@@ -1,0 +1,569 @@
+[
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 9306682,
+      "changed_percent": 98.81,
+      "max_channel_change": 15,
+      "mean_channel_change": 3.512,
+      "mean_luminance_shift": 1.641,
+      "new_extreme_channels": 0,
+      "visible": 9418752
+    },
+    "file": "cinema-panels.webp",
+    "input_crc32": "05cc917f",
+    "master_crc32": "b561f18a",
+    "size": [
+      3072,
+      3066
+    ],
+    "style": "Story",
+    "tiles": 112
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 1498839,
+      "changed_percent": 95.294,
+      "max_channel_change": 12,
+      "mean_channel_change": 2.061,
+      "mean_luminance_shift": 0.573,
+      "new_extreme_channels": 0,
+      "visible": 1572864
+    },
+    "file": "start-screen.webp",
+    "input_crc32": "57378cae",
+    "master_crc32": "9e40cff3",
+    "size": [
+      1024,
+      1536
+    ],
+    "style": "Poster",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 851046,
+      "changed_percent": 96.192,
+      "max_channel_change": 14,
+      "mean_channel_change": 2.977,
+      "mean_luminance_shift": 0.352,
+      "new_extreme_channels": 0,
+      "visible": 884736
+    },
+    "file": "flock.webp",
+    "input_crc32": "09aef2b3",
+    "master_crc32": "ac916268",
+    "size": [
+      1152,
+      768
+    ],
+    "style": "Portrait",
+    "tiles": 6
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 288511,
+      "changed_percent": 83.481,
+      "max_channel_change": 13,
+      "mean_channel_change": 2.61,
+      "mean_luminance_shift": 0.247,
+      "new_extreme_channels": 0,
+      "visible": 345600
+    },
+    "file": "medals.webp",
+    "input_crc32": "6b233b01",
+    "master_crc32": "7a71c0c2",
+    "size": [
+      720,
+      480
+    ],
+    "style": "Badge",
+    "tiles": 6
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 814392,
+      "changed_percent": 97.374,
+      "max_channel_change": 12,
+      "mean_channel_change": 2.419,
+      "mean_luminance_shift": 0.543,
+      "new_extreme_channels": 0,
+      "visible": 836352
+    },
+    "file": "rush.webp",
+    "input_crc32": "2313584f",
+    "master_crc32": "6a1d9f10",
+    "size": [
+      1056,
+      792
+    ],
+    "style": "Poster",
+    "tiles": 2
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 256120,
+      "changed_percent": 97.702,
+      "max_channel_change": 14,
+      "mean_channel_change": 3.437,
+      "mean_luminance_shift": 1.949,
+      "new_extreme_channels": 0,
+      "visible": 262144
+    },
+    "file": "icon-512.png",
+    "input_crc32": "2361f643",
+    "master_crc32": "dc4e4bb8",
+    "size": [
+      512,
+      512
+    ],
+    "style": "Icon",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 17785,
+      "changed_percent": 56.983,
+      "max_channel_change": 6,
+      "mean_channel_change": 1.404,
+      "mean_luminance_shift": 1.42,
+      "new_extreme_channels": 0,
+      "visible": 31211
+    },
+    "file": "wing.png",
+    "input_crc32": "f4cabcee",
+    "master_crc32": "1fc6c59a",
+    "size": [
+      288,
+      288
+    ],
+    "style": "Interface",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 2342163,
+      "changed_percent": 98.464,
+      "max_channel_change": 12,
+      "mean_channel_change": 3.847,
+      "mean_luminance_shift": 0.057,
+      "new_extreme_channels": 0,
+      "visible": 2378708
+    },
+    "file": "arena/decks.png",
+    "input_crc32": "2b974f53",
+    "master_crc32": "53bbf374",
+    "size": [
+      2048,
+      1572
+    ],
+    "style": "Perch",
+    "tiles": 75
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 1666631,
+      "changed_percent": 96.595,
+      "max_channel_change": 11,
+      "mean_channel_change": 2.544,
+      "mean_luminance_shift": 0.41,
+      "new_extreme_channels": 0,
+      "visible": 1725380
+    },
+    "file": "arena/fx.png",
+    "input_crc32": "1f741935",
+    "master_crc32": "098f3ed6",
+    "size": [
+      2048,
+      1890
+    ],
+    "style": "Interface",
+    "tiles": 124
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 1549441,
+      "changed_percent": 95.526,
+      "max_channel_change": 7,
+      "mean_channel_change": 1.816,
+      "mean_luminance_shift": 1.748,
+      "new_extreme_channels": 0,
+      "visible": 1622016
+    },
+    "file": "backgrounds/stage-0-rear.webp",
+    "input_crc32": "db613c5a",
+    "master_crc32": "e63326ff",
+    "size": [
+      768,
+      2112
+    ],
+    "style": "Sky",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 278107,
+      "changed_percent": 90.327,
+      "max_channel_change": 11,
+      "mean_channel_change": 2.619,
+      "mean_luminance_shift": 2.652,
+      "new_extreme_channels": 0,
+      "visible": 307888
+    },
+    "file": "backgrounds/stage-0-near.webp",
+    "input_crc32": "a80d27eb",
+    "master_crc32": "2b1baef0",
+    "size": [
+      768,
+      3584
+    ],
+    "style": "Foreground",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 97676,
+      "changed_percent": 96.35,
+      "max_channel_change": 11,
+      "mean_channel_change": 2.748,
+      "mean_luminance_shift": 1.577,
+      "new_extreme_channels": 0,
+      "visible": 101376
+    },
+    "file": "arena/map-0.webp",
+    "input_crc32": "ad8b92f8",
+    "master_crc32": "7027c6f0",
+    "size": [
+      192,
+      528
+    ],
+    "style": "Interface",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 1511126,
+      "changed_percent": 93.163,
+      "max_channel_change": 8,
+      "mean_channel_change": 1.552,
+      "mean_luminance_shift": 1.446,
+      "new_extreme_channels": 0,
+      "visible": 1622016
+    },
+    "file": "backgrounds/stage-1-rear.webp",
+    "input_crc32": "f8cc4db8",
+    "master_crc32": "8204d6b5",
+    "size": [
+      768,
+      2112
+    ],
+    "style": "Sky",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 770186,
+      "changed_percent": 99.046,
+      "max_channel_change": 11,
+      "mean_channel_change": 2.65,
+      "mean_luminance_shift": 1.664,
+      "new_extreme_channels": 0,
+      "visible": 777608
+    },
+    "file": "backgrounds/stage-1-near.webp",
+    "input_crc32": "5a210328",
+    "master_crc32": "e9449ac5",
+    "size": [
+      768,
+      3584
+    ],
+    "style": "Foreground",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 95901,
+      "changed_percent": 94.599,
+      "max_channel_change": 11,
+      "mean_channel_change": 2.414,
+      "mean_luminance_shift": 0.968,
+      "new_extreme_channels": 0,
+      "visible": 101376
+    },
+    "file": "arena/map-1.webp",
+    "input_crc32": "a463de92",
+    "master_crc32": "74a9af37",
+    "size": [
+      192,
+      528
+    ],
+    "style": "Interface",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 1517346,
+      "changed_percent": 93.547,
+      "max_channel_change": 7,
+      "mean_channel_change": 1.53,
+      "mean_luminance_shift": 1.225,
+      "new_extreme_channels": 0,
+      "visible": 1622016
+    },
+    "file": "backgrounds/stage-2-rear.webp",
+    "input_crc32": "a563ea8f",
+    "master_crc32": "8a284e7c",
+    "size": [
+      768,
+      2112
+    ],
+    "style": "Sky",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 602041,
+      "changed_percent": 89.767,
+      "max_channel_change": 12,
+      "mean_channel_change": 2.126,
+      "mean_luminance_shift": 1.061,
+      "new_extreme_channels": 0,
+      "visible": 670674
+    },
+    "file": "backgrounds/stage-2-near.webp",
+    "input_crc32": "e6a1628f",
+    "master_crc32": "5b1a0dbe",
+    "size": [
+      768,
+      3584
+    ],
+    "style": "Foreground",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 98040,
+      "changed_percent": 96.709,
+      "max_channel_change": 11,
+      "mean_channel_change": 2.697,
+      "mean_luminance_shift": 1.002,
+      "new_extreme_channels": 0,
+      "visible": 101376
+    },
+    "file": "arena/map-2.webp",
+    "input_crc32": "4a71df5f",
+    "master_crc32": "7b3ff0eb",
+    "size": [
+      192,
+      528
+    ],
+    "style": "Interface",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 1579117,
+      "changed_percent": 97.355,
+      "max_channel_change": 7,
+      "mean_channel_change": 1.999,
+      "mean_luminance_shift": 1.896,
+      "new_extreme_channels": 0,
+      "visible": 1622016
+    },
+    "file": "backgrounds/stage-3-rear.webp",
+    "input_crc32": "8140d9cb",
+    "master_crc32": "c1d62ea0",
+    "size": [
+      768,
+      2112
+    ],
+    "style": "Sky",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 815952,
+      "changed_percent": 93.543,
+      "max_channel_change": 12,
+      "mean_channel_change": 2.032,
+      "mean_luminance_shift": 0.703,
+      "new_extreme_channels": 0,
+      "visible": 872277
+    },
+    "file": "backgrounds/stage-3-near.webp",
+    "input_crc32": "d165c3f6",
+    "master_crc32": "91a31d5a",
+    "size": [
+      768,
+      3584
+    ],
+    "style": "Foreground",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 100489,
+      "changed_percent": 99.125,
+      "max_channel_change": 11,
+      "mean_channel_change": 3.127,
+      "mean_luminance_shift": 2.095,
+      "new_extreme_channels": 0,
+      "visible": 101376
+    },
+    "file": "arena/map-3.webp",
+    "input_crc32": "bc02421b",
+    "master_crc32": "9ea14cf3",
+    "size": [
+      192,
+      528
+    ],
+    "style": "Interface",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 1489588,
+      "changed_percent": 91.836,
+      "max_channel_change": 8,
+      "mean_channel_change": 1.472,
+      "mean_luminance_shift": 1.256,
+      "new_extreme_channels": 0,
+      "visible": 1622016
+    },
+    "file": "backgrounds/stage-4-rear.webp",
+    "input_crc32": "95724405",
+    "master_crc32": "47191466",
+    "size": [
+      768,
+      2112
+    ],
+    "style": "Sky",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 422721,
+      "changed_percent": 87.433,
+      "max_channel_change": 11,
+      "mean_channel_change": 1.976,
+      "mean_luminance_shift": 1.33,
+      "new_extreme_channels": 0,
+      "visible": 483479
+    },
+    "file": "backgrounds/stage-4-near.webp",
+    "input_crc32": "f643460a",
+    "master_crc32": "83f1a042",
+    "size": [
+      768,
+      3584
+    ],
+    "style": "Foreground",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 98514,
+      "changed_percent": 97.177,
+      "max_channel_change": 11,
+      "mean_channel_change": 2.74,
+      "mean_luminance_shift": 0.683,
+      "new_extreme_channels": 0,
+      "visible": 101376
+    },
+    "file": "arena/map-4.webp",
+    "input_crc32": "28fce905",
+    "master_crc32": "d44551f3",
+    "size": [
+      192,
+      528
+    ],
+    "style": "Interface",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 1566004,
+      "changed_percent": 96.547,
+      "max_channel_change": 9,
+      "mean_channel_change": 1.605,
+      "mean_luminance_shift": 1.507,
+      "new_extreme_channels": 0,
+      "visible": 1622016
+    },
+    "file": "backgrounds/stage-5-rear.webp",
+    "input_crc32": "877c4f21",
+    "master_crc32": "18fcabb6",
+    "size": [
+      768,
+      2112
+    ],
+    "style": "Sky",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 911313,
+      "changed_percent": 93.943,
+      "max_channel_change": 11,
+      "mean_channel_change": 2.371,
+      "mean_luminance_shift": 2.046,
+      "new_extreme_channels": 0,
+      "visible": 970066
+    },
+    "file": "backgrounds/stage-5-near.webp",
+    "input_crc32": "a599a9e3",
+    "master_crc32": "cf040d06",
+    "size": [
+      768,
+      3584
+    ],
+    "style": "Foreground",
+    "tiles": 1
+  },
+  {
+    "changes": {
+      "alpha_preserved": true,
+      "changed": 100342,
+      "changed_percent": 98.98,
+      "max_channel_change": 11,
+      "mean_channel_change": 2.873,
+      "mean_luminance_shift": 1.097,
+      "new_extreme_channels": 0,
+      "visible": 101376
+    },
+    "file": "arena/map-5.webp",
+    "input_crc32": "81b8cf7a",
+    "master_crc32": "8b53f966",
+    "size": [
+      192,
+      528
+    ],
+    "style": "Interface",
+    "tiles": 1
+  }
+]

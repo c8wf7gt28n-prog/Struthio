@@ -1,0 +1,17 @@
+PIDGINS 6.0 compared with the 5.3 lossless masters
+
+The 18 unchanged bird sheets are compared pixel by pixel. The redrawn flight, portrait and icon sheets are checked for matching dimensions and occupied cells. See bird-report.json for the new character measurements.
+
+birds | 18 images | 45121536 alpha values matched | mean absolute luma change 1.64/255 | 41.38 dB
+backgrounds | 12 images | 26247168 alpha values matched | mean absolute luma change 1.27/255 | 43.19 dB
+arena | 8 images | 7698432 alpha values matched | mean absolute luma change 2.07/255 | 38.35 dB
+menu | 6 images | 3984640 alpha values matched | mean absolute luma change 1.44/255 | 41.51 dB
+film | 96 images | 8073216 alpha values matched | mean absolute luma change 2.05/255 | 39.38 dB
+
+Earlier compression pass, before the hero redraw
+
+birds | 21 images | 52428800 alpha values matched | mean absolute luma change 1.65/255 | 41.36 dB
+backgrounds | 12 images | 26247168 alpha values matched | mean absolute luma change 1.27/255 | 43.19 dB
+arena | 8 images | 7698432 alpha values matched | mean absolute luma change 2.07/255 | 38.35 dB
+menu | 6 images | 3984640 alpha values matched | mean absolute luma change 1.44/255 | 41.51 dB
+film | 96 images | 8073216 alpha values matched | mean absolute luma change 2.05/255 | 39.38 dB

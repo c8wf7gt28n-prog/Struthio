@@ -1,0 +1,58 @@
+{
+ "cinema": {
+  "tickHz": 60,
+  "skipHoldTicks": 27
+ },
+ "story_strings": {
+  "BOSS_5": "LET'S SEE THOSE WINGS, LITTLE BIRD.",
+  "BOSS_11": "NO SHORTCUT THROUGH MY CART CORRAL.",
+  "BOSS_17": "BIG DOORS. BIGGER COURAGE. LET'S GO.",
+  "BOSS_23": "YOU'RE QUICK. LET'S SEE YOU CLIMB.",
+  "BOSS_29": "ONE LAST FLIGHT. MAKE THE FLOCK PROUD.",
+  "BOSS_READY": "READY",
+  "CINEMA_TITLES": {
+   "SKY_1": {
+    "numeral": "I",
+    "title": "Down to the lot",
+    "boss": "THE LOT WATCHER",
+    "route": "THE PARKING LOT AWAITS",
+    "accent": 16757327
+   },
+   "SKY_2": {
+    "numeral": "II",
+    "title": "At the doors",
+    "boss": "THE CART CORRAL KING",
+    "route": "ON TO THE ENTRANCE",
+    "accent": 6416895
+   },
+   "SKY_3": {
+    "numeral": "III",
+    "title": "A world inside",
+    "boss": "THE DOORKEEPER",
+    "route": "INTO THE COLORFUL AISLES",
+    "accent": 7729599
+   },
+   "SKY_4": {
+    "numeral": "IV",
+    "title": "Beyond the aisles",
+    "boss": "THE AISLE CAPTAIN",
+    "route": "THE BACK ROOM AWAITS",
+    "accent": 15252735
+   },
+   "SKY_5": {
+    "numeral": "V",
+    "title": "The rumor was true",
+    "boss": "THE SEED VETERAN",
+    "route": "ENOUGH FOR THE WHOLE FLOCK",
+    "accent": 16766055
+   },
+   "PROLOGUE": {
+    "numeral": "00",
+    "title": "A little bird told me",
+    "boss": "",
+    "route": "ABOVE THE LOT",
+    "accent": 16767064
+   }
+  }
+ }
+}

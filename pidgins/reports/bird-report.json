@@ -1,0 +1,466 @@
+{
+  "area_method": "Median percentage of cell area covered by the whole drawing, weighted by alpha, across painted poses.",
+  "birds": [
+    {
+      "build": "slim",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          43.04,
+          15.68
+        ],
+        "neutral_height_px": [
+          161,
+          152
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          111.06,
+          86.68
+        ],
+        "width_reduction_pct": 21.95
+      },
+      "name": "Pidgin",
+      "portrait": {
+        "drawings": 11,
+        "median_occupied_area_pct": [
+          41.04,
+          25.01
+        ],
+        "neutral_height_px": [
+          321,
+          304
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          222.32,
+          173.35
+        ],
+        "width_reduction_pct": 22.03
+      }
+    },
+    {
+      "build": "slim",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          43.06,
+          37.18
+        ],
+        "neutral_height_px": [
+          158,
+          156
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          119.71,
+          95.56
+        ],
+        "width_reduction_pct": 20.18
+      },
+      "name": "Bounder",
+      "portrait": {
+        "drawings": 12,
+        "median_occupied_area_pct": [
+          41.22,
+          32.72
+        ],
+        "neutral_height_px": [
+          317,
+          311
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          239.61,
+          191.19
+        ],
+        "width_reduction_pct": 20.21
+      }
+    },
+    {
+      "build": "slim",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          41.67,
+          37.46
+        ],
+        "neutral_height_px": [
+          163,
+          160
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          111.36,
+          95.85
+        ],
+        "width_reduction_pct": 13.93
+      },
+      "name": "Hunter",
+      "portrait": {
+        "drawings": 11,
+        "median_occupied_area_pct": [
+          39.52,
+          32.82
+        ],
+        "neutral_height_px": [
+          325,
+          320
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          222.96,
+          191.83
+        ],
+        "width_reduction_pct": 13.96
+      }
+    },
+    {
+      "build": "slim",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          41.49,
+          37.07
+        ],
+        "neutral_height_px": [
+          151,
+          150
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          109.72,
+          94.61
+        ],
+        "width_reduction_pct": 13.77
+      },
+      "name": "Shadow",
+      "portrait": {
+        "drawings": 11,
+        "median_occupied_area_pct": [
+          39.77,
+          33.39
+        ],
+        "neutral_height_px": [
+          302,
+          300
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          219.77,
+          189.39
+        ],
+        "width_reduction_pct": 13.83
+      }
+    },
+    {
+      "build": "broad",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          36.49,
+          36.49
+        ],
+        "neutral_height_px": [
+          153,
+          153
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          110.95,
+          110.95
+        ],
+        "width_reduction_pct": 0.0
+      },
+      "name": "The Lot Watcher",
+      "portrait": {
+        "drawings": 11,
+        "median_occupied_area_pct": [
+          34.17,
+          34.17
+        ],
+        "neutral_height_px": [
+          306,
+          306
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          222.18,
+          222.18
+        ],
+        "width_reduction_pct": 0.0
+      }
+    },
+    {
+      "build": "broad",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          39.06,
+          39.06
+        ],
+        "neutral_height_px": [
+          156,
+          156
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          117.84,
+          117.84
+        ],
+        "width_reduction_pct": 0.0
+      },
+      "name": "The Cart Corral King",
+      "portrait": {
+        "drawings": 11,
+        "median_occupied_area_pct": [
+          37.4,
+          37.4
+        ],
+        "neutral_height_px": [
+          311,
+          311
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          235.95,
+          235.95
+        ],
+        "width_reduction_pct": 0.0
+      }
+    },
+    {
+      "build": "broad",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          40.52,
+          40.52
+        ],
+        "neutral_height_px": [
+          150,
+          150
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          111.27,
+          111.27
+        ],
+        "width_reduction_pct": 0.0
+      },
+      "name": "The Doorkeeper",
+      "portrait": {
+        "drawings": 12,
+        "median_occupied_area_pct": [
+          39.21,
+          39.21
+        ],
+        "neutral_height_px": [
+          301,
+          301
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          222.92,
+          222.92
+        ],
+        "width_reduction_pct": 0.0
+      }
+    },
+    {
+      "build": "broad",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          39.41,
+          39.41
+        ],
+        "neutral_height_px": [
+          152,
+          152
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          108.2,
+          108.2
+        ],
+        "width_reduction_pct": 0.0
+      },
+      "name": "The Aisle Captain",
+      "portrait": {
+        "drawings": 12,
+        "median_occupied_area_pct": [
+          37.43,
+          37.43
+        ],
+        "neutral_height_px": [
+          305,
+          305
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          216.72,
+          216.72
+        ],
+        "width_reduction_pct": 0.0
+      }
+    },
+    {
+      "build": "broad",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          39.91,
+          39.91
+        ],
+        "neutral_height_px": [
+          147,
+          147
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          114.6,
+          114.6
+        ],
+        "width_reduction_pct": 0.0
+      },
+      "name": "The Seed Veteran",
+      "portrait": {
+        "drawings": 12,
+        "median_occupied_area_pct": [
+          38.41,
+          38.41
+        ],
+        "neutral_height_px": [
+          295,
+          295
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          229.46,
+          229.46
+        ],
+        "width_reduction_pct": 0.0
+      }
+    },
+    {
+      "build": "slim",
+      "flight": {
+        "drawings": 67,
+        "median_occupied_area_pct": [
+          33.17,
+          29.52
+        ],
+        "neutral_height_px": [
+          137,
+          134
+        ],
+        "neutral_toe_y": [
+          173,
+          173
+        ],
+        "width_px": [
+          112.01,
+          88.71
+        ],
+        "width_reduction_pct": 20.8
+      },
+      "name": "Messenger",
+      "portrait": {
+        "drawings": 11,
+        "median_occupied_area_pct": [
+          31.06,
+          25.26
+        ],
+        "neutral_height_px": [
+          273,
+          269
+        ],
+        "neutral_toe_y": [
+          347,
+          347
+        ],
+        "width_px": [
+          224.28,
+          177.7
+        ],
+        "width_reduction_pct": 20.77
+      }
+    }
+  ],
+  "boss_alpha_matches_5_2": true,
+  "cell_edge_px": {
+    "flight": 192,
+    "portrait": 384
+  },
+  "drawings": {
+    "flight": 670,
+    "portrait": 114
+  },
+  "nontransparent_border_pixels": 0,
+  "pair_order": [
+    "5.2",
+    "6.0"
+  ],
+  "slim_portrait_width_reduction_pct": {
+    "max": 22.03,
+    "mean": 18.16,
+    "min": 13.83
+  },
+  "toe_method": "Lowest nontransparent row of neutral cell 0, counting from zero at the top.",
+  "width_method": "Mean alpha-covered pixels per row in the 65–75% height band of neutral cell 0, including folded feathers."
+}

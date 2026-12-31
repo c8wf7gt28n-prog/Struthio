@@ -1,0 +1,140 @@
+# PIDGINS 6.0 credits
+
+R. A. Peddycoart created the original PIDGINS game and supplied its artwork and audio. Version 6.0 uses the Rust bird studio in `tools/birds` and the Rust production tools in `tools/xtask`. The following original credits are preserved for attribution and historical reference. Mentions of C++, JavaScript or older paths describe earlier releases.
+
+# PIDGINS 4.0 credits
+
+The Definitive Edition preserves the approved Encore sheets, portraits, poses, backgrounds, cinema panels, music and sound sources. The short uses gameplay captures, staged poses of the same characters and music and effects from the game.
+
+Project, original concept, supplied artwork and soundtrack by R.A. Peddycoart. This edition builds on the supplied P5 Full and Compact releases. It is an unofficial employee concept.
+
+## Encore · 3.9.2
+
+The game and Flight Studio share the C++ models and the same curved-bill surface. The paired sheet uses the same pose IDs in each version, with additional 96-pixel flight rows. The companion film uses the project’s own soundtrack, effects, painted stages, title, character models and footage from the 3.9.2 Flight Book and campaign. The film adds titles, model performances and camera moves.
+
+## Meet the flock · 3.9.1
+
+The new characters use the project’s C++ renderer and WebGL viewer. The comparison pairs the 3.9 and 3.9.1 rigs at matching pose indices. The companion film `PIDGINS_3.9.1_Flock.mp4` cuts between specially posed model shots, screen captures of an automated campaign, the ending and the title illustration. The camera crops, name cards, music edit and sound effects come from the same project. The painted story panels and title art are unchanged.
+
+## Flight book · 3.9
+
+The map uses R.A. Peddycoart’s scenery. The new character art comes from the project’s C++ rig, including the ten birds’ eyes and Pidgin’s vest. The share image was converted to JPEG for size. The game draws the route and prize displays. The comparison uses matching poses from both C++ models and screenshots from the game. The companion film is `PIDGINS_3.9_Flight_Book.mp4`.
+
+## Save me a spot · 3.8
+
+All story illustrations, sprites, environments, title artwork and music are from R.A. Peddycoart’s project. This pass edits the staging, camera direction and dialogue. The game draws the foreground and transitions. The promotional film uses footage from Cinema and an automated campaign replay with editorial crops, titles and a mix from the game. The comparison matches the same story times and winner pose times in both editions.
+
+## Five rivals · 3.7
+
+The portraits, pins, sprites, chapter illustrations and music come from R.A. Peddycoart’s game. Game code draws the winged frames, trails, jewels, lights and stage. The synthesizer supplies the rival sounds. The 24-second reel uses an automated campaign replay, editorial framing, title artwork, the existing score and game effects. The five comparison pairs use identical input ticks and crops.
+
+## Bonks, Sparks and eggs · 3.6
+
+The game draws the faceted Sparks, shell pieces, hearts, stars and winged badges at startup. The Bonk, catch, Spark, hatch and boss accents use the existing game synthesizer. The chicks use R.A. Peddycoart’s original PIDGINS character sheet. The short film uses a campaign replay with editorial camera moves, captions, the existing title art, game effects and the original game soundtrack. Each comparison pair uses the same input tick and framing.
+
+## Dimensional platforms · 3.5
+
+Original in-game code draws the new surfaces, storefronts, cooling assemblies, stamped parcels, curb sections and moving components. The drawings reuse details from the existing retail island sheet. The illustrated backgrounds, story, score and character sprites come from R.A. Peddycoart’s project. The comparison uses matched gameplay crops. The short film combines an automated campaign replay, reframing, captions, title artwork and a mix of the game's score and effects.
+
+## Living environments · 3.4
+
+The game draws the new vehicles, passengers, courier, butterfly, warehouse equipment, mouse, clouds and light using the code in `src/render`. The stage paintings, playable bird designs, music and story come from the existing project. The comparison pairs the same campaign frames from 3.3 and 3.4. The vertical trailer edits a 3.4 campaign replay with close-ups, titles, the original game illustration and a mix of the game score and effects.
+
+## Flight and landing · 3.3
+
+The existing models and game artwork supply every character pose. The runtime draws the new wind trails and landing effects and uses the original game score. The promotional footage uses a campaign replay, edited closeups and titles.
+
+## Character animation · 3.2
+
+The 3.2 models build on the project’s original Pidgins C++ rig. The new sprite sheet, expressions and reunion heart use the renderer in `tools/flight.cpp`. Flight Studio draws the same poses from the rig with a WebGL 2 material shader. The original illustrated title, story paintings and score carry forward.
+
+## Visual polish · 3.1
+
+The project’s 3.0 Cuteness Preview supplies all ten birds and the illustrated backgrounds, title art and films. The game renderer adds the new platform shading, depth, shell animation, impact lettering, lighting and victory shelf. The menus, field guide, dialogue, boss cards and result screens reuse the project’s artwork and typefaces.
+
+## Showcase edition · 3.0
+
+Six new location illustrations were made with OpenAI image generation using the existing PIDGINS cast and story art as visual references. The dialogue portraits and the two birds on the victory screen draw on the existing 3D pose sheet. The wing controls and guide illustrations are drawn with vector paths. The runtime draws the dimensional Sparks, spotted shells, feathers, dash trails and impact effects.
+
+The supplied recording of Wings Above the Plaza carries over from the respective 2.6 editions. The room ambience, warning calls and moving dash sound are synthesized locally in the audio engine. The game uses the bundled Fredoka and Nunito fonts under the licenses in `src/ui/fonts`.
+
+## Scenery and expressions in 2.6
+
+The six new background paintings were generated with OpenAI image generation using the earlier game artwork as reference. They follow the same journey from the air above the store to the seed pallet. The transparent framing art carries over from the previous release. The renderer adds original balloons, palm fronds, department signs, light fixtures, pallet racks and seed heads. The material drawings and camera projection live in `src/render/scenery.mjs`.
+
+The revised 3D rig gives the ten birds shallower eyes, lower lids, smaller catchlights and a more consistent gaze. The gameplay sheet and the separate Flight Studio share that rig. The illustrated story sequences, menu portraits and soundtrack carry over from 2.5.
+
+## Flight artwork in 2.5
+
+The new gameplay birds follow R.A. Peddycoart’s original cast and animation timing. A hand-coded 3D rig in `tools/flight.cpp` poses the head, wings, tail and feet. An orthographic camera keeps the birds at a consistent scale through each turn. Soft feather shading, gold reflections and a narrow rim of light separate the birds from the scenery.
+
+The C++ renderer and `tools/bake.cjs` produce the transparent WebP sheet used during play. The ten roles have 57 pose slots each. The original 192-frame timing for each role determines when to reuse a pose. The finished sheet is included in the game.
+
+## Scenery, portraits and sound
+
+For 2.4, the game projects new decks, fascias, lights, glazing and side supports around the existing retail artwork. The original retail illustrations supply the object faces. The renderer draws the new surfaces from geometry at runtime.
+
+For 2.3, two new AI-generated illustrations carry the cast into the Rival Rush lineup and the cup celebration. Six new AI-generated enamel pin designs mark the five duels and the series win. The in-game arrow, bird outlines and impact flashes are drawn by the renderer.
+
+The 2.2 title, share picture, application icons, cast portraits, six background paintings and film illustrations use AI-generated artwork directed from the original game designs. The supervising visual idea was a bright miniature store seen from the scale of a pigeon, moving from blue morning sky to the warm light of the seed pallet. The title illustration and cast portraits also supply menu and ending art.
+
+The retail objects and foreground cutouts remain in use. The game draws egg and Spark effects, material highlights and foreground lighting. The illustrated field manual and boss cards use the existing portrait artwork.
+
+Wings Above the Plaza uses the project's supplied stereo recording. This version adjusts dynamics, level and peak headroom. In-game sound effects use the local synthesizer and presentation stage.
+
+Fredoka and Nunito are bundled locally. Their SIL Open Font License texts are in src/ui/fonts/fredoka-LICENSE.txt and src/ui/fonts/nunito-LICENSE.txt.
+
+## Original production records
+
+Descriptions of earlier approvals and art files below pertain to their own releases.
+
+---
+
+# PIDGINS art integration — 1.10.0
+
+Project, creative direction, original supplied artwork and soundtrack: R.A. Peddycoart.
+
+The owner approved all reviewed assets before this integration. New scenery and retail islands were created with the built-in image-generation tool in a cheerful stylized family-animation direction, using retail blue, white, yellow, khaki and colorful merchandise. The entrance and seed-pallet rear plates were corrected to be fully opaque before approval. Middle grounds use true transparency.
+
+## Island sources
+
+Six approved 4-column, 3-row source sheets, twelve designs each:
+
+1. Above the lot: roof edges, vents, skylights, cabinets, lamp bars and maintenance frames.
+2. Parking lot: cart corrals, delivery trailers, wheel stops, signs, lights and cart-return fixtures.
+3. Store entrance: canopies, door headers, vestibules, greeter counters, displays, planters and lockers.
+4. Inside the store: colorful merchandise shelves, checkout fixtures, coolers, towels, jars, toys and snack displays.
+5. Stocked back room: merchandise racks, cartons, pallets, stock cages, trolleys, packing benches and totes.
+6. Bird-seed destination: seed-bag pallets, crates, shelves, tubs, bins, barrels and delivery trolleys.
+
+Production preparation extracts complete objects, removes detached cutout speckle, scales proportionally, and packs the 72 designs into `assets/retail-islands.webp` (1920 × 768). The episode manifest holds the complete object rectangles, department assignments and landing anchors. Five boss records reuse these designs. The ground curb is retained from the 1.8.0 retail art. Runtime preparation does not regenerate artwork.
+
+## Scenery and retained media
+
+Six opaque rear plates are 768 × 2112; six transparent middle plates are 768 × 3584. Shorter cloud and shelf groups are spaced along their scrolling strips without stretching the objects. Approved art is compressed to WebP for deployment. Review contact sheets and original generation sheets are not part of the PWA download.
+
+The supplied three-role character sheet is unchanged. Measured whole poses populate the existing 192 animation slots per role; repeated holds remain intentional. The supplied `wings_above_the_plaza.mp3`, title, guide, cinema, icons and share art are unchanged.
+
+## 1.10.0 interface and collectibles
+
+The reference-inspired white/blue frame, yellow pips and six-ray collectible symbols are code-drawn presentation assets. Existing approved scenery and source media are unchanged.
+
+## 1.11.0 title and interface
+
+New title hero artwork was generated for this release using the previous PIDGINS title as its character reference. Controller feathers, HUD egg and manual diagrams are code-native SVG. Larger egg animation is painted in the runtime atlas. Approved scenery, platform art and bird sprite source files remain unchanged in the full distribution.
+
+## 1.12.0 cinema
+
+New original pixel-art cinema illustrations generated with the built-in image-generation tool, using the approved PIDGINS hero and six scenery areas as references. See CINEMA_ART_PRODUCTION.md for the exact prompt. Runtime typography and transitions are code-native. The approved gameplay scenery and sprite sources are unchanged.
+
+## 1.13.0 face cuts
+Twelve new original PIDGINS face illustrations generated with the built-in image-generation tool using the approved 1.12 cinema characters as reference. The expanded 64-shot sequence reuses 44 packed image cells, retaining the existing 4096 x 2048 GPU texture. The exact new prompt is recorded in CINEMA_ART_PRODUCTION.md.
+
+## 1.14.0 motion cinema
+54 original motion frames generated with the built-in image-generation tool using approved PIDGINS characters and settings. Exact prompts are in CINEMA_ART_PRODUCTION.md. Countdown and spark effects are code-native.
+
+## 1.15.0 motion cinema
+Three original hero-recovery poses generated with the built-in image-generation tool using the approved PIDGINS hero and messenger. Exact prompt is in CINEMA_ART_PRODUCTION.md. Cinema glints, streaks, camera moves and game-over interface are code-native.
+
+
+1.16.0 adds three original AI-generated cinema viewpoint stills: LOT_OVERHEAD, CART_WHEEL, RACK_CANYON. Generated with the built-in image-generation tool; project reference art supplied for character/style continuity. Packed into episodes/pidgins/assets/cinema-panels.webp. Prompts: CINEMA_ART_PRODUCTION.md.

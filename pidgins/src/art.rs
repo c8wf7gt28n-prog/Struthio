@@ -1,0 +1,333 @@
+//! All art is embedded in the executable and decoded by Rust.
+use super::*;
+use macroquad::prelude::*;
+use std::cell::{Ref, RefCell};
+include!("frames.rs");
+mod birds;
+
+type Plates = (Texture2D, Texture2D);
+macro_rules! stage {
+    ($i:literal) => {
+        (
+            include_bytes!(concat!(
+                "../assets/art/backgrounds/stage-",
+                $i,
+                "-rear.webp"
+            )),
+            include_bytes!(concat!(
+                "../assets/art/backgrounds/stage-",
+                $i,
+                "-near.webp"
+            )),
+            include_bytes!(concat!("../assets/art/arena/map-", $i, ".webp")),
+        )
+    };
+}
+const STAGES: [(&[u8], &[u8], &[u8]); 6] = [
+    stage!(0),
+    stage!(1),
+    stage!(2),
+    stage!(3),
+    stage!(4),
+    stage!(5),
+];
+pub fn hex(rgb: u32) -> Color {
+    Color::from_rgba((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, 255)
+}
+pub fn texture(data: &[u8]) -> Texture2D {
+    let img = ::image::load_from_memory(data)
+        .expect("embedded artwork")
+        .into_rgba8();
+    let t = Texture2D::from_rgba8(img.width() as u16, img.height() as u16, &img);
+    t.set_filter(FilterMode::Linear);
+    t
+}
+fn medals() -> Texture2D {
+    // The six original pins are packed edge to edge on an opaque blue sheet.
+    // Fade the outer pixel of each circular rim into the page below.
+    let mut img = ::image::load_from_memory(include_bytes!("../assets/medals.webp"))
+        .unwrap()
+        .into_rgba8();
+    for (x, y, pixel) in img.enumerate_pixels_mut() {
+        let dx = (x % 240) as f32 - 119.5;
+        let dy = (y % 240) as f32 - 119.5;
+        let coverage = (120.0 - (dx * dx + dy * dy).sqrt()).clamp(0., 1.);
+        pixel[3] = (255. * coverage).round() as u8;
+    }
+    let pins = Texture2D::from_rgba8(img.width() as u16, img.height() as u16, &img);
+    pins.set_filter(FilterMode::Linear);
+    pins
+}
+
+const SMALL: u16 = 60;
+const LARGE: u16 = 108;
+
+// Macroquad rasterizes ceil(font_size * dpi) pixels, then draws in logical
+// units. Keep both atlases near the desired physical size on Retina screens.
+fn glyph_size(target: u16, dpi: f32) -> (u16, u16) {
+    let logical = (target as f32 / dpi).round().max(1.) as u16;
+    (logical, (logical as f32 * dpi).ceil() as u16)
+}
+
+fn warm_fonts(font: &Font, body: &Font) {
+    // Growing an atlas in the middle of a draw invalidates UVs already queued
+    // for that frame. Include both sizes and the story punctuation up front.
+    let chars = (' '..='~').chain("–•".chars()).collect::<Vec<_>>();
+    for target in [SMALL, LARGE] {
+        let (_, pixels) = glyph_size(target, screen_dpi_scale());
+        font.populate_font_cache(&chars, pixels);
+        body.populate_font_cache(&chars, pixels);
+    }
+}
+pub struct Art {
+    birds: birds::Birds,
+    pub font: Font,
+    pub body: Font,
+    pub title: Texture2D,
+    pub panels: picture::Cinema,
+    pub medals: Texture2D,
+    pub wing: Texture2D,
+    pub rush: Texture2D,
+    pub flock: Texture2D,
+    background: RefCell<(usize, Plates)>,
+    pub map: Vec<Texture2D>,
+    pub shots: V,
+    pub story: V,
+}
+pub fn blit(tex: &Texture2D, src: Option<Rect>, rect: Rect, flip: bool, tint: Color) {
+    draw_texture_ex(
+        tex,
+        rect.x,
+        rect.y,
+        tint,
+        DrawTextureParams {
+            source: src,
+            dest_size: Some(vec2(rect.w, rect.h)),
+            flip_x: flip,
+            ..Default::default()
+        },
+    );
+}
+impl Art {
+    pub async fn load() -> Self {
+        macro_rules! asset {
+            ($p:literal) => {
+                texture(include_bytes!(concat!("../assets/", $p)))
+            };
+        }
+        let title = asset!("start-screen.webp");
+        let font = load_ttf_font_from_bytes(include_bytes!("../assets/fredoka.ttf")).unwrap();
+        let body = load_ttf_font_from_bytes(include_bytes!("../assets/nunito.ttf")).unwrap();
+        macro_rules! progress {
+            ($p:expr) => {{
+                clear_background(hex(0x062550));
+                let t = (screen_height() / 600.).min(screen_width() / 390.);
+                let w = t * 390.;
+                let x = (screen_width() - w) * 0.5;
+                let y = (screen_height() - 600. * t) * 0.5;
+                blit(&title, None, Rect::new(x, y, w, w * 1.5), false, WHITE);
+                draw_rectangle(
+                    x + 35. * t,
+                    y + 555. * t,
+                    w - 70. * t,
+                    7. * t,
+                    hex(0x123156),
+                );
+                draw_rectangle(
+                    x + 35. * t,
+                    y + 555. * t,
+                    (w - 70. * t) * $p,
+                    7. * t,
+                    hex(0xffcc32),
+                );
+                next_frame().await;
+            }};
+        }
+        progress!(0.08);
+        warm_fonts(&font, &body);
+        let birds = birds::Birds::load();
+        progress!(0.28);
+        let shots = serde_json::from_str(include_str!("../assets/shots.json")).unwrap();
+        let panels = picture::Cinema::load(&shots);
+        progress!(0.64);
+        let map = STAGES.iter().map(|s| texture(s.2)).collect();
+        progress!(0.76);
+        let background = RefCell::new((0, (texture(STAGES[0].0), texture(STAGES[0].1))));
+        progress!(0.92);
+
+        let story = serde_json::from_str::<V>(include_str!("../assets/story.json")).unwrap()
+            ["story_strings"]
+            .take();
+        Self {
+            medals: medals(),
+            wing: asset!("wing.png"),
+            rush: asset!("rush.webp"),
+            flock: asset!("flock.webp"),
+            birds,
+            font,
+            body,
+            title,
+            panels,
+            background,
+            map,
+            shots,
+            story,
+        }
+    }
+    /// Keep a single pair of GPU textures. The map has its own small pictures,
+    /// so a page with all six destinations never cycles the active stage.
+    pub fn bg(&self, stage: usize) -> Ref<'_, Plates> {
+        let stage = stage.min(STAGES.len() - 1);
+        if self.background.borrow().0 != stage {
+            let mut cached = self.background.borrow_mut();
+            let (rear, near, _) = STAGES[stage];
+            let (rear_tex, near_tex) = &cached.1;
+            // Both layers have a fixed size across stages. Decode and upload one
+            // at a time so the next chapter doesn't allocate a second GPU pair.
+            for (tex, bytes) in [(rear_tex, rear), (near_tex, near)] {
+                let pixels = ::image::load_from_memory(bytes)
+                    .expect("embedded stage")
+                    .into_rgba8();
+                tex.update_from_bytes(pixels.width(), pixels.height(), &pixels);
+            }
+            cached.0 = stage;
+        }
+        Ref::map(self.background.borrow(), |cached| &cached.1)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn bird(
+        &self,
+        role: usize,
+        frame: usize,
+        cx: f32,
+        cy: f32,
+        size: f32,
+        flip: bool,
+        tint: Color,
+    ) {
+        self.birds.draw(
+            role,
+            frame,
+            Rect::new(cx - size / 2., cy - size / 2., size, size),
+            flip,
+            tint,
+            false,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn flying_bird(
+        &self,
+        role: usize,
+        frame: usize,
+        cx: f32,
+        cy: f32,
+        size: f32,
+        flip: bool,
+        tint: Color,
+    ) {
+        self.birds.draw(
+            role,
+            frame,
+            Rect::new(cx - size / 2., cy - size / 2., size, size),
+            flip,
+            tint,
+            true,
+        )
+    }
+    pub fn bird_rect(&self, role: usize, frame: usize, rect: Rect, flip: bool, tint: Color) {
+        self.birds.draw(role, frame, rect, flip, tint, false)
+    }
+    pub fn portrait(&self, role: usize, pose: usize, x: f32, y: f32, size: f32) {
+        self.birds.portrait(
+            role,
+            pose,
+            Rect::new(x - size / 2., y - size / 2., size, size),
+            false,
+            WHITE,
+        )
+    }
+    pub fn text(&self, label: &str, cx: f32, cy: f32, size: f32, color: Color) {
+        self.type_at(&self.font, label, cx, cy, size, color, 380.);
+    }
+    pub fn body(&self, label: &str, cx: f32, cy: f32, size: f32, color: Color) {
+        self.type_at(&self.body, label, cx, cy, size, color, 358.);
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn type_at(
+        &self,
+        font: &Font,
+        label: &str,
+        cx: f32,
+        cy: f32,
+        size: f32,
+        color: Color,
+        max_width: f32,
+    ) {
+        if label.is_empty() {
+            return;
+        }
+        // Cache a small number of glyph sizes, independent of animation scale.
+        let dpi = screen_dpi_scale();
+        let (px, raster) = glyph_size(if size > 25. { LARGE } else { SMALL }, dpi);
+        let scale = size * dpi / raster as f32;
+        let metrics = measure_text(label, Some(font), px, scale);
+        let factor = (max_width / metrics.width.max(1.)).min(1.);
+        let x = cx - metrics.width * factor / 2.;
+        let y = cy + (metrics.offset_y - metrics.height * 0.5) * factor;
+        // A thin ink shadow keeps bright text legible over moving highlights.
+        if color.r > 0.65 && color.g > 0.64 && color.a > 0.1 {
+            draw_text_ex(
+                label,
+                x,
+                y + (size * 0.057).clamp(0.65, 1.9),
+                TextParams {
+                    font: Some(font),
+                    font_size: px,
+                    font_scale: scale * factor,
+                    color: hex(0x001333).with_alpha(color.a * 0.67),
+                    ..Default::default()
+                },
+            );
+        }
+        draw_text_ex(
+            label,
+            x,
+            y,
+            TextParams {
+                font: Some(font),
+                font_size: px,
+                font_scale: scale * factor,
+                color,
+                ..Default::default()
+            },
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glyph_cache_tracks_the_device_scale() {
+        for dpi in [1.0, 1.25, 1.5, 2., 2.625, 3., 3.5, 4.] {
+            for target in [SMALL, LARGE] {
+                let (logical, raster) = glyph_size(target, dpi);
+                assert!(target.abs_diff(raster) <= 2);
+                assert_eq!(raster, (logical as f32 * dpi).ceil() as u16);
+            }
+        }
+    }
+
+    #[test]
+    fn all_world_layers_can_reuse_the_same_texture_pair() {
+        for (rear, near, map) in STAGES {
+            for (src, size) in [(rear, (768, 2112)), (near, (768, 3584)), (map, (192, 528))] {
+                let reader = ::image::ImageReader::new(std::io::Cursor::new(src))
+                    .with_guessed_format()
+                    .unwrap();
+                assert_eq!(reader.into_dimensions().unwrap(), size);
+            }
+        }
+    }
+}

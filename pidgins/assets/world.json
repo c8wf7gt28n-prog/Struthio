@@ -1,0 +1,7404 @@
+{
+ "sim_constants": {
+  "airAccel": 18,
+  "airDrag": 4,
+  "birdCollisionPx": [
+   13,
+   11
+  ],
+  "cinemaSkipHoldTicks": 27,
+  "continueLives": 3,
+  "courseBonusBase": 5000,
+  "eggCollisionPx": [
+   7,
+   8
+  ],
+  "extraLifeEvery": 20000,
+  "flapImpulseSubpxPerTick": 333,
+  "flapVyClamp": -640,
+  "gravitySubpxPerTick2": 21,
+  "groundAccel": 18,
+  "groundFriction": 14,
+  "headBumpVy": 196,
+  "horizonY": 92,
+  "inputFlapQueueMax": 4,
+  "lanceBounceVx": 265,
+  "lanceBounceVy": -111,
+  "lanceTieBandSubpx": 512,
+  "lavaInvulnerableTicks": 54,
+  "lavaRescueVy": -563,
+  "lavaRescueWindowTicks": 24,
+  "lavaY": 352,
+  "logicalSize": [
+   256,
+   384
+  ],
+  "maxAirSpeed": 444,
+  "maxFall": 896,
+  "maxGroundSpeed": 393,
+  "maxLives": 11,
+  "openingStaggerTicks": 20,
+  "platformThicknessPx": 8,
+  "playTop": 20,
+  "playerGraceSubpx": 512,
+  "respawnDelayTicks": 84,
+  "riderCollisionPx": [
+   6,
+   10
+  ],
+  "ringFadeInTicks": 27,
+  "ringRadiusPx": 11,
+  "ringScoreBase": 500,
+  "skidDecel": 31,
+  "spawnShimmerTicks": 90,
+  "stallHuntTicks": 1200,
+  "startLives": 11,
+  "subpixelsPerPixel": 256,
+  "tickHz": 60,
+  "wallBounceDenominator": 100,
+  "wallBounceNumerator": -45,
+  "waveClearTicks": 144,
+  "waveIntroTicks": 96,
+  "wingMax": 64,
+  "wingRechargeArmTicks": 9,
+  "wingRechargeIntervalTicks": 2
+ },
+ "lifecycle": {
+  "spawn": "Campaign climbs open peacefully. The first spark teaches flight. Sparks two through five release 25%, 50%, 75% and 100% of the roster; normal cadence, mounted population and arrival shimmer apply. New arrivals pause during early respawn recovery. Select an authored anchor near the active spark region. Arcade retains its own roster and bosses retain authored transition spawns.",
+  "states": [
+   "SPAWNING",
+   "MOUNTED",
+   "DISMOUNTED",
+   "EGG",
+   "HATCHING",
+   "REMOUNTING",
+   "REMOVED"
+  ],
+  "timers": {
+   "dismountMinimum": 30,
+   "egg": 360,
+   "hatching": 60,
+   "remounting": 90
+  },
+  "transitions": [
+   [
+    "SPAWNING",
+    "MOUNTED",
+    "timer reaches zero"
+   ],
+   [
+    "MOUNTED",
+    "DISMOUNTED",
+    "decisive joust loss"
+   ],
+   [
+    "DISMOUNTED",
+    "EGG",
+    "rider reaches safe ground after 30 ticks"
+   ],
+   [
+    "DISMOUNTED",
+    "REMOVED",
+    "rider reaches lava"
+   ],
+   [
+    "EGG",
+    "HATCHING",
+    "egg timer reaches zero"
+   ],
+   [
+    "EGG",
+    "REMOVED",
+    "player collects egg"
+   ],
+   [
+    "HATCHING",
+    "REMOUNTING",
+    "hatch timer reaches zero"
+   ],
+   [
+    "REMOUNTING",
+    "MOUNTED",
+    "mount timer reaches zero"
+   ],
+   [
+    "REMOUNTING",
+    "REMOVED",
+    "wave authorization revoked only after campaign transition"
+   ],
+   [
+    "DISMOUNTED",
+    "REMOVED",
+    "player catches falling egg"
+   ]
+  ],
+  "waveClear": "authorizedActorIds is empty after deferred removals and spawnCursor equals the roster total; no lifecycle object may return."
+ },
+ "bosses": {
+  "bosses": [
+   {
+    "id": "GUARDIAN_1",
+    "line": "LET'S SEE THOSE WINGS, LITTLE BIRD.",
+    "lineId": "BOSS_5",
+    "lineWindowTicks": [
+     24,
+     114
+    ],
+    "milestone": 5,
+    "rings": [
+     [
+      48,
+      84
+     ],
+     [
+      208,
+      84
+     ],
+     [
+      128,
+      212
+     ]
+    ],
+    "tier": 1,
+    "title": "LOT WATCHER",
+    "trait": "CLYDE"
+   },
+   {
+    "id": "GUARDIAN_2",
+    "line": "NO SHORTCUT THROUGH MY CART CORRAL.",
+    "lineId": "BOSS_11",
+    "lineWindowTicks": [
+     24,
+     114
+    ],
+    "milestone": 11,
+    "rings": [
+     [
+      40,
+      76
+     ],
+     [
+      216,
+      76
+     ],
+     [
+      128,
+      190
+     ]
+    ],
+    "tier": 2,
+    "title": "CART CORRAL KING",
+    "trait": "BLINKY"
+   },
+   {
+    "id": "GUARDIAN_3",
+    "line": "BIG DOORS. BIGGER COURAGE. LET'S GO.",
+    "lineId": "BOSS_17",
+    "lineWindowTicks": [
+     24,
+     114
+    ],
+    "milestone": 17,
+    "rings": [
+     [
+      72,
+      64
+     ],
+     [
+      184,
+      64
+     ],
+     [
+      128,
+      224
+     ]
+    ],
+    "tier": 3,
+    "title": "DOORKEEPER",
+    "trait": "INKY"
+   },
+   {
+    "id": "GUARDIAN_4",
+    "line": "YOU'RE QUICK. LET'S SEE YOU CLIMB.",
+    "lineId": "BOSS_23",
+    "lineWindowTicks": [
+     24,
+     114
+    ],
+    "milestone": 23,
+    "rings": [
+     [
+      32,
+      96
+     ],
+     [
+      224,
+      96
+     ],
+     [
+      128,
+      176
+     ]
+    ],
+    "tier": 4,
+    "title": "AISLE CAPTAIN",
+    "trait": "PINKY"
+   },
+   {
+    "id": "GUARDIAN_5",
+    "line": "ONE LAST FLIGHT. MAKE THE FLOCK PROUD.",
+    "lineId": "BOSS_29",
+    "lineWindowTicks": [
+     24,
+     114
+    ],
+    "milestone": 29,
+    "rings": [
+     [
+      48,
+      60
+     ],
+     [
+      208,
+      60
+     ],
+     [
+      128,
+      244
+     ]
+    ],
+    "tier": 5,
+    "title": "SEED VETERAN",
+    "trait": "BLINKY"
+   }
+  ],
+  "common": {
+   "checkpoint": "BEFORE_CINEMA",
+   "duel": "STANDARD_JOUST",
+   "entry": "levelCursor == waveCursor == milestone and uncleared",
+   "phases": [
+    "RINGS",
+    "TRANSITION",
+    "DUEL",
+    "CLEAR"
+   ],
+   "refillCount": 1,
+   "ringCredit": "NONE",
+   "ringMaskComplete": 7,
+   "transitionTicks": 90,
+   "waveCredit": "NONE",
+   "wingRefill": 64,
+   "hitsToDefeat": 3,
+   "hurtTicks": 84
+  },
+  "completion": {
+   "5": "cinema SKY_1 then cursors 6/6",
+   "11": "cinema SKY_2 then cursors 12/12",
+   "17": "cinema SKY_3 then cursors 18/18",
+   "23": "cinema SKY_4 then cursors 24/24",
+   "29": "cinema SKY_5 then WINNER"
+  },
+  "milestones": [
+   5,
+   11,
+   17,
+   23,
+   29
+  ]
+ },
+ "campaign_levels": [
+  {
+   "act": 1,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_1",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 1,
+    "waveCursor": 1
+   },
+   "hazard": {
+    "active": 0,
+    "amplitude": 0,
+    "kind": "STATIC",
+    "lavaY": 352,
+    "period": 0,
+    "phaseOffset": 0,
+    "warning": 0
+   },
+   "kind": "NORMAL",
+   "level": 1,
+   "maxMounted": 2,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L01_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 9,
+      "period": 397,
+      "dwell": 0
+     },
+     "phaseOffset": 0,
+     "rect": [
+      18,
+      284,
+      70,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L01_P2",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      156,
+      286,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L01_P3",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      78,
+      228,
+      96,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L01_P4",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      22,
+      170,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L01_P5",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      166,
+      158,
+      70,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L01_P6",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      88,
+      106,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      34,
+      284
+     ],
+     "color": "GOLD",
+     "id": "L01_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      82,
+      238
+     ],
+     "color": "GOLD",
+     "id": "L01_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      132,
+      196
+     ],
+     "color": "GOLD",
+     "id": "L01_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      202,
+      152
+     ],
+     "color": "GOLD",
+     "id": "L01_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      172,
+      106
+     ],
+     "color": "GOLD",
+     "id": "L01_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      112,
+      72
+     ],
+     "color": "GREEN",
+     "id": "L01_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 4,
+     "ghost": "CLYDE",
+     "tier": 1
+    },
+    {
+     "class": "HUNTER",
+     "count": 0,
+     "ghost": "BLINKY",
+     "tier": 1
+    },
+    {
+     "class": "SHADOW",
+     "count": 0,
+     "ghost": "INKY",
+     "tier": 1
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 3445828588,
+   "spawnCadenceTicks": 88,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "Above the lot",
+    "tip": "Fly through the bright Spark.",
+    "part": 1,
+    "step": 1
+   }
+  },
+  {
+   "act": 1,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_1",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 2,
+    "waveCursor": 2
+   },
+   "hazard": {
+    "active": 0,
+    "amplitude": 0,
+    "kind": "STATIC",
+    "lavaY": 352,
+    "period": 0,
+    "phaseOffset": 0,
+    "warning": 0
+   },
+   "kind": "NORMAL",
+   "level": 2,
+   "maxMounted": 2,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L02_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 10,
+      "period": 434,
+      "dwell": 0
+     },
+     "phaseOffset": 0,
+     "rect": [
+      14,
+      292,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L02_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 8,
+      "period": 495,
+      "dwell": 0
+     },
+     "phaseOffset": 0,
+     "rect": [
+      174,
+      270,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L02_P3",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      94,
+      232,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L02_P4",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      20,
+      184,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L02_P5",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      148,
+      168,
+      92,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L02_P6",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      80,
+      112,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      30,
+      274
+     ],
+     "color": "GOLD",
+     "id": "L02_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      208,
+      252
+     ],
+     "color": "GOLD",
+     "id": "L02_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      66,
+      210
+     ],
+     "color": "GOLD",
+     "id": "L02_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      218,
+      166
+     ],
+     "color": "GOLD",
+     "id": "L02_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      94,
+      120
+     ],
+     "color": "GOLD",
+     "id": "L02_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      164,
+      78
+     ],
+     "color": "GREEN",
+     "id": "L02_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 5,
+     "ghost": "CLYDE",
+     "tier": 1
+    },
+    {
+     "class": "HUNTER",
+     "count": 0,
+     "ghost": "PINKY",
+     "tier": 1
+    },
+    {
+     "class": "SHADOW",
+     "count": 0,
+     "ghost": "INKY",
+     "tier": 1
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 1866113319,
+   "spawnCadenceTicks": 88,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "Above the lot",
+    "tip": "Hit rivals from above, then catch the eggs.",
+    "part": 2,
+    "step": 2
+   }
+  },
+  {
+   "act": 1,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_1",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 3,
+    "waveCursor": 3
+   },
+   "hazard": {
+    "active": 0,
+    "amplitude": 0,
+    "kind": "STATIC",
+    "lavaY": 352,
+    "period": 0,
+    "phaseOffset": 0,
+    "warning": 0
+   },
+   "kind": "NORMAL",
+   "level": 3,
+   "maxMounted": 3,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L03_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 11,
+      "period": 471,
+      "dwell": 0
+     },
+     "phaseOffset": 0,
+     "rect": [
+      28,
+      290,
+      64,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L03_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 9,
+      "period": 532,
+      "dwell": 0
+     },
+     "phaseOffset": 0,
+     "rect": [
+      146,
+      294,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L03_P3",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      92,
+      246,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L03_P4",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      12,
+      196,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L03_P5",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      172,
+      184,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L03_P6",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      88,
+      126,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      42,
+      300
+     ],
+     "color": "GOLD",
+     "id": "L03_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      118,
+      262
+     ],
+     "color": "GOLD",
+     "id": "L03_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      206,
+      224
+     ],
+     "color": "GOLD",
+     "id": "L03_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      174
+     ],
+     "color": "GOLD",
+     "id": "L03_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      66,
+      128
+     ],
+     "color": "GOLD",
+     "id": "L03_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      126,
+      82
+     ],
+     "color": "GREEN",
+     "id": "L03_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 8,
+     "ghost": "CLYDE",
+     "tier": 1
+    },
+    {
+     "class": "HUNTER",
+     "count": 2,
+     "ghost": "BLINKY",
+     "tier": 1
+    },
+    {
+     "class": "SHADOW",
+     "count": 0,
+     "ghost": "INKY",
+     "tier": 1
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 2314354558,
+   "spawnCadenceTicks": 88,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 1,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_1",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 4,
+    "waveCursor": 4
+   },
+   "hazard": {
+    "active": 0,
+    "amplitude": 0,
+    "kind": "STATIC",
+    "lavaY": 352,
+    "period": 0,
+    "phaseOffset": 0,
+    "warning": 0
+   },
+   "kind": "NORMAL",
+   "level": 4,
+   "maxMounted": 3,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L04_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 12,
+      "period": 508,
+      "dwell": 0
+     },
+     "phaseOffset": 0,
+     "rect": [
+      18,
+      278,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L04_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 10,
+      "period": 388,
+      "dwell": 0
+     },
+     "phaseOffset": 0,
+     "rect": [
+      164,
+      278,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L04_P3",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      104,
+      232,
+      52,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L04_P4",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      34,
+      190,
+      60,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L04_P5",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      166,
+      174,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L04_P6",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      82,
+      112,
+      92,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      218,
+      292
+     ],
+     "color": "GOLD",
+     "id": "L04_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      168,
+      248
+     ],
+     "color": "GOLD",
+     "id": "L04_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      112,
+      204
+     ],
+     "color": "GOLD",
+     "id": "L04_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      48,
+      164
+     ],
+     "color": "GOLD",
+     "id": "L04_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      88,
+      116
+     ],
+     "color": "GOLD",
+     "id": "L04_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      70
+     ],
+     "color": "GREEN",
+     "id": "L04_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 8,
+     "ghost": "CLYDE",
+     "tier": 1
+    },
+    {
+     "class": "HUNTER",
+     "count": 0,
+     "ghost": "PINKY",
+     "tier": 1
+    },
+    {
+     "class": "SHADOW",
+     "count": 0,
+     "ghost": "INKY",
+     "tier": 1
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 730444977,
+   "spawnCadenceTicks": 88,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 1,
+   "audioState": "BOSS_1",
+   "duel": {
+    "bossClass": "HUNTER",
+    "bossSpawn": [
+     184,
+     310
+    ],
+    "ghost": "CLYDE",
+    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "playerSpawn": [
+     72,
+     310
+    ],
+    "tier": 1,
+    "wingRefill": 64,
+    "spikes": []
+   },
+   "entry": {
+    "bossCleared": false,
+    "levelCursor": 5,
+    "waveCursor": 5
+   },
+   "exit": "CHECKPOINT_THEN_SKY_THEN_L6_W6",
+   "hazard": {
+    "kind": "FROZEN_DURING_DUEL",
+    "lavaY": 352
+   },
+   "kind": "BOSS",
+   "level": 5,
+   "platformsRingTrial": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_L",
+     "motion": "STATIC",
+     "rect": [
+      18,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_R",
+     "motion": "STATIC",
+     "rect": [
+      164,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_C",
+     "motion": "STATIC",
+     "rect": [
+      88,
+      154,
+      80,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "rings": [
+    {
+     "center": [
+      48,
+      84
+     ],
+     "color": "GREEN",
+     "id": "B5_R1",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      208,
+      84
+     ],
+     "color": "GREEN",
+     "id": "B5_R2",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      128,
+      212
+     ],
+     "color": "GREEN",
+     "id": "B5_R3",
+     "order": "ANY",
+     "radius": 11
+    }
+   ],
+   "seedU32": 1145123528,
+   "storyLine": "LET'S SEE THOSE WINGS, LITTLE BIRD.",
+   "transition": {
+    "placeActorsAt": 72,
+    "removePlatformsAt": 24,
+    "restoreGroundAt": 36,
+    "ticks": 90,
+    "unlockAt": 90
+   },
+   "guide": {
+    "area": "Above the lot",
+    "tip": "Watch the dive. Strike as he slows.",
+    "part": 3,
+    "step": 3
+   }
+  },
+  {
+   "act": 2,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_2",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": true,
+    "levelCursor": 6,
+    "waveCursor": 6
+   },
+   "hazard": {
+    "active": 72,
+    "amplitude": 6,
+    "kind": "LAVA_PULSE",
+    "lavaY": 352,
+    "period": 240,
+    "phaseOffset": 120,
+    "warning": 48
+   },
+   "kind": "NORMAL",
+   "level": 6,
+   "maxMounted": 3,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L06_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 14,
+      "period": 401,
+      "dwell": 0
+     },
+     "phaseOffset": 157,
+     "rect": [
+      12,
+      286,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L06_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 6,
+      "period": 462,
+      "dwell": 0
+     },
+     "phaseOffset": 194,
+     "rect": [
+      152,
+      292,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L06_P3",
+     "motion": "STATIC",
+     "phaseOffset": 231,
+     "rect": [
+      102,
+      244,
+      54,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L06_P4",
+     "motion": "STATIC",
+     "phaseOffset": 28,
+     "rect": [
+      28,
+      206,
+      70,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L06_P5",
+     "motion": "STATIC",
+     "phaseOffset": 65,
+     "rect": [
+      164,
+      180,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L06_P6",
+     "motion": "STATIC",
+     "phaseOffset": 102,
+     "rect": [
+      78,
+      122,
+      100,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      128,
+      298
+     ],
+     "color": "GOLD",
+     "id": "L06_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      50,
+      260
+     ],
+     "color": "GOLD",
+     "id": "L06_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      196,
+      228
+     ],
+     "color": "GOLD",
+     "id": "L06_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      64,
+      180
+     ],
+     "color": "GOLD",
+     "id": "L06_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      206,
+      132
+     ],
+     "color": "GOLD",
+     "id": "L06_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      128,
+      72
+     ],
+     "color": "GREEN",
+     "id": "L06_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 4,
+     "ghost": "CLYDE",
+     "tier": 2
+    },
+    {
+     "class": "HUNTER",
+     "count": 2,
+     "ghost": "PINKY",
+     "tier": 2
+    },
+    {
+     "class": "SHADOW",
+     "count": 0,
+     "ghost": "INKY",
+     "tier": 2
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 3860367363,
+   "spawnCadenceTicks": 80,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "Parking lot",
+    "tip": "Ride a moving perch to regain energy.",
+    "part": 1,
+    "step": 4
+   }
+  },
+  {
+   "act": 2,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_2",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 7,
+    "waveCursor": 7
+   },
+   "hazard": {
+    "active": 72,
+    "amplitude": 6,
+    "kind": "LAVA_PULSE",
+    "lavaY": 352,
+    "period": 240,
+    "phaseOffset": 214,
+    "warning": 48
+   },
+   "kind": "NORMAL",
+   "level": 7,
+   "maxMounted": 3,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L07_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 15,
+      "period": 438,
+      "dwell": 0
+     },
+     "phaseOffset": 11,
+     "rect": [
+      24,
+      292,
+      62,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L07_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 7,
+      "period": 499,
+      "dwell": 0
+     },
+     "phaseOffset": 48,
+     "rect": [
+      172,
+      292,
+      66,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L07_P3",
+     "motion": "STATIC",
+     "phaseOffset": 85,
+     "rect": [
+      86,
+      250,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L07_P4",
+     "motion": "STATIC",
+     "phaseOffset": 122,
+     "rect": [
+      14,
+      188,
+      86,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L07_P5",
+     "motion": "STATIC",
+     "phaseOffset": 159,
+     "rect": [
+      160,
+      188,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L07_P6",
+     "motion": "STATIC",
+     "phaseOffset": 196,
+     "rect": [
+      94,
+      122,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      42,
+      286
+     ],
+     "color": "GOLD",
+     "id": "L07_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      96,
+      244
+     ],
+     "color": "GOLD",
+     "id": "L07_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      52,
+      194
+     ],
+     "color": "GOLD",
+     "id": "L07_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      170
+     ],
+     "color": "GOLD",
+     "id": "L07_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      218,
+      116
+     ],
+     "color": "GOLD",
+     "id": "L07_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      142,
+      76
+     ],
+     "color": "GREEN",
+     "id": "L07_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 6,
+     "ghost": "CLYDE",
+     "tier": 2
+    },
+    {
+     "class": "HUNTER",
+     "count": 1,
+     "ghost": "BLINKY",
+     "tier": 2
+    },
+    {
+     "class": "SHADOW",
+     "count": 0,
+     "ghost": "INKY",
+     "tier": 2
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 13633114,
+   "spawnCadenceTicks": 80,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "Parking lot",
+    "tip": "Check the arrow for eggs below you.",
+    "part": 2,
+    "step": 5
+   }
+  },
+  {
+   "act": 2,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_2",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 8,
+    "waveCursor": 8
+   },
+   "hazard": {
+    "active": 72,
+    "amplitude": 6,
+    "kind": "LAVA_PULSE",
+    "lavaY": 352,
+    "period": 240,
+    "phaseOffset": 95,
+    "warning": 48
+   },
+   "kind": "NORMAL",
+   "level": 8,
+   "maxMounted": 4,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L08_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 16,
+      "period": 475,
+      "dwell": 0
+     },
+     "phaseOffset": 132,
+     "rect": [
+      20,
+      280,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L08_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 8,
+      "period": 536,
+      "dwell": 0
+     },
+     "phaseOffset": 169,
+     "rect": [
+      176,
+      276,
+      66,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L08_P3",
+     "motion": "STATIC",
+     "phaseOffset": 206,
+     "rect": [
+      92,
+      228,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L08_P4",
+     "motion": "STATIC",
+     "phaseOffset": 3,
+     "rect": [
+      26,
+      176,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L08_P5",
+     "motion": "STATIC",
+     "phaseOffset": 40,
+     "rect": [
+      162,
+      166,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L08_P6",
+     "motion": "STATIC",
+     "phaseOffset": 77,
+     "rect": [
+      82,
+      104,
+      94,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      214,
+      282
+     ],
+     "color": "GOLD",
+     "id": "L08_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      240
+     ],
+     "color": "GOLD",
+     "id": "L08_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      210,
+      190
+     ],
+     "color": "GOLD",
+     "id": "L08_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      108,
+      166
+     ],
+     "color": "GOLD",
+     "id": "L08_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      42,
+      118
+     ],
+     "color": "GOLD",
+     "id": "L08_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      118,
+      74
+     ],
+     "color": "GREEN",
+     "id": "L08_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 8,
+     "ghost": "CLYDE",
+     "tier": 2
+    },
+    {
+     "class": "HUNTER",
+     "count": 2,
+     "ghost": "PINKY",
+     "tier": 2
+    },
+    {
+     "class": "SHADOW",
+     "count": 2,
+     "ghost": "INKY",
+     "tier": 2
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 2733612957,
+   "spawnCadenceTicks": 80,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 2,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_2",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 9,
+    "waveCursor": 9
+   },
+   "hazard": {
+    "active": 72,
+    "amplitude": 6,
+    "kind": "LAVA_PULSE",
+    "lavaY": 352,
+    "period": 240,
+    "phaseOffset": 213,
+    "warning": 48
+   },
+   "kind": "NORMAL",
+   "level": 9,
+   "maxMounted": 4,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L09_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 17,
+      "period": 512,
+      "dwell": 0
+     },
+     "phaseOffset": 10,
+     "rect": [
+      18,
+      284,
+      70,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L09_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 9,
+      "period": 392,
+      "dwell": 0
+     },
+     "phaseOffset": 47,
+     "rect": [
+      156,
+      286,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L09_P3",
+     "motion": "STATIC",
+     "phaseOffset": 84,
+     "rect": [
+      78,
+      228,
+      96,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L09_P4",
+     "motion": "STATIC",
+     "phaseOffset": 121,
+     "rect": [
+      22,
+      170,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L09_P5",
+     "motion": "STATIC",
+     "phaseOffset": 158,
+     "rect": [
+      166,
+      158,
+      70,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L09_P6",
+     "motion": "STATIC",
+     "phaseOffset": 195,
+     "rect": [
+      88,
+      106,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      34,
+      284
+     ],
+     "color": "GOLD",
+     "id": "L09_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      82,
+      238
+     ],
+     "color": "GOLD",
+     "id": "L09_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      132,
+      196
+     ],
+     "color": "GOLD",
+     "id": "L09_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      202,
+      152
+     ],
+     "color": "GOLD",
+     "id": "L09_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      172,
+      106
+     ],
+     "color": "GOLD",
+     "id": "L09_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      112,
+      72
+     ],
+     "color": "GREEN",
+     "id": "L09_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 8,
+     "ghost": "CLYDE",
+     "tier": 2
+    },
+    {
+     "class": "HUNTER",
+     "count": 4,
+     "ghost": "BLINKY",
+     "tier": 2
+    },
+    {
+     "class": "SHADOW",
+     "count": 0,
+     "ghost": "INKY",
+     "tier": 2
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 3701937620,
+   "spawnCadenceTicks": 80,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 2,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_2",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 10,
+    "waveCursor": 10
+   },
+   "hazard": {
+    "active": 72,
+    "amplitude": 6,
+    "kind": "LAVA_PULSE",
+    "lavaY": 352,
+    "period": 240,
+    "phaseOffset": 83,
+    "warning": 48
+   },
+   "kind": "NORMAL",
+   "level": 10,
+   "maxMounted": 4,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L10_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 18,
+      "period": 368,
+      "dwell": 0
+     },
+     "phaseOffset": 120,
+     "rect": [
+      14,
+      292,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L10_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 10,
+      "period": 429,
+      "dwell": 0
+     },
+     "phaseOffset": 157,
+     "rect": [
+      174,
+      270,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L10_P3",
+     "motion": "STATIC",
+     "phaseOffset": 194,
+     "rect": [
+      94,
+      232,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L10_P4",
+     "motion": "STATIC",
+     "phaseOffset": 231,
+     "rect": [
+      20,
+      184,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L10_P5",
+     "motion": "STATIC",
+     "phaseOffset": 28,
+     "rect": [
+      148,
+      168,
+      92,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L10_P6",
+     "motion": "STATIC",
+     "phaseOffset": 65,
+     "rect": [
+      80,
+      112,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      30,
+      274
+     ],
+     "color": "GOLD",
+     "id": "L10_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      208,
+      252
+     ],
+     "color": "GOLD",
+     "id": "L10_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      66,
+      210
+     ],
+     "color": "GOLD",
+     "id": "L10_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      218,
+      166
+     ],
+     "color": "GOLD",
+     "id": "L10_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      94,
+      120
+     ],
+     "color": "GOLD",
+     "id": "L10_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      164,
+      78
+     ],
+     "color": "GREEN",
+     "id": "L10_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 8,
+     "ghost": "CLYDE",
+     "tier": 2
+    },
+    {
+     "class": "HUNTER",
+     "count": 2,
+     "ghost": "PINKY",
+     "tier": 2
+    },
+    {
+     "class": "SHADOW",
+     "count": 0,
+     "ghost": "INKY",
+     "tier": 2
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 2105447279,
+   "spawnCadenceTicks": 80,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 2,
+   "audioState": "BOSS_2",
+   "duel": {
+    "bossClass": "HUNTER",
+    "bossSpawn": [
+     184,
+     310
+    ],
+    "ghost": "BLINKY",
+    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "playerSpawn": [
+     72,
+     310
+    ],
+    "tier": 2,
+    "wingRefill": 64,
+    "spikes": []
+   },
+   "entry": {
+    "bossCleared": false,
+    "levelCursor": 11,
+    "waveCursor": 11
+   },
+   "exit": "CHECKPOINT_THEN_SKY_THEN_L12_W12",
+   "hazard": {
+    "kind": "FROZEN_DURING_DUEL",
+    "lavaY": 352
+   },
+   "kind": "BOSS",
+   "level": 11,
+   "platformsRingTrial": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_L",
+     "motion": "STATIC",
+     "rect": [
+      18,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_R",
+     "motion": "STATIC",
+     "rect": [
+      164,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_C",
+     "motion": "STATIC",
+     "rect": [
+      88,
+      154,
+      80,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "rings": [
+    {
+     "center": [
+      40,
+      76
+     ],
+     "color": "GREEN",
+     "id": "B11_R1",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      216,
+      76
+     ],
+     "color": "GREEN",
+     "id": "B11_R2",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      128,
+      190
+     ],
+     "color": "GREEN",
+     "id": "B11_R3",
+     "order": "ANY",
+     "radius": 11
+    }
+   ],
+   "seedU32": 2671143078,
+   "storyLine": "NO SHORTCUT THROUGH MY CART CORRAL.",
+   "transition": {
+    "placeActorsAt": 72,
+    "removePlatformsAt": 24,
+    "restoreGroundAt": 36,
+    "ticks": 90,
+    "unlockAt": 90
+   },
+   "guide": {
+    "area": "Parking lot",
+    "tip": "Wait for the turn, then hit from above.",
+    "part": 3,
+    "step": 6
+   }
+  },
+  {
+   "act": 3,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_3",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": true,
+    "levelCursor": 12,
+    "waveCursor": 12
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 18,
+    "kind": "MOVE_X",
+    "lavaY": 352,
+    "period": 300,
+    "phaseOffset": 162,
+    "warning": 45
+   },
+   "kind": "NORMAL",
+   "level": 12,
+   "maxMounted": 3,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L12_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 9,
+      "period": 442,
+      "dwell": 0
+     },
+     "phaseOffset": 199,
+     "rect": [
+      18,
+      278,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L12_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 6,
+      "period": 503,
+      "dwell": 0
+     },
+     "phaseOffset": 236,
+     "rect": [
+      164,
+      278,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L12_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 15,
+      "period": 383,
+      "dwell": 42
+     },
+     "phaseOffset": 273,
+     "rect": [
+      104,
+      232,
+      52,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L12_P4",
+     "motion": "STATIC",
+     "phaseOffset": 10,
+     "rect": [
+      34,
+      190,
+      60,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L12_P5",
+     "motion": "STATIC",
+     "phaseOffset": 47,
+     "rect": [
+      166,
+      174,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L12_P6",
+     "motion": "STATIC",
+     "phaseOffset": 84,
+     "rect": [
+      82,
+      112,
+      92,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      218,
+      292
+     ],
+     "color": "GOLD",
+     "id": "L12_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      168,
+      248
+     ],
+     "color": "GOLD",
+     "id": "L12_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      112,
+      204
+     ],
+     "color": "GOLD",
+     "id": "L12_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      48,
+      164
+     ],
+     "color": "GOLD",
+     "id": "L12_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      88,
+      116
+     ],
+     "color": "GOLD",
+     "id": "L12_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      70
+     ],
+     "color": "GREEN",
+     "id": "L12_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 2,
+     "ghost": "CLYDE",
+     "tier": 3
+    },
+    {
+     "class": "HUNTER",
+     "count": 3,
+     "ghost": "PINKY",
+     "tier": 3
+    },
+    {
+     "class": "SHADOW",
+     "count": 2,
+     "ghost": "INKY",
+     "tier": 3
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 969795321,
+   "spawnCadenceTicks": 72,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "The entrance",
+    "tip": "Steer past a perch, then land on it.",
+    "part": 1,
+    "step": 7
+   }
+  },
+  {
+   "act": 3,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_3",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 13,
+    "waveCursor": 13
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 18,
+    "kind": "MOVE_X",
+    "lavaY": 352,
+    "period": 300,
+    "phaseOffset": 48,
+    "warning": 45
+   },
+   "kind": "NORMAL",
+   "level": 13,
+   "maxMounted": 3,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L13_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 10,
+      "period": 479,
+      "dwell": 0
+     },
+     "phaseOffset": 85,
+     "rect": [
+      26,
+      296,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L13_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 7,
+      "period": 540,
+      "dwell": 0
+     },
+     "phaseOffset": 122,
+     "rect": [
+      164,
+      278,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L13_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 16,
+      "period": 420,
+      "dwell": 42
+     },
+     "phaseOffset": 159,
+     "rect": [
+      86,
+      240,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L13_P4",
+     "motion": "STATIC",
+     "phaseOffset": 196,
+     "rect": [
+      18,
+      190,
+      66,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L13_P5",
+     "motion": "STATIC",
+     "phaseOffset": 233,
+     "rect": [
+      176,
+      178,
+      62,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L13_P6",
+     "motion": "STATIC",
+     "phaseOffset": 270,
+     "rect": [
+      92,
+      118,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      28,
+      250
+     ],
+     "color": "GOLD",
+     "id": "L13_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      78,
+      198
+     ],
+     "color": "GOLD",
+     "id": "L13_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      142,
+      254
+     ],
+     "color": "GOLD",
+     "id": "L13_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      220,
+      198
+     ],
+     "color": "GOLD",
+     "id": "L13_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      174,
+      134
+     ],
+     "color": "GOLD",
+     "id": "L13_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      92,
+      86
+     ],
+     "color": "GREEN",
+     "id": "L13_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 3,
+     "ghost": "CLYDE",
+     "tier": 3
+    },
+    {
+     "class": "HUNTER",
+     "count": 3,
+     "ghost": "BLINKY",
+     "tier": 3
+    },
+    {
+     "class": "SHADOW",
+     "count": 2,
+     "ghost": "INKY",
+     "tier": 3
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 1535474736,
+   "spawnCadenceTicks": 72,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "The entrance",
+    "tip": "Collect the eggs to light the next Spark.",
+    "part": 2,
+    "step": 8
+   }
+  },
+  {
+   "act": 3,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_3",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 14,
+    "waveCursor": 14
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 18,
+    "kind": "MOVE_X",
+    "lavaY": 352,
+    "period": 300,
+    "phaseOffset": 286,
+    "warning": 45
+   },
+   "kind": "NORMAL",
+   "level": 14,
+   "maxMounted": 5,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L14_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 11,
+      "period": 516,
+      "dwell": 0
+     },
+     "phaseOffset": 23,
+     "rect": [
+      12,
+      286,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L14_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 8,
+      "period": 396,
+      "dwell": 0
+     },
+     "phaseOffset": 60,
+     "rect": [
+      152,
+      292,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L14_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 17,
+      "period": 457,
+      "dwell": 42
+     },
+     "phaseOffset": 97,
+     "rect": [
+      102,
+      244,
+      54,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L14_P4",
+     "motion": "STATIC",
+     "phaseOffset": 134,
+     "rect": [
+      28,
+      206,
+      70,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L14_P5",
+     "motion": "STATIC",
+     "phaseOffset": 171,
+     "rect": [
+      164,
+      180,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L14_P6",
+     "motion": "STATIC",
+     "phaseOffset": 208,
+     "rect": [
+      78,
+      122,
+      100,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      128,
+      298
+     ],
+     "color": "GOLD",
+     "id": "L14_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      50,
+      260
+     ],
+     "color": "GOLD",
+     "id": "L14_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      196,
+      228
+     ],
+     "color": "GOLD",
+     "id": "L14_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      64,
+      180
+     ],
+     "color": "GOLD",
+     "id": "L14_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      206,
+      132
+     ],
+     "color": "GOLD",
+     "id": "L14_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      128,
+      72
+     ],
+     "color": "GREEN",
+     "id": "L14_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 4,
+     "ghost": "CLYDE",
+     "tier": 3
+    },
+    {
+     "class": "HUNTER",
+     "count": 3,
+     "ghost": "PINKY",
+     "tier": 3
+    },
+    {
+     "class": "SHADOW",
+     "count": 2,
+     "ghost": "INKY",
+     "tier": 3
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 4099734091,
+   "spawnCadenceTicks": 72,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 3,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_3",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 15,
+    "waveCursor": 15
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 18,
+    "kind": "MOVE_X",
+    "lavaY": 352,
+    "period": 300,
+    "phaseOffset": 127,
+    "warning": 45
+   },
+   "kind": "NORMAL",
+   "level": 15,
+   "maxMounted": 5,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L15_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 12,
+      "period": 372,
+      "dwell": 0
+     },
+     "phaseOffset": 164,
+     "rect": [
+      24,
+      292,
+      62,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L15_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 9,
+      "period": 433,
+      "dwell": 0
+     },
+     "phaseOffset": 201,
+     "rect": [
+      172,
+      292,
+      66,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L15_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 18,
+      "period": 494,
+      "dwell": 42
+     },
+     "phaseOffset": 238,
+     "rect": [
+      86,
+      250,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L15_P4",
+     "motion": "STATIC",
+     "phaseOffset": 275,
+     "rect": [
+      14,
+      188,
+      86,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L15_P5",
+     "motion": "STATIC",
+     "phaseOffset": 12,
+     "rect": [
+      160,
+      188,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L15_P6",
+     "motion": "STATIC",
+     "phaseOffset": 49,
+     "rect": [
+      94,
+      122,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      42,
+      286
+     ],
+     "color": "GOLD",
+     "id": "L15_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      96,
+      244
+     ],
+     "color": "GOLD",
+     "id": "L15_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      52,
+      194
+     ],
+     "color": "GOLD",
+     "id": "L15_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      170
+     ],
+     "color": "GOLD",
+     "id": "L15_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      218,
+      116
+     ],
+     "color": "GOLD",
+     "id": "L15_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      142,
+      76
+     ],
+     "color": "GREEN",
+     "id": "L15_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 5,
+     "ghost": "CLYDE",
+     "tier": 3
+    },
+    {
+     "class": "HUNTER",
+     "count": 5,
+     "ghost": "BLINKY",
+     "tier": 3
+    },
+    {
+     "class": "SHADOW",
+     "count": 1,
+     "ghost": "INKY",
+     "tier": 3
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 370439042,
+   "spawnCadenceTicks": 72,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 3,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_3",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 16,
+    "waveCursor": 16
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 18,
+    "kind": "MOVE_X",
+    "lavaY": 352,
+    "period": 300,
+    "phaseOffset": 97,
+    "warning": 45
+   },
+   "kind": "NORMAL",
+   "level": 16,
+   "maxMounted": 5,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L16_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 13,
+      "period": 409,
+      "dwell": 0
+     },
+     "phaseOffset": 134,
+     "rect": [
+      20,
+      280,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L16_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 10,
+      "period": 470,
+      "dwell": 0
+     },
+     "phaseOffset": 171,
+     "rect": [
+      176,
+      276,
+      66,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L16_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 19,
+      "period": 531,
+      "dwell": 42
+     },
+     "phaseOffset": 208,
+     "rect": [
+      92,
+      228,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L16_P4",
+     "motion": "STATIC",
+     "phaseOffset": 245,
+     "rect": [
+      26,
+      176,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L16_P5",
+     "motion": "STATIC",
+     "phaseOffset": 282,
+     "rect": [
+      162,
+      166,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L16_P6",
+     "motion": "STATIC",
+     "phaseOffset": 19,
+     "rect": [
+      82,
+      104,
+      94,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      214,
+      282
+     ],
+     "color": "GOLD",
+     "id": "L16_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      240
+     ],
+     "color": "GOLD",
+     "id": "L16_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      210,
+      190
+     ],
+     "color": "GOLD",
+     "id": "L16_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      108,
+      166
+     ],
+     "color": "GOLD",
+     "id": "L16_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      42,
+      118
+     ],
+     "color": "GOLD",
+     "id": "L16_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      118,
+      74
+     ],
+     "color": "GREEN",
+     "id": "L16_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 5,
+     "ghost": "CLYDE",
+     "tier": 3
+    },
+    {
+     "class": "HUNTER",
+     "count": 3,
+     "ghost": "PINKY",
+     "tier": 3
+    },
+    {
+     "class": "SHADOW",
+     "count": 3,
+     "ghost": "INKY",
+     "tier": 3
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 2955135429,
+   "spawnCadenceTicks": 72,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 3,
+   "audioState": "BOSS_3",
+   "duel": {
+    "bossClass": "SHADOW",
+    "bossSpawn": [
+     184,
+     310
+    ],
+    "ghost": "INKY",
+    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "playerSpawn": [
+     72,
+     310
+    ],
+    "tier": 3,
+    "wingRefill": 64,
+    "spikes": []
+   },
+   "entry": {
+    "bossCleared": false,
+    "levelCursor": 17,
+    "waveCursor": 17
+   },
+   "exit": "CHECKPOINT_THEN_SKY_THEN_L18_W18",
+   "hazard": {
+    "kind": "FROZEN_DURING_DUEL",
+    "lavaY": 352
+   },
+   "kind": "BOSS",
+   "level": 17,
+   "platformsRingTrial": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_L",
+     "motion": "STATIC",
+     "rect": [
+      18,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_R",
+     "motion": "STATIC",
+     "rect": [
+      164,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_C",
+     "motion": "STATIC",
+     "rect": [
+      88,
+      154,
+      80,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "rings": [
+    {
+     "center": [
+      72,
+      64
+     ],
+     "color": "GREEN",
+     "id": "B17_R1",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      184,
+      64
+     ],
+     "color": "GREEN",
+     "id": "B17_R2",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      128,
+      224
+     ],
+     "color": "GREEN",
+     "id": "B17_R3",
+     "order": "ANY",
+     "radius": 11
+    }
+   ],
+   "seedU32": 3539683100,
+   "storyLine": "BIG DOORS. BIGGER COURAGE. LET'S GO.",
+   "transition": {
+    "placeActorsAt": 72,
+    "removePlatformsAt": 24,
+    "restoreGroundAt": 36,
+    "ticks": 90,
+    "unlockAt": 90
+   },
+   "guide": {
+    "area": "The entrance",
+    "tip": "Fly over the charge and turn back.",
+    "part": 3,
+    "step": 9
+   }
+  },
+  {
+   "act": 4,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_4",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": true,
+    "levelCursor": 18,
+    "waveCursor": 18
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 20,
+    "kind": "GROW_COLLAPSE",
+    "lavaY": 352,
+    "period": 360,
+    "phaseOffset": 205,
+    "warning": 60
+   },
+   "kind": "NORMAL",
+   "level": 18,
+   "maxMounted": 4,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L18_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 15,
+      "period": 483,
+      "dwell": 0
+     },
+     "phaseOffset": 242,
+     "rect": [
+      14,
+      292,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L18_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 6,
+      "period": 363,
+      "dwell": 0
+     },
+     "phaseOffset": 279,
+     "rect": [
+      174,
+      270,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L18_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 21,
+      "period": 424,
+      "dwell": 42
+     },
+     "phaseOffset": 316,
+     "rect": [
+      94,
+      232,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L18_P4",
+     "motion": "STATIC",
+     "phaseOffset": 353,
+     "rect": [
+      20,
+      184,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L18_P5",
+     "motion": "STATIC",
+     "phaseOffset": 30,
+     "rect": [
+      148,
+      168,
+      92,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L18_P6",
+     "motion": "STATIC",
+     "phaseOffset": 67,
+     "rect": [
+      80,
+      112,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      30,
+      274
+     ],
+     "color": "GOLD",
+     "id": "L18_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      208,
+      252
+     ],
+     "color": "GOLD",
+     "id": "L18_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      66,
+      210
+     ],
+     "color": "GOLD",
+     "id": "L18_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      218,
+      166
+     ],
+     "color": "GOLD",
+     "id": "L18_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      94,
+      120
+     ],
+     "color": "GOLD",
+     "id": "L18_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      164,
+      78
+     ],
+     "color": "GREEN",
+     "id": "L18_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 3,
+     "ghost": "CLYDE",
+     "tier": 4
+    },
+    {
+     "class": "HUNTER",
+     "count": 3,
+     "ghost": "PINKY",
+     "tier": 4
+    },
+    {
+     "class": "SHADOW",
+     "count": 2,
+     "ghost": "INKY",
+     "tier": 4
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 1286790487,
+   "spawnCadenceTicks": 64,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "Colorful aisles",
+    "tip": "Tap both wings to stop drifting.",
+    "part": 1,
+    "step": 10
+   }
+  },
+  {
+   "act": 4,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_4",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 19,
+    "waveCursor": 19
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 20,
+    "kind": "GROW_COLLAPSE",
+    "lavaY": 352,
+    "period": 360,
+    "phaseOffset": 146,
+    "warning": 60
+   },
+   "kind": "NORMAL",
+   "level": 19,
+   "maxMounted": 4,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L19_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 16,
+      "period": 520,
+      "dwell": 0
+     },
+     "phaseOffset": 183,
+     "rect": [
+      28,
+      290,
+      64,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L19_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 7,
+      "period": 400,
+      "dwell": 0
+     },
+     "phaseOffset": 220,
+     "rect": [
+      146,
+      294,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L19_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 22,
+      "period": 461,
+      "dwell": 42
+     },
+     "phaseOffset": 257,
+     "rect": [
+      92,
+      246,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L19_P4",
+     "motion": "STATIC",
+     "phaseOffset": 294,
+     "rect": [
+      12,
+      196,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L19_P5",
+     "motion": "STATIC",
+     "phaseOffset": 331,
+     "rect": [
+      172,
+      184,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L19_P6",
+     "motion": "STATIC",
+     "phaseOffset": 8,
+     "rect": [
+      88,
+      126,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      42,
+      300
+     ],
+     "color": "GOLD",
+     "id": "L19_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      118,
+      262
+     ],
+     "color": "GOLD",
+     "id": "L19_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      206,
+      224
+     ],
+     "color": "GOLD",
+     "id": "L19_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      174
+     ],
+     "color": "GOLD",
+     "id": "L19_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      66,
+      128
+     ],
+     "color": "GOLD",
+     "id": "L19_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      126,
+      82
+     ],
+     "color": "GREEN",
+     "id": "L19_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 3,
+     "ghost": "CLYDE",
+     "tier": 4
+    },
+    {
+     "class": "HUNTER",
+     "count": 4,
+     "ghost": "BLINKY",
+     "tier": 4
+    },
+    {
+     "class": "SHADOW",
+     "count": 2,
+     "ghost": "INKY",
+     "tier": 4
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 3981073134,
+   "spawnCadenceTicks": 64,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "Colorful aisles",
+    "tip": "Dive toward the egg before it hatches.",
+    "part": 2,
+    "step": 11
+   }
+  },
+  {
+   "act": 4,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_4",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 20,
+    "waveCursor": 20
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 20,
+    "kind": "GROW_COLLAPSE",
+    "lavaY": 352,
+    "period": 360,
+    "phaseOffset": 344,
+    "warning": 60
+   },
+   "kind": "NORMAL",
+   "level": 20,
+   "maxMounted": 5,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L20_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 17,
+      "period": 376,
+      "dwell": 0
+     },
+     "phaseOffset": 21,
+     "rect": [
+      18,
+      278,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L20_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 8,
+      "period": 437,
+      "dwell": 0
+     },
+     "phaseOffset": 58,
+     "rect": [
+      164,
+      278,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L20_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 12,
+      "period": 498,
+      "dwell": 42
+     },
+     "phaseOffset": 95,
+     "rect": [
+      104,
+      232,
+      52,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L20_P4",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 9,
+      "period": 378,
+      "dwell": 0
+     },
+     "phaseOffset": 132,
+     "rect": [
+      34,
+      190,
+      60,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L20_P5",
+     "motion": "STATIC",
+     "phaseOffset": 169,
+     "rect": [
+      166,
+      174,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L20_P6",
+     "motion": "STATIC",
+     "phaseOffset": 206,
+     "rect": [
+      82,
+      112,
+      92,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      218,
+      292
+     ],
+     "color": "GOLD",
+     "id": "L20_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      168,
+      248
+     ],
+     "color": "GOLD",
+     "id": "L20_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      112,
+      204
+     ],
+     "color": "GOLD",
+     "id": "L20_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      48,
+      164
+     ],
+     "color": "GOLD",
+     "id": "L20_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      88,
+      116
+     ],
+     "color": "GOLD",
+     "id": "L20_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      70
+     ],
+     "color": "GREEN",
+     "id": "L20_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 4,
+     "ghost": "CLYDE",
+     "tier": 4
+    },
+    {
+     "class": "HUNTER",
+     "count": 5,
+     "ghost": "PINKY",
+     "tier": 4
+    },
+    {
+     "class": "SHADOW",
+     "count": 5,
+     "ghost": "INKY",
+     "tier": 4
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 251777057,
+   "spawnCadenceTicks": 64,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 4,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_4",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 21,
+    "waveCursor": 21
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 20,
+    "kind": "GROW_COLLAPSE",
+    "lavaY": 352,
+    "period": 360,
+    "phaseOffset": 214,
+    "warning": 60
+   },
+   "kind": "NORMAL",
+   "level": 21,
+   "maxMounted": 5,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L21_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 18,
+      "period": 413,
+      "dwell": 0
+     },
+     "phaseOffset": 251,
+     "rect": [
+      26,
+      296,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L21_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 9,
+      "period": 474,
+      "dwell": 0
+     },
+     "phaseOffset": 288,
+     "rect": [
+      164,
+      278,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L21_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 13,
+      "period": 535,
+      "dwell": 42
+     },
+     "phaseOffset": 325,
+     "rect": [
+      86,
+      240,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L21_P4",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 10,
+      "period": 415,
+      "dwell": 0
+     },
+     "phaseOffset": 2,
+     "rect": [
+      18,
+      190,
+      66,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L21_P5",
+     "motion": "STATIC",
+     "phaseOffset": 39,
+     "rect": [
+      176,
+      178,
+      62,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L21_P6",
+     "motion": "STATIC",
+     "phaseOffset": 76,
+     "rect": [
+      92,
+      118,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      28,
+      250
+     ],
+     "color": "GOLD",
+     "id": "L21_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      78,
+      198
+     ],
+     "color": "GOLD",
+     "id": "L21_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      142,
+      254
+     ],
+     "color": "GOLD",
+     "id": "L21_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      220,
+      198
+     ],
+     "color": "GOLD",
+     "id": "L21_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      174,
+      134
+     ],
+     "color": "GOLD",
+     "id": "L21_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      92,
+      86
+     ],
+     "color": "GREEN",
+     "id": "L21_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 5,
+     "ghost": "CLYDE",
+     "tier": 4
+    },
+    {
+     "class": "HUNTER",
+     "count": 6,
+     "ghost": "BLINKY",
+     "tier": 4
+    },
+    {
+     "class": "SHADOW",
+     "count": 3,
+     "ghost": "INKY",
+     "tier": 4
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 2849549944,
+   "spawnCadenceTicks": 64,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 4,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_4",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 22,
+    "waveCursor": 22
+   },
+   "hazard": {
+    "active": 180,
+    "amplitude": 20,
+    "kind": "GROW_COLLAPSE",
+    "lavaY": 352,
+    "period": 360,
+    "phaseOffset": 191,
+    "warning": 60
+   },
+   "kind": "NORMAL",
+   "level": 22,
+   "maxMounted": 5,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L22_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 8,
+      "period": 450,
+      "dwell": 0
+     },
+     "phaseOffset": 228,
+     "rect": [
+      12,
+      286,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L22_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 10,
+      "period": 511,
+      "dwell": 0
+     },
+     "phaseOffset": 265,
+     "rect": [
+      152,
+      292,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L22_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 14,
+      "period": 391,
+      "dwell": 42
+     },
+     "phaseOffset": 302,
+     "rect": [
+      102,
+      244,
+      54,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L22_P4",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 11,
+      "period": 452,
+      "dwell": 0
+     },
+     "phaseOffset": 339,
+     "rect": [
+      28,
+      206,
+      70,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L22_P5",
+     "motion": "STATIC",
+     "phaseOffset": 16,
+     "rect": [
+      164,
+      180,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L22_P6",
+     "motion": "STATIC",
+     "phaseOffset": 53,
+     "rect": [
+      78,
+      122,
+      100,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      128,
+      298
+     ],
+     "color": "GOLD",
+     "id": "L22_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      50,
+      260
+     ],
+     "color": "GOLD",
+     "id": "L22_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      196,
+      228
+     ],
+     "color": "GOLD",
+     "id": "L22_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      64,
+      180
+     ],
+     "color": "GOLD",
+     "id": "L22_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      206,
+      132
+     ],
+     "color": "GOLD",
+     "id": "L22_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      128,
+      72
+     ],
+     "color": "GREEN",
+     "id": "L22_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 4,
+     "ghost": "CLYDE",
+     "tier": 4
+    },
+    {
+     "class": "HUNTER",
+     "count": 5,
+     "ghost": "PINKY",
+     "tier": 4
+    },
+    {
+     "class": "SHADOW",
+     "count": 3,
+     "ghost": "INKY",
+     "tier": 4
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 3415222195,
+   "spawnCadenceTicks": 64,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 4,
+   "audioState": "BOSS_4",
+   "duel": {
+    "bossClass": "SHADOW",
+    "bossSpawn": [
+     184,
+     310
+    ],
+    "ghost": "PINKY",
+    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "playerSpawn": [
+     72,
+     310
+    ],
+    "tier": 4,
+    "wingRefill": 64,
+    "spikes": []
+   },
+   "entry": {
+    "bossCleared": false,
+    "levelCursor": 23,
+    "waveCursor": 23
+   },
+   "exit": "CHECKPOINT_THEN_SKY_THEN_L24_W24",
+   "hazard": {
+    "kind": "FROZEN_DURING_DUEL",
+    "lavaY": 352
+   },
+   "kind": "BOSS",
+   "level": 23,
+   "platformsRingTrial": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_L",
+     "motion": "STATIC",
+     "rect": [
+      18,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_R",
+     "motion": "STATIC",
+     "rect": [
+      164,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_C",
+     "motion": "STATIC",
+     "rect": [
+      88,
+      154,
+      80,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "rings": [
+    {
+     "center": [
+      32,
+      96
+     ],
+     "color": "GREEN",
+     "id": "B23_R1",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      224,
+      96
+     ],
+     "color": "GREEN",
+     "id": "B23_R2",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      128,
+      176
+     ],
+     "color": "GREEN",
+     "id": "B23_R3",
+     "order": "ANY",
+     "radius": 11
+    }
+   ],
+   "seedU32": 1706016202,
+   "storyLine": "YOU'RE QUICK. LET'S SEE YOU CLIMB.",
+   "transition": {
+    "placeActorsAt": 72,
+    "removePlatformsAt": 24,
+    "restoreGroundAt": 36,
+    "ticks": 90,
+    "unlockAt": 90
+   },
+   "guide": {
+    "area": "Colorful aisles",
+    "tip": "A short wind-up. Start climbing early.",
+    "part": 3,
+    "step": 12
+   }
+  },
+  {
+   "act": 5,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_5",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": true,
+    "levelCursor": 24,
+    "waveCursor": 24
+   },
+   "hazard": {
+    "active": 240,
+    "amplitude": 22,
+    "kind": "COMBINED",
+    "lavaY": 352,
+    "period": 420,
+    "phaseOffset": 11,
+    "warning": 72
+   },
+   "kind": "NORMAL",
+   "level": 24,
+   "maxMounted": 4,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L24_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 10,
+      "period": 524,
+      "dwell": 0
+     },
+     "phaseOffset": 48,
+     "rect": [
+      20,
+      280,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L24_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 6,
+      "period": 404,
+      "dwell": 0
+     },
+     "phaseOffset": 85,
+     "rect": [
+      176,
+      276,
+      66,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L24_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 16,
+      "period": 465,
+      "dwell": 42
+     },
+     "phaseOffset": 122,
+     "rect": [
+      92,
+      228,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L24_P4",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 13,
+      "period": 526,
+      "dwell": 0
+     },
+     "phaseOffset": 159,
+     "rect": [
+      26,
+      176,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L24_P5",
+     "motion": "STATIC",
+     "phaseOffset": 196,
+     "rect": [
+      162,
+      166,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L24_P6",
+     "motion": "STATIC",
+     "phaseOffset": 233,
+     "rect": [
+      82,
+      104,
+      94,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      214,
+      282
+     ],
+     "color": "GOLD",
+     "id": "L24_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      240
+     ],
+     "color": "GOLD",
+     "id": "L24_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      210,
+      190
+     ],
+     "color": "GOLD",
+     "id": "L24_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      108,
+      166
+     ],
+     "color": "GOLD",
+     "id": "L24_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      42,
+      118
+     ],
+     "color": "GOLD",
+     "id": "L24_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      118,
+      74
+     ],
+     "color": "GREEN",
+     "id": "L24_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 2,
+     "ghost": "CLYDE",
+     "tier": 5
+    },
+    {
+     "class": "HUNTER",
+     "count": 4,
+     "ghost": "PINKY",
+     "tier": 5
+    },
+    {
+     "class": "SHADOW",
+     "count": 3,
+     "ghost": "INKY",
+     "tier": 5
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 2254912269,
+   "spawnCadenceTicks": 56,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "Back room",
+    "tip": "Use short taps to keep your height.",
+    "part": 1,
+    "step": 13
+   }
+  },
+  {
+   "act": 5,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_5",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 25,
+    "waveCursor": 25
+   },
+   "hazard": {
+    "active": 240,
+    "amplitude": 22,
+    "kind": "COMBINED",
+    "lavaY": 352,
+    "period": 420,
+    "phaseOffset": 181,
+    "warning": 72
+   },
+   "kind": "NORMAL",
+   "level": 25,
+   "maxMounted": 4,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L25_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 11,
+      "period": 380,
+      "dwell": 0
+     },
+     "phaseOffset": 218,
+     "rect": [
+      18,
+      284,
+      70,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L25_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 7,
+      "period": 441,
+      "dwell": 0
+     },
+     "phaseOffset": 255,
+     "rect": [
+      156,
+      286,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L25_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 17,
+      "period": 502,
+      "dwell": 42
+     },
+     "phaseOffset": 292,
+     "rect": [
+      78,
+      228,
+      96,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L25_P4",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 14,
+      "period": 382,
+      "dwell": 0
+     },
+     "phaseOffset": 329,
+     "rect": [
+      22,
+      170,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L25_P5",
+     "motion": "STATIC",
+     "phaseOffset": 366,
+     "rect": [
+      166,
+      158,
+      70,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L25_P6",
+     "motion": "STATIC",
+     "phaseOffset": 403,
+     "rect": [
+      88,
+      106,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      34,
+      284
+     ],
+     "color": "GOLD",
+     "id": "L25_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      82,
+      238
+     ],
+     "color": "GOLD",
+     "id": "L25_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      132,
+      196
+     ],
+     "color": "GOLD",
+     "id": "L25_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      202,
+      152
+     ],
+     "color": "GOLD",
+     "id": "L25_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      172,
+      106
+     ],
+     "color": "GOLD",
+     "id": "L25_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      112,
+      72
+     ],
+     "color": "GREEN",
+     "id": "L25_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 2,
+     "ghost": "CLYDE",
+     "tier": 5
+    },
+    {
+     "class": "HUNTER",
+     "count": 4,
+     "ghost": "BLINKY",
+     "tier": 5
+    },
+    {
+     "class": "SHADOW",
+     "count": 4,
+     "ghost": "INKY",
+     "tier": 5
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 540979524,
+   "spawnCadenceTicks": 56,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY",
+   "guide": {
+    "area": "Back room",
+    "tip": "Watch the last egg and the last Spark.",
+    "part": 2,
+    "step": 14
+   }
+  },
+  {
+   "act": 5,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_5",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 26,
+    "waveCursor": 26
+   },
+   "hazard": {
+    "active": 240,
+    "amplitude": 22,
+    "kind": "COMBINED",
+    "lavaY": 352,
+    "period": 420,
+    "phaseOffset": 206,
+    "warning": 72
+   },
+   "kind": "NORMAL",
+   "level": 26,
+   "maxMounted": 5,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L26_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 12,
+      "period": 417,
+      "dwell": 0
+     },
+     "phaseOffset": 243,
+     "rect": [
+      14,
+      292,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L26_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 8,
+      "period": 478,
+      "dwell": 0
+     },
+     "phaseOffset": 280,
+     "rect": [
+      174,
+      270,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L26_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 18,
+      "period": 539,
+      "dwell": 42
+     },
+     "phaseOffset": 317,
+     "rect": [
+      94,
+      232,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L26_P4",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 15,
+      "period": 419,
+      "dwell": 0
+     },
+     "phaseOffset": 354,
+     "rect": [
+      20,
+      184,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L26_P5",
+     "motion": "STATIC",
+     "phaseOffset": 391,
+     "rect": [
+      148,
+      168,
+      92,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L26_P6",
+     "motion": "STATIC",
+     "phaseOffset": 8,
+     "rect": [
+      80,
+      112,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      30,
+      274
+     ],
+     "color": "GOLD",
+     "id": "L26_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      208,
+      252
+     ],
+     "color": "GOLD",
+     "id": "L26_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      66,
+      210
+     ],
+     "color": "GOLD",
+     "id": "L26_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      218,
+      166
+     ],
+     "color": "GOLD",
+     "id": "L26_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      94,
+      120
+     ],
+     "color": "GOLD",
+     "id": "L26_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      164,
+      78
+     ],
+     "color": "GREEN",
+     "id": "L26_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 3,
+     "ghost": "CLYDE",
+     "tier": 5
+    },
+    {
+     "class": "HUNTER",
+     "count": 6,
+     "ghost": "PINKY",
+     "tier": 5
+    },
+    {
+     "class": "SHADOW",
+     "count": 5,
+     "ghost": "INKY",
+     "tier": 5
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 1123421855,
+   "spawnCadenceTicks": 56,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 5,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_5",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 27,
+    "waveCursor": 27
+   },
+   "hazard": {
+    "active": 240,
+    "amplitude": 22,
+    "kind": "COMBINED",
+    "lavaY": 352,
+    "period": 420,
+    "phaseOffset": 360,
+    "warning": 72
+   },
+   "kind": "NORMAL",
+   "level": 27,
+   "maxMounted": 5,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L27_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 13,
+      "period": 454,
+      "dwell": 0
+     },
+     "phaseOffset": 397,
+     "rect": [
+      28,
+      290,
+      64,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L27_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 9,
+      "period": 515,
+      "dwell": 0
+     },
+     "phaseOffset": 14,
+     "rect": [
+      146,
+      294,
+      88,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L27_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 19,
+      "period": 395,
+      "dwell": 42
+     },
+     "phaseOffset": 51,
+     "rect": [
+      92,
+      246,
+      72,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L27_P4",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 16,
+      "period": 456,
+      "dwell": 0
+     },
+     "phaseOffset": 88,
+     "rect": [
+      12,
+      196,
+      82,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L27_P5",
+     "motion": "STATIC",
+     "phaseOffset": 125,
+     "rect": [
+      172,
+      184,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L27_P6",
+     "motion": "STATIC",
+     "phaseOffset": 162,
+     "rect": [
+      88,
+      126,
+      84,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      42,
+      300
+     ],
+     "color": "GOLD",
+     "id": "L27_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      118,
+      262
+     ],
+     "color": "GOLD",
+     "id": "L27_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      206,
+      224
+     ],
+     "color": "GOLD",
+     "id": "L27_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      174
+     ],
+     "color": "GOLD",
+     "id": "L27_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      66,
+      128
+     ],
+     "color": "GOLD",
+     "id": "L27_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      126,
+      82
+     ],
+     "color": "GREEN",
+     "id": "L27_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 3,
+     "ghost": "CLYDE",
+     "tier": 5
+    },
+    {
+     "class": "HUNTER",
+     "count": 6,
+     "ghost": "BLINKY",
+     "tier": 5
+    },
+    {
+     "class": "SHADOW",
+     "count": 5,
+     "ghost": "INKY",
+     "tier": 5
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 4237133014,
+   "spawnCadenceTicks": 56,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 5,
+   "arenaExit": "ACTIVATE_NEXT_ROW_ONLY_WHEN_CURSORS_EQUAL",
+   "audioState": "ACT_5",
+   "enemySpawns": [
+    [
+     210,
+     310
+    ],
+    [
+     196,
+     240
+    ],
+    [
+     58,
+     222
+    ],
+    [
+     128,
+     146
+    ],
+    [
+     30,
+     154
+    ],
+    [
+     218,
+     138
+    ]
+   ],
+   "entry": {
+    "bossCleared": null,
+    "levelCursor": 28,
+    "waveCursor": 28
+   },
+   "hazard": {
+    "active": 240,
+    "amplitude": 22,
+    "kind": "COMBINED",
+    "lavaY": 352,
+    "period": 420,
+    "phaseOffset": 70,
+    "warning": 72
+   },
+   "kind": "NORMAL",
+   "level": 28,
+   "maxMounted": 5,
+   "openingPopulation": 0,
+   "platforms": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "phaseOffset": 0,
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L28_P1",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 14,
+      "period": 491,
+      "dwell": 0
+     },
+     "phaseOffset": 107,
+     "rect": [
+      18,
+      278,
+      68,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L28_P2",
+     "motion": {
+      "profile": "BOB_Y_SOFT",
+      "amplitude": 10,
+      "period": 371,
+      "dwell": 0
+     },
+     "phaseOffset": 144,
+     "rect": [
+      164,
+      278,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L28_P3",
+     "motion": {
+      "profile": "HOLD_SHIFT_X",
+      "amplitude": 20,
+      "period": 432,
+      "dwell": 42
+     },
+     "phaseOffset": 181,
+     "rect": [
+      104,
+      232,
+      52,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L28_P4",
+     "motion": {
+      "profile": "DRIFT_X_SOFT",
+      "amplitude": 17,
+      "period": 493,
+      "dwell": 0
+     },
+     "phaseOffset": 218,
+     "rect": [
+      34,
+      190,
+      60,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L28_P5",
+     "motion": "STATIC",
+     "phaseOffset": 255,
+     "rect": [
+      166,
+      174,
+      76,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "L28_P6",
+     "motion": "STATIC",
+     "phaseOffset": 292,
+     "rect": [
+      82,
+      112,
+      92,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "playerSpawn": [
+    32,
+    310
+   ],
+   "rings": [
+    {
+     "center": [
+      218,
+      292
+     ],
+     "color": "GOLD",
+     "id": "L28_R1",
+     "order": 1,
+     "radius": 11
+    },
+    {
+     "center": [
+      168,
+      248
+     ],
+     "color": "GOLD",
+     "id": "L28_R2",
+     "order": 2,
+     "radius": 11
+    },
+    {
+     "center": [
+      112,
+      204
+     ],
+     "color": "GOLD",
+     "id": "L28_R3",
+     "order": 3,
+     "radius": 11
+    },
+    {
+     "center": [
+      48,
+      164
+     ],
+     "color": "GOLD",
+     "id": "L28_R4",
+     "order": 4,
+     "radius": 11
+    },
+    {
+     "center": [
+      88,
+      116
+     ],
+     "color": "GOLD",
+     "id": "L28_R5",
+     "order": 5,
+     "radius": 11
+    },
+    {
+     "center": [
+      154,
+      70
+     ],
+     "color": "GREEN",
+     "id": "L28_R6",
+     "order": 6,
+     "radius": 11
+    }
+   ],
+   "roster": [
+    {
+     "class": "BOUNDER",
+     "count": 3,
+     "ghost": "CLYDE",
+     "tier": 5
+    },
+    {
+     "class": "HUNTER",
+     "count": 6,
+     "ghost": "PINKY",
+     "tier": 5
+    },
+    {
+     "class": "SHADOW",
+     "count": 5,
+     "ghost": "INKY",
+     "tier": 5
+    }
+   ],
+   "routeExit": "LEVEL_CURSOR_PLUS_ONE",
+   "seedU32": 491061865,
+   "spawnCadenceTicks": 56,
+   "waveExit": "WAVE_CURSOR_PLUS_ONE_ON_LIFECYCLE_EMPTY"
+  },
+  {
+   "act": 5,
+   "audioState": "BOSS_5",
+   "duel": {
+    "bossClass": "SHADOW",
+    "bossSpawn": [
+     184,
+     310
+    ],
+    "ghost": "BLINKY",
+    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "playerSpawn": [
+     72,
+     310
+    ],
+    "tier": 5,
+    "wingRefill": 64,
+    "spikes": []
+   },
+   "entry": {
+    "bossCleared": false,
+    "levelCursor": 29,
+    "waveCursor": 29
+   },
+   "exit": "CHECKPOINT_THEN_SKY_THEN_WINNER",
+   "hazard": {
+    "kind": "FROZEN_DURING_DUEL",
+    "lavaY": 352
+   },
+   "kind": "BOSS",
+   "level": 29,
+   "platformsRingTrial": [
+    {
+     "id": "GROUND",
+     "motion": "STATIC",
+     "rect": [
+      0,
+      336,
+      256,
+      16
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_L",
+     "motion": "STATIC",
+     "rect": [
+      18,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_R",
+     "motion": "STATIC",
+     "rect": [
+      164,
+      250,
+      74,
+      8
+     ],
+     "surface": "SAFE"
+    },
+    {
+     "id": "BOSS_C",
+     "motion": "STATIC",
+     "rect": [
+      88,
+      154,
+      80,
+      8
+     ],
+     "surface": "SAFE"
+    }
+   ],
+   "rings": [
+    {
+     "center": [
+      48,
+      60
+     ],
+     "color": "GREEN",
+     "id": "B29_R1",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      208,
+      60
+     ],
+     "color": "GREEN",
+     "id": "B29_R2",
+     "order": "ANY",
+     "radius": 11
+    },
+    {
+     "center": [
+      128,
+      244
+     ],
+     "color": "GREEN",
+     "id": "B29_R3",
+     "order": "ANY",
+     "radius": 11
+    }
+   ],
+   "seedU32": 3206323104,
+   "storyLine": "ONE LAST FLIGHT. MAKE THE FLOCK PROUD.",
+   "transition": {
+    "placeActorsAt": 72,
+    "removePlatformsAt": 24,
+    "restoreGroundAt": 36,
+    "ticks": 90,
+    "unlockAt": 90
+   },
+   "guide": {
+    "area": "Back room",
+    "tip": "His dash lasts longer. Stay high.",
+    "part": 3,
+    "step": 15
+   }
+  }
+ ],
+ "arcade": {
+  "mode": "ARCADE_SCORE_ATTACK",
+  "routeBank": [
+   {
+    "courseRoute": 1,
+    "rings": [
+     {
+      "center": [
+       34,
+       284
+      ],
+      "color": "GOLD",
+      "order": 1,
+      "radius": 11
+     },
+     {
+      "center": [
+       82,
+       238
+      ],
+      "color": "GOLD",
+      "order": 2,
+      "radius": 11
+     },
+     {
+      "center": [
+       132,
+       196
+      ],
+      "color": "GOLD",
+      "order": 3,
+      "radius": 11
+     },
+     {
+      "center": [
+       202,
+       152
+      ],
+      "color": "GOLD",
+      "order": 4,
+      "radius": 11
+     },
+     {
+      "center": [
+       172,
+       106
+      ],
+      "color": "GOLD",
+      "order": 5,
+      "radius": 11
+     },
+     {
+      "center": [
+       112,
+       72
+      ],
+      "color": "GOLD",
+      "order": 6,
+      "radius": 11
+     },
+     {
+      "center": [
+       34,
+       284
+      ],
+      "color": "GOLD",
+      "order": 7,
+      "radius": 11
+     },
+     {
+      "center": [
+       82,
+       238
+      ],
+      "color": "GREEN",
+      "order": 8,
+      "radius": 11
+     }
+    ]
+   },
+   {
+    "courseRoute": 2,
+    "rings": [
+     {
+      "center": [
+       30,
+       274
+      ],
+      "color": "GOLD",
+      "order": 1,
+      "radius": 11
+     },
+     {
+      "center": [
+       208,
+       252
+      ],
+      "color": "GOLD",
+      "order": 2,
+      "radius": 11
+     },
+     {
+      "center": [
+       66,
+       210
+      ],
+      "color": "GOLD",
+      "order": 3,
+      "radius": 11
+     },
+     {
+      "center": [
+       218,
+       166
+      ],
+      "color": "GOLD",
+      "order": 4,
+      "radius": 11
+     },
+     {
+      "center": [
+       94,
+       120
+      ],
+      "color": "GOLD",
+      "order": 5,
+      "radius": 11
+     },
+     {
+      "center": [
+       164,
+       78
+      ],
+      "color": "GOLD",
+      "order": 6,
+      "radius": 11
+     },
+     {
+      "center": [
+       30,
+       274
+      ],
+      "color": "GOLD",
+      "order": 7,
+      "radius": 11
+     },
+     {
+      "center": [
+       208,
+       252
+      ],
+      "color": "GREEN",
+      "order": 8,
+      "radius": 11
+     }
+    ]
+   },
+   {
+    "courseRoute": 3,
+    "rings": [
+     {
+      "center": [
+       42,
+       300
+      ],
+      "color": "GOLD",
+      "order": 1,
+      "radius": 11
+     },
+     {
+      "center": [
+       118,
+       262
+      ],
+      "color": "GOLD",
+      "order": 2,
+      "radius": 11
+     },
+     {
+      "center": [
+       206,
+       224
+      ],
+      "color": "GOLD",
+      "order": 3,
+      "radius": 11
+     },
+     {
+      "center": [
+       154,
+       174
+      ],
+      "color": "GOLD",
+      "order": 4,
+      "radius": 11
+     },
+     {
+      "center": [
+       66,
+       128
+      ],
+      "color": "GOLD",
+      "order": 5,
+      "radius": 11
+     },
+     {
+      "center": [
+       126,
+       82
+      ],
+      "color": "GOLD",
+      "order": 6,
+      "radius": 11
+     },
+     {
+      "center": [
+       42,
+       300
+      ],
+      "color": "GOLD",
+      "order": 7,
+      "radius": 11
+     },
+     {
+      "center": [
+       118,
+       262
+      ],
+      "color": "GREEN",
+      "order": 8,
+      "radius": 11
+     }
+    ]
+   },
+   {
+    "courseRoute": 4,
+    "rings": [
+     {
+      "center": [
+       218,
+       292
+      ],
+      "color": "GOLD",
+      "order": 1,
+      "radius": 11
+     },
+     {
+      "center": [
+       168,
+       248
+      ],
+      "color": "GOLD",
+      "order": 2,
+      "radius": 11
+     },
+     {
+      "center": [
+       112,
+       204
+      ],
+      "color": "GOLD",
+      "order": 3,
+      "radius": 11
+     },
+     {
+      "center": [
+       48,
+       164
+      ],
+      "color": "GOLD",
+      "order": 4,
+      "radius": 11
+     },
+     {
+      "center": [
+       88,
+       116
+      ],
+      "color": "GOLD",
+      "order": 5,
+      "radius": 11
+     },
+     {
+      "center": [
+       154,
+       70
+      ],
+      "color": "GOLD",
+      "order": 6,
+      "radius": 11
+     },
+     {
+      "center": [
+       218,
+       292
+      ],
+      "color": "GOLD",
+      "order": 7,
+      "radius": 11
+     },
+     {
+      "center": [
+       168,
+       248
+      ],
+      "color": "GREEN",
+      "order": 8,
+      "radius": 11
+     }
+    ]
+   },
+   {
+    "courseRoute": 5,
+    "rings": [
+     {
+      "center": [
+       28,
+       250
+      ],
+      "color": "GOLD",
+      "order": 1,
+      "radius": 11
+     },
+     {
+      "center": [
+       78,
+       198
+      ],
+      "color": "GOLD",
+      "order": 2,
+      "radius": 11
+     },
+     {
+      "center": [
+       142,
+       254
+      ],
+      "color": "GOLD",
+      "order": 3,
+      "radius": 11
+     },
+     {
+      "center": [
+       220,
+       198
+      ],
+      "color": "GOLD",
+      "order": 4,
+      "radius": 11
+     },
+     {
+      "center": [
+       174,
+       134
+      ],
+      "color": "GOLD",
+      "order": 5,
+      "radius": 11
+     },
+     {
+      "center": [
+       92,
+       86
+      ],
+      "color": "GOLD",
+      "order": 6,
+      "radius": 11
+     },
+     {
+      "center": [
+       28,
+       250
+      ],
+      "color": "GOLD",
+      "order": 7,
+      "radius": 11
+     },
+     {
+      "center": [
+       78,
+       198
+      ],
+      "color": "GREEN",
+      "order": 8,
+      "radius": 11
+     }
+    ]
+   },
+   {
+    "courseRoute": 6,
+    "rings": [
+     {
+      "center": [
+       128,
+       298
+      ],
+      "color": "GOLD",
+      "order": 1,
+      "radius": 11
+     },
+     {
+      "center": [
+       50,
+       260
+      ],
+      "color": "GOLD",
+      "order": 2,
+      "radius": 11
+     },
+     {
+      "center": [
+       196,
+       228
+      ],
+      "color": "GOLD",
+      "order": 3,
+      "radius": 11
+     },
+     {
+      "center": [
+       64,
+       180
+      ],
+      "color": "GOLD",
+      "order": 4,
+      "radius": 11
+     },
+     {
+      "center": [
+       206,
+       132
+      ],
+      "color": "GOLD",
+      "order": 5,
+      "radius": 11
+     },
+     {
+      "center": [
+       128,
+       72
+      ],
+      "color": "GOLD",
+      "order": 6,
+      "radius": 11
+     },
+     {
+      "center": [
+       128,
+       298
+      ],
+      "color": "GOLD",
+      "order": 7,
+      "radius": 11
+     },
+     {
+      "center": [
+       50,
+       260
+      ],
+      "color": "GREEN",
+      "order": 8,
+      "radius": 11
+     }
+    ]
+   },
+   {
+    "courseRoute": 7,
+    "rings": [
+     {
+      "center": [
+       42,
+       286
+      ],
+      "color": "GOLD",
+      "order": 1,
+      "radius": 11
+     },
+     {
+      "center": [
+       96,
+       244
+      ],
+      "color": "GOLD",
+      "order": 2,
+      "radius": 11
+     },
+     {
+      "center": [
+       52,
+       194
+      ],
+      "color": "GOLD",
+      "order": 3,
+      "radius": 11
+     },
+     {
+      "center": [
+       154,
+       170
+      ],
+      "color": "GOLD",
+      "order": 4,
+      "radius": 11
+     },
+     {
+      "center": [
+       218,
+       116
+      ],
+      "color": "GOLD",
+      "order": 5,
+      "radius": 11
+     },
+     {
+      "center": [
+       142,
+       76
+      ],
+      "color": "GOLD",
+      "order": 6,
+      "radius": 11
+     },
+     {
+      "center": [
+       42,
+       286
+      ],
+      "color": "GOLD",
+      "order": 7,
+      "radius": 11
+     },
+     {
+      "center": [
+       96,
+       244
+      ],
+      "color": "GREEN",
+      "order": 8,
+      "radius": 11
+     }
+    ]
+   },
+   {
+    "courseRoute": 8,
+    "rings": [
+     {
+      "center": [
+       214,
+       282
+      ],
+      "color": "GOLD",
+      "order": 1,
+      "radius": 11
+     },
+     {
+      "center": [
+       154,
+       240
+      ],
+      "color": "GOLD",
+      "order": 2,
+      "radius": 11
+     },
+     {
+      "center": [
+       210,
+       190
+      ],
+      "color": "GOLD",
+      "order": 3,
+      "radius": 11
+     },
+     {
+      "center": [
+       108,
+       166
+      ],
+      "color": "GOLD",
+      "order": 4,
+      "radius": 11
+     },
+     {
+      "center": [
+       42,
+       118
+      ],
+      "color": "GOLD",
+      "order": 5,
+      "radius": 11
+     },
+     {
+      "center": [
+       118,
+       74
+      ],
+      "color": "GOLD",
+      "order": 6,
+      "radius": 11
+     },
+     {
+      "center": [
+       214,
+       282
+      ],
+      "color": "GOLD",
+      "order": 7,
+      "radius": 11
+     },
+     {
+      "center": [
+       154,
+       240
+      ],
+      "color": "GREEN",
+      "order": 8,
+      "radius": 11
+     }
+    ]
+   }
+  ],
+  "rules": {
+   "bosses": "NONE",
+   "continue": "restores exact active session; seed alone starts a new run",
+   "coupling": "NONE",
+   "courseAdvance": "ORDERED_RING_8",
+   "ringsPerCourse": 8,
+   "story": "NONE",
+   "waveAdvance": "AUTHORIZED_LIFECYCLE_EMPTY",
+   "winner": "NONE; game ends only when lives reach zero"
+  },
+  "start": {
+   "course": 1,
+   "lives": 3,
+   "score": 0,
+   "seedEntry": "REQUIRED_OR_RANDOM_U32",
+   "wave": 1
+  },
+  "waveGenerator": {
+   "bounder": "max(1,4-floor(tier/2))",
+   "ghostIndex": "(wave+spawnSerial) mod 4",
+   "ghostOrder": [
+    "CLYDE",
+    "BLINKY",
+    "PINKY",
+    "INKY"
+   ],
+   "hunter": "min(5,1+floor((wave-1)/3))",
+   "maxMounted": "min(6,2+tier)",
+   "shadow": "min(4,floor((wave-1)/5))",
+   "spawnCadenceTicks": "max(48,96-8*tier)",
+   "tier": "min(5,1+floor((wave-1)/6))"
+  },
+  "worldSelection": {
+   "hazardAct": "min(5,1+floor((max(course,wave)-1)/8))",
+   "layoutIndex": "(course-1) mod 8",
+   "routeIndex": "(course-1) mod 8"
+  }
+ }
+}

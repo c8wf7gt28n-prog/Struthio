@@ -1,0 +1,165 @@
+//! PIDGINS offline bird studio. Render the entire cast from a pose rig,
+//! analytic surfaces and orthographic rays. The pilot uses the artist’s cover painting as its UV plate.
+//! Usage: rustc --edition=2021 -O main.rs -o studio && ./studio OUTPUT_DIR
+
+mod painting;
+mod rig;
+mod studio;
+mod surface;
+mod vector;
+
+use rig::Bird;
+use std::{env, fs, io, path::PathBuf, thread};
+use studio::Studio;
+use vector::{mix, rgb, sat, v3, V, X, Y, Z};
+
+// The authored curves use this precision. Preserve it when generating
+// legacy sheets, including points directly on a pixel boundary.
+#[allow(clippy::approx_constant)]
+const PI: f64 = 3.141_592_653_59;
+
+/// Role order is part of the app's sprite and save-file format.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+enum Role {
+    Pidgin,
+    Bounder,
+    Hunter,
+    Shadow,
+    Watcher,
+    CartKing,
+    Doorkeeper,
+    Captain,
+    Veteran,
+    Messenger,
+}
+use Role::*;
+const CAST: [Role; 10] = [
+    Pidgin, Bounder, Hunter, Shadow, Watcher, CartKing, Doorkeeper, Captain, Veteran, Messenger,
+];
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Expression {
+    Neutral,
+    LowerLid,
+    Blink,
+    Smile,
+    Curious,
+    Brace,
+    Dive,
+    Rest,
+    InFlight,
+    Startled,
+    Wink,
+}
+
+/// Some materials are uniform. Others evaluate a local pattern or a
+/// deformation, then select the shading model at each visible point.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Finish {
+    Satin,
+    Down,
+    Gold,
+    Glass,
+    Glow,
+    Eye,
+    BossCoat,
+    Face(Role, Expression),
+    Bill(u8),
+}
+use Finish::*;
+
+const GALLERY: [i32; 14] = [0, 1, 3, 42, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66];
+
+#[derive(Clone, Copy)]
+enum Bank {
+    Flight,
+    Face,
+}
+impl Bank {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Flight => "flight",
+            Self::Face => "face",
+        }
+    }
+    fn dimensions(self) -> (usize, usize, usize, usize) {
+        match self {
+            // Columns and rows of cells, size multiplier, samples per world unit.
+            Self::Flight => (9, 8, 2, 8),
+            Self::Face => (4, 4, 4, 12),
+        }
+    }
+    fn poses(self, role: Role) -> Vec<(usize, i32)> {
+        match self {
+            Self::Flight => (0..67).enumerate().collect(),
+            Self::Face => GALLERY
+                .into_iter()
+                .enumerate()
+                .filter(|&(_, frame)| match frame {
+                    58 => matches!(role, Doorkeeper | Veteran),
+                    62 => role == Captain,
+                    66 => role == Bounder,
+                    _ => true,
+                })
+                .collect(),
+        }
+    }
+    fn render(self, role: Role, workers: usize) -> Vec<u8> {
+        let (cols, rows, scale, samples) = self.dimensions();
+        let edge = 96 * scale;
+        let pitch = cols * edge * 4;
+        let mut output = vec![0; pitch * rows * edge];
+        let poses = self.poses(role);
+        // Each worker reuses its depth and contour buffers. Scatter complete
+        // cells on the calling thread so writes never overlap.
+        thread::scope(|scope| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            for tasks in poses.chunks(poses.len().div_ceil(workers)) {
+                let tx = tx.clone();
+                scope.spawn(move || {
+                    let mut studio = Studio::new(samples);
+                    for &(index, frame) in tasks {
+                        studio.clear();
+                        let mut bird = Bird::new(role, frame);
+                        tx.send((index, bird.cell(&mut studio, scale))).unwrap();
+                    }
+                });
+            }
+            drop(tx);
+            for (index, cell) in rx {
+                let origin = (index / cols * edge * pitch) + (index % cols * edge * 4);
+                for (row, bytes) in cell.chunks_exact(edge * 4).enumerate() {
+                    let offset = origin + row * pitch;
+                    output[offset..offset + bytes.len()].copy_from_slice(bytes);
+                }
+            }
+        });
+        output
+    }
+}
+
+fn main() -> io::Result<()> {
+    let mut args = env::args_os().skip(1);
+    let output = args
+        .next()
+        .map(PathBuf::from)
+        .filter(|_| args.next().is_none())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "usage: studio OUTPUT_DIR"))?;
+    fs::create_dir_all(&output)?;
+    let workers = thread::available_parallelism()
+        .map(usize::from)
+        .unwrap_or(1)
+        .min(4);
+    for role in CAST {
+        for bank in [Bank::Flight, Bank::Face] {
+            let path = output.join(format!("{}{}.rgba", bank.name(), role as usize));
+            fs::write(&path, bank.render(role, workers))?;
+            eprintln!("Rendered {}", path.display());
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;
