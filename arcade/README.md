@@ -41,6 +41,8 @@ Share, then Add to Home Screen.
   and lands anew when you win one.
 - **The line at the right** is the whole tower. The arrow is you, the fainter
   one your ghost, and the bright rings are those still to take.
+- **The red along the islands** is lava, and heat runs through it. It is light
+  and burns nobody: every island is ground to stand on.
 
 ### Besides the climb
 
