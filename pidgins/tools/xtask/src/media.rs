@@ -181,7 +181,8 @@ pub fn audio(src: &Path, dest: &Path, save_master: bool) -> Result {
     }
     Ok(())
 }
-fn film(src: &Path, dst: &Path) -> Result {
+/// Pack the film from its sheet of 8 × 14 panels.
+pub fn film(sheet: &Path, dst: &Path) -> Result {
     let cuts: serde_json::Value = serde_json::from_slice(&fs::read("assets/shots.json")?)?;
     let work = Work::new()?;
     let pack = work.path("film");
@@ -204,7 +205,7 @@ fn film(src: &Path, dst: &Path) -> Result {
     let pixels = capture(
         codec()
             .arg("-i")
-            .arg(src.join("assets/cinema-panels.webp"))
+            .arg(sheet)
             .args(["-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]),
     )?
     .stdout;
@@ -266,5 +267,5 @@ pub fn textures(src: &Path, dst: &Path) -> Result {
     let report = dst.join("reports/texture-report.json");
     create_parent(&report)?;
     fs::copy(src.join("texture-report.json"), report)?;
-    film(src, dst)
+    film(&src.join("assets/cinema-panels.webp"), dst)
 }

@@ -24,6 +24,7 @@ const USAGE: &str = "PIDGINS • cargo xtask
   fonts path/to/4.0 [output-dir]              Bake both variable typefaces
   audio original.mp3 [output-dir]             Remaster, loop and encode music
   textures path/to/masters [output-tree]      Encode film panels and other textures
+  film path/to/cinema-panels [output-tree]    Pack the film panels from their sheet
   split output-dir                            Make PIDGINS.zip and art.zip for Files
   package phone.apk device.a output-dir      Make source ZIP, Xcode kit and combined TAR.XZ
   audit                                       Check source and game resources";
@@ -55,6 +56,7 @@ fn main() -> Result {
             media::audio(src, &output(rest, "assets"), rest.len() == 2)?
         }
         ("textures", [src, ..]) if rest.len() <= 2 => media::textures(src, &output(rest, "."))?,
+        ("film", [sheet, ..]) if rest.len() <= 2 => media::film(sheet, &output(rest, "."))?,
         ("split", [out]) => release::split(out)?,
         ("package", [apk, lib, out]) => release::package(apk, lib, out)?,
         ("audit", []) => audit()?,

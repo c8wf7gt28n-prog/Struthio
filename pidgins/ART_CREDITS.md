@@ -4,6 +4,12 @@ R. A. Peddycoart created the original PIDGINS game and supplied its artwork and 
 
 # PIDGINS 6.1 credits
 
+## Sharper films
+
+The 96 story panels are kept at 768 × 438, twice their size in 6.0, and the game shows them as they are kept. In 6.0 it doubled each panel on the phone as it came on.
+
+Each panel was enlarged four times from the 6.0 panel with the Real-ESRGAN x4plus model (Xintao Wang and others, BSD 3-Clause), held to the tones of that panel, and reduced to its kept size. Measured at the old size, no panel's brightness or colour moved by half a level in 255. Nothing was drawn anew. `cargo xtask film` packs the sheet of panels into `assets/film.bin`, which grew from 2.09 MB to 4.43 MB.
+
 ## One store
 
 The view from above and the parking lot now show the round tower and the glass upper floor of the entrance painting, so the three outdoor stages read as one building. Both additions were made on the existing paintings. The signs on the tower are scaled copies of the sign already on each painting's storefront, and the flowers are cut from the entrance painting's planter. The glass, the pale bands and the tower's shade were painted by a script to each picture's own light. The entrance painting is unchanged. The two retouched files were encoded once more from the shipped textures at quality 92.

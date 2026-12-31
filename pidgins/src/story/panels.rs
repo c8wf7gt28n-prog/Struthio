@@ -1,21 +1,18 @@
 //! The films' illustrations. Each panel is a picture of its own in
 //! `film.bin`, so none borrows colour from its neighbour, and only the one
-//! on the screen is decoded. It is rebuilt at twice its kept size.
+//! on the screen is decoded.
 use super::Story;
 use ::image::{
     imageops::{resize, FilterType},
-    DynamicImage, RgbImage,
+    RgbaImage,
 };
 use macroquad::prelude::*;
 use serde::{de::Error, Deserialize, Deserializer};
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 
-/// A panel as it is kept, in pixels.
-const W: usize = 384;
-const H: usize = 219;
-/// A panel as it is shown.
-pub const WIDTH: usize = W * 2;
-pub const HEIGHT: usize = H * 2;
+/// A panel as it is kept and shown, in pixels.
+pub const WIDTH: usize = 768;
+pub const HEIGHT: usize = 438;
 /// A film's cover in the Cinema.
 const COVER: (u32, u32) = (240, 137);
 
@@ -27,6 +24,7 @@ pub struct Panel(usize);
 const COLUMNS: usize = 8;
 const CELLS: usize = COLUMNS * 14;
 /// The size of a panel on that sheet, in which the shots name their panels.
+/// The panels have since been enlarged; their names have not changed.
 const SHEET: (usize, usize) = (384, 219);
 /// A table of where each cell's picture begins, and the pictures after it.
 const FILM: &[u8] = include_bytes!("../../assets/film.bin");
@@ -46,9 +44,9 @@ impl Panel {
     fn kept(self) -> &'static [u8] {
         &FILM[begins(self.0)..begins(self.0 + 1)]
     }
-    fn decoded(self) -> RgbImage {
+    fn decoded(self) -> RgbaImage {
         let picture = ::image::load_from_memory(self.kept());
-        picture.expect("a film illustration").into_rgb8()
+        picture.expect("a film illustration").into_rgba8()
     }
     /// The panel's corner on the sheet, as the shots name it.
     #[cfg(test)]
@@ -68,17 +66,15 @@ pub struct Panels {
     covers: Vec<Texture2D>,
     screen: Texture2D,
     shown: Cell<Option<Panel>>,
-    work: RefCell<Work>,
 }
 impl Panels {
     pub fn load(story: &Story) -> Self {
         let cover = |panel: Panel| {
             let small = resize(&panel.decoded(), COVER.0, COVER.1, FilterType::Lanczos3);
-            let pixels = DynamicImage::ImageRgb8(small).into_rgba8();
-            Texture2D::from_rgba8(COVER.0 as u16, COVER.1 as u16, &pixels)
+            Texture2D::from_rgba8(COVER.0 as u16, COVER.1 as u16, &small)
         };
-        let work = Work::new();
-        let screen = Texture2D::from_rgba8(WIDTH as u16, HEIGHT as u16, &work.output);
+        let blank = vec![255; WIDTH * HEIGHT * 4];
+        let screen = Texture2D::from_rgba8(WIDTH as u16, HEIGHT as u16, &blank);
         screen.set_filter(FilterMode::Linear);
         Self {
             covers: story
@@ -88,7 +84,6 @@ impl Panels {
                 .collect(),
             screen,
             shown: Cell::new(None),
-            work: RefCell::new(work),
         }
     }
     /// The cover of a film, by its place in the Cinema.
@@ -98,69 +93,11 @@ impl Panels {
     /// A panel's picture, decoded as it comes on.
     pub fn frame(&self, panel: Panel) -> &Texture2D {
         if self.shown.replace(Some(panel)) != Some(panel) {
-            let mut work = self.work.borrow_mut();
-            work.rebuild(&panel.decoded());
             self.screen
-                .update_from_bytes(WIDTH as u32, HEIGHT as u32, &work.output);
+                .update_from_bytes(WIDTH as u32, HEIGHT as u32, &panel.decoded());
         }
         &self.screen
     }
-}
-
-/// The doubling of a panel, and the room it is done in.
-struct Work {
-    horizontal: Vec<u8>,
-    output: Vec<u8>,
-}
-impl Work {
-    fn new() -> Self {
-        Self {
-            horizontal: vec![0; WIDTH * H * 3],
-            output: vec![255; WIDTH * HEIGHT * 4],
-        }
-    }
-    fn rebuild(&mut self, src: &RgbImage) {
-        assert_eq!(src.dimensions(), (W as u32, H as u32));
-        let pixels = src.as_raw();
-        for row in 0..H {
-            let line = &pixels[row * W * 3..(row + 1) * W * 3];
-            let dst = &mut self.horizontal[row * WIDTH * 3..(row + 1) * WIDTH * 3];
-            for col in 0..W {
-                let a = col.saturating_sub(1) * 3;
-                let b = col * 3;
-                let c = (col + 1).min(W - 1) * 3;
-                let d = (col + 2).min(W - 1) * 3;
-                let p = col.saturating_sub(2) * 3;
-                for k in 0..3 {
-                    dst[b * 2 + k] = limited(line[c + k], line[b + k], line[a + k], line[p + k]);
-                    dst[b * 2 + 3 + k] =
-                        limited(line[a + k], line[b + k], line[c + k], line[d + k]);
-                }
-            }
-        }
-        for j in 0..HEIGHT {
-            let q = j / 2;
-            let sign = if j % 2 == 0 { -1 } else { 1 };
-            let line = |offset: i32| {
-                let y = (q as i32 + offset * sign).clamp(0, H as i32 - 1) as usize;
-                &self.horizontal[y * WIDTH * 3..(y + 1) * WIDTH * 3]
-            };
-            let (a, b, c, d) = (line(-1), line(0), line(1), line(2));
-            let out = &mut self.output[j * WIDTH * 4..(j + 1) * WIDTH * 4];
-            for x in 0..WIDTH {
-                for k in 0..3 {
-                    let i = x * 3 + k;
-                    out[x * 4 + k] = limited(a[i], b[i], c[i], d[i])
-                }
-            }
-        }
-    }
-}
-// Catmull-Rom at 1/4 pixel. Keep gradients monotone across high contrast ink.
-#[inline]
-fn limited(a: u8, b: u8, c: u8, d: u8) -> u8 {
-    let v = (-9 * a as i32 + 111 * b as i32 + 29 * c as i32 - 3 * d as i32 + 64) >> 7;
-    v.clamp(b.min(c) as i32, b.max(c) as i32) as u8
 }
 
 #[cfg(test)]
@@ -168,27 +105,6 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
 
-    #[test]
-    fn contrast_edges_do_not_overshoot() {
-        for t in 0..=255 {
-            assert_eq!(limited(t, t, t, t), t);
-            assert_eq!(limited(0, t, t, 255), t);
-        }
-        assert_eq!(limited(0, 60, 120, 180), 75);
-    }
-    #[test]
-    fn a_flat_panel_is_doubled_flat() {
-        let image = RgbImage::from_pixel(W as u32, H as u32, ::image::Rgb([18, 86, 171]));
-        let mut work = Work::new();
-        work.rebuild(&image);
-        let flat = work
-            .output
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .all(|p| *p == [18, 86, 171, 255]);
-        assert!(flat);
-    }
     #[test]
     fn every_pose_has_its_picture_and_no_picture_goes_unseen() {
         assert_eq!((begins(0), begins(CELLS)), ((CELLS + 1) * 4, FILM.len()));
@@ -201,9 +117,12 @@ mod tests {
             assert_eq!(seen.contains(&panel), !panel.kept().is_empty(), "{panel:?}");
         }
         for panel in seen {
+            // A picture says how long it is, for readers that ask.
+            let said = u32::from_le_bytes(panel.kept()[4..8].try_into().unwrap());
+            assert_eq!(said as usize + 8, panel.kept().len(), "{panel:?}");
             assert_eq!(
                 panel.decoded().dimensions(),
-                (W as u32, H as u32),
+                (WIDTH as u32, HEIGHT as u32),
                 "{panel:?}"
             );
         }

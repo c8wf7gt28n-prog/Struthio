@@ -97,7 +97,7 @@ fn main() {
         }
         let new = image::load_from_memory(bytes).unwrap().into_rgba8();
         let rect =
-            image::imageops::crop_imm(&sheet, i as u32 % 8 * 384, i as u32 / 8 * 219, 384, 219);
+            image::imageops::crop_imm(&sheet, i as u32 % 8 * 768, i as u32 / 8 * 438, 768, 438);
         total.add(&rect.to_image(), &new);
     }
     assert_eq!(total.count, 96);
