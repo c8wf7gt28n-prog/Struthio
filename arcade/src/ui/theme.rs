@@ -22,21 +22,26 @@ pub struct Theme {
 }
 
 const GOLD: [Pixel; 3] = [rgb(0xFFF0B0), rgb(0xF7C83A), rgb(0xC98F14)];
+/// The blue the bird hatched in before it hatched cream: the azure of the tower's crystal.
+const AZURE: [Pixel; 4] = [rgb(0xC4F4FF), rgb(0x62CCFF), rgb(0x18A2FC), rgb(0x0A66D6)];
 /// The stripes on the box: yellow, orange, vermilion, crimson.
 pub const SUNSET: [Pixel; 4] = [rgb(0xFAB805), rgb(0xF7770B), rgb(0xF13413), rgb(0xE4141C)];
 
 impl Theme {
     pub const fn of(plumage: Plumage) -> Theme {
+        // The cream bird flies in the tower's own light, as the azure one does: only their feathers differ.
+        let crystal = Theme {
+            feathers: AZURE,
+            metal: GOLD,
+            spark: rgb(0x48B8FF),
+            well: rgb(0x030A18),
+            haze: rgb(0x08306C),
+            stripes: SUNSET,
+            lamp: [rgb(0x5A5CFF), rgb(0x2CC8FF)],
+        };
         match plumage {
-            Plumage::Blue => Theme {
-                feathers: PLAYERS_OWN,
-                metal: GOLD,
-                spark: rgb(0x48B8FF),
-                well: rgb(0x030A18),
-                haze: rgb(0x08306C),
-                stripes: SUNSET,
-                lamp: [rgb(0x5A5CFF), rgb(0x2CC8FF)],
-            },
+            Plumage::Cream => Theme { feathers: PLAYERS_OWN, ..crystal },
+            Plumage::Azure => crystal,
             Plumage::Ember => Theme {
                 feathers: [rgb(0xFFF6C8), rgb(0xFFCE52), rgb(0xFF9A20), rgb(0xE05A10)],
                 metal: GOLD,
@@ -109,7 +114,7 @@ mod tests {
 
     #[test]
     fn a_light_brightens_the_feathers_and_leaves_the_well_dark() {
-        let theme = Theme::of(Plumage::Blue);
+        let theme = Theme::of(Plumage::Azure);
         assert_eq!(theme.lit(0), theme);
         assert_eq!(theme.lit(255).feathers, [WHITE; 4]);
         assert_eq!(theme.lit(255).well, theme.haze);

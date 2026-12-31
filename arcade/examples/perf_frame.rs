@@ -102,8 +102,8 @@ fn main() {
     fn shot(places: &Places, playfield: Rect) -> Shot<'_> {
         Shot { places, share: 1.0, ghost: None, playfield, beat: 0.5, lively: true, scanlines: false }
     }
-    let deck = Deck::new(Plumage::Blue);
-    let mut hud = Hud::new(Plumage::Blue, world.borrow().rings());
+    let deck = Deck::new(Plumage::Cream);
+    let mut hud = Hud::new(Plumage::Cream, world.borrow().rings());
     hud.begin(&state);
     let notes = Notes {
         beat: 0.5,

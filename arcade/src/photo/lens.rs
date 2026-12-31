@@ -90,7 +90,7 @@ mod tests {
     use crate::save::Plumage;
 
     fn lens() -> Lens {
-        Lens::new(1.0, &Theme::of(Plumage::Blue))
+        Lens::new(1.0, &Theme::of(Plumage::Azure))
     }
 
     #[test]

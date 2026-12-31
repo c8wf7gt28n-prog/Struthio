@@ -5,9 +5,13 @@
 //! covered it. A `Puppet` puts the pieces back on their joints in any `Posture`, so that the bird on the box is the
 //! bird that flies.
 //!
+//! The rivals are that knight. The player's bird carries a rider of its own, who was drawn for it: `rider.webp` is
+//! her, on a canvas as large as the knight's and seated where he sits, and beside her on a second such canvas her
+//! gloves alone.
+//!
 //! Everything here is measured in pixels of the painting until the very last, when it is brought to the size it is
 //! played at.
-use super::livery::Dress;
+use super::livery::{Dress, Livery};
 use super::posture::{Leg, Posture, Wing};
 use crate::art::decode;
 use crate::gfx::colour::{PAIR, mix, over, rgb, scaled};
@@ -36,8 +40,11 @@ pub enum Part {
     Foot,
     Cape,
     Ribbons,
+    /// Whoever rides: the knight of the box, or the player's own rider.
     Knight,
     Lance,
+    /// The rider's hands alone, on a canvas like the rider's: laid over the lance they close around it, and lie on
+    /// the rider exactly.
     Hands,
 }
 
@@ -111,7 +118,7 @@ impl Part {
             Part::Ribbons => piece([0, 179, 83, 20], [3.0, 14.0], HELMET, [-0.922, -0.3872]),
             Part::Knight => piece([0, 0, 64, 88], [34.0, 65.0], SEAT, AHEAD),
             Part::Lance => piece([34, 217, 152, 15], [52.0, 7.0], GRIP, [0.9481, 0.3179]),
-            Part::Hands => piece([0, 199, 34, 20], [16.0, 9.0], GRIP, AHEAD),
+            Part::Hands => piece([0, 246, 64, 88], [34.0, 65.0], SEAT, AHEAD),
         }
     }
 }
@@ -130,7 +137,12 @@ impl Piece {
 
     /// The same without any stretching.
     fn along(&self, joint: Point, way: Point) -> Affine {
-        self.laid(joint, way, [-way[1], way[0]])
+        self.stout(joint, way, 1.0)
+    }
+
+    /// The same, the piece `girth` times as thick as it was painted and no longer.
+    fn stout(&self, joint: Point, way: Point, girth: f32) -> Affine {
+        self.laid(joint, way, [-way[1] * girth, way[0] * girth])
     }
 
     /// Where the box has it.
@@ -153,21 +165,37 @@ pub struct Puppet {
 }
 
 /// The pieces as they were painted.
-pub struct Sheet([Surface; Part::ALL.len()]);
+pub struct Sheet {
+    /// The jouster on the box.
+    jouster: [Surface; Part::ALL.len()],
+    /// The player's own rider, and her gloves.
+    rider: [Surface; 2],
+}
 
 impl Sheet {
     pub fn read() -> Sheet {
-        let sheet = decode(include_bytes!("../../../art/jouster.webp"));
-        Sheet(Part::ALL.map(|part| sheet.part(part.piece().on_the_sheet)))
+        let jouster = decode(include_bytes!("../../../art/jouster.webp"));
+        let rider = decode(include_bytes!("../../../art/rider.webp"));
+        let canvas = Part::Knight.piece().on_the_sheet;
+        Sheet {
+            jouster: Part::ALL.map(|part| jouster.part(part.piece().on_the_sheet)),
+            rider: [0, 1].map(|nth| rider.part(Rect::new(nth * canvas.w, 0, canvas.w, canvas.h))),
+        }
     }
 }
 
 impl Puppet {
-    /// A puppet in these colours.
+    /// A puppet in these colours. The player's bird carries its own rider, who wears what she was drawn in whatever
+    /// the bird wears.
     pub fn dressed(sheet: &Sheet, dress: &Dress) -> Puppet {
-        let mut pieces = sheet.0.clone();
+        let mut pieces = sheet.jouster.clone();
         for (part, piece) in Part::ALL.into_iter().zip(&mut pieces) {
             piece.pixels_mut().iter_mut().for_each(|pixel| *pixel = dress.dyed(part, *pixel));
+        }
+        if dress.livery() == Livery::Player {
+            let [rider, gloves] = sheet.rider.clone();
+            pieces[Part::Knight as usize] = rider;
+            pieces[Part::Hands as usize] = gloves;
         }
         Puppet { pieces }
     }
@@ -318,9 +346,10 @@ impl Stage<'_> {
         let hip = body.of(beside(HIP));
         let [knee, ankle] = bent(hip, beside([HIP[0] + leg.foot[0], STANDING[1] - leg.foot[1] - FOOT_HEIGHT]));
         let (down, up) = leg.toes.to_radians().sin_cos();
-        self.lay(Part::Foot, Part::Foot.piece().along(ankle, [up, -down]));
-        self.lay(Part::Shank, Part::Shank.piece().along(knee, direction(knee, ankle).0));
-        self.lay(Part::Thigh, Part::Thigh.piece().along(hip, direction(hip, knee).0));
+        let [below_the_knee, above_it] = LEG_GIRTH;
+        self.lay(Part::Foot, Part::Foot.piece().stout(ankle, [up, -down], below_the_knee));
+        self.lay(Part::Shank, Part::Shank.piece().stout(knee, direction(knee, ankle).0, below_the_knee));
+        self.lay(Part::Thigh, Part::Thigh.piece().stout(hip, direction(hip, knee).0, above_it));
     }
 
     /// The bird with a line of ink around it, cut out of the picture, and where its corner was.
@@ -358,8 +387,12 @@ fn bent(hip: Point, ankle: Point) -> [Point; 2] {
 
 /// The bones of a leg in the painting, from joint to joint.
 const BONES: [[Point; 2]; 2] = [[HIP, KNEE], [KNEE, ANKLE]];
-/// How high the ankle of a foot is that stands on the ground.
-pub(super) const FOOT_HEIGHT: f32 = 17.0;
+/// A leg is drawn stouter than it was painted, by so much below the knee and above it: as small as a bird is in the
+/// tower, a leg as fine as the painting's is two pixels of the frame, and is lost.
+const LEG_GIRTH: [f32; 2] = [1.5, 1.2];
+/// How high the ankle of a foot is that stands on the ground: as high as it was painted, and as much higher as the
+/// foot is stouter.
+pub(super) const FOOT_HEIGHT: f32 = 17.0 * LEG_GIRTH[0];
 
 /// How far to its side every column of a piece is swung, in parts of its pixels.
 fn bends(columns: usize, joint: f32, swing: Swing) -> Vec<i32> {
@@ -439,6 +472,30 @@ mod tests {
             assert!(places[..n].iter().all(|other| other.intersection(*place).is_empty()), "{:?}", Part::ALL[n]);
             assert_eq!(Part::ALL[n] as usize, n, "the pieces are kept in this order");
         }
+    }
+
+    #[test]
+    fn the_player_carries_a_rider_of_its_own_and_the_rivals_the_knight_of_the_box() {
+        let sheet = Sheet::read();
+        let dressed = |livery: Livery| Puppet::dressed(&sheet, &Dress::new(livery, &livery.feathers()));
+        let [player, bounder, hunter] = [Livery::Player, Livery::Bounder, Livery::Hunter].map(dressed);
+        for (part, drawn) in [Part::Knight, Part::Hands].into_iter().zip(&sheet.rider) {
+            let piece = |puppet: &Puppet| puppet.pieces[part as usize].pixels().to_vec();
+            assert!(piece(&player) == drawn.pixels(), "{part:?}: she wears what she was drawn in");
+            assert!(piece(&bounder) != piece(&player) && piece(&bounder).len() == piece(&player).len(), "{part:?}");
+        }
+        let steel = |puppet: &Puppet| puppet.pieces[Part::Hands as usize].pixels().to_vec();
+        assert!(steel(&bounder) == steel(&hunter), "a knight's gauntlets are no livery's");
+    }
+
+    #[test]
+    fn her_gloves_are_her_own_and_nothing_else_of_her() {
+        let Sheet { rider: [rider, gloves], .. } = Sheet::read();
+        let pairs = || gloves.pixels().iter().zip(rider.pixels());
+        assert!(pairs().all(|(glove, her)| *glove == CLEAR || glove == her), "they lie on her exactly");
+        let (gloved, whole) =
+            (pairs().filter(|(glove, _)| **glove != CLEAR).count(), pairs().filter(|(_, her)| **her != CLEAR).count());
+        assert!(gloved > 100 && gloved * 8 < whole, "{gloved} of {whole}: two fists, and no more");
     }
 
     #[test]

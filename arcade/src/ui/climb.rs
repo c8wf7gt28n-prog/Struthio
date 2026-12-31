@@ -194,7 +194,7 @@ mod tests {
 
     fn drawn(profile: &Profile, shown: f32) -> Surface {
         let mut frame = Surface::filled(768, 400, BLACK);
-        Climb::default().draw(&mut frame, AREA, profile, &Theme::of(Plumage::Blue), shown);
+        Climb::default().draw(&mut frame, AREA, profile, &Theme::of(Plumage::Azure), shown);
         frame
     }
 

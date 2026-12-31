@@ -221,7 +221,7 @@ mod tests {
     fn set_up(flight: &Profile, width: usize) -> Photograph {
         let islands = Islands::load_in(Look::Shown);
         let moon = Backdrop::load().moon(0.0);
-        let theme = Theme::of(Plumage::Blue);
+        let theme = Theme::of(Plumage::Azure);
         let caption =
             Caption { score: 4_500, facts: "ROUND 1".into(), honour: String::new(), date: "'26 12 25".into() };
         let cover = Surface::filled(width, width * 1364 / 768, BLACK);

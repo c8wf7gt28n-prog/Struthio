@@ -34,11 +34,15 @@ impl Volume {
 
 /// What the player flies in: the feathers of their bird and of the wings under their thumbs, and the crystal of the
 /// HUD and the deck.
+///
+/// The bird hatched blue once, and whoever changed a setting then has BLUE in store without having chosen it. That
+/// name is no longer known, so they fly the bird as it hatches now; the blue one is still to be had, as azure.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Plumage {
-    /// As it was hatched.
+    /// As it hatches: the bird on the box.
     #[default]
-    Blue,
+    Cream,
+    Azure,
     Ember,
     Violet,
     Jade,
@@ -46,12 +50,14 @@ pub enum Plumage {
 }
 
 impl Plumage {
-    pub const ALL: [Plumage; 5] = [Plumage::Blue, Plumage::Ember, Plumage::Violet, Plumage::Jade, Plumage::Moon];
+    pub const ALL: [Plumage; 6] =
+        [Plumage::Cream, Plumage::Azure, Plumage::Ember, Plumage::Violet, Plumage::Jade, Plumage::Moon];
 
     /// What it is called, on the settings screen and in what is stored.
     pub fn name(self) -> &'static str {
         match self {
-            Plumage::Blue => "BLUE",
+            Plumage::Cream => "CREAM",
+            Plumage::Azure => "AZURE",
             Plumage::Ember => "EMBER",
             Plumage::Violet => "VIOLET",
             Plumage::Jade => "JADE",
@@ -106,7 +112,7 @@ impl Default for Settings {
             scanlines: false,
             ghost: true,
             vibration: true,
-            plumage: Plumage::Blue,
+            plumage: Plumage::Cream,
         }
     }
 }
@@ -198,7 +204,15 @@ mod tests {
             assert_eq!(plumage.next().previous(), plumage);
             assert_eq!(Plumage::named(plumage.name()), Some(plumage));
         }
-        assert_eq!(Plumage::Moon.next(), Plumage::Blue);
+        assert_eq!(Plumage::Moon.next(), Plumage::Cream);
+    }
+
+    #[test]
+    fn a_bird_stored_as_blue_before_there_was_a_cream_one_hatches_cream() {
+        let stored = r#"{"music":4,"plumage":"BLUE"}"#;
+        assert_eq!(Settings::read(Some(stored)), Settings { music: Volume::new(4), ..Settings::default() });
+        assert_eq!(Settings::default().plumage, Plumage::Cream);
+        assert_eq!(Settings::read(Some(r#"{"plumage":"AZURE"}"#)).plumage, Plumage::Azure, "blue is still to be had");
     }
 
     #[test]

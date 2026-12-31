@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn the_colour_climbs_with_the_flight() {
-        let theme = Theme::of(Plumage::Blue);
+        let theme = Theme::of(Plumage::Azure);
         let exposure = Exposure::of(0, &theme);
         let [foot, summit] = [0.0, 1.0].map(|height| unpack(exposure.at_height(height).lamp));
         assert!(foot[1] < summit[1], "from violet to cyan");

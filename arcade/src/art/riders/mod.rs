@@ -1,10 +1,10 @@
 //! The riders: the player and three classes of rival, pose by pose.
 //!
-//! They are all the bird and the knight from the box of the game, cut out of its painting and put on joints: see
-//! `puppet`. `dance` says how they hold themselves in each pose, and a `Rider` is one of them in its livery and at the
-//! size it is drawn: the first time a pose of it is wanted its picture is made and kept, and from then on drawing it is
-//! copying a small picture. A `Gait` watches the game and says which pose each rider shows; `places` says where on the
-//! playfield it goes.
+//! They are all the bird from the box of the game, cut out of its painting and put on joints. The rivals ride it as
+//! the knight of the box, and the player's bird carries a rider of its own: see `puppet`. `dance` says how they hold
+//! themselves in each pose, and a `Rider` is one of them in its livery and at the size it is drawn: the first time a
+//! pose of it is wanted its picture is made and kept, and from then on drawing it is copying a small picture. A `Gait`
+//! watches the game and says which pose each rider shows; `places` says where on the playfield it goes.
 //!
 //! A picture faces right. For a rider that faces left it is laid down mirrored:
 //!
@@ -65,7 +65,7 @@ pub const CELL: usize = 96;
 const SCALE: f32 = 0.17;
 /// No bird reaches further than this from the middle of its feet, in pixels of the painting: to either side, up, and
 /// down.
-const REACH: [f32; 3] = [370.0, 590.0, 40.0];
+const REACH: [f32; 3] = [370.0, 590.0, 48.0];
 
 /// A bird and its rider, in one livery and at one size.
 pub struct Rider {
@@ -273,10 +273,10 @@ mod tests {
 
     #[test]
     fn the_player_is_dressed_in_the_feathers_chosen_and_nobody_else_is() {
-        let (azure, mut dressed) = (Riders::load(), Riders::load());
+        let (hatched, mut dressed) = (Riders::load(), Riders::load());
         let as_before = |riders: &Riders| {
             Livery::ALL
-                .map(|livery| riders.picture(livery, Pose::IDLE).cutout == azure.picture(livery, Pose::IDLE).cutout)
+                .map(|livery| riders.picture(livery, Pose::IDLE).cutout == hatched.picture(livery, Pose::IDLE).cutout)
         };
         dressed.dress_player(&JADE);
         assert_eq!(as_before(&dressed), [false, true, true, true]);
@@ -287,16 +287,15 @@ mod tests {
     }
 
     #[test]
-    fn the_liveries_share_a_shape_and_differ_in_colour() {
+    fn the_rivals_share_a_shape_and_differ_in_colour_and_the_player_has_a_rider_of_its_own() {
         let riders = Riders::load();
         for pose in [Pose::IDLE, Move::Glide.at(0.0), Move::Dart.at(0.0)] {
             let [player, bounder, hunter, shadow] = Livery::ALL.map(|livery| riders.picture(livery, pose));
-            for other in [bounder, hunter, shadow] {
-                let shape =
-                    |picture: &Picture| painted(picture).map(|(x, y, pixel)| (x, y, pixel >> 24)).collect::<Vec<_>>();
-                assert!(shape(player) == shape(other), "one silhouette");
-            }
-            for (one, other) in [(player, bounder), (bounder, hunter), (hunter, shadow), (shadow, player)] {
+            let shape =
+                |picture: &Picture| painted(picture).map(|(x, y, pixel)| (x, y, pixel >> 24)).collect::<Vec<_>>();
+            assert!(shape(bounder) == shape(hunter) && shape(hunter) == shape(shadow), "one knight, one silhouette");
+            assert!(shape(player) != shape(bounder), "{pose:?}: she is not the knight");
+            for (one, other) in [(bounder, hunter), (hunter, shadow), (shadow, bounder)] {
                 let pairs = painted(one).zip(painted(other));
                 let differing = pairs.filter(|((.., one), (.., other))| one != other).count();
                 let total = painted(one).count();

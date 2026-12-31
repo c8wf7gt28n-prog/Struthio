@@ -178,14 +178,14 @@ mod tests {
     #[test]
     fn the_wing_spreads_over_its_ring_but_not_over_the_gauge() {
         let mut medal = Medal::new(WING_SIDE, WING_SIDE);
-        wing::draw(&mut medal, &Theme::of(Plumage::Blue).feathers);
+        wing::draw(&mut medal, &Theme::of(Plumage::Azure).feathers);
         let farthest = painted(&medal.picture).filter(|at| at[0] < 0.0).map(length_of).fold(0.0, f32::max);
         assert!((RING + RING_HALF..GAUGE - GAUGE_HALF).contains(&farthest), "{farthest}");
     }
 
     #[test]
     fn nothing_reaches_out_of_a_wings_circle() {
-        let wing = wing(&Theme::of(Plumage::Blue));
+        let wing = wing(&Theme::of(Plumage::Azure));
         assert_eq!((wing.width() as i32, wing.height() as i32), (WING_SIDE, WING_SIDE));
         assert!(painted(&wing).all(|at| length_of(at) < WING_REACH as f32));
         assert!(gauge().iter().all(|spot| length_of([spot.x as f32, spot.y as f32]) <= WING_REACH as f32));

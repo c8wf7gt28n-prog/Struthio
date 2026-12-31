@@ -111,7 +111,7 @@ mod tests {
 
     fn drawn(strength: &Strength, pulse: &Pulse) -> Surface {
         let mut frame = Surface::filled(768, 40, BLACK);
-        draw(&mut frame, &Theme::of(Plumage::Blue), (384, 20), strength, pulse);
+        draw(&mut frame, &Theme::of(Plumage::Azure), (384, 20), strength, pulse);
         frame
     }
 

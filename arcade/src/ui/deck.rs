@@ -244,7 +244,7 @@ mod tests {
 
     fn drawn_over(ground: Pixel, layout: &Layout, hands: &Hands, pulse: &Pulse) -> Surface {
         let mut frame = Surface::filled(768, layout.height, ground);
-        Deck::new(Plumage::Blue).draw(&mut frame, layout, hands, pulse);
+        Deck::new(Plumage::Azure).draw(&mut frame, layout, hands, pulse);
         frame
     }
 
@@ -321,7 +321,7 @@ mod tests {
 
     #[test]
     fn a_new_plumage_is_put_on_once() {
-        let mut deck = Deck::new(Plumage::Blue);
+        let mut deck = Deck::new(Plumage::Azure);
         deck.dress(Plumage::Moon);
         assert_eq!((deck.plumage, deck.theme), (Plumage::Moon, Theme::of(Plumage::Moon)));
     }

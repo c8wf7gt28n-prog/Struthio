@@ -2,7 +2,8 @@
 //!
 //! The bird on the box is cream and brown, its knight in gold and steel with red silk. A livery dyes three things: the
 //! feathers, the silk and the horn of the legs. Each is dyed by how bright the painter made it, along a run of colours
-//! from shadow to light, so that every barb and fold he painted stays. Gold and steel belong to all of them.
+//! from shadow to light, so that every barb and fold he painted stays. Gold and steel belong to all of them, and the
+//! player's own rider wears what she was drawn in.
 use super::puppet::Part;
 use crate::gfx::Pixel;
 use crate::gfx::colour::{mix, rgb, scaled};
@@ -12,9 +13,10 @@ use crate::sim::state::Class;
 /// Whose colours a rider wears.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Livery {
-    /// The plumage the player chose, azure to begin with, and crimson silk: cool against the warm rivals.
+    /// The plumage the player chose, cream to begin with as on the box, and crimson silk: the one pale bird in
+    /// the tower.
     Player,
-    /// Brown, the slowest of the rivals.
+    /// Copper, the slowest of the rivals.
     Bounder,
     /// Red.
     Hunter,
@@ -25,8 +27,9 @@ pub enum Livery {
 /// The colours of a plumage, from its lights to its shadows.
 pub type Feathers = [Pixel; 4];
 
-/// What the player's bird wears until another plumage is chosen: the azure of the tower's crystal.
-pub const PLAYERS_OWN: Feathers = [rgb(0xC4F4FF), rgb(0x62CCFF), rgb(0x18A2FC), rgb(0x0A66D6)];
+/// What the player's bird wears until another plumage is chosen: the cream of the bird on the box, which nothing else
+/// in the tower is as pale as.
+pub const PLAYERS_OWN: Feathers = [rgb(0xFFFFFF), rgb(0xF8EBD2), rgb(0xD9B98C), rgb(0x8A6242)];
 
 impl Livery {
     pub const ALL: [Livery; 4] = [Livery::Player, Livery::Bounder, Livery::Hunter, Livery::Shadow];
@@ -44,9 +47,9 @@ impl Livery {
     pub fn feathers(self) -> Feathers {
         match self {
             Livery::Player => PLAYERS_OWN,
-            Livery::Bounder => [0xFFE2B4, 0xF0B06A, 0xCC823E, 0x925024].map(rgb),
-            Livery::Hunter => [0xFFC8B4, 0xFF7A4E, 0xEC3A2C, 0xA8161E].map(rgb),
-            Livery::Shadow => [0xEAD0FF, 0xBC88FF, 0x8E4CE6, 0x5C28AE].map(rgb),
+            Livery::Bounder => [0xFFCE98, 0xD27C36, 0x964A1C, 0x4E200A].map(rgb),
+            Livery::Hunter => [0xFFDCCE, 0xFF7C52, 0xEC3A2C, 0xA8161E].map(rgb),
+            Livery::Shadow => [0xF4E6FF, 0xBE8CFF, 0x8E4CE6, 0x5C28AE].map(rgb),
         }
     }
 
@@ -66,6 +69,7 @@ const HORN: [Pixel; 4] = [rgb(0xFFF2C8), rgb(0xF8C860), rgb(0xD08A28), rgb(0x6A3
 
 /// What a rider wears: a dye for each thing that takes one.
 pub struct Dress {
+    livery: Livery,
     feathers: Dye,
     silk: Dye,
     horn: Dye,
@@ -118,10 +122,16 @@ impl Dress {
     /// A livery, with these feathers.
     pub fn new(livery: Livery, feathers: &Feathers) -> Dress {
         Dress {
+            livery,
             feathers: Dye::new(feathers, FEATHER_SHADES),
             silk: Dye::new(&livery.silk(), SILK_SHADES),
             horn: Dye::new(&HORN, HORN_SHADES),
         }
+    }
+
+    /// Whose colours these are.
+    pub(super) fn livery(&self) -> Livery {
+        self.livery
     }
 
     /// A pixel of a piece in these colours.
@@ -149,13 +159,26 @@ mod tests {
     fn each_livery_has_plumage_of_its_own_colour() {
         let feather = |livery| unpack(dressed(livery).dyed(Part::Wing, rgb(0xB0A898)));
         let [red, green, blue, _] = feather(Livery::Player);
-        assert!(blue > green && green > red, "azure");
+        assert!(red >= green && green > blue && blue > 150, "cream");
         let [red, green, blue, _] = feather(Livery::Bounder);
-        assert!(red > green && green > blue, "brown");
+        assert!(red > green && green > blue && blue < 90, "copper, and far from cream");
         let [red, green, blue, _] = feather(Livery::Hunter);
         assert!(red > 2 * green && red > 2 * blue, "red");
         let [red, green, blue, _] = feather(Livery::Shadow);
         assert!(blue > red && red > green, "violet");
+    }
+
+    #[test]
+    fn the_players_own_feathers_are_the_palest_in_the_tower() {
+        // Pale is what is bright in every colour at once: so the player's bird is found at a glance among the rivals.
+        let pale = |feathers: Feathers| -> u32 {
+            let dimmest = |shade: &Pixel| unpack(*shade)[..3].iter().copied().min().map_or(0, u32::from);
+            feathers[1..3].iter().map(dimmest).sum()
+        };
+        let own = pale(PLAYERS_OWN);
+        for rival in [Livery::Bounder, Livery::Hunter, Livery::Shadow] {
+            assert!(2 * own > 3 * pale(rival.feathers()), "{rival:?}: {} beside {own}", pale(rival.feathers()));
+        }
     }
 
     #[test]

@@ -22,7 +22,7 @@ pub struct Posture {
     pub far_wing: Wing,
     pub near_leg: Leg,
     pub far_leg: Leg,
-    /// The knight in the saddle, and the lance in the knight's hands.
+    /// The rider in the saddle, and the lance in the rider's hands.
     pub lean: f32,
     pub lance: f32,
     pub cape: f32,

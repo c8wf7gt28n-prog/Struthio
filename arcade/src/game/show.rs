@@ -148,7 +148,7 @@ mod tests {
 
     fn show() -> Show {
         let world = World::load();
-        let hud = Hud::new(Plumage::Blue, world.rings());
+        let hud = Hud::new(Plumage::Azure, world.rings());
         Show::new(world, Director::new(&Instrument::build()), hud)
     }
 

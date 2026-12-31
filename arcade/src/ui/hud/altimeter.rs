@@ -142,7 +142,7 @@ mod tests {
 
     fn drawn(state: &State, ghost: Option<&State>) -> Surface {
         let mut frame = Surface::filled(768, 1152, BLACK);
-        Altimeter::new(&Theme::of(Plumage::Blue)).draw(&mut frame, PLAYFIELD, state, ghost);
+        Altimeter::new(&Theme::of(Plumage::Azure)).draw(&mut frame, PLAYFIELD, state, ghost);
         frame
     }
 

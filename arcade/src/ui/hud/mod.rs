@@ -359,7 +359,7 @@ mod tests {
 
     #[test]
     fn the_hud_keeps_to_its_strip() {
-        let (mut hud, state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, state) = (hud(Plumage::Azure), State::new(7));
         for flapped in 0..20 {
             hud.tick(&state, if flapped == 0 { &[Event::Flap(Flap::Straight)] } else { &[] });
             let frame = drawn(&hud, &state, &notes());
@@ -370,7 +370,7 @@ mod tests {
 
     #[test]
     fn the_stripes_go_dark_as_the_wings_tire() {
-        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         let still = Notes { beat: 0.0, lively: false, ..notes() };
         let mut stripes = |wing| {
             state.player.wing = wing;
@@ -383,7 +383,7 @@ mod tests {
 
     #[test]
     fn the_words_under_the_score_say_what_there_is_to_beat() {
-        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         let words = Rect::new(0, WORDS_AT, 260, WORDS.height());
         let mut shown = |score, notes: Notes| {
             state.score = score;
@@ -400,7 +400,7 @@ mod tests {
 
     #[test]
     fn whatever_there_is_to_say_leaves_the_rings_alone() {
-        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         let clear = at_once(&mut hud, &state, &notes());
         // The figures keep clear of the rings, and the words under them, in their dark line, of the number of the round.
         let rings = Rect::new(MOON.0 - round::REACH, 0, 2 * round::REACH, WORDS_AT - 2);
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn the_score_counts_up_to_what_was_won_and_does_not_overshoot() {
-        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         hud.begin(&state);
         state.score = 1750;
         let counts: Vec<i64> = std::iter::repeat_with(|| {
@@ -435,7 +435,7 @@ mod tests {
 
     #[test]
     fn nothing_on_the_hud_moves_by_itself_for_a_player_who_wants_it_calm() {
-        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         (state.score, state.climb.ring_mask) = (9500, 0b11_1111);
         hud.begin(&state);
         let mut frames = |lively| {
@@ -452,7 +452,7 @@ mod tests {
 
     #[test]
     fn a_ring_taken_is_news_for_a_moment_and_a_run_begun_is_none() {
-        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         state.climb.ring_mask = 0b11;
         hud.begin(&state);
         assert!(hud.since.rings.iter().all(|age| *age > RING_TICKS));
@@ -468,7 +468,7 @@ mod tests {
 
     #[test]
     fn a_life_lost_shakes_and_the_last_lives_are_red() {
-        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         let lives = Rect::new(560, 0, 140, WORDS_AT);
         state.lives = 6;
         hud.begin(&state);
@@ -484,7 +484,7 @@ mod tests {
         assert!(news[0] != quiet && news[LIFE_TICKS as usize] == quiet);
         let reds = |lives_left| {
             let state = State { lives: lives_left, ..state.clone() };
-            let shown = at_once(&mut self::hud(Plumage::Blue), &state, &Notes { beat: 0.0, ..notes() }).part(lives);
+            let shown = at_once(&mut self::hud(Plumage::Azure), &state, &Notes { beat: 0.0, ..notes() }).part(lives);
             shown.pixels().iter().filter(|pixel| **pixel == LAVA).count()
         };
         assert!(reds(FEW_LIVES) == 0 && reds(FEW_LIVES - 1) > 100);
@@ -492,7 +492,7 @@ mod tests {
 
     #[test]
     fn the_jouster_reels_from_a_life_lost_lands_with_one_won_and_then_stands_still() {
-        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         state.lives = 6;
         hud.begin(&state);
         assert_eq!(hud.bearing(), Pose::IDLE);
@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn spent_strength_glows_and_goes_out() {
-        let (mut hud, mut state) = (hud(Plumage::Blue), State::new(7));
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         hud.begin(&state);
         state.player.wing = WING_MAX / 2;
         hud.tick(&state, &[]);
@@ -524,7 +524,7 @@ mod tests {
     #[test]
     fn a_new_plumage_colours_the_whole_hud_at_once() {
         let frames = Plumage::ALL.map(|plumage| {
-            let mut dressed = hud(Plumage::Blue);
+            let mut dressed = hud(Plumage::Azure);
             dressed.dress(plumage);
             let frame = drawn(&dressed, &State::new(7), &notes());
             assert_eq!(frame, drawn(&hud(plumage), &State::new(7), &notes()), "as if it had always worn it");

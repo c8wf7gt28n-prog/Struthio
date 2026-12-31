@@ -393,7 +393,7 @@ mod tests {
             assert!(far(|posture| posture.neck) < 8.0, "{what} {n}: the neck");
             assert!(far(|posture| posture.head) < 8.0, "{what} {n}: the head");
             assert!(far(|posture| posture.lance) < 16.0, "{what} {n}: the lance");
-            assert!(far(|posture| posture.lean) < 10.0, "{what} {n}: the knight");
+            assert!(far(|posture| posture.lean) < 10.0, "{what} {n}: the rider");
             assert!(far(|posture| posture.body[1]) < 26.0, "{what} {n}: its height");
         }
     }
