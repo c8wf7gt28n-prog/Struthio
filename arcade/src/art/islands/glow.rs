@@ -97,8 +97,9 @@ fn wave(along: f32) -> f32 {
     if along < 0.5 { hump(along * 2.0) } else { -hump(along * 2.0 - 1.0) }
 }
 
-/// Lava is never cold: so much of its light it gives at the least, and so much where it is hottest, of 1.
+/// Lava is never cold: it gives this much of its light at the least, of 1...
 const EMBERS: f32 = 0.1;
+/// ...and this much where it is hottest.
 const HOTTEST: f32 = 0.95;
 /// The heat comes along an island in waves, each so many frame pixels long and passing a place in so many ticks;
 /// the second runs against the first, more slowly, so that no two swells of heat are alike. Both go evenly into the

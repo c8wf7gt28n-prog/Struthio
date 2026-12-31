@@ -36,8 +36,9 @@ pub(super) struct Cut {
 /// A master baked for one island.
 pub(super) struct Bake {
     pub picture: Surface,
-    /// The light of its cyan cores, and that of its lava where the heat in it is greatest.
+    /// The light of its cyan cores.
     pub glow: Glow,
+    /// The light of its lava where the heat in it is greatest, and of what that lights around it.
     pub lava: Glow,
     /// Columns of the picture to the left of the lip: paint that overhangs.
     pub overhang: usize,
@@ -52,8 +53,9 @@ struct Baked {
 
 /// The colour of lava at its hottest, for each part of red in its paint: the red burns to orange and yellow.
 const HEAT: [f32; 3] = [1.0, 0.66, 0.2];
-/// Lava lights what is around it: how far in frame pixels, and with how much of its own light, of 1.
+/// Lava lights what is around it, as far as this in pixels of the frame...
 const LAVA_LIGHTS: usize = 5;
+/// ...with this much of its own light, of 1.
 const LAVA_LIGHT: f32 = 0.5;
 /// Light fainter than this in every colour, of 255, is none.
 const FAINTEST_LIGHT: u32 = 6;
