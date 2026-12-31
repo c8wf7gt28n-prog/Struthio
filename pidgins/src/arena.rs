@@ -13,7 +13,8 @@ const CYCLE: f32 = 336.;
 fn diameter(role: usize) -> f32 {
     match role {
         0 => 46.,
-        4..=8 => 45.,
+        // A boss is the same painted pigeon as Pidgin, and a head taller.
+        4..=8 => 54.,
         _ => 36.,
     }
 }
@@ -2036,7 +2037,7 @@ mod tests {
 
     #[test]
     fn toe_registration_is_identical_for_all_mounts() {
-        for (role, size) in [(0, 46.), (1, 36.), (2, 36.), (3, 36.), (4, 45.), (8, 45.)] {
+        for (role, size) in [(0, 46.), (1, 36.), (2, 36.), (3, 36.), (4, 54.), (8, 54.)] {
             assert_eq!(diameter(role), size);
             let top = center_y(165., size) - size / 2.;
             assert_eq!(top + size * 87. / 96., 165.);

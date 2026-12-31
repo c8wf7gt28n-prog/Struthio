@@ -54,7 +54,7 @@ impl Film {
                 let Some((mut col, alpha)) = art.sample(part, uv) else {
                     continue;
                 };
-                if part == Body && act.blink > 0. {
+                if part == Body && act.blink > 0. && art.blinks {
                     col = expression::eyelids(uv.x, uv.y, col, act.blink);
                 }
                 let light = a.light + s * (b.light - a.light) + t * (c.light - a.light);
@@ -96,24 +96,21 @@ impl Film {
 }
 
 impl Action {
-    pub(crate) fn draw(&self, side: usize, ss: usize) -> Vec<u8> {
+    /// The pose, drawn from the role's own plate.
+    pub(crate) fn draw(&self, role: Role, side: usize, ss: usize) -> Vec<u8> {
         let size = ss * side;
         let mut frame = Film {
             size,
             pixels: vec![Pixel::default(); size * size],
         };
-        let art = plate();
+        let art = plate(role);
         let pose = joints::Skeleton::new(self);
         for part in ORDER {
             // The folded far wing sits behind the torso except during landing.
             if part == DistantWing && self.grounded && !matches!(self.frame, 42 | 43) {
                 continue;
             }
-            let polygon = part.outline();
-            let low_x = polygon.iter().map(|p| p.0).min().unwrap() - 2;
-            let low_y = polygon.iter().map(|p| p.1).min().unwrap() - 2;
-            let high_x = polygon.iter().map(|p| p.0).max().unwrap() + 2;
-            let high_y = polygon.iter().map(|p| p.1).max().unwrap() + 2;
+            let [low_x, low_y, high_x, high_y] = art.extent[part as usize];
             let delta = if part == Body { 5 } else { 8 };
             let rows = (high_y - low_y + delta - 1) / delta;
             let cols = ((high_x - low_x + delta - 1) / delta) as usize;

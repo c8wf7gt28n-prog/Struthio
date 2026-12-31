@@ -8,6 +8,10 @@ R. A. Peddycoart created the original PIDGINS game and supplied its artwork and 
 
 The view from above and the parking lot now show the round tower and the glass upper floor of the entrance painting, so the three outdoor stages read as one building. Both additions were made on the existing paintings. The signs on the tower are scaled copies of the sign already on each painting's storefront, and the flowers are cut from the entrance painting's planter. The glass, the pale bands and the tower's shade were painted by a script to each picture's own light. The entrance painting is unchanged. The two retouched files were encoded once more from the shipped textures at quality 92.
 
+## Painted bosses
+
+The five bosses now fly in the same painted body as Pidgin, in all 67 poses. Each boss's head, crown and whiskers are cut from that boss's own portrait in `assets/flock.webp` and set on the body of the cover painting. The vest is the cover's vest in the boss's colour, and the feathers are shifted toward the portrait's. The cut-outs were made with a graph-cut tool and hand-drawn outlines. The finished plates are kept in `tools/birds/painting/plates`, the painting on the left and its matte on the right. Bounder, Hunter, Shadow and the Messenger are still drawn by the toy rig.
+
 # PIDGINS 4.0 credits
 
 The Definitive Edition preserves the approved Encore sheets, portraits, poses, backgrounds, cinema panels, music and sound sources. The short uses gameplay captures, staged poses of the same characters and music and effects from the game.

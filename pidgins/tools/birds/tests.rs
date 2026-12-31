@@ -42,11 +42,13 @@ fn cell(studio: &mut Studio, role: Role, frame: i32) -> Vec<u8> {
 }
 
 #[test]
-fn slim_cast_and_broad_bosses_keep_their_width_and_toe_line() {
+fn every_bird_keeps_its_width_and_toe_line() {
     // Mean opaque width in the standing pose, over rows 124–143 of the
     // 192-pixel flight cell. The tolerances allow small libm differences.
+    // The bosses stand in Pidgin's painted body. Their mattes are stored
+    // with loss, which is the twentieth of a pixel between his width and theirs.
     let widths = [
-        86.59, 96.02, 96.34, 95.09, 111.71, 118.45, 111.99, 108.90, 115.33, 89.02,
+        86.59, 96.02, 96.34, 95.09, 86.65, 86.65, 86.65, 86.65, 86.65, 89.02,
     ];
     let mut studio = Studio::new(8);
     for (role, expected) in CAST.into_iter().zip(widths) {
@@ -92,31 +94,64 @@ fn wing_stroke_bank_and_hit_keep_their_coverage_and_color() {
     }
 }
 #[test]
-fn all_hero_poses_fit_cells_and_keep_contacts() {
+fn all_painted_poses_fit_cells_and_keep_contacts() {
+    // Crowns, whiskers and a headband's tails reach beyond Pidgin's own
+    // head. They too must stay clear of the cell's edge in every pose.
     let mut studio = Studio::new(8);
-    for frame in 0..67 {
-        let art = cell(&mut studio, Pidgin, frame);
-        let last = art
-            .chunks_exact(4)
-            .rposition(|p| p[3] > 0)
-            .expect("empty pilot pose");
-        if Bird::new(Pidgin, frame).grounded() {
-            assert_eq!(last / 192, 173, "changed foot contact in pose {frame}");
-        }
-        if matches!(frame, 7 | 63) {
-            let mut spread = 0..0;
-            for x in 0..192 {
-                if (0..192).any(|y| art[4 * (x + y * 192) + 3] > 128) {
-                    if spread.is_empty() {
-                        spread.start = x;
-                    }
-                    spread.end = x + 1;
-                }
+    for role in CAST.into_iter().filter(|&role| painting::painted(role)) {
+        for frame in 0..67 {
+            let art = cell(&mut studio, role, frame);
+            let last = art
+                .chunks_exact(4)
+                .rposition(|p| p[3] > 0)
+                .expect("empty painted pose");
+            if Bird::new(role, frame).grounded() {
+                assert_eq!(
+                    last / 192,
+                    173,
+                    "changed foot contact for {role:?}, pose {frame}"
+                );
             }
-            assert!(
-                (130..=134).contains(&spread.len()),
-                "unexpected tip-to-tip width, pose {frame}"
-            );
+            if matches!(frame, 7 | 63) {
+                let mut spread = 0..0;
+                for x in 0..192 {
+                    if (0..192).any(|y| art[4 * (x + y * 192) + 3] > 128) {
+                        if spread.is_empty() {
+                            spread.start = x;
+                        }
+                        spread.end = x + 1;
+                    }
+                }
+                assert!(
+                    (130..=134).contains(&spread.len()),
+                    "unexpected tip-to-tip width for {role:?}, pose {frame}"
+                );
+            }
         }
+    }
+}
+
+#[test]
+fn a_boss_differs_from_pidgin_only_in_its_plate() {
+    // Same strokes, same body: below the neck the two silhouettes agree.
+    let mut studio = Studio::new(8);
+    for frame in [0, 7, 30, 42, 55, 59, 66] {
+        let hero = cell(&mut studio, Pidgin, frame);
+        let boss = cell(&mut studio, CartKing, frame);
+        let low = |art: &[u8]| -> Vec<bool> {
+            art[4 * 192 * 150..]
+                .chunks_exact(4)
+                .map(|p| p[3] > 128)
+                .collect()
+        };
+        let apart = low(&hero)
+            .into_iter()
+            .zip(low(&boss))
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(
+            apart < 24,
+            "pose {frame}: {apart} pixels apart below the neck"
+        );
     }
 }

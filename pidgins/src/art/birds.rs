@@ -35,11 +35,17 @@ fn cell(index: usize, columns: usize, size: f32) -> Rect {
     )
 }
 
-// A spread wing needs a wider atlas crop than a folded one. Restore the
-// pilot's scale about the same actor center on takeoff. Only the visible
-// quad grows, so the physical contacts and the camera remain unchanged.
+/// Pidgin and the five bosses are drawn from painted plates. The rest of
+/// the cast still comes from the toy rig, which fills its cells differently.
+const fn painted(role: usize) -> bool {
+    matches!(role, 0 | 4..=8)
+}
+
+// A spread wing needs a wider atlas crop than a folded one. Restore a
+// painted bird's scale about the same actor center on takeoff. Only the
+// visible quad grows, so the physical contacts and the camera remain unchanged.
 fn flight_bounds(role: usize, index: usize, rect: Rect) -> Rect {
-    if role != 0 {
+    if !painted(role) {
         return rect;
     }
     let factor = match index {
@@ -130,8 +136,9 @@ impl Birds {
         if scene {
             // A narrow contact rim on the scenery side of the silhouette.
             // The original bird is drawn once at full opacity on top.
-            let d = rect.w * if role == 0 { 0.022 } else { 0.016 };
-            let alpha = if role == 0 { 0.40 } else { 0.25 };
+            // A painting has no ink line of its own, so its rim is stronger.
+            let d = rect.w * if painted(role) { 0.022 } else { 0.016 };
+            let alpha = if painted(role) { 0.40 } else { 0.25 };
             let shadow = Color::new(0.035, 0.08, 0.24, alpha * tint.a);
             for (x, y) in [
                 (-d, 0.42 * d),
@@ -179,13 +186,17 @@ impl Birds {
 mod tests {
     use super::*;
     #[test]
-    fn pilots_wings_do_not_move_the_actor_or_other_roles() {
+    fn painted_wings_do_not_move_the_actor_or_the_toy_roles() {
         let r = Rect::new(31., 17., 46., 46.);
         for id in 0..67 {
             let p = flight_bounds(0, id, r);
             assert!((p.center() - r.center()).length() < 0.001);
-            assert_eq!(flight_bounds(1, id, r), r);
-            assert_eq!(flight_bounds(5, id, r), r);
+            for boss in 4..=8 {
+                assert_eq!(flight_bounds(boss, id, r), p);
+            }
+            for toy in [1, 2, 3, 9] {
+                assert_eq!(flight_bounds(toy, id, r), r);
+            }
         }
         assert_eq!(flight_bounds(0, 0, r), r);
         assert_eq!(flight_bounds(0, 43, r), r);
