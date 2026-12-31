@@ -3,14 +3,13 @@
 //! around the moon here, as it does there.
 use std::f32::consts::{PI, TAU};
 
-use super::{WORDS, fresh};
+use super::fresh;
 use crate::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings};
 use crate::gfx::chance::chance;
 use crate::gfx::colour::{mix, rgb};
 use crate::gfx::shape::glow;
-use crate::gfx::{Align, Globe, Pixel, Stamp, Surface};
+use crate::gfx::{Globe, Pixel, Stamp, Surface};
 use crate::sim::state::Climb;
-use crate::ui::palette::{CREAM, GOLD, WHITE};
 
 pub const RINGS_IN_A_ROUND: usize = 6;
 
@@ -54,7 +53,7 @@ const SPECKS: f32 = 0.14;
 
 const RADIUS: f32 = 28.0;
 /// The light around the moon, at rest and for as much more as a beat gives it, and around it as the gold ring opens.
-const HALO: usize = 72;
+pub const HALO: usize = 72;
 const MOONLIGHT: u32 = 0x1C6CE0;
 const MOONSHINE: [f32; 2] = [105.0, 75.0];
 const GOLDLIGHT: u32 = 0xF08018;
@@ -68,14 +67,10 @@ pub const REACH: i32 = FIRST_RING + 2 * RINGS_APART + RING as i32 / 2;
 /// The light of a ring that is lit, and as much more as one just taken has, of 255.
 const RING_LIGHT: u32 = 60;
 const TAKEN_LIGHT: u32 = 195;
-/// Ticks for which a change is seen: a ring taken, a round begun.
+/// Ticks for which a ring just taken is seen to be.
 pub const RING_TICKS: u32 = 40;
-const ROUND_TICKS: u32 = 60;
 /// The gold ring turns by a step every so many ticks.
 const BAND_TICKS: u32 = 5;
-
-/// From the middle of the moon down to the number of the round.
-pub const WORDS_AT: i32 = 48;
 
 pub struct Round {
     moon: Globe,
@@ -96,8 +91,7 @@ pub struct Motion<'a> {
     pub beat: f32,
     /// Ticks the gold ring has turned for.
     pub age: u32,
-    /// Ticks since the round began, and since each ring was taken.
-    pub begun: u32,
+    /// Ticks since each ring was taken.
     pub taken: &'a [u32; RINGS_IN_A_ROUND],
 }
 
@@ -135,9 +129,6 @@ impl Round {
             }
             centred(frame, &self.rings[usize::from(taken)], place, Stamp::OVER);
         }
-
-        let ink = mix(if open { GOLD } else { CREAM }, WHITE, fresh(motion.begun, ROUND_TICKS));
-        frame.write(&format!("ROUND {}", climb.round), x, y + WORDS_AT, Align::Centre, &WORDS, ink);
     }
 }
 
@@ -200,7 +191,7 @@ mod tests {
     use crate::gfx::colour::BLACK;
     use crate::gfx::surface::unpack;
 
-    const STILL: Motion<'static> = Motion { moon_turn: 0.0, beat: 0.0, age: 0, begun: 999, taken: &[999; 6] };
+    const STILL: Motion<'static> = Motion { moon_turn: 0.0, beat: 0.0, age: 0, taken: &[999; 6] };
     const MIDDLE: (i32, i32) = (200, 50);
 
     fn drawn(climb: &Climb, motion: &Motion) -> Surface {

@@ -1,19 +1,21 @@
-//! The HUD: what says how the run stands, over the top of the sky. It speaks the language of the box: large flat
-//! figures the colour of cream, thin spaced capitals, and the four stripes.
+//! The HUD: what says how the run stands, over the top of the sky. It speaks the language of the box, and without a
+//! word: large flat figures the colour of cream, pictures, and the four stripes.
 //!
 //! In its middle is the moon, turning with the one in the sky, with the six rings of the round beside it. On the left
-//! are the score and the record to beat, on the right the lives that are left, counted by a jouster on a struthio in
-//! the plumage the player chose, and the rivals unseated. The stripes beneath the moon are the strength of the player's
-//! wings: they go dark from their tips inwards as that is spent. At the edge of the playfield stands the altimeter.
+//! is the score, which is gold once it is the best on record; on the right are the lives that are left, counted by the
+//! player's own jouster on its struthio. The stripes beneath them are the strength of the player's wings, spread to
+//! either side of the moon: they go dark from their tips inwards as that is spent. At the edge of the playfield stands
+//! the altimeter.
 //!
-//! What changes shows for a moment that it does, and then the HUD is quiet again.
+//! What changes shows for a moment that it does, and then the HUD is quiet again. What a run is called, how far it has
+//! come and what it has to beat is told where there is time to read: as a round begins, and when the run is over.
 mod altimeter;
 mod round;
 mod strength;
 
 use super::Layout;
 use super::layout::HUD_ROWS;
-use super::palette::{CREAM, GOLD, LAVA, LAVA_PALE, QUIET, WHITE};
+use super::palette::{CREAM, GOLD, LAVA, LAVA_PALE, WHITE};
 use super::signs;
 use super::theme::Theme;
 use crate::art::riders::{Move, Pose, Rider};
@@ -33,15 +35,13 @@ use strength::{Pulse, Strength};
 
 /// Large figures, and smaller ones for a score that has grown too long for them.
 static FIGURES: [Typeface; 2] = [Typeface::heavy(40), Typeface::heavy(30)];
-/// The words under them.
-static WORDS: Typeface = Typeface::light(18);
 
-/// The middle of the moon.
+/// The middle of the moon, and the row through the middle of the stripes beneath it.
 const MOON: (i32, i32) = (FRAME_WIDTH as i32 / 2, 36);
-/// From either edge of the strip to what is written there, and the rows of its figures and of the words under them.
+const STRIPES_AT: i32 = 71;
+/// From either edge of the strip to the figures there, and the row they begin on.
 const MARGIN: i32 = 16;
 const FIGURES_AT: i32 = 8;
-const WORDS_AT: i32 = 56;
 /// Between a picture and the figures that belong to it.
 const APART: i32 = 10;
 /// The jouster beside the lives: how large it is beside those in the tower, how far the middle of its feet is from the
@@ -60,9 +60,8 @@ const FEW_LIVES: i64 = 3;
 /// With less than this share of its strength a wing is tired, and shows the colour of lava too.
 const TIRED: f32 = 0.25;
 
-/// Ticks for which a change is seen: a life lost or won, a rival unseated, points won.
+/// Ticks for which a change is seen: a life lost or won, points won.
 const LIFE_TICKS: u32 = 45;
-const RIVAL_TICKS: u32 = 60;
 const POINTS_TICKS: u32 = 24;
 /// The jouster reels from a lost life for so many of them, and then finds its feet.
 const REELING_TICKS: u32 = 15;
@@ -87,8 +86,6 @@ pub struct Notes {
     pub touch: bool,
     /// The bird is in the air: there is something to pause.
     pub pausable: bool,
-    /// What kind of flight this is, if it is not simply a run.
-    pub flight: Option<&'static str>,
     /// The best score on record, nought for none, if this one may go on record too.
     pub to_beat: Option<i64>,
 }
@@ -118,22 +115,17 @@ pub struct Hud {
 struct Seen {
     score: i64,
     lives: i64,
-    round: i64,
     ring_mask: i64,
-    rivals: i64,
     /// The strength in the player's wings, 0 to 1.
     strength: f32,
 }
 
 impl Seen {
     fn of(state: &State) -> Seen {
-        let climb = &state.climb;
         Seen {
             score: state.score,
             lives: state.lives,
-            round: climb.round,
-            ring_mask: climb.ring_mask,
-            rivals: climb.kills,
+            ring_mask: state.climb.ring_mask,
             strength: state.player.wing.clamp(0, WING_MAX) as f32 / WING_MAX as f32,
         }
     }
@@ -146,13 +138,10 @@ struct Since {
     beats: [u32; 2],
     points: u32,
     life: u32,
-    round: u32,
-    rival: u32,
     rings: [u32; RINGS_IN_A_ROUND],
 }
 
-const LONG_AGO: Since =
-    Since { beats: [999; 2], points: 999, life: 999, round: 999, rival: 999, rings: [999; RINGS_IN_A_ROUND] };
+const LONG_AGO: Since = Since { beats: [999; 2], points: 999, life: 999, rings: [999; RINGS_IN_A_ROUND] };
 
 /// Where a finger presses to pause, when the HUD shows it.
 pub fn pause_spot(layout: &Layout) -> Rect {
@@ -170,7 +159,7 @@ impl Hud {
             jouster: Rider::of_the_player(&theme.feathers, JOUSTER_SHARE),
             pause: signs::pause(),
             age: 0,
-            seen: Seen { score: 0, lives: 0, round: 0, ring_mask: 0, rivals: 0, strength: 1.0 },
+            seen: Seen { score: 0, lives: 0, ring_mask: 0, strength: 1.0 },
             counted: 0,
             spent: 0.0,
             life_lost: false,
@@ -199,7 +188,7 @@ impl Hud {
     /// A tick has passed, leaving `state`.
     pub fn tick(&mut self, state: &State, events: &[Event]) {
         let (before, now, since) = (self.seen, Seen::of(state), &mut self.since);
-        let Since { beats, points, life, round, rival, rings } = since;
+        let Since { beats, points, life, rings } = since;
         for (beat, other) in beats.iter_mut().zip([Flap::Right, Flap::Left]) {
             let beats_now = |event: &Event| match event {
                 Event::Flap(flap) => *flap != other,
@@ -210,8 +199,6 @@ impl Hud {
         }
         note(points, now.score != before.score);
         note(life, now.lives != before.lives);
-        note(round, now.round != before.round);
-        note(rival, now.rivals > before.rivals);
         for (ring, since) in rings.iter_mut().enumerate() {
             note(since, now.ring_mask & !before.ring_mask & (1 << ring) != 0);
         }
@@ -236,14 +223,12 @@ impl Hud {
         let left = self.seen.strength;
         let strength = Strength { left, spent: self.spent, tired: left < TIRED };
         let pulse = Pulse { beat: notes.beat, flaps: self.since.beats };
-        let beside_the_words = strip.y + MOON.1 + round::WORDS_AT + WORDS.height() / 2;
-        strength::draw(frame, &self.theme, (strip.x + MOON.0, beside_the_words), &strength, &pulse);
+        strength::draw(frame, &self.theme, (strip.x + MOON.0, strip.y + STRIPES_AT), &strength, &pulse);
 
         let motion = Motion {
             moon_turn: notes.moon_turn,
             beat: notes.beat,
             age: if notes.lively { self.age } else { 0 },
-            begun: self.since.round,
             taken: &self.since.rings,
         };
         self.round.draw(frame, (strip.x + MOON.0, strip.y + MOON.1), &state.climb, &motion);
@@ -263,26 +248,19 @@ impl Hud {
         }
     }
 
-    /// The score, and under it the record to beat, or what kind of flight this is.
+    /// The score: the colour of cream, and gold once it is the best on record.
     fn draw_score(&self, frame: &mut Surface, strip: Rect, state: &State, notes: &Notes) {
         let score = grouped(self.counted);
         let room = MOON.0 - round::REACH - MARGIN - APART / 2;
         let figures = Typeface::that_fits(&FIGURES, &score, room);
         let level = strip.y + FIGURES_AT + FIGURES[0].height() - figures.height();
-        let ink = mix(CREAM, WHITE, fresh(self.since.points, POINTS_TICKS));
+        let is_the_best = notes.to_beat.is_some_and(|best| best > 0 && state.score >= best);
+        let resting = if is_the_best { GOLD } else { CREAM };
+        let ink = mix(resting, WHITE, fresh(self.since.points, POINTS_TICKS));
         frame.write(&score, strip.x + MARGIN, level, Align::Left, figures, ink);
-
-        let (words, ink) = match (notes.to_beat, notes.flight) {
-            (Some(best), _) if best > 0 && state.score >= best => ("NEW BEST".into(), GOLD),
-            (_, Some(flight)) => (flight.into(), QUIET),
-            (Some(best), _) if best > 0 => (format!("BEST {}", grouped(best)), QUIET),
-            _ => ("SCORE".into(), QUIET),
-        };
-        frame.write(&words, strip.x + MARGIN, strip.y + WORDS_AT, Align::Left, &WORDS, ink);
     }
 
-    /// The lives that are left, beside the jouster they belong to, and under them the rivals unseated; and the button to
-    /// pause.
+    /// The lives that are left, beside the jouster they belong to, and the button to pause.
     fn draw_tally(&self, frame: &mut Surface, strip: Rect, state: &State, notes: &Notes) {
         let right = strip.x + if notes.touch { BEFORE_THE_BUTTON } else { strip.w - MARGIN };
         let throb = (notes.beat.clamp(0.0, 1.0) * 255.0) as u32;
@@ -296,10 +274,6 @@ impl Hud {
         let jouster = self.jouster.picture(self.bearing());
         let (x, y) = jouster.corner((left - JOUSTER_AHEAD, strip.y + JOUSTER_AT), Side::Right);
         frame.lay(jouster.cutout(), x, y, Stamp::OVER, strip);
-
-        let ink = mix(QUIET, GOLD, fresh(self.since.rival, RIVAL_TICKS));
-        let unseated = format!("UNSEATED {}", state.climb.kills);
-        frame.write(&unseated, right, strip.y + WORDS_AT, Align::Right, &WORDS, ink);
         if notes.touch {
             let light = if notes.pausable { 255 } else { 70 };
             let button = Stamp::OVER.inked(CREAM).faded(light);
@@ -329,15 +303,7 @@ mod tests {
     }
 
     fn notes() -> Notes {
-        Notes {
-            beat: 0.5,
-            moon_turn: 0.2,
-            lively: true,
-            touch: true,
-            pausable: true,
-            flight: None,
-            to_beat: Some(9000),
-        }
+        Notes { beat: 0.5, moon_turn: 0.2, lively: true, touch: true, pausable: true, to_beat: Some(9000) }
     }
 
     fn drawn(hud: &Hud, state: &State, notes: &Notes) -> Surface {
@@ -374,7 +340,7 @@ mod tests {
         let still = Notes { beat: 0.0, lively: false, ..notes() };
         let mut stripes = |wing| {
             state.player.wing = wing;
-            at_once(&mut hud, &state, &still).part(Rect::new(0, 78, 280, 30))
+            at_once(&mut hud, &state, &still).part(Rect::new(0, STRIPES_AT - 15, 280, 30))
         };
         let light = |picture: &Surface| picture.pixels().iter().map(|pixel| u64::from(pixel & 0xFF)).sum::<u64>();
         let lights = [WING_MAX, WING_MAX * 3 / 4, WING_MAX / 2, 0].map(|wing| light(&stripes(wing)));
@@ -382,37 +348,47 @@ mod tests {
     }
 
     #[test]
-    fn the_words_under_the_score_say_what_there_is_to_beat() {
+    fn the_score_is_gold_once_it_is_the_best_on_record() {
         let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
-        let words = Rect::new(0, WORDS_AT, 260, WORDS.height());
-        let mut shown = |score, notes: Notes| {
+        let figures = Rect::new(0, 0, MOON.0 - round::REACH, FIGURES_AT + FIGURES[0].height());
+        let mut golds = |score, to_beat| {
             state.score = score;
-            at_once(&mut hud, &state, &notes).part(words)
+            let shown = at_once(&mut hud, &state, &Notes { to_beat, ..notes() }).part(figures);
+            (shown.pixels().contains(&GOLD), shown.pixels().contains(&CREAM))
         };
-        let to_beat = |best| Notes { to_beat: Some(best), ..notes() };
-        assert_ne!(shown(500, to_beat(9000)), shown(500, to_beat(9001)), "it names the record");
-        assert_eq!(shown(9000, to_beat(9000)), shown(9600, to_beat(9500)), "until that has fallen");
-        assert_ne!(shown(9000, to_beat(9000)), shown(9000, to_beat(9001)));
-        let another = Notes { flight: Some("LAST FLIGHT"), to_beat: None, ..notes() };
-        assert_eq!(shown(500, another), shown(9500, another), "a flight that does not count beats nothing");
-        assert_ne!(shown(500, another), shown(500, to_beat(0)));
+        assert_eq!(golds(8999, Some(9000)), (false, true), "the record stands");
+        assert_eq!(golds(9000, Some(9000)), (true, false), "it has fallen");
+        assert_eq!(golds(9600, Some(9000)), (true, false), "and stays fallen");
+        assert_eq!(golds(9600, Some(0)), (false, true), "the first run of all has none to beat");
+        assert_eq!(golds(9600, None), (false, true), "a flight that does not count beats nothing");
     }
 
     #[test]
-    fn whatever_there_is_to_say_leaves_the_rings_alone() {
+    fn however_much_there_is_to_count_the_rings_are_left_alone() {
         let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         let clear = at_once(&mut hud, &state, &notes());
-        // The figures keep clear of the rings, and the words under them, in their dark line, of the number of the round.
-        let rings = Rect::new(MOON.0 - round::REACH, 0, 2 * round::REACH, WORDS_AT - 2);
-        let round = Rect::new(MOON.0 - 96, WORDS_AT, 192, HUD_ROWS - WORDS_AT);
-        (state.lives, state.climb.kills) = (88, 888);
-        let flights = [None, Some("DEMO"), Some("SECOND CHANCE"), Some("DAILY TOWER")];
-        for (score, flight) in [888_888, 8_888_888].into_iter().flat_map(|score| flights.map(|flight| (score, flight)))
-        {
+        let rings = Rect::new(MOON.0 - round::REACH, 0, 2 * round::REACH, FIGURES_AT + FIGURES[0].height());
+        state.lives = 88;
+        for score in [888_888, 8_888_888, 88_888_888] {
             state.score = score;
-            let frame = at_once(&mut hud, &state, &Notes { flight, to_beat: Some(8_888_889), ..notes() });
-            assert!([rings, round].iter().all(|part| !differ(&clear, &frame, *part)), "{score} {flight:?}");
+            let frame = at_once(&mut hud, &state, &Notes { to_beat: Some(score + 1), ..notes() });
+            assert!(!differ(&clear, &frame, rings), "{score}");
         }
+    }
+
+    #[test]
+    fn the_hud_is_figures_and_pictures_over_the_stripes_and_nothing_under_them() {
+        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
+        // No comma hangs down from a score as short as this.
+        (state.score, state.lives, state.climb.round, state.climb.kills) = (482, 6, 12, 104);
+        let frame = at_once(&mut hud, &state, &notes());
+        let untouched = |part: Rect| frame.part(part).pixels().iter().all(|pixel| *pixel == BLACK);
+        // Under the stripes there is only the light of the moon.
+        let (under, moonlight) = (STRIPES_AT + 12, round::HALO as i32);
+        let beside = [0, MOON.0 + moonlight].map(|x| Rect::new(x, under, MOON.0 - moonlight, HUD_ROWS - under));
+        assert!(beside.into_iter().all(untouched), "the stripes are its last rows");
+        // Nor is anything between the figures and the stripes, where words once stood.
+        assert!(untouched(Rect::new(0, 53, 240, 6)));
     }
 
     #[test]
@@ -469,7 +445,7 @@ mod tests {
     #[test]
     fn a_life_lost_shakes_and_the_last_lives_are_red() {
         let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
-        let lives = Rect::new(560, 0, 140, WORDS_AT);
+        let lives = Rect::new(560, 0, 140, JOUSTER_AT);
         state.lives = 6;
         hud.begin(&state);
         state.lives = 5;

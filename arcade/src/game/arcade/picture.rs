@@ -3,7 +3,6 @@ use super::Arcade;
 use crate::game::cabinet::Cabinet;
 use crate::game::darkroom::{self, Darkroom};
 use crate::game::logbook::Awaited;
-use crate::game::run::{Standing, Tower};
 use crate::game::screen::{Menu, Screen};
 use crate::game::words::{self, FilmNotes};
 use crate::gfx::colour::rgba;
@@ -209,13 +208,6 @@ impl Arcade {
             lively: !cabinet.calm,
             touch: cabinet.touched(),
             pausable: self.film.is_some() || (self.screen == Screen::Flying && !self.run.over()),
-            flight: match (&self.film, self.run.standing, self.run.tower) {
-                (Some(_), ..) => Some("SCORE"),
-                (_, Standing::Demo, _) => Some("DEMO"),
-                (_, Standing::Practice, _) => Some("SECOND CHANCE"),
-                (_, _, Tower::Daily) => Some("DAILY TOWER"),
-                _ => None,
-            },
             to_beat: (self.film.is_none() && self.run.standing.counts())
                 .then(|| cabinet.memory.records().best().map_or(0, |run| run.score)),
         };

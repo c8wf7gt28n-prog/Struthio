@@ -105,15 +105,7 @@ fn main() {
     let deck = Deck::new(Plumage::Cream);
     let mut hud = Hud::new(Plumage::Cream, world.borrow().rings());
     hud.begin(&state);
-    let notes = Notes {
-        beat: 0.5,
-        moon_turn: 0.3,
-        lively: true,
-        touch: true,
-        pausable: true,
-        flight: None,
-        to_beat: Some(20_000),
-    };
+    let notes = Notes { beat: 0.5, moon_turn: 0.3, lively: true, touch: true, pausable: true, to_beat: Some(20_000) };
     let hands = Hands { held: [true, false], darting: false, strength: 0.7, resting: false };
     let pulse = Pulse { beat: 0.5, age: 0 };
     let layers = vec![

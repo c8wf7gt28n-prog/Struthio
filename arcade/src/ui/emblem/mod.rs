@@ -1,4 +1,4 @@
-//! The pictures on the controls: a wing in its ring, and the winged point over the word BOTH.
+//! The pictures on the controls: a wing in its ring, and between the two of them the winged point, for both.
 //!
 //! They are not stored but drawn, in the hand of what they lie among: feathers in streaks from deep to pale, as the
 //! crystal under the islands is painted, gold with the light on it from above, and the gauge a hoop of light like the
@@ -14,7 +14,7 @@ use crate::gfx::brush::covered;
 use crate::gfx::chance::chance;
 use crate::gfx::colour::mix;
 use crate::gfx::plane::length_of;
-use crate::gfx::{Align, Point, Stamp, Surface, Typeface};
+use crate::gfx::{Point, Stamp, Surface};
 use wing::Feather;
 
 /// How far a wing and all that is around it reach from its middle, in pixels, and the side of its picture.
@@ -39,14 +39,14 @@ const GAUGE_GLOW: f32 = 0.55;
 /// The gauge keeps this clear of the points of the compass.
 const GAUGE_CLEARANCE: f32 = 5.5;
 
-/// The picture for both wings, and where in it things are, from its middle.
-const BOTH_WIDTH: i32 = 96;
-const BOTH_HEIGHT: i32 = 78;
-const WORD_TOP: i32 = 41;
-static WORD: Typeface = Typeface::heavy(21);
-const FLOURISH: Point = [0.0, 31.0];
-const TIP: Point = [0.0, -37.0];
-const HEAD: Head = Head { barbs: 34.0, notch: 28.0, half: 9.0 };
+/// The picture for both wings, and where in it things are, from its middle: the tip of the point and its head, and
+/// where the feathers of the left wing are rooted, with how far each points up from level, in degrees, and its length.
+const BOTH_WIDTH: i32 = 104;
+const BOTH_HEIGHT: i32 = 64;
+const TIP: Point = [0.0, -27.0];
+const HEAD: Head = Head { barbs: 46.0, notch: 38.0, half: 12.0 };
+const WING_ROOT: Point = [-5.0, 10.0];
+const WING_FEATHERS: [(f32, f32); 3] = [(-12.0, 27.0), (13.0, 35.0), (38.0, 42.0)];
 
 /// The left wing in its ring, and its gauge dark.
 pub fn wing(theme: &Theme) -> Surface {
@@ -101,18 +101,18 @@ fn draw_ring(medal: &mut Medal, theme: &Theme) {
     );
 }
 
-/// The winged point for both wings, and its word.
+/// The winged point for both wings: it needs no word.
 pub fn both(theme: &Theme) -> Surface {
     let mut half = Medal::new(BOTH_WIDTH, BOTH_HEIGHT);
     let inks = wing::inks(&theme.feathers);
-    for (number, (angle, length)) in [(-12.0_f32, 20.0), (13.0, 26.0), (38.0, 31.0)].into_iter().enumerate() {
+    for (number, (angle, length)) in WING_FEATHERS.into_iter().enumerate() {
         let (up, left) = angle.to_radians().sin_cos();
         let feather = Feather {
-            root: [-4.0, -10.0],
+            root: WING_ROOT,
             way: [-left, -up],
             length,
-            bow: 2.0,
-            half: 3.6,
+            bow: 2.6,
+            half: 4.8,
             shades: [-0.1, 1.05],
             grain: number as u32,
         };
@@ -122,9 +122,6 @@ pub fn both(theme: &Theme) -> Surface {
     medal.picture.stamp(&half.picture, 0, 0, Stamp::OVER);
     medal.picture.stamp(&half.picture, 0, 0, Stamp::OVER.mirrored(true));
     medal.paint_head(TIP, [0.0, -1.0], &HEAD, [inks[0], inks[1], inks[2]]);
-    medal.picture.write("BOTH", BOTH_WIDTH / 2, WORD_TOP, Align::Centre, &WORD, theme.metal[0]);
-    medal.paint_point(FLOURISH, [1.0, 0.0], [38.0, 1.3], &theme.metal);
-    medal.paint_point(FLOURISH, [0.0, 1.0], [5.0, 1.8], &theme.metal);
     medal.picture
 }
 

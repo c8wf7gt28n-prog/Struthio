@@ -1,5 +1,6 @@
 //! The strength of the player's wings: the four stripes of the box, spread like a pair of wings to either side of the
-//! round's number. They are lit from the middle outwards as far as the strength goes, and dark beyond.
+//! moon, which stands over their middle. They are lit from the middle outwards as far as the strength goes, and dark
+//! beyond.
 //!
 //! They are never quite still. They brighten as a beat lands, a flap sends a light along them on the side of the wing
 //! that beat, and strength that was just spent glows for a moment before it is gone.
@@ -10,8 +11,7 @@ use crate::ui::theme::Theme;
 use crate::ui::trim::Stripes;
 
 const STRIPES: Stripes = Stripes { rows: 4, gap: 2 };
-/// From the middle of the frame to where the stripes begin, and to the tip of the first, which is the longest.
-const ROOT: i32 = 96;
+/// From the middle of the frame, where the stripes begin, to the tip of the first, which is the longest.
 const TIP: i32 = 368;
 /// Every stripe ends so much sooner than the one above it, and every row of it a column sooner than the last.
 const FOLD: i32 = 38;
@@ -60,11 +60,11 @@ pub fn draw(frame: &mut Surface, theme: &Theme, (middle, level): (i32, i32), str
     let top = level - STRIPES.height() / 2;
     let colours = if strength.tired { [LAVA; 4] } else { theme.stripes };
     for (side, since) in pulse.flaps.into_iter().enumerate() {
-        let shine: Vec<Shine> = (ROOT..TIP).map(|along| shine(along as f32, strength, pulse.beat, since)).collect();
+        let shine: Vec<Shine> = (0..TIP).map(|along| shine(along as f32, strength, pulse.beat, since)).collect();
         for (stripe, colour) in (0..).zip(colours) {
             for row in 0..STRIPES.rows {
                 let down = stripe * (STRIPES.rows + STRIPES.gap) + row;
-                let columns = (ROOT..tip(stripe, down)).zip(&shine);
+                let columns = (0..tip(stripe, down)).zip(&shine);
                 let line = frame.row_mut((top + down) as usize);
                 for (along, Shine { lit, white }) in columns {
                     let column = if side == 0 { middle - 1 - along } else { middle + along };
@@ -86,7 +86,7 @@ fn tip(stripe: i32, down: i32) -> i32 {
 fn shine(along: f32, strength: &Strength, beat: f32, since: u32) -> Shine {
     let lit_to = |strength: f32| 1.0 - ease(0.0, SOFT, along - reach(strength));
     let (left, glowing) = (lit_to(strength.left), lit_to(strength.left + strength.spent));
-    let head = ROOT as f32 + since as f32 * FLAP_SPEED;
+    let head = since as f32 * FLAP_SPEED;
     let flap = (1.0 - (along - head).abs() / FLAP_COLUMNS).max(0.0) * FLAP_WHITE;
     let white = (beat.clamp(0.0, 1.0) * BEAT_WHITE + flap).min(1.0) * left + (glowing - left) * SPENT_WHITE;
     Shine { lit: (glowing * 255.0) as u32, white: (white * 255.0) as u32 }
@@ -94,7 +94,7 @@ fn shine(along: f32, strength: &Strength, beat: f32, since: u32) -> Shine {
 
 /// How far from the middle of the frame the stripes are lit for so much strength: with none they are dark.
 fn reach(strength: f32) -> f32 {
-    let (dark, bright) = (ROOT as f32 - SOFT, TIP as f32);
+    let (dark, bright) = (-SOFT, TIP as f32);
     dark + (bright - dark) * strength.clamp(0.0, 1.0)
 }
 
@@ -138,7 +138,7 @@ mod tests {
         let ends: Vec<i32> =
             [0.02, 0.25, 0.5, 0.75, 1.0].map(lit).iter().map(|columns| columns[columns.len() - 1]).collect();
         assert!(ends.is_sorted_by(|less, more| less < more) && ends[4] == TIP - 1, "{ends:?}");
-        assert!([0.02, 0.5].iter().all(|left| lit(*left)[0] == ROOT), "from the middle outwards");
+        assert!([0.02, 0.5].iter().all(|left| lit(*left)[0] == 0), "from the middle outwards");
     }
 
     #[test]
@@ -153,7 +153,7 @@ mod tests {
         let still = drawn(&FRESH, &STILL);
         let lit = |since| drawn(&FRESH, &Pulse { flaps: [since, 999], ..STILL });
         let (early, later) = (changed(&still, &lit(1), 0), changed(&still, &lit(9), 0));
-        assert!(early[0] == ROOT && early[early.len() - 1] < later[0]);
+        assert!(early[0] == 0 && early[early.len() - 1] < later[0]);
         assert!(changed(&still, &lit(1), 1).is_empty(), "the other wing is still");
         assert_eq!(lit(30), still, "and it runs out");
     }
@@ -171,7 +171,7 @@ mod tests {
     #[test]
     fn tired_wings_are_as_red_as_lava() {
         let frame = drawn(&Strength { left: 0.2, spent: 0.0, tired: true }, &STILL);
-        let [red, green, blue, _] = unpack(frame.at(384 + ROOT as usize, 20 - STRIPES.height() as usize / 2));
+        let [red, green, blue, _] = unpack(frame.at(384, 20 - STRIPES.height() as usize / 2));
         assert!(red > 200 && red > 2 * green && red > 2 * blue);
     }
 }
