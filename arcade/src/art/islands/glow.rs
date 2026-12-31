@@ -1,5 +1,5 @@
-//! The islands' moving light: the red fissures and cyan cores that burn a
-//! little brighter and dimmer in time with the music.
+//! The islands' moving light: the cyan cores that burn a little brighter and
+//! dimmer in time with the music, and the heat that flows through their lava.
 use crate::gfx::surface::CLEAR;
 use crate::gfx::{Pixel, Surface};
 use std::ops::Range;
@@ -97,6 +97,53 @@ fn wave(along: f32) -> f32 {
     if along < 0.5 { hump(along * 2.0) } else { -hump(along * 2.0 - 1.0) }
 }
 
+/// Lava is never cold: so much of its light it gives at the least, and so much where it is hottest, of 1.
+const EMBERS: f32 = 0.1;
+const HOTTEST: f32 = 0.95;
+/// The heat comes along an island in waves, each so many frame pixels long and passing a place in so many ticks;
+/// the second runs against the first, more slowly, so that no two swells of heat are alike. Both go evenly into the
+/// width of the world, and so the ground, which goes all the way round it, has no seam.
+const SWELLS: [(f32, f32); 2] = [(128.0, 200.0), (192.0, -340.0)];
+/// How much of the heat is the first wave's.
+const FIRST_SWELL: f32 = 0.6;
+/// From one island to the next the waves are this much of a cycle further on.
+const ISLANDS_APART: f32 = 0.38;
+
+/// The heat in an island's lava at a tick: how much of every pixel of its [`Glow`] to add in each column.
+///
+/// Every island has waves of its own, and they run the other way on every second one. Players who ask for less
+/// motion get none of it: do not draw it for them.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Flow {
+    /// How far along its cycle each wave is at the island's first column.
+    phases: [f32; 2],
+    /// The way the waves run: 1 to the right and -1 to the left.
+    way: f32,
+}
+
+impl Flow {
+    /// The flow in the island with a `number`, at a `tick`.
+    pub fn of(number: usize, tick: i64) -> Flow {
+        let way = if number.is_multiple_of(2) { 1.0 } else { -1.0 };
+        let start = number as f32 * ISLANDS_APART;
+        let phases =
+            SWELLS.map(|(_, ticks)| (start - (tick as f64 / f64::from(ticks)).rem_euclid(1.0) as f32).rem_euclid(1.0));
+        Flow { phases, way }
+    }
+
+    /// The share of the lava's light to add in a `column` of the island's picture, of 255.
+    pub fn heat(&self, column: usize) -> u32 {
+        let along = column as f32 * self.way;
+        let [first, second] = [0, 1].map(|swell| {
+            let cycle = (along / SWELLS[swell].0 + self.phases[swell]).rem_euclid(1.0);
+            0.5 + 0.5 * wave(cycle)
+        });
+        let heat = FIRST_SWELL * first + (1.0 - FIRST_SWELL) * second;
+        // Squared: the swells are short and hot, and the stretches between them long and dark.
+        ((EMBERS + (HOTTEST - EMBERS) * heat * heat) * 255.0) as u32
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +170,56 @@ mod tests {
             assert!((glow_gain(tick, 1.0) / glow_gain(tick, 0.0) - 3.0).abs() < 0.001, "a full beat triples the glow");
             assert_eq!(glow_gain(tick, 7.0), glow_gain(tick, 1.0), "a drive past its range is held to it");
         }
+    }
+
+    /// The heat in every column of an island as wide as the world.
+    fn heats(number: usize, tick: i64) -> Vec<u32> {
+        let flow = Flow::of(number, tick);
+        (0..768).map(|column| flow.heat(column)).collect()
+    }
+
+    /// The column in which an island is hottest.
+    fn hottest(heats: &[u32]) -> usize {
+        (0..heats.len()).max_by_key(|column| heats[*column]).unwrap()
+    }
+
+    #[test]
+    fn lava_is_never_cold_and_its_heat_comes_in_swells() {
+        for (number, tick) in [(0, 0), (7, 31), (42, 86_400 * 60)] {
+            let heats = heats(number, tick);
+            let (coldest, hottest) = (*heats.iter().min().unwrap(), *heats.iter().max().unwrap());
+            assert!(
+                coldest >= (EMBERS * 255.0) as u32 && hottest <= (HOTTEST * 255.0) as u32,
+                "{coldest} to {hottest}"
+            );
+            assert!(hottest > 4 * coldest, "island {number} at {tick}: {coldest} to {hottest}");
+            let hot = heats.iter().filter(|heat| **heat > (coldest + hottest) / 2).count();
+            assert!(hot * 3 < heats.len(), "the swells are short and the dark between them long: {hot} columns hot");
+        }
+    }
+
+    #[test]
+    fn the_heat_flows_and_on_every_second_island_the_other_way() {
+        // Watched for the first wave alone, a tenth of its length at a time.
+        let step = SWELLS[0].1 as i64 / 10;
+        let moved = |number: usize| {
+            let (before, after) = (hottest(&heats(number, 0)[..128]), hottest(&heats(number, step)[..128]));
+            (after as i32 - before as i32 + 64).rem_euclid(128) - 64
+        };
+        assert_ne!(heats(4, 0), heats(4, 1), "from one tick to the next");
+        assert!(moved(4) > 0 && moved(5) < 0, "{} and {}", moved(4), moved(5));
+    }
+
+    #[test]
+    fn the_ground_goes_round_the_world_and_its_heat_has_no_seam() {
+        for tick in [0, 77, 12_345] {
+            let flow = Flow::of(0, tick);
+            assert!((0..96).all(|column| flow.heat(column).abs_diff(flow.heat(column + 768)) <= 1), "at {tick}");
+        }
+    }
+
+    #[test]
+    fn every_island_has_heat_of_its_own() {
+        assert!((1..42).all(|number| heats(number, 500) != heats(number + 2, 500)));
     }
 }

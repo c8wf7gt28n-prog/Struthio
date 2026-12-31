@@ -12,13 +12,14 @@
 //! island. The world wraps, so an island near the seam is on screen twice:
 //! `places` gives both.
 //!
-//! An island's rock is still, but its red fissures and cyan cores burn with
-//! the music. That moving light is kept apart from the picture, as a [`Glow`]:
-//! runs of light to add, a share of them each tick ([`glow_gain`]), over the
-//! picture once it is drawn.
+//! An island's rock is still, but its cyan cores burn with the music, and
+//! heat flows through the red lava along its crests. That moving light is kept
+//! apart from the picture, as a [`Glow`] each: runs of light to add over the
+//! picture once it is drawn, a share of the cores' each tick ([`glow_gain`]),
+//! and of the lava's as much as there is heat in each column ([`Flow`]).
 //!
 //! ```
-//! use struthio::art::islands::{Islands, glow_gain};
+//! use struthio::art::islands::{Flow, Islands, glow_gain};
 //! use struthio::sim::State;
 //! use struthio::view::camera::View;
 //! use struthio::view::steady;
@@ -30,13 +31,17 @@
 //! let mut drawn = 0;
 //! for (number, spot) in steady::islands(&state).into_iter().enumerate() {
 //!     let art = islands.art(number);
+//!     let flow = Flow::of(number, state.tick);
 //!     for [left, top] in art.places(spot, view) {
 //!         // Lay art.cutout over the backdrop with its corner at (left, top)
 //!         // of the playfield, leaving out what falls outside. Then for every
 //!         // run of art.glow add `gain` of run.light, channel by channel, to
-//!         // the frame from (left + run.x, top + run.y) rightwards.
+//!         // the frame from (left + run.x, top + run.y) rightwards; and for
+//!         // every run of art.lava, of each pixel as much as there is heat in
+//!         // its column of the picture: flow.heat(column), of 255.
 //!         drawn += 1;
 //!     }
+//!     assert!(flow.heat(0) > 0, "lava is never cold");
 //! }
 //! assert!(drawn >= 43 && gain > 0.0);
 //! ```
@@ -47,7 +52,7 @@ mod bake;
 mod glow;
 mod sheet;
 
-pub use glow::{Glow, GlowRun, glow_gain};
+pub use glow::{Flow, Glow, GlowRun, glow_gain};
 
 use crate::art::decode;
 use crate::art::look::Look;
@@ -95,8 +100,10 @@ pub struct IslandArt {
     /// is ever positive: decoration stands above the walkable top and paint
     /// overhangs the lip.
     pub offset: [i64; 2],
-    /// The parts of the picture that glow with the music.
+    /// The cores of the picture, which glow with the music.
     pub glow: Glow,
+    /// Its lava at its hottest, with the light that throws on what is around it.
+    pub lava: Glow,
 }
 
 impl Islands {
@@ -134,14 +141,15 @@ impl Islands {
 
     /// The bytes all the pictures and their glow take in memory.
     pub fn bytes(&self) -> usize {
-        self.art.iter().map(|art| art.cutout.bytes() + art.glow.bytes()).sum()
+        self.art.iter().map(|art| art.cutout.bytes() + art.glow.bytes() + art.lava.bytes()).sum()
     }
 }
 
 impl IslandArt {
     fn baked(sheet: &Surface, fit: &Fit, lip: Range<usize>, look: Look) -> IslandArt {
-        let Bake { picture, glow, overhang } = bake(sheet, &MASTERS[fit.look], lip, fit.cut, fit.mirror, look);
-        IslandArt { cutout: Cutout::of(&picture), offset: [-(overhang as i64), -(fit.cut.decoration as i64)], glow }
+        let Bake { picture, glow, lava, overhang } = bake(sheet, &MASTERS[fit.look], lip, fit.cut, fit.mirror, look);
+        let offset = [-(overhang as i64), -(fit.cut.decoration as i64)];
+        IslandArt { cutout: Cutout::of(&picture), offset, glow, lava }
     }
 
     /// The whole picture.
@@ -342,12 +350,32 @@ mod tests {
     }
 
     #[test]
+    fn every_island_has_lava_which_lights_what_is_around_it_and_adds_no_alpha() {
+        let islands = Islands::load();
+        for number in 0..ISLAND_COUNT {
+            let art = islands.art(number);
+            let picture = art.picture();
+            let lights: Vec<(usize, usize, [u8; 4])> = art
+                .lava
+                .runs()
+                .flat_map(|run| run.light.iter().enumerate().map(move |(n, light)| (run.x + n, run.y, unpack(*light))))
+                .collect();
+            assert!(lights.len() > 400, "island {number}: {} pixels of lava and its light", lights.len());
+            assert!(lights.iter().all(|(.., light)| light[3] == 0 && light[0] >= light[1] && light[1] >= light[2]));
+            // Where it is brightest it is the lava itself, on the island's paint; and it lights the air beside it too.
+            let on_the_paint = |(x, y, _): &&(usize, usize, [u8; 4])| picture.at(*x, *y) != CLEAR;
+            assert!(lights.iter().filter(|(.., light)| light[0] > 200).all(|light| on_the_paint(&light)));
+            assert!(lights.iter().any(|light| !on_the_paint(&light)), "island {number}");
+        }
+    }
+
+    #[test]
     fn the_glow_lies_on_painted_pixels_and_adds_no_alpha() {
         let islands = Islands::load();
         for number in 0..ISLAND_COUNT {
             let art = islands.art(number);
             let picture = art.picture();
-            assert!(art.glow.runs().len() > 100, "island {number} has fissures and cores that glow");
+            assert!(art.glow.runs().len() > 100, "island {number} has cores that glow");
             for run in art.glow.runs() {
                 let under = &picture.row(run.y)[run.x..run.x + run.light.len()];
                 for (&light, &paint) in run.light.iter().zip(under) {

@@ -6,7 +6,7 @@ use super::backdrop::{Backdrop, Moment, Motion, Rear, moon_turn_after_tick};
 use super::camera::column;
 use super::places::Places;
 use super::steady::{self, Spot};
-use crate::art::islands::{Islands, glow_gain};
+use crate::art::islands::{Flow, Glow, Islands, glow_gain};
 use crate::art::look::Look;
 use crate::art::props::{Placed, Props};
 use crate::art::riders::{self, Feathers, Gait, Livery, PLAYERS_OWN, Pose, Riders};
@@ -347,7 +347,7 @@ impl World {
     }
 
     fn draw_islands(&self, frame: &mut Surface, state: &State, shot: &Shot) {
-        let gain = if shot.lively { (glow_gain(state.tick, shot.beat) * 255.0) as u32 } else { 0 };
+        let gain = (glow_gain(state.tick, shot.beat) * 255.0) as u32;
         let whole = Rect::of(frame);
         for (number, spot) in shot.places.islands.into_iter().enumerate() {
             let art = self.islands.art(number);
@@ -358,17 +358,10 @@ impl World {
                     continue;
                 }
                 frame.lay(&art.cutout, left, top, Stamp::OVER, whole);
-                for run in art.glow.runs() {
-                    let lights = Rect::new(left + run.x as i32, top + run.y as i32, run.light.len() as i32, 1)
-                        .intersection(shown);
-                    if lights.is_empty() {
-                        continue;
-                    }
-                    let from = (lights.x - left - run.x as i32) as usize;
-                    let row = &mut frame.row_mut(lights.y as usize)[lights.x as usize..lights.right() as usize];
-                    for (under, light) in row.iter_mut().zip(&run.light[from..]) {
-                        *under = lit(*under, scaled(*light, gain));
-                    }
+                if shot.lively {
+                    let flow = Flow::of(number, state.tick);
+                    add_light(frame, &art.glow, (left, top), shown, |_| gain);
+                    add_light(frame, &art.lava, (left, top), shown, |column| flow.heat(column));
                 }
             }
         }
@@ -459,6 +452,22 @@ fn shield_light(ticks: i64) -> u32 {
     let shown = ticks > SHIELD_BLINKS || ticks & 4 != 0;
     let [whole, last] = SHIELD_LIGHT;
     if shown { (last + (whole - last) * ticks.min(SHIMMER) / SHIMMER) as u32 } else { 0 }
+}
+
+/// Adds the light of a picture whose corner is at a place on the frame, where it is `shown`: of every pixel as much
+/// as there is `of` it in its column of the picture, of 255.
+fn add_light(frame: &mut Surface, glow: &Glow, (left, top): (i32, i32), shown: Rect, of: impl Fn(usize) -> u32) {
+    for run in glow.runs() {
+        let lights = Rect::new(left + run.x as i32, top + run.y as i32, run.light.len() as i32, 1).intersection(shown);
+        if lights.is_empty() {
+            continue;
+        }
+        let from = (lights.x - left - run.x as i32) as usize;
+        let row = &mut frame.row_mut(lights.y as usize)[lights.x as usize..lights.right() as usize];
+        for ((under, light), column) in row.iter_mut().zip(&run.light[from..]).zip(run.x + from..) {
+            *under = lit(*under, scaled(*light, of(column)));
+        }
+    }
 }
 
 /// Draws a glow centred on a point of the frame.
