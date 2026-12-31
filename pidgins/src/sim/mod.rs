@@ -15,9 +15,15 @@ mod rivals;
 mod showdown;
 mod state;
 
-pub use arena::{Arena, Lair, Recruit, Room, Scene};
-pub use data::{Campaign, MILESTONES, ROUTE};
-pub use event::{Ending, Event, Lunge, Reason};
+#[cfg(test)]
+pub mod proof;
+#[cfg(test)]
+mod wire;
+
+pub use arena::Arena;
+pub use data::{Campaign, Shot, Sting, MILESTONES, ROUTE};
+pub use event::{Event, Lunge, Reason};
+pub use rivals::Round;
 pub use state::*;
 
 use crate::pilot::PilotInput;
@@ -47,6 +53,21 @@ impl Rules {
     /// The room a flight is in.
     pub fn arena(&self, state: &State) -> Arena {
         Arena::of(&self.game, state)
+    }
+    /// Whether a flight read from a save is somewhere this game has. A save
+    /// may say anything, and the rules trust the flight they are given.
+    pub fn accepts(&self, state: &State) -> bool {
+        let levels = 1..=self.game.levels.len() as i64;
+        let climb = &state.circuit;
+        let film = &state.cinema;
+        let shots = 0..self.game.film(&film.film_id).len() as i64;
+        levels.contains(&climb.level_cursor)
+            && levels.contains(&climb.wave_cursor)
+            && (climb.level_cursor - climb.wave_cursor).abs() <= 1
+            && Arena::exists(state)
+            && (state.sim.shell != Shell::CinemaSky
+                || shots.contains(&film.shot_index)
+                    && (film.pending == 0 || MILESTONES.contains(&film.pending)))
     }
 
     fn fresh(&self) -> State {
@@ -139,19 +160,7 @@ impl Rules {
                     self.room = Some((place, Arena::of(&self.game, state)));
                 }
                 let arena = &self.room.as_ref().expect("a room for the flight").1;
-                Turn {
-                    game: &self.game,
-                    arena,
-                    state,
-                    events: &mut events,
-                    fates: Vec::new(),
-                    fell: false,
-                    out_of_lives: false,
-                    boss_beaten: false,
-                    entrance_begun: false,
-                    arrival: None,
-                }
-                .play(input);
+                Turn::new(&self.game, arena, state, &mut events).play(input);
             }
             Shell::Attract | Shell::FilmEnd | Shell::Gameover | Shell::Winner => {}
         }
@@ -187,7 +196,27 @@ enum Fate {
     Gone,
 }
 
-impl Turn<'_> {
+impl<'a> Turn<'a> {
+    fn new(
+        game: &'a Campaign,
+        arena: &'a Arena,
+        state: &'a mut State,
+        events: &'a mut Vec<Event>,
+    ) -> Self {
+        Self {
+            game,
+            arena,
+            state,
+            events,
+            fates: Vec::new(),
+            fell: false,
+            out_of_lives: false,
+            boss_beaten: false,
+            entrance_begun: false,
+            arrival: None,
+        }
+    }
+
     fn play(mut self, input: &PilotInput) {
         if self.state.boss.phase == Showdown::Transition {
             // Nothing flies while a boss makes its entrance.
@@ -245,4 +274,44 @@ impl Turn<'_> {
 }
 
 #[cfg(test)]
-mod proof;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_flight_from_a_save_must_be_somewhere_the_game_has() {
+        let rules = Rules::authored();
+        let start = rules.begin();
+        let showing = rules.screening("SKY_1");
+        let after = |from: &State, change: fn(&mut State)| {
+            let mut state = from.clone();
+            change(&mut state);
+            rules.accepts(&state)
+        };
+        assert!(rules.accepts(&start) && rules.accepts(&showing));
+        assert!((0..5).all(|boss| rules.accepts(&rules.challenge(boss))));
+        // The halves of the climb a level apart, as an older version left
+        // them, and further apart, as none did.
+        assert!(after(&start, |state| state.circuit.wave_cursor = 2));
+        assert!(!after(&start, |state| state.circuit.wave_cursor = 3));
+        // Below the climb and above it.
+        assert!(!after(&start, |state| state.circuit.wave_cursor = 0));
+        assert!(!after(&start, |state| {
+            state.circuit.level_cursor = 30;
+            state.circuit.wave_cursor = 30;
+        }));
+        // A room where a boss waits, and a boss where a room is.
+        assert!(!after(&start, |state| {
+            state.circuit.level_cursor = 5;
+            state.circuit.wave_cursor = 5;
+        }));
+        assert!(!after(&start, |state| {
+            state.boss.phase = Showdown::Rings;
+            state.boss.milestone = 6;
+        }));
+        // A film past its last shot, one nobody made, and one that leads
+        // to a level with no boss.
+        assert!(!after(&showing, |state| state.cinema.shot_index = 99));
+        assert!(!after(&showing, |state| state.cinema.film_id = "SKY_9".into()));
+        assert!(!after(&showing, |state| state.cinema.pending = 6));
+    }
+}

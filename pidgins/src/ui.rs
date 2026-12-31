@@ -1,5 +1,6 @@
 use super::*;
 use crate::game::{level, Action, Game, Screen, FILMS};
+use crate::sim::Showdown;
 use art::blit;
 use macroquad::prelude::*;
 pub struct Ui<'a> {
@@ -303,8 +304,7 @@ fn title(g: &Game, u: &mut Ui<'_>) {
     };
     art.bird(0, hero, 60., shelf - 41. + offset, 108., false, WHITE);
     art.bird(9, messenger, 330., shelf - 41. - offset, 108., true, WHITE);
-    if g.saved() {
-        let flight = &g.book.data["campaign"];
+    if let Some(flight) = &g.book.flight {
         let lvl = level(flight);
         panel(
             108.,
@@ -315,7 +315,7 @@ fn title(g: &Game, u: &mut Ui<'_>) {
             hex(0x061c46).with_alpha(0.93),
         );
         art.body(
-            &format!("Level {}   •   {} pts", lvl, n(&flight["sim"]["score"])),
+            &format!("Level {}   •   {} pts", lvl, flight.sim.score),
             195.,
             shelf - 36.,
             15.,
@@ -721,10 +721,10 @@ fn theater(u: &mut Ui<'_>) {
 }
 fn film(g: &Game, u: &mut Ui<'_>) {
     let art = u.art;
-    let c = &g.s["cinema"];
-    let name = string(&c["filmId"]);
-    let index = n(&c["shotIndex"]);
-    let tick = n(&c["shotTick"]);
+    let showing = &g.s.cinema;
+    let name = showing.film_id.as_str();
+    let index = showing.shot_index;
+    let tick = showing.shot_tick;
     let cut = arr(&art.shots)
         .iter()
         .find(|s| s["filmId"] == name && s["shotIndex"] == index)
@@ -847,7 +847,7 @@ fn film(g: &Game, u: &mut Ui<'_>) {
         _ => "Hold to skip this scene",
     };
     art.body(label, 195., u.h - 34., 14., blue());
-    let held = n(&c["skipTicks"]);
+    let held = showing.skip_ticks;
     if held > 0 {
         panel(
             125.,
@@ -887,18 +887,17 @@ fn pause(u: &mut Ui<'_>, x: f32, y: f32, r: f32) {
 fn dash(g: &Game, u: &mut Ui<'_>) {
     let art = u.art;
     let s = &g.s;
-    let phase = string(&s["boss"]["phase"]);
-    let boss = phase != "NONE";
-    let trial = phase == "RINGS";
+    let phase = s.boss.phase;
+    let boss = phase != Showdown::None;
+    let trial = phase == Showdown::Rings;
     let elapsed = g.tick() - g.entered;
-    let clock_tick = n(&s["world"]["platforms"][0]["tick"]);
+    let clock_tick = s.world.clock();
     let leg = level(s);
-    let wing_left = n(&s["player"]["wing"]);
-    let b = &s["boss"];
+    let wing_left = s.player.wing;
     let r = if boss {
-        n(&b["ringsMask"])
+        s.boss.rings_mask
     } else {
-        n(&s["objectives"]["ringMask"])
+        s.objectives.ring_mask
     };
     let height = u.h;
     let big = flag(&g.book.data["bold"]);
@@ -923,7 +922,7 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
         } else if leg == 3 && elapsed < 115 {
             if trial {
                 top.push_str("Grab 3 Sparks in 19 seconds")
-            } else if phase == "DUEL" {
+            } else if phase == Showdown::Duel {
                 top.push_str("Dodge, then strike from above")
             }
         }
@@ -946,13 +945,13 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
         disc(x, 83., 21., hex(0x8edeff));
         art.portrait(9, 0, x, 83., 54.);
     }
-    if phase == "TRANSITION" {
+    if phase == Showdown::Transition {
         let y = height * 0.32;
         panel(16., y - 45., 358., 90., 23., navy().with_alpha(0.96));
         art.text(RIVALS[g.stage().min(4)], 195., y - 16., 25., gold());
         art.type_at(
             &art.body,
-            string(&art.story[&format!("BOSS_{}", n(&b["milestone"]))]),
+            string(&art.story[&format!("BOSS_{}", s.boss.milestone)]),
             195.,
             y + 16.,
             15.,
@@ -986,7 +985,7 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
     } else {
         art.type_at(
             &art.font,
-            &format!("{:05}", n(&s["sim"]["score"])),
+            &format!("{:05}", s.sim.score),
             56.,
             20.,
             20.,
@@ -1021,7 +1020,7 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
     star(128., 25., 10., gold());
     let size = if big { 19. } else { 17. };
     art.text(
-        &format!("{}/{}", r.count_ones(), arr(&g.c["rings"]).len()),
+        &format!("{}/{}", r.count_ones(), g.c.rings.len()),
         161.,
         25.,
         size,
@@ -1040,17 +1039,15 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
             },
         );
     } else if boss {
-        art.text(&format!("{}/3", n(&b["hits"])), 247., 25., size, WHITE);
+        art.text(&format!("{}/3", s.boss.hits), 247., 25., size, WHITE);
         art.portrait(g.stage().min(4) + 4, 0, 214., 25., 33.);
     } else {
-        let count = (n(&s["objectives"]["spawnCursor"])
-            - arr(&s["objectives"]["authorizedActorIds"]).len() as i64)
-            .max(0);
+        let count = s.objectives.rivals_met();
         draw_ellipse(213., 25., 7., 10., 0., WHITE);
         disc(214., 29., 2., navy());
         disc(211., 21., 1.7, hex(0x448edf));
         art.text(
-            &format!("{}/{}", count, arr(&g.c["rosterList"]).len()),
+            &format!("{}/{}", count, g.c.roster.len()),
             247.,
             25.,
             size,
@@ -1059,7 +1056,7 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
     }
     // Pidgin: the lives left, over the strength left in the wings.
     art.portrait(0, 0, 300., 25., 34.);
-    art.text(&n(&s["sim"]["lives"]).to_string(), 348., 19., 18., WHITE);
+    art.text(&s.sim.lives.to_string(), 348., 19., 18., WHITE);
     panel(318., 31., 60., 9., 4., hex(0x011331));
     for i in 0..16 {
         draw_rectangle(
@@ -1275,31 +1272,21 @@ fn pause_menu(g: &Game, u: &mut Ui<'_>) {
             clock(r.total + g.tick())
         )
     } else {
-        format!(
-            "Level {} of 15   •   {} points",
-            lvl,
-            n(&g.s["sim"]["score"])
-        )
+        format!("Level {} of 15   •   {} points", lvl, g.s.sim.score)
     };
     art.body(&row, 195., y - 175., 18., WHITE);
     let hint = if g.cinema() {
         "Tap to advance or hold to skip."
     } else {
-        match string(&g.s["boss"]["phase"]) {
-            "RINGS" => "Find three Sparks before time runs out.",
-            "DUEL" | "TRANSITION" => string(&g.c["record"]["guide"]["tip"]),
-            _ if n(&g.s["objectives"]["ringMask"]).count_ones() == 6 => "Catch the remaining eggs.",
-            _ => string(&g.c["record"]["guide"]["tip"]),
+        match g.s.boss.phase {
+            Showdown::Rings => "Find three Sparks before time runs out.",
+            Showdown::Duel | Showdown::Transition => g.c.guide.tip.as_str(),
+            _ if g.s.objectives.ring_mask.count_ones() == 6 => "Catch the remaining eggs.",
+            _ => g.c.guide.tip.as_str(),
         }
     };
     if !g.cinema() {
-        art.body(
-            string(&g.c["record"]["guide"]["area"]),
-            195.,
-            y - 145.,
-            17.,
-            gold(),
-        );
+        art.body(&g.c.guide.area, 195., y - 145., 17., gold());
     }
     art.type_at(&art.body, hint, 195., y - 120., 16., blue(), 322.);
     u.button(195., y - 61., 292., 55., "Resume", Action::Resume, true);
@@ -1446,7 +1433,7 @@ pub fn draw(g: &Game, u: &mut Ui<'_>) {
                 art.portrait(0, 10, 195., y - 108., 153.)
             }
             art.text(
-                &format!("{} points", n(&g.s["sim"]["score"])),
+                &format!("{} points", g.s.sim.score),
                 195.,
                 y + 1.,
                 28.,

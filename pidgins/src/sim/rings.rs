@@ -75,7 +75,9 @@ impl Turn<'_> {
         let Some(next) = arena.rings.iter().find(unflown) else {
             return false;
         };
-        if next.order as usize > self.open_rings(room) || !flown(&self.state.player.body, next) {
+        // The Spark after the pilot's headway is open, and no other.
+        let open = (arena.headway(&self.state.objectives) + 1).min(6);
+        if next.order as usize > open || !flown(&self.state.player.body, next) {
             return false;
         }
         self.state.objectives.ring_mask = mask | (1 << (next.order - 1));
@@ -107,20 +109,6 @@ impl Turn<'_> {
             progression: room.rivals_count,
         });
         true
-    }
-
-    /// How many Sparks of the room are open: one more than those flown, and
-    /// no more than two ahead of the sixths of its rivals dealt with.
-    fn open_rings(&self, room: &Room) -> usize {
-        let goals = &self.state.objectives;
-        let all = self.arena.roster.len();
-        let met = (goals.spawn_cursor as usize).saturating_sub(goals.authorized_actor_ids.len());
-        let sixths = if room.rivals_count && all > 0 {
-            met.min(all) * 6 / all
-        } else {
-            6
-        };
-        (self.arena.rings_flown(goals).min(sixths + 2) + 1).min(6)
     }
 
     fn trial_rings(&mut self) {
@@ -160,5 +148,48 @@ impl Turn<'_> {
             self.entrance_begun = true;
             self.events.push(Event::BossRingsComplete { milestone });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::{Rules, State};
+
+    /// A Spark of a trial is taken by a chest that comes down through it,
+    /// and on the last tick by one going either way. A trial flown again
+    /// pays for none of them twice.
+    #[test]
+    fn a_trial_spark_brushed_on_the_last_tick_is_taken_and_pays_once() {
+        let rules = Rules::authored();
+        let mut sparks = 0;
+        for boss in 0..5 {
+            let mut state = rules.challenge(boss);
+            let arena = rules.arena(&state);
+            let fly = |state: &mut State, vy: i64, clock: i64| {
+                state.player.body.vy = vy;
+                state.world.set_clock(clock);
+                let mut events = Vec::new();
+                Turn::new(rules.game(), &arena, state, &mut events).trial_rings();
+                events
+            };
+            for (i, ring) in arena.rings.iter().enumerate() {
+                let taken = [Event::TrialRing {
+                    ring_id: ring.id.clone(),
+                    mask: 1 << i,
+                }];
+                // The chest is twelve pixels above the middle of the footbox.
+                state.player.body.x = ring.center[0] * UNIT - 29 * UNIT / 2;
+                state.player.body.y = ring.center[1] * UNIT - 15 * UNIT / 2;
+                assert!(fly(&mut state, -300, 0).is_empty());
+                assert_eq!(fly(&mut state, 100, 0), taken);
+                state.boss.rings_mask = 0;
+                assert_eq!(fly(&mut state, -300, TRIAL), taken);
+                assert_eq!(state.sim.score, 500 * (i as i64 + 1));
+                state.boss.rings_mask = 0;
+                sparks += 1;
+            }
+        }
+        assert_eq!(sparks, 15);
     }
 }

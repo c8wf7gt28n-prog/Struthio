@@ -62,10 +62,9 @@ impl Turn<'_> {
         }
         let boss = level == wave && self.boss_waits(level);
         if boss {
-            debug_assert!(
-                !rings_owed && !rivals_owed,
-                "nothing is owed at a boss's door"
-            );
+            // Nothing is owed at a boss's door. A save may say otherwise.
+            rings_owed = false;
+            rivals_owed = false;
             let showdown = &mut self.state.boss;
             showdown.milestone = level;
             showdown.phase = Showdown::Rings;

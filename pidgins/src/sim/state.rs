@@ -176,6 +176,25 @@ pub struct Rival {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub joust_awarded: Option<bool>,
 }
+impl Rival {
+    /// A rival in the saddle and at rest, with its corner at this pixel.
+    pub fn new(id: i64, class: Class, habit: Habit, tier: i64, place: [i64; 2]) -> Self {
+        Self {
+            id,
+            kind: Kind::Rival,
+            class,
+            ghost: habit,
+            tier,
+            lifecycle: Life::Mounted,
+            body: Body::at(place),
+            facing: 1,
+            phase: 0,
+            timer: 0,
+            rng_draws: 0,
+            joust_awarded: None,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -282,6 +301,13 @@ pub struct Objectives {
     pub spawn_cursor: i64,
     pub authorized_actor_ids: Vec<i64>,
     pub hostile_clear: bool,
+}
+
+impl Objectives {
+    /// The rivals that have come and gone again.
+    pub fn rivals_met(&self) -> usize {
+        (self.spawn_cursor as usize).saturating_sub(self.authorized_actor_ids.len())
+    }
 }
 
 /// How far the climb has come, by its Sparks and by its rivals. The two

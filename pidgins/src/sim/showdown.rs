@@ -6,7 +6,7 @@ use super::{
     film,
     flight::GROUND,
     rings::TRIAL,
-    state::{Body, Class, Kind, Life, Motion, Pilot, Rival, Shell, Showdown},
+    state::{Class, Motion, Pilot, Rival, Shell, Showdown},
     Turn,
 };
 
@@ -81,18 +81,8 @@ impl Turn<'_> {
             let id = state.sim.next_actor_id;
             state.sim.next_actor_id += 1;
             state.actors = vec![Rival {
-                id,
-                kind: Kind::Rival,
-                class: Class::Boss,
-                ghost: duel.ghost,
-                tier: duel.tier,
-                lifecycle: Life::Mounted,
-                body: Body::at(duel.boss_spawn),
                 facing: -1,
-                phase: 0,
-                timer: 0,
-                rng_draws: 0,
-                joust_awarded: None,
+                ..Rival::new(id, Class::Boss, duel.ghost, duel.tier, duel.boss_spawn)
             }];
             state.objectives.authorized_actor_ids = vec![id];
             state.objectives.spawn_cursor = 1;

@@ -4,41 +4,15 @@ use super::*;
 use crate::{
     arena::Arena,
     audio::Audio,
-    controls::{Event, Raw, Wings},
+    controls::{Event as Input, Raw, Wings},
     saves::Book,
+    sim::{Class, Event, Rules, Shell, State, Sting, ROUTE},
 };
 use macroquad::{miniquad as mq, prelude::*};
-pub const ROUTE: [i64; 15] = [1, 2, 5, 6, 7, 11, 12, 13, 17, 18, 19, 23, 24, 25, 29];
 pub const FILMS: [&str; 6] = ["PROLOGUE", "SKY_1", "SKY_2", "SKY_3", "SKY_4", "SKY_5"];
-pub fn level(s: &V) -> usize {
-    let k = n(&s["circuit"]["levelCursor"]).min(n(&s["circuit"]["waveCursor"]));
-    ROUTE.partition_point(|&x| x <= k).max(1)
-}
-pub fn engine() -> Engine {
-    let mut data: V = serde_json::from_str(include_str!("../assets/world.json")).unwrap();
-    let mut story: V = serde_json::from_str(include_str!("../assets/story.json")).unwrap();
-    data["cinema"] = story["cinema"].take();
-    // Playback and the simulation share a single directed shot list.
-    data["cinema"]["shots"] = serde_json::from_str(include_str!("../assets/shots.json")).unwrap();
-    Engine::new(data)
-}
-pub fn start(e: &Engine, rival: Option<usize>) -> V {
-    let mut s = e.new_state("CAMPAIGN", 1);
-    s["sim"]["shell"] = json!("PLAY");
-    e.activate(&mut s);
-    if let Some(i) = rival {
-        let bosses = arr(&e.authority["bosses"]["bosses"]);
-        let m = n(&bosses[i]["milestone"]);
-        s["sim"]["lives"] = e.authority["sim_constants"]["continueLives"].clone();
-        s["circuit"]["levelCursor"] = json!(m);
-        s["circuit"]["waveCursor"] = json!(m);
-        s["boss"]["phase"] = json!("RINGS");
-        s["boss"]["milestone"] = json!(m);
-        s["boss"]["cleared"] =
-            V::Array(bosses[..i].iter().map(|b| b["milestone"].clone()).collect());
-        e.activate(&mut s);
-    }
-    s
+/// Which of the fifteen rooms a flight is in, counted from one.
+pub fn level(s: &State) -> usize {
+    ROUTE.partition_point(|&room| room <= s.level()).max(1)
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
@@ -82,10 +56,10 @@ pub struct Round {
     pub total: i64,
 }
 pub struct Game {
-    e: Engine,
-    pub s: V,
-    pub prev: V,
-    pub c: V,
+    rules: Rules,
+    pub s: State,
+    pub prev: State,
+    pub c: sim::Arena,
     pub screen: Screen,
     pub book: Book,
     pub wings: Wings,
@@ -103,12 +77,14 @@ pub struct Game {
     ui_clock: f32,
 }
 impl Game {
-    fn new(book: Book) -> Self {
-        let e = engine();
-        let s = start(&e, None);
-        let c = arena_content(&e.authority, &s);
+    /// The game, with the book of saves kept in a folder.
+    fn open(saves: std::path::PathBuf) -> Self {
+        let rules = Rules::authored();
+        let book = Book::load(saves, &rules);
+        let s = rules.begin();
+        let c = rules.arena(&s);
         Self {
-            e,
+            rules,
             c,
             prev: s.clone(),
             s,
@@ -129,16 +105,36 @@ impl Game {
         }
     }
     pub fn tick(&self) -> i64 {
-        n(&self.s["sim"]["tick"])
+        self.s.sim.tick
     }
     pub fn cinema(&self) -> bool {
-        self.s["sim"]["shell"] == "CINEMA_SKY"
+        self.s.sim.shell == Shell::CinemaSky
+    }
+    /// The film shot on the screen.
+    fn shot(&self) -> Option<&sim::Shot> {
+        let film = &self.s.cinema;
+        let shots = self.rules.game().film(&film.film_id);
+        shots
+            .get(film.shot_index as usize)
+            .filter(|_| self.cinema())
+    }
+    /// The sound a film shot opens with, on the tick it opens. The films'
+    /// sounds are no part of the rules, whose count of events a save keeps.
+    fn sting(&self) -> Option<Sting> {
+        self.shot().filter(|_| self.s.cinema.shot_tick == 1)?.sting
+    }
+    /// Sound a tick: what happened in it, heard from where the pilot is.
+    fn sound(&self, events: &[Event], audio: &mut Audio) {
+        audio.events(events, self.s.player.body.x as f32 / 256. + 14.);
+        if let Some(sting) = self.sting() {
+            audio.sting(sting)
+        }
     }
     pub fn saved(&self) -> bool {
-        !self.book.data["campaign"].is_null()
+        self.book.flight.is_some()
     }
     pub fn stage(&self) -> usize {
-        arr(&self.s["boss"]["cleared"]).len().min(5)
+        self.s.boss.cleared.len().min(5)
     }
     fn go(&mut self, screen: Screen) {
         self.screen = screen;
@@ -146,18 +142,15 @@ impl Game {
     }
     fn checkpoint(&mut self) {
         if self.live {
-            self.book.data["campaign"] = if self.s["sim"]["shell"] == "WINNER" {
-                V::Null
-            } else {
-                self.s.clone()
-            };
+            let flying = self.s.sim.shell != Shell::Winner;
+            self.book.flight = flying.then(|| self.s.clone());
         }
         self.book.commit();
     }
-    fn load(&mut self, s: V, round: Option<Round>) {
+    fn load(&mut self, s: State, round: Option<Round>) {
         self.live = round.is_none();
         self.round = round;
-        self.c = arena_content(&self.e.authority, &s);
+        self.c = self.rules.arena(&s);
         self.prev = s.clone();
         self.s = s;
         self.chain = 0;
@@ -165,7 +158,7 @@ impl Game {
         self.notice = ("", 0);
         self.entered = self.tick();
         self.paused = false;
-        self.go(if self.s["sim"]["shell"] == "GAMEOVER" {
+        self.go(if self.s.sim.shell == Shell::Gameover {
             Screen::Out
         } else {
             Screen::Play
@@ -178,9 +171,7 @@ impl Game {
         self.live = false;
         self.round = None;
         self.playlist = index == 6;
-        self.s = self.e.new_state("CAMPAIGN", 1);
-        self.s["sim"]["shell"] = json!("CINEMA_SKY");
-        self.s["cinema"]["filmId"] = json!(FILMS[index % 6]);
+        self.s = self.rules.screening(FILMS[index % 6]);
         self.go(Screen::Film(opening));
     }
     fn home(&mut self) {
@@ -217,8 +208,10 @@ impl Game {
             },
             New if self.saved() => self.go(Screen::Confirm),
             New | Replace => self.watch(0, true),
-            Continue if self.saved() => self.load(self.book.data["campaign"].clone(), None),
-            Continue => self.act(New),
+            Continue => match self.book.flight.clone() {
+                Some(flight) => self.load(flight, None),
+                None => self.act(New),
+            },
             Pause => self.pause(),
             Resume => {
                 self.paused = false;
@@ -228,9 +221,7 @@ impl Game {
                 if let Some(r) = self.round {
                     self.act(Challenge(if r.all { 5 } else { r.index }))
                 } else {
-                    self.s["sim"]["lives"] =
-                        self.e.authority["sim_constants"]["continueLives"].clone();
-                    self.s["sim"]["shell"] = json!("PLAY");
+                    self.rules.carry_on(&mut self.s);
                     self.go(Screen::Play);
                     self.checkpoint();
                 }
@@ -270,7 +261,7 @@ impl Game {
             Challenge(i) => {
                 let index = i % 5;
                 self.load(
-                    start(&self.e, Some(index)),
+                    self.rules.challenge(index),
                     Some(Round {
                         index,
                         all: i == 5,
@@ -282,42 +273,45 @@ impl Game {
                 if let Some(mut r) = self.round {
                     if r.all && r.index < 4 {
                         r.index += 1;
-                        self.load(start(&self.e, Some(r.index)), Some(r));
+                        self.load(self.rules.challenge(r.index), Some(r));
                     }
                 }
             }
             Film(i) => self.watch(i, false),
             Skip => match self.screen {
-                Screen::Film(true) => self.load(start(&self.e, None), None),
+                Screen::Film(true) => self.load(self.rules.begin(), None),
                 Screen::Film(false) => self.go(Screen::Theater),
                 _ => {}
             },
         }
     }
-    fn track(&mut self, events: &[V]) {
+    fn track(&mut self, events: &[Event]) {
+        use Event::*;
         let tick = self.tick();
-        for ev in events {
-            let kind = string(&ev["type"]);
-            match kind {
-                "SPAWN" => match string(&ev["cls"]) {
-                    "BOUNDER" => self.book.meet(1),
-                    "HUNTER" => self.book.meet(2),
-                    "SHADOW" => self.book.meet(3),
-                    _ => {}
+        for event in events {
+            match event {
+                Spawn { class, .. } => match class {
+                    Class::Bounder => self.book.meet(1),
+                    Class::Hunter => self.book.meet(2),
+                    Class::Shadow => self.book.meet(3),
+                    Class::Boss => {}
                 },
-                "RING" => self.book.data["spark"] = json!(true),
-                "EGG" if flag(&ev["airborne"]) => self.book.data["egg"] = json!(true),
-                "BOSS_CLEAR" => self.book.meet(3 + self.stage()),
-                "EXTRA_LIFE" => self.notice = ("Extra life!", tick + 80),
-                "BOSS_TRIAL_TIMEOUT" => self.notice = ("Time's up! Try again", tick + 80),
-                "PLAYER_DEATH" => {
+                Ring { .. } | TrialRing { .. } => self.book.data["spark"] = json!(true),
+                Egg { airborne: true, .. } => self.book.data["egg"] = json!(true),
+                BossClear { .. } => self.book.meet(3 + self.stage()),
+                ExtraLife { .. } => self.notice = ("Extra life!", tick + 80),
+                BossTrialTimeout { .. } => self.notice = ("Time's up! Try again", tick + 80),
+                PlayerDeath { .. } => {
                     self.chain = 0;
                     self.notice = ("Back in flight", tick + 84)
                 }
-                "WINNER" => self.book.data["won"] = json!(true),
+                Winner => self.book.data["won"] = json!(true),
                 _ => {}
             }
-            if matches!(kind, "RING" | "EGG" | "JOUST_WIN") {
+            if matches!(
+                event,
+                Ring { .. } | TrialRing { .. } | Egg { .. } | JoustWin { .. }
+            ) {
                 self.chain = if tick - self.last < 120 {
                     self.chain + 1
                 } else {
@@ -332,41 +326,20 @@ impl Game {
         if self.live {
             let best = n(&self.book.data["level"]).max(level(&self.s) as i64);
             self.book.data["level"] = json!(best);
-            let score = n(&self.s["sim"]["score"]);
+            let score = self.s.sim.score;
             if score > n(&self.book.data["score"]) {
                 self.book.data["score"] = json!(score)
             }
         }
     }
-    fn step(&mut self, input: &PilotInput) -> Vec<V> {
+    fn step(&mut self, input: &PilotInput) -> Vec<Event> {
         let film = self.cinema();
         self.prev.clone_from(&self.s);
-        let mut events = self.e.tick(&mut self.s, input);
-        // The directed soundtrack cues live under presentation in 4.0.
-        // Emit them at the first displayed tick, outside the checkpointed
-        // simulation so the original event serial remains deterministic.
-        if self.cinema()
-            && self.s["cinema"]["shotTick"] == 1
-            && !events.iter().any(|e| e["type"] == "CINEMA_CUE")
-        {
-            let c = &self.s["cinema"];
-            if let Some(shot) = arr(&self.e.authority["cinema"]["shots"])
-                .iter()
-                .find(|s| s["filmId"] == c["filmId"] && s["shotIndex"] == c["shotIndex"])
-            {
-                let cue = string(&shot["presentation"]["audioCue"]);
-                if !cue.is_empty() && cue != "NONE" {
-                    events.push(json!({"type":"CINEMA_CUE","cue":cue}))
-                }
-            }
-        }
+        let events = self.rules.tick(&mut self.s, input);
         if let Screen::Film(_) = self.screen {
             if !self.cinema() {
-                let next = FILMS
-                    .iter()
-                    .position(|&x| self.s["cinema"]["filmId"] == x)
-                    .unwrap()
-                    + 1;
+                let shown = FILMS.iter().position(|&x| self.s.cinema.film_id == x);
+                let next = shown.expect("a film of the theater") + 1;
                 if self.playlist && next < 6 && !input.held {
                     self.watch(next, false);
                     self.playlist = true;
@@ -376,24 +349,26 @@ impl Game {
             }
             return events;
         }
-        if self.cinema() != film
-            || events
-                .iter()
-                .any(|e| matches!(string(&e["type"]), "PLAYER_DEATH" | "BOSS_TRIAL_TIMEOUT"))
-        {
+        let thrown = |e: &Event| {
+            matches!(
+                e,
+                Event::PlayerDeath { .. } | Event::BossTrialTimeout { .. }
+            )
+        };
+        if self.cinema() != film || events.iter().any(thrown) {
             self.wings = Wings::default()
         }
-        if self.prev["world"]["contentId"] != self.s["world"]["contentId"]
-            || self.prev["boss"]["phase"] != self.s["boss"]["phase"]
+        if self.prev.world.content_id != self.s.world.content_id
+            || self.prev.boss.phase != self.s.boss.phase
         {
-            self.c = arena_content(&self.e.authority, &self.s);
+            self.c = self.rules.arena(&self.s);
             self.entered = self.tick();
             self.notice = ("", 0);
         }
         self.track(&events);
-        let out = self.s["sim"]["shell"] == "GAMEOVER";
+        let out = self.s.sim.shell == Shell::Gameover;
         if let Some(mut r) = self.round {
-            let won = events.iter().any(|e| e["type"] == "BOSS_CLEAR");
+            let won = events.iter().any(|e| matches!(e, Event::BossClear { .. }));
             if won || out {
                 r.total += self.tick();
                 self.round = Some(r);
@@ -410,10 +385,11 @@ impl Game {
             if out {
                 self.go(Screen::Out)
             }
-            if self.s["sim"]["shell"] == "WINNER" {
+            if self.s.sim.shell == Shell::Winner {
                 self.go(Screen::Won)
             }
-            if self.tick() % 600 == 0 || events.iter().any(|e| e["type"] == "CHECKPOINT_REQUEST") {
+            let asked = events.iter().any(|e| matches!(e, Event::Checkpoint(_)));
+            if self.tick() % 600 == 0 || asked {
                 self.checkpoint()
             }
         }
@@ -469,11 +445,11 @@ fn hit(buttons: &Buttons, p: Vec2) -> Option<Action> {
         .map(|(_, a)| *a)
 }
 impl Game {
-    fn event(&mut self, e: Event, display: Display, buttons: &Buttons) -> Option<Action> {
+    fn event(&mut self, e: Input, display: Display, buttons: &Buttons) -> Option<Action> {
         use KeyCode::*;
         let fly = matches!(self.screen, Screen::Play | Screen::Film(_));
         match e {
-            Event::Down(id, p) => {
+            Input::Down(id, p) => {
                 let p = display.point(p);
                 if let Some(a) = hit(buttons, p) {
                     return Some(a);
@@ -497,13 +473,13 @@ impl Game {
                     }
                 }
             }
-            Event::Move(id, p) => self.wings.drag(id, display.point(p)),
-            Event::Up(id, cancel) => self.wings.up(id, cancel),
-            Event::Key(Escape | Backspace, true) => return Some(Action::Back),
-            Event::Key(P, true) if matches!(self.screen, Screen::Play | Screen::Pause) => {
+            Input::Move(id, p) => self.wings.drag(id, display.point(p)),
+            Input::Up(id, cancel) => self.wings.up(id, cancel),
+            Input::Key(Escape | Backspace, true) => return Some(Action::Back),
+            Input::Key(P, true) if matches!(self.screen, Screen::Play | Screen::Pause) => {
                 return Some(Action::Back)
             }
-            Event::Key(Enter, true) => {
+            Input::Key(Enter, true) => {
                 return match self.screen {
                     Screen::Title => Some(Action::Continue),
                     Screen::Pause => Some(Action::Resume),
@@ -512,7 +488,7 @@ impl Game {
                     _ => None,
                 }
             }
-            Event::Key(k, down) if fly => {
+            Input::Key(k, down) if fly => {
                 let side = match k {
                     A | Left => -1,
                     D | Right => 1,
@@ -531,7 +507,7 @@ impl Game {
                     self.wings.up(id, false)
                 }
             }
-            Event::Away => {
+            Input::Away => {
                 self.wings = Wings::default();
                 self.pause()
             }
@@ -540,15 +516,7 @@ impl Game {
         None
     }
 }
-fn paint(
-    g: &Game,
-    art: &Art,
-    arena: &mut Arena,
-    display: Display,
-    t: f32,
-    dt: f32,
-    alpha: f32,
-) -> Buttons {
+fn paint(g: &Game, art: &Art, arena: &mut Arena, display: Display, t: f32, alpha: f32) -> Buttons {
     clear_background(hex(0x041b40));
     display.apply();
     let still = !flag(&g.book.data["motion"]);
@@ -561,7 +529,6 @@ fn paint(
             alpha,
             52.,
             display.h - 192.,
-            dt,
             still,
         )
     }
@@ -589,7 +556,7 @@ pub async fn run() {
         capture(&art, &mut arena).await;
         return;
     }
-    let mut g = Game::new(Book::load(platform::save_dir()));
+    let mut g = Game::open(platform::save_dir());
     let mut sound = Audio::new();
     let sub = macroquad::input::utils::register_input_subscriber();
     let mut buttons = Vec::new();
@@ -648,20 +615,16 @@ pub async fn run() {
                 let input = g.wings.frame(&g.s, g.cinema());
                 let events = g.step(&input);
                 arena.events(&g.s, &g.c, &events);
-                sound.events(&events, n(&g.s["player"]["x"]) as f32 / 256. + 14.);
+                g.sound(&events, &mut sound);
                 #[cfg(any(target_os = "android", target_os = "ios"))]
                 if flag(&g.book.data["buzz"]) {
-                    let impact = events.iter().any(|e| {
-                        matches!(
-                            string(&e["type"]),
-                            "BOSS_HIT" | "JOUST_WIN" | "PLAYER_DEATH"
-                        )
-                    });
-                    if impact
-                        || events.iter().any(|e| {
-                            e["type"] == "FLAP" || (e["type"] == "LAND" && n(&e["impact"]) > 450)
-                        })
-                    {
+                    use Event::*;
+                    let blow = |e: &Event| {
+                        matches!(e, BossHit { .. } | JoustWin { .. } | PlayerDeath { .. })
+                    };
+                    let touch = |e: &Event| matches!(e, Flap(_) | Land { impact: 451.., .. });
+                    let impact = events.iter().any(blow);
+                    if impact || events.iter().any(touch) {
                         platform::haptic(impact);
                     }
                 }
@@ -681,7 +644,6 @@ pub async fn run() {
             &mut arena,
             display,
             time,
-            dt,
             if g.paused { 1. } else { lag.min(1.) },
         );
         next_frame().await;
@@ -691,12 +653,12 @@ pub async fn run() {
 async fn capture(art: &Art, arena: &mut Arena) {
     let dir = std::path::PathBuf::from(std::env::args().nth(2).expect("--capture DIR"));
     std::fs::create_dir_all(&dir).unwrap();
-    let mut g = Game::new(Book::load(dir.join("test-save")));
+    let mut g = Game::open(dir.join("test-save"));
     let (w, h) = mq::window::screen_size();
     let d = Display::rect(w, h, 0., 0.);
     macro_rules! snap {
         ($tag:expr) => {{
-            let controls = paint(&g, art, arena, d, 1.75, 1. / 60., 1.);
+            let controls = paint(&g, art, arena, d, 1.75, 1.);
             let path = dir.join(format!("{}.png", $tag));
             get_screen_data().export_png(path.to_str().unwrap());
             next_frame().await;
@@ -738,12 +700,9 @@ async fn capture(art: &Art, arena: &mut Arena) {
             g.act(Action::Resume);
         }
         if g.tick() % 30 == 0 {
-            let tag = format!(
-                "{}-{}-{}",
-                level(&g.s),
-                string(&g.s["boss"]["phase"]),
-                string(&g.s["sim"]["shell"])
-            );
+            // Named as a save names them, so that captures of any version compare.
+            let (phase, shell) = (json!(g.s.boss.phase), json!(g.s.sim.shell));
+            let tag = format!("{}-{}-{}", level(&g.s), string(&phase), string(&shell));
             if seen.insert(tag.clone()) {
                 snap!(tag);
             }
@@ -795,7 +754,7 @@ async fn record(art: &Art, arena: &mut Arena) {
     std::fs::create_dir_all(&dir).unwrap();
     let mut video = BufWriter::new(File::create_new(dir.join("flight.rgba")).unwrap());
     let mut audio = BufWriter::new(File::create_new(dir.join("flight.pcm")).unwrap());
-    let mut g = Game::new(Book::load(dir.join("record-save")));
+    let mut g = Game::open(dir.join("record-save"));
     let (mut sound, mut mix) = crate::audio::offline();
     let (w, h) = mq::window::screen_size();
     assert_eq!((w, h), (720., 1440.));
@@ -808,7 +767,7 @@ async fn record(art: &Art, arena: &mut Arena) {
     let flock_only = std::env::args().nth(3).as_deref() == Some("--flock");
     macro_rules! output {
         () => {{
-            paint(&g, art, arena, d, frame as f32 / 60., 1. / 60., 1.);
+            paint(&g, art, arena, d, frame as f32 / 60., 1.);
             let shot = get_screen_data();
             video.write_all(&shot.bytes).unwrap();
             mix(&mut samples);
@@ -827,8 +786,8 @@ async fn record(art: &Art, arena: &mut Arena) {
             g.act(Action::Replace);
             sound.click();
             for _ in 0..if flock_only { 0 } else { 192 } {
-                let cues = g.step(&PilotInput::default());
-                sound.events(&cues, 128.);
+                let events = g.step(&PilotInput::default());
+                g.sound(&events, &mut sound);
                 output!()
             }
             g.act(Action::Skip);
@@ -850,7 +809,7 @@ async fn record(art: &Art, arena: &mut Arena) {
             let events = g.step(&input);
             arena.events(&g.s, &g.c, &events);
             sound.update(1. / 60., g.stage());
-            sound.events(&events, n(&g.s["player"]["x"]) as f32 / 256. + 14.);
+            g.sound(&events, &mut sound);
             // Display the input edges recorded by the original pilot.
             if b & 4 != 0 {
                 if b & 9 != 0 {
@@ -909,7 +868,7 @@ mod tests {
     }
     #[test]
     fn greetings_replay_and_respect_unlocks_and_reduced_motion() {
-        let mut g = Game::new(Book::load(temp("greets")));
+        let mut g = Game::open(temp("greets"));
         g.ui_clock = 1.;
         g.act(Action::Page(2, 1));
         g.act(Action::Page(2, 11));
@@ -933,23 +892,23 @@ mod tests {
     #[test]
     fn held_wing_and_queued_flap_clear_on_timeout_and_death() {
         for timeout in [true, false] {
-            let mut g = Game::new(Book::load(temp("reset")));
+            let mut g = Game::open(temp("reset"));
             g.act(Action::Challenge(0));
             g.wings.down(110, -1, Vec2::ZERO, 1.);
             let mut seen = false;
             for i in 0..1800 {
-                let input = if !timeout && g.s["boss"]["phase"] != "DUEL" {
+                let input = if !timeout && g.s.boss.phase != sim::Showdown::Duel {
                     crate::replay::input(include_bytes!("../tests/rush1.bin")[i])
                 } else {
                     PilotInput::default()
                 };
                 let events = g.step(&input);
-                let desired = if timeout {
-                    "BOSS_TRIAL_TIMEOUT"
-                } else {
-                    "PLAYER_DEATH"
+                let awaited = |e: &Event| match e {
+                    Event::BossTrialTimeout { .. } => timeout,
+                    Event::PlayerDeath { .. } => !timeout,
+                    _ => false,
                 };
-                if events.iter().any(|e| e["type"] == desired) {
+                if events.iter().any(awaited) {
                     seen = true;
                     assert!(!g.wings.held(-1));
                     assert_eq!(g.wings.frame(&g.s, true).flap, None);
@@ -962,29 +921,20 @@ mod tests {
     #[test]
     fn opening_and_complete_playlist() {
         let dir = temp("films");
-        let mut g = Game::new(Book::load(dir.clone()));
-        let shots: V = serde_json::from_str(include_str!("../assets/shots.json")).unwrap();
+        let mut g = Game::open(dir.clone());
         g.act(Action::Theater);
         g.act(Action::Film(6));
         let mut seen = std::collections::HashSet::new();
-        let mut cues = 0;
+        let mut stings = 0;
         for _ in 0..12000 {
             if g.screen == Screen::Theater {
                 break;
             }
-            let c = &g.s["cinema"];
-            let cut = arr(&shots)
-                .iter()
-                .find(|s| s["filmId"] == c["filmId"] && s["shotIndex"] == c["shotIndex"])
-                .unwrap();
-            seen.insert(string(&cut["shotId"]));
-            cues += g
-                .step(&PilotInput::default())
-                .iter()
-                .filter(|e| e["type"] == "CINEMA_CUE")
-                .count();
+            seen.insert(g.shot().expect("a shot on the screen").shot_id.clone());
+            g.step(&PilotInput::default());
+            stings += usize::from(g.sting().is_some());
         }
-        assert!(cues >= 16);
+        assert_eq!(stings, 18);
         assert_eq!(seen.len(), 64);
         assert_eq!(g.screen, Screen::Theater);
         assert!(!g.saved());
@@ -1004,7 +954,7 @@ mod tests {
     #[test]
     fn save_isolated_from_replays_rush_and_cancel() {
         let dir = temp("resume");
-        let mut g = Game::new(Book::load(dir.clone()));
+        let mut g = Game::open(dir.clone());
         g.act(Action::New);
         g.act(Action::Skip);
         for &b in &include_bytes!("../tests/campaign.bin")[..431] {
@@ -1047,16 +997,16 @@ mod tests {
         g.step(&PilotInput::default());
         g.act(Action::Skip);
         g.act(Action::Home);
-        let mut fresh = Game::new(Book::load(dir.clone()));
+        let mut fresh = Game::open(dir.clone());
         fresh.act(Action::Continue);
         assert_eq!(fresh.s, checkpoint);
         assert_eq!(fresh.book.data["records"][5], 3880);
         assert_eq!(fresh.book.data["sound"], false);
-        fresh.s["sim"]["shell"] = json!("GAMEOVER");
-        fresh.s["sim"]["lives"] = json!(0);
+        fresh.s.sim.shell = Shell::Gameover;
+        fresh.s.sim.lives = 0;
         fresh.act(Action::Retry);
         let mut restored = checkpoint;
-        restored["sim"]["lives"] = json!(3);
+        restored.sim.lives = 3;
         assert_eq!(fresh.s, restored);
         std::fs::remove_dir_all(dir).unwrap()
     }

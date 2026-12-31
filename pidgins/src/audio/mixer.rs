@@ -101,6 +101,7 @@ impl Music {
     }
 }
 
+#[derive(Debug)]
 pub(super) struct Cue {
     start: f32,
     end: f32,

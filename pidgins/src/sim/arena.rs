@@ -1,7 +1,7 @@
 //! The room in play: what the data says of a level, shaped for this moment
 //! of the climb. It changes only when the climb moves on.
 use super::{
-    data::{Campaign, Duel, Entrance, Guide, Part, PerchPlan, Ring, Sway},
+    data::{Campaign, Duel, Entrance, Guide, Part, PerchPlan, Ring, Still, Sway, MILESTONES},
     event::Event,
     state::{Class, Habit, Motion, Objectives, Perch, Pilot, Shell, Showdown, State, World, UNIT},
 };
@@ -66,6 +66,18 @@ pub struct Recruit {
 }
 
 impl Arena {
+    /// Whether the flight is in a room of the climb or with a boss, and not
+    /// in between, where only a save gone wrong can put it.
+    pub(super) fn exists(state: &State) -> bool {
+        let won = state.sim.shell == Shell::Winner && state.boss.cleared.contains(&29);
+        let with_a_boss = state.boss.phase != Showdown::None;
+        let at = if with_a_boss {
+            state.boss.milestone
+        } else {
+            state.level()
+        };
+        won || with_a_boss == MILESTONES.contains(&at)
+    }
     pub fn of(game: &Campaign, state: &State) -> Self {
         let won = state.sim.shell == Shell::Winner && state.boss.cleared.contains(&29);
         if won {
@@ -150,6 +162,13 @@ impl Arena {
             }),
         }
     }
+    /// The level the data knows it by.
+    pub fn level(&self) -> i64 {
+        match &self.scene {
+            Scene::Room(room) => room.level,
+            Scene::Lair(lair) => lair.milestone,
+        }
+    }
     pub fn as_room(&self) -> Option<&Room> {
         match &self.scene {
             Scene::Room(room) => Some(room),
@@ -204,6 +223,18 @@ impl Arena {
             _ => 6,
         }
     }
+    /// How far up the room the pilot has come: the Sparks flown, held to
+    /// two ahead of the sixths of its rivals dealt with.
+    pub fn headway(&self, objectives: &Objectives) -> usize {
+        let all = self.roster.len();
+        let sixths = match self.as_room() {
+            Some(room) if room.rivals_count && all > 0 => {
+                objectives.rivals_met().min(all) * 6 / all
+            }
+            _ => 6,
+        };
+        self.rings_flown(objectives).min(sixths + 2)
+    }
     /// How many of the rivals may have arrived by now. The first Spark of
     /// a room is flown in peace, and each of the next four lets in a quarter.
     pub(super) fn arrivals(&self, objectives: &Objectives) -> usize {
@@ -247,7 +278,7 @@ impl PerchPlan {
         perch.rect = self.rect;
         perch.collidable = true;
         match self.motion {
-            Sway::Still(_) => {
+            Sway::Still(Still::Static) => {
                 perch.phase = Motion::Static;
                 perch.tick = tick % still_period.max(1);
             }

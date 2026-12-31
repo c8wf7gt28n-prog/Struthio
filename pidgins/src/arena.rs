@@ -2,6 +2,9 @@
 //! surfaces. One logical unit is 256 physics subpixels and 390/256 UI units.
 mod animation;
 use super::*;
+use crate::sim::{
+    Body, Class, Event, Lava, Life, Motion, Perch, Pilot, Rival, Shell, Showdown, State,
+};
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
@@ -38,6 +41,15 @@ fn tint(opacity: f32) -> Color {
 fn crop(v: &V) -> Rect {
     Rect::new(f(&v[0]), f(&v[1]), f(&v[2]), f(&v[3]))
 }
+/// A perch as the rules keep it: left, top, width and height in pixels.
+fn outline(rect: [i64; 4]) -> Rect {
+    let [x, y, w, h] = rect.map(|side| side as f32);
+    Rect::new(x, y, w, h)
+}
+/// Where a body is, in pixels.
+fn place(body: &Body) -> Vec2 {
+    vec2(body.x as f32, body.y as f32) / 256.
+}
 fn interp(old: f32, now: f32, a: f32) -> f32 {
     old + (now - old) * a
 }
@@ -60,43 +72,16 @@ fn vertical_frame(h: f32, climb: bool, camera: f32) -> (f32, f32) {
         (scale, h - 14. - 336. * scale)
     }
 }
-fn motion(s: &V, old: &V, a: f32) -> Vec2 {
-    let now = vec2(f(&s["x"]), f(&s["y"])) / 256.;
-    if old["x"].is_null() {
-        return now;
-    }
-    let dy = f(&old["y"]) / 256. - now.y;
-    let dx = distance(f(&old["x"]) / 256. - now.x);
+/// Where to paint a body between the last tick and this one. A body that
+/// wrapped round the room or was set down somewhere new is not in between.
+fn motion(now: &Body, old: &Body, grounded: bool, a: f32) -> Vec2 {
+    let at = place(now);
+    let dy = old.y as f32 / 256. - at.y;
+    let dx = distance(old.x as f32 / 256. - at.x);
     if dy.abs() > 12. || dx.abs() > 12. {
-        return now;
+        return at;
     }
-    now + vec2(
-        dx,
-        if s["groundedPlatformId"].is_null() {
-            dy
-        } else {
-            0.
-        },
-    ) * (1. - a)
-}
-
-// This is the same two-step grace shown by the campaign's next Spark.
-fn progress(s: &V, c: &V) -> usize {
-    let o = &s["objectives"];
-    let sparks = if c["ringsProgression"] == false {
-        6
-    } else {
-        (f(&o["ringMask"]) as u32).count_ones() as usize
-    };
-    let resolved =
-        (f(&o["spawnCursor"]) as usize).saturating_sub(rows(&o["authorizedActorIds"]).len());
-    let total = rows(&c["rosterList"]).len();
-    let combat = if c["combatProgression"] == false || total == 0 {
-        6
-    } else {
-        6 * resolved / total
-    };
-    sparks.min(combat + 2).min(6)
+    at + vec2(dx, if grounded { 0. } else { dy }) * (1. - a)
 }
 
 #[derive(Default)]
@@ -112,31 +97,45 @@ struct Follow {
     lead: f32,
 }
 impl Follow {
-    fn resolve(&mut self, s: &V, c: &V, stage: usize, a: f32, still: bool) -> (f32, f32, f32) {
-        let tick = f(&s["sim"]["tick"]) as i64;
-        let room = word(&s["world"]["contentId"]);
+    fn resolve(
+        &mut self,
+        s: &State,
+        c: &sim::Arena,
+        stage: usize,
+        a: f32,
+        still: bool,
+    ) -> (f32, f32, f32) {
+        let tick = s.sim.tick;
+        let room = &s.world.content_id;
         // Reconstruct directly on a seek or checkpoint restore. Live frames
         // advance at most six ticks, so a larger gap isn't camera motion.
         let cut =
-            self.room != room || !(0..=6).contains(&(tick - self.step)) || self.stage != stage;
-        let p = &s["player"];
-        let normal = c["kind"] == "NORMAL";
-        let second = f(&c["level"]) > [1., 6., 12., 18., 24., 29.][stage];
-        let base = if !normal || second { -CYCLE } else { 0. };
-        let vx = f(&p["vx"]);
-        let vy = if still { 0. } else { f(&p["vy"]) / 256. };
+            self.room != *room || !(0..=6).contains(&(tick - self.step)) || self.stage != stage;
+        let pilot = &s.player;
+        let climbs = c.as_room().is_some();
+        // A stage is painted two rooms tall. Its second room and its boss
+        // are met in the upper one.
+        let upper = !climbs || c.level() > [1, 6, 12, 18, 24, 29][stage];
+        let base = if upper { -CYCLE } else { 0. };
+        let vx = pilot.body.vx as f32;
+        let vy = if still {
+            0.
+        } else {
+            pilot.body.vy as f32 / 256.
+        };
         let pan = if still {
             0.
         } else {
             vx.signum() * 8.5 * smooth((vx.abs() - 24.) / 330.)
         };
-        let target = if normal {
-            let steps = if f(&p["invulnerableTicks"]) > 90. {
-                0
+        let target = if climbs {
+            // This is the same two-step grace shown by the room's next Spark.
+            let steps = if pilot.flies() {
+                c.headway(&s.objectives)
             } else {
-                progress(s, c)
+                0
             };
-            let anchor = f(&p["y"]) / 128. + 25.;
+            let anchor = pilot.body.y as f32 / 128. + 25.;
             let high = 58. + (-vy * 4.).clamp(0., 10.);
             let low = 230. - (vy * 3.).clamp(0., 12.);
             base + (CYCLE - 56. * steps as f32)
@@ -146,7 +145,7 @@ impl Follow {
             base
         };
         if cut {
-            self.room = room.into();
+            self.room.clone_from(room);
             self.stage = stage;
             self.top = target;
             self.old = target;
@@ -181,13 +180,31 @@ impl Follow {
     }
 }
 
+/// A moment of the flight that the playfield marks with light.
 struct Flash {
-    kind: String,
+    mark: Mark,
     start: f32,
     x: f32,
     y: f32,
-    platform: String,
-    impact: f32,
+}
+#[derive(PartialEq)]
+enum Mark {
+    Spark,
+    AllSparks,
+    Egg,
+    Clash,
+    JoustWin,
+    BossHit,
+    BossBeaten,
+    DuelOpens,
+    Death,
+    Dart,
+    Bump,
+    /// On a perch, and how hard.
+    Landing {
+        perch: String,
+        impact: f32,
+    },
 }
 
 // Keep the last sixth of a second in world coordinates. Reprojecting these
@@ -202,22 +219,22 @@ struct FlightPath {
 }
 
 impl FlightPath {
-    fn sample(&mut self, s: &V, tick: f32, cast: &animation::Cast) {
-        let p = &s["player"];
-        if !p["groundedPlatformId"].is_null()
-            || p["lavaPhase"] == "SINK"
+    fn sample(&mut self, s: &State, tick: f32, cast: &animation::Cast) {
+        let pilot = &s.player;
+        if pilot.grounded_platform_id.is_some()
+            || pilot.lava_phase == Lava::Sink
             || cast.reduced
-            || f(&p["invulnerableTicks"]) > 90.
-            || s["sim"]["shell"] != "PLAY"
-            || s["boss"]["phase"] == "TRANSITION"
+            || !pilot.flies()
+            || s.sim.shell != Shell::Play
+            || s.boss.phase == Showdown::Transition
         {
             self.positions.clear();
             self.feathers.clear();
             return;
         }
-        let pos = vec2(f(&p["x"]), f(&p["y"])) / 256.;
-        let room = word(&s["world"]["contentId"]);
-        if room != self.room
+        let pos = place(&pilot.body);
+        let room = &s.world.content_id;
+        if *room != self.room
             || tick != self.tick + 1.
             || self.positions.back().is_some_and(|last| {
                 distance(pos.x - last.x).abs() > 12. || (pos.y - last.y).abs() > 12.
@@ -225,10 +242,10 @@ impl FlightPath {
         {
             self.positions.clear();
             self.feathers.clear();
-            self.room = room.to_owned();
+            self.room.clone_from(room);
         }
         self.feathers.retain(|(start, _, _)| tick - start <= 18.);
-        if let Some(side) = cast.get(p, 0).and_then(animation::Track::feather) {
+        if let Some(side) = cast.pilot().and_then(animation::Track::feather) {
             self.feathers.push_back((tick, pos, side as f32));
         }
         if self.positions.len() == WAKE_SAMPLES {
@@ -270,40 +287,49 @@ impl Arena {
         self.bursts.clear();
         self.cast = animation::Cast::default();
     }
-    pub fn events(&mut self, s: &V, c: &V, events: &[V]) {
-        let tick = f(&s["sim"]["tick"]);
-        let p = &s["player"];
-        self.cast.sample(s, c, events);
+    pub fn events(&mut self, s: &State, c: &sim::Arena, events: &[Event]) {
+        let tick = s.sim.tick as f32;
+        let pilot = place(&s.player.body);
+        self.cast.sample(s, c.act, events);
         self.flight.sample(s, tick, &self.cast);
-        for e in events {
-            let kind = word(&e["type"]);
-            let (x, y) = match kind {
-                "RING" => {
-                    let Some(r) = rows(&c["rings"]).iter().find(|r| r["id"] == e["ringId"]) else {
+        for event in events {
+            let at = |x: &i64, y: &i64| vec2(*x as f32, *y as f32);
+            let (mark, at) = match event {
+                Event::Ring { ring_id, .. } | Event::TrialRing { ring_id, .. } => {
+                    let Some(ring) = c.rings.iter().find(|ring| ring.id == *ring_id) else {
                         continue;
                     };
-                    (f(&r["center"][0]), f(&r["center"][1]))
+                    (Mark::Spark, at(&ring.center[0], &ring.center[1]))
                 }
-                "SPARK_CLEAR" | "BOSS_CLEAR" | "BOSS_DUEL_UNLOCK" => {
-                    (f(&p["x"]) / 256. + 14., f(&p["y"]) / 256. + 16.)
-                }
-                "EGG" | "BOSS_HIT" | "JOUST_WIN" | "JOUST_CLASH" | "PLAYER_DEATH" | "LAND"
-                | "DART" | "HEAD_BUMP" => {
-                    if kind == "DART" {
-                        (f(&p["x"]) / 256. + 15., f(&p["y"]) / 256. + 10.)
-                    } else {
-                        (f(&e["x"]), f(&e["y"]))
-                    }
+                Event::SparkClear { .. } => (Mark::AllSparks, pilot + vec2(14., 16.)),
+                Event::BossClear { .. } => (Mark::BossBeaten, pilot + vec2(14., 16.)),
+                Event::BossDuelUnlock { .. } => (Mark::DuelOpens, pilot + vec2(14., 16.)),
+                Event::Dart(_) => (Mark::Dart, pilot + vec2(15., 10.)),
+                Event::Egg { x, y, .. } => (Mark::Egg, at(x, y)),
+                Event::BossHit { x, y, .. } => (Mark::BossHit, at(x, y)),
+                Event::JoustWin { x, y, .. } => (Mark::JoustWin, at(x, y)),
+                Event::JoustClash { x, y, .. } => (Mark::Clash, at(x, y)),
+                Event::PlayerDeath { x, y } => (Mark::Death, at(x, y)),
+                Event::HeadBump { x, y } => (Mark::Bump, at(x, y)),
+                Event::Land {
+                    platform,
+                    x,
+                    y,
+                    impact,
+                } => {
+                    let landing = Mark::Landing {
+                        perch: platform.clone(),
+                        impact: *impact as f32,
+                    };
+                    (landing, at(x, y))
                 }
                 _ => continue,
             };
             self.bursts.push(Flash {
-                kind: kind.into(),
+                mark,
                 start: tick,
-                x,
-                y,
-                platform: word(&e["platform"]).into(),
-                impact: f(&e["impact"]),
+                x: at.x,
+                y: at.y,
             });
         }
         self.bursts
@@ -313,27 +339,26 @@ impl Arena {
     pub fn draw(
         &mut self,
         art: &Art,
-        s: &V,
-        c: &V,
-        prev: &V,
+        s: &State,
+        c: &sim::Arena,
+        prev: &State,
         alpha: f32,
         top: f32,
         height: f32,
-        _dt: f32,
         still: bool,
     ) {
         // A checkpoint can be painted before its first new simulation step.
         self.cast.reduced = still;
-        self.cast.sample(s, c, &[]);
-        let stage = rows(&s["boss"]["cleared"]).len().min(5);
+        self.cast.sample(s, c.act, &[]);
+        let stage = s.boss.cleared.len().min(5);
         let h = height / K;
         let alpha = alpha.clamp(0., 1.);
         let (cam, pan, climb) = self.camera.resolve(s, c, stage, alpha, still);
-        let tick = (f(&s["sim"]["tick"]) - 1. + alpha).max(0.);
+        let tick = (s.sim.tick as f32 - 1. + alpha).max(0.);
         let mut shake = 0.;
         if !still {
             for b in &self.bursts {
-                if matches!(b.kind.as_str(), "BOSS_HIT" | "PLAYER_DEATH" | "JOUST_WIN") {
+                if matches!(b.mark, Mark::BossHit | Mark::Death | Mark::JoustWin) {
                     let t = (tick - b.start).max(0.);
                     if t < 10. {
                         shake += 2.0 * (t * 2.1).sin() * (1. - t / 10.);
@@ -341,7 +366,7 @@ impl Arena {
                 }
             }
         }
-        let (scale, origin) = vertical_frame(h, c["kind"] == "NORMAL", cam);
+        let (scale, origin) = vertical_frame(h, c.as_room().is_some(), cam);
         let offset = origin + shake;
         let view = View {
             arena: self,
@@ -358,25 +383,60 @@ impl Arena {
             still,
         };
         view.world();
-        for platform in rows(&s["world"]["platforms"]) {
-            view.platform(s, platform);
+        for perch in &s.world.platforms {
+            view.platform(&s.world.content_id, perch);
         }
         view.sparks(s, c);
         view.wind(s);
-        let old = if prev["world"]["contentId"] == s["world"]["contentId"] {
+        // The room before is no guide to where a bird was a tick ago.
+        let old = if prev.world.content_id == s.world.content_id {
             prev
         } else {
             s
         };
-        for actor in rows(&s["actors"]) {
-            let before = rows(&old["actors"])
+        for rival in &s.actors {
+            let before = old
+                .actors
                 .iter()
-                .find(|r| r["id"] == actor["id"])
-                .unwrap_or(actor);
-            view.actor(s, c, actor, before, alpha, false);
+                .find(|before| before.id == rival.id)
+                .unwrap_or(rival);
+            view.actor(s, c, Flier::Rival(rival), &before.body, alpha);
         }
-        view.actor(s, c, &s["player"], &old["player"], alpha, true);
+        view.actor(s, c, Flier::Pilot(&s.player), &old.player.body, alpha);
         view.feedback();
+    }
+}
+
+/// A bird of the room: the pilot, or one of the rivals.
+#[derive(Clone, Copy)]
+enum Flier<'a> {
+    Pilot(&'a Pilot),
+    Rival(&'a Rival),
+}
+impl<'a> Flier<'a> {
+    fn pilot(self) -> Option<&'a Pilot> {
+        match self {
+            Self::Pilot(pilot) => Some(pilot),
+            Self::Rival(_) => None,
+        }
+    }
+    fn rival(self) -> Option<&'a Rival> {
+        match self {
+            Self::Rival(rival) => Some(rival),
+            Self::Pilot(_) => None,
+        }
+    }
+    fn body(self) -> &'a Body {
+        match self {
+            Self::Pilot(pilot) => &pilot.body,
+            Self::Rival(rival) => &rival.body,
+        }
+    }
+    fn facing(self) -> i64 {
+        match self {
+            Self::Pilot(pilot) => pilot.facing,
+            Self::Rival(rival) => rival.facing,
+        }
     }
 }
 
@@ -828,16 +888,16 @@ impl View<'_> {
         }
     }
 
-    fn platform(&self, s: &V, p: &V) {
-        if matches!(word(&p["phase"]), "REMOVED" | "GONE" | "ABSENT") {
+    fn platform(&self, room: &str, p: &Perch) {
+        if p.phase == Motion::Removed {
             return;
         }
-        let box_ = crop(&p["rect"]);
+        let box_ = outline(p.rect);
         let (y, w) = (self.y(box_.y), box_.w);
         if y > self.h + 24. || y < -96. {
             return;
         }
-        if p["id"] == "GROUND" {
+        if p.id == "GROUND" {
             if y + 13. < self.h {
                 draw_rectangle(
                     0.,
@@ -858,7 +918,7 @@ impl View<'_> {
             );
             return;
         }
-        let name = format!("{}/{}", word(&s["world"]["contentId"]), word(&p["id"]));
+        let name = format!("{room}/{}", p.id);
         let info = &self.arena.models[&name];
         // Legacy save IDs can reference layouts outside the current route.
         let info = if info.is_null() {
@@ -878,7 +938,7 @@ impl View<'_> {
             .bursts
             .iter()
             .rev()
-            .find(|b| b.kind == "LAND" && b.platform == word(&p["id"]));
+            .find(|b| matches!(&b.mark, Mark::Landing { perch, .. } if *perch == p.id));
         let age = landing.map_or(100., |b| (self.tick - b.start).max(0.));
         let spring = if self.still {
             0.
@@ -1017,7 +1077,7 @@ impl View<'_> {
                     1.,
                 );
             }
-            if p["phase"] == "TRANSITION" || p["phase"] == "WARN" {
+            if p.phase == Motion::Transition {
                 draw_rectangle(x * K, self.top + y * K, w * K, 1.4, hex(0xff7f45));
             }
         }
@@ -1041,36 +1101,36 @@ impl View<'_> {
         self.icon(if egg { "egg0" } else { "spark1" }, x, cy, 15.);
     }
 
-    fn sparks(&self, s: &V, c: &V) {
-        let trial = c["kind"] == "BOSS";
-        if trial && s["boss"]["phase"] != "RINGS" {
+    fn sparks(&self, s: &State, c: &sim::Arena) {
+        let trial = c.as_lair().is_some();
+        if trial && s.boss.phase != Showdown::Rings {
             return;
         }
-        let mask = f(if trial {
-            &s["boss"]["ringsMask"]
+        let mask = if trial {
+            s.boss.rings_mask
         } else {
-            &s["objectives"]["ringMask"]
-        }) as u32;
-        let gate = progress(s, c);
-        for (i, r) in rows(&c["rings"]).iter().enumerate() {
-            let x = f(&r["center"][0]);
-            let y = self.y(f(&r["center"][1]));
+            s.objectives.ring_mask
+        } as u32;
+        let gate = c.headway(&s.objectives);
+        for (i, ring) in c.rings.iter().enumerate() {
+            let x = ring.center[0] as f32;
+            let y = self.y(ring.center[1] as f32);
             if mask & (1 << i) != 0 {
                 if trial {
                     self.stamp("locked", x, y, 22., 22., 0., 0.7)
                 }
                 continue;
             }
-            let open = trial || c["kind"] != "NORMAL" || i <= gate;
-            if !open {
+            // The Sparks of a trial are all open. A room's wait on its rivals.
+            if !trial && i > gate {
                 self.icon("locked", x, y, 24.);
-                if let Some(r) = rows(&s["actors"])
-                    .iter()
-                    .find(|r| matches!(word(&r["lifecycle"]), "EGG" | "DISMOUNTED"))
-                {
-                    let y = self.y(f(&r["y"]) / 256. + 18.);
+                let fallen =
+                    |rival: &&Rival| matches!(rival.lifecycle, Life::Egg | Life::Dismounted);
+                if let Some(rival) = s.actors.iter().find(fallen) {
+                    let at = place(&rival.body);
+                    let y = self.y(at.y + 18.);
                     if y < 6. || y > self.h - 6. {
-                        self.pointer(f(&r["x"]) / 256. + 14., y < 6., true)
+                        self.pointer(at.x + 14., y < 6., true)
                     }
                 }
                 break;
@@ -1111,15 +1171,12 @@ impl View<'_> {
         }
     }
 
-    fn shadow(&self, s: &V, x: f32, feet: f32, egg: bool) {
+    fn shadow(&self, s: &State, x: f32, feet: f32, egg: bool) {
         let mut gap = 30.;
         let mut plane = 0.;
         let mut bounds = (0., 256.);
-        for p in rows(&s["world"]["platforms"]) {
-            if p["collidable"] != true {
-                continue;
-            }
-            let r = crop(&p["rect"]);
+        for perch in s.world.platforms.iter().filter(|perch| perch.collidable) {
+            let r = outline(perch.rect);
             let d = r.y - feet;
             let dx = distance(x - r.x - r.w / 2.);
             if d >= -0.5 && d < gap && dx.abs() < r.w / 2. + 6.5 {
@@ -1235,7 +1292,7 @@ impl View<'_> {
             .bursts
             .iter()
             .rev()
-            .find(|b| matches!(b.kind.as_str(), "EGG" | "RING"))
+            .find(|b| matches!(b.mark, Mark::Egg | Mark::Spark))
         else {
             return;
         };
@@ -1243,7 +1300,7 @@ impl View<'_> {
         if q >= 1. {
             return;
         }
-        let light = if hit.kind == "EGG" {
+        let light = if hit.mark == Mark::Egg {
             "light0"
         } else {
             "light1"
@@ -1265,14 +1322,14 @@ impl View<'_> {
         }
     }
 
-    fn wind(&self, s: &V) {
-        if self.still || s["sim"]["shell"] != "PLAY" || s["player"]["lavaPhase"] == "SINK" {
+    fn wind(&self, s: &State) {
+        if self.still || s.sim.shell != Shell::Play || s.player.lava_phase == Lava::Sink {
             return;
         }
         if let Some((x, feet, age)) = self
             .arena
             .cast
-            .get(&s["player"], 0)
+            .pilot()
             .and_then(animation::Track::launch_wind)
         {
             let spread = 1. - (1. - age).powi(2);
@@ -1361,11 +1418,11 @@ impl View<'_> {
         }
     }
 
-    fn egg(&self, r: &V, role: usize, x: f32, feet: f32) {
-        let flip = r["facing"] == -1;
-        let timer = f(&r["timer"]);
+    fn egg(&self, rival: &Rival, role: usize, x: f32, feet: f32) {
+        let flip = rival.facing == -1;
+        let timer = rival.timer as f32;
         let frac = self.tick.fract();
-        if r["lifecycle"] == "HATCHING" {
+        if rival.lifecycle == Life::Hatching {
             self.hatch(
                 role,
                 flip,
@@ -1375,7 +1432,7 @@ impl View<'_> {
             );
             return;
         }
-        let falling = r["lifecycle"] == "DISMOUNTED";
+        let falling = rival.lifecycle == Life::Dismounted;
         // Only the protected six ticks are a daze. From the very first
         // collectible tick onwards the whole egg must be visible.
         if falling && timer > 24. {
@@ -1419,7 +1476,7 @@ impl View<'_> {
             }
             return;
         }
-        let phase = self.t + f(&r["id"]) * 19.;
+        let phase = self.t + rival.id as f32 * 19.;
         let age = 360. - timer + frac;
         let urgent = smooth((age - 292.) / 62.) * smooth((360. - age) / 5.);
         let pulse = ((age % 120.) * 0.38).sin() * (-(age % 120.) * 0.065).exp();
@@ -1547,34 +1604,44 @@ impl View<'_> {
         }
     }
 
-    fn actor(&self, s: &V, c: &V, r: &V, prev: &V, alpha: f32, pilot: bool) {
-        let boss = r["class"] == "BOSS";
-        let role = if pilot { 0 } else { animation::role(r, c) };
-        let track = self.arena.cast.get(r, role);
-        let life = word(&r["lifecycle"]);
-        if life == "REMOVED" {
+    fn actor(&self, s: &State, c: &sim::Arena, flier: Flier, before: &Body, alpha: f32) {
+        let (pilot, rival) = (flier.pilot(), flier.rival());
+        let life = rival.map(|rival| rival.lifecycle);
+        if life == Some(Life::Removed) {
             return;
         }
-        let egg = matches!(life, "EGG" | "DISMOUNTED" | "HATCHING");
-        let mut pos = motion(r, prev, alpha);
-        if life == "MOUNTED" && track.is_some_and(animation::Track::grounded) {
-            pos.y = f(&r["y"]) / 256.;
+        let boss = rival.is_some_and(|rival| rival.class == Class::Boss);
+        let (role, track) = match flier {
+            Flier::Pilot(_) => (0, self.arena.cast.pilot()),
+            Flier::Rival(rival) => (animation::role(rival, c.act), self.arena.cast.rival(rival)),
+        };
+        let egg = rival.filter(|rival| {
+            matches!(
+                rival.lifecycle,
+                Life::Egg | Life::Dismounted | Life::Hatching
+            )
+        });
+        let body = flier.body();
+        let standing = pilot.is_some_and(|pilot| pilot.grounded_platform_id.is_some());
+        let mut pos = motion(body, before, standing, alpha);
+        if life == Some(Life::Mounted) && track.is_some_and(animation::Track::grounded) {
+            pos.y = body.y as f32 / 256.;
         }
         let size = diameter(role);
-        let entrance = s["boss"]["phase"] == "TRANSITION";
-        let time = f(&s["world"]["platforms"][0]["tick"]) + self.tick.fract();
+        // A boss comes in while the trial's perches are cleared away.
+        let entrance = c.as_lair().filter(|_| s.boss.phase == Showdown::Transition);
+        let time = s.world.clock() as f32 + self.tick.fract();
         let (mut pose, mut flip) =
-            track.map_or((0, r["facing"] == -1), |track| track.pose(self.still));
-        if entrance && boss {
-            let at = f(&c["record"]["transition"]["placeActorsAt"]);
-            self.enter_boss(role, pos, time - at);
+            track.map_or((0, flier.facing() == -1), |track| track.pose(self.still));
+        if let (Some(lair), true) = (entrance, boss) {
+            self.enter_boss(role, pos, time - lair.entrance.place_actors_at as f32);
             return;
         }
-        if entrance && pilot {
-            let spawn = &c["record"]["duel"]["playerSpawn"];
+        if let (Some(lair), Some(_)) = (entrance, pilot) {
+            let [x, y] = lair.duel.player_spawn.map(|side| side as f32);
             let t = if self.still { 1. } else { (time / 57.).min(1.) };
-            flip = t < 0.68 && f(&spawn[0]) < pos.x;
-            pos = pos.lerp(vec2(f(&spawn[0]), f(&spawn[1])), smooth(t));
+            flip = t < 0.68 && x < pos.x;
+            pos = pos.lerp(vec2(x, y), smooth(t));
             pos.x += 13. * (t * PI).sin();
             pose = if self.still {
                 195
@@ -1592,16 +1659,16 @@ impl View<'_> {
                 196
             };
         }
+        let entrance = entrance.is_some();
         let d = if flip { -1. } else { 1. };
         let feet = self.y(pos.y + 25.);
         let cy = center_y(feet, size);
-        let inv = f(&r["invulnerableTicks"]);
-        let timer = f(&r["timer"]);
+        let inv = pilot.map_or(0, |pilot| pilot.invulnerable_ticks);
         for x in [pos.x + 15., pos.x + 271., pos.x - 241.] {
             if !(-42.0..298.).contains(&x) {
                 continue;
             }
-            if inv > 90. {
+            if inv > 90 {
                 for i in 0..3 {
                     let a = self.t * 0.13 + i as f32;
                     self.stamp(
@@ -1616,11 +1683,13 @@ impl View<'_> {
                 }
                 continue;
             }
-            if matches!(life, "SPAWNING" | "REMOUNTING") {
-                let phase = self.t + f(&r["id"]) * 17.;
+            if let Some(rival) =
+                rival.filter(|rival| matches!(rival.lifecycle, Life::Spawning | Life::Remounting))
+            {
+                let phase = self.t + rival.id as f32 * 17.;
                 self.icon("air", x, cy, 36.);
-                if life == "REMOUNTING" && !self.still {
-                    let age = 90. - timer + self.tick.fract();
+                if rival.lifecycle == Life::Remounting && !self.still {
+                    let age = 90. - rival.timer as f32 + self.tick.fract();
                     if age < 15. {
                         let k = age / 15.;
                         let w = 30. * (1. - k * k);
@@ -1635,7 +1704,7 @@ impl View<'_> {
                             WHITE,
                         );
                     }
-                } else if life == "SPAWNING" {
+                } else if rival.lifecycle == Life::Spawning {
                     self.art.bird(
                         role,
                         197,
@@ -1658,36 +1727,34 @@ impl View<'_> {
                 continue;
             }
             if !entrance {
-                self.shadow(s, x, pos.y + 25., egg);
+                self.shadow(s, x, pos.y + 25., egg.is_some());
             }
-            if egg {
-                self.egg(r, role, x - 0.5, feet);
+            if let Some(rival) = egg {
+                self.egg(rival, role, x - 0.5, feet);
                 continue;
             }
             let mut frame = pose;
             let mut beat = None;
             if boss {
-                let phase = boss_beat(s, c, role - 4);
+                let phase = boss_beat(s, c);
                 frame = self.challenge(role - 4, x, cy, d, phase, frame);
                 beat = Some(phase);
             }
-            if pilot && !entrance {
-                self.wake(pos, x, cy, f(&r["vy"]));
+            if pilot.is_some() && !entrance {
+                self.wake(pos, x, cy, body.vy as f32);
                 self.reward(x, cy);
             }
-            if pilot && inv > 0. {
+            if inv > 0 {
                 self.icon("aura2", x, cy, 58.);
                 for side in [-1., 1.] {
                     self.icon("star", x + side * 19., cy + 5. * (self.t * 0.14).sin(), 6.);
                 }
             }
-            if pilot
-                && !self.still
-                && !entrance
-                && r["groundedPlatformId"].is_null()
-                && r["lavaPhase"] != "SINK"
-            {
-                let vx = f(&r["vx"]);
+            let airborne = pilot.filter(|pilot| {
+                pilot.grounded_platform_id.is_none() && pilot.lava_phase != Lava::Sink
+            });
+            if airborne.is_some() && !self.still && !entrance {
+                let vx = body.vx as f32;
                 let dx = ((vx.abs() - 145.) / 299.).clamp(0., 1.);
                 let dir = vx.signum();
                 if dx > 0. {
@@ -1779,7 +1846,7 @@ impl View<'_> {
         frame
     }
 
-    fn crest(&self, s: &V, x: f32, cy: f32, d: f32, beat: Beat) {
+    fn crest(&self, s: &State, x: f32, cy: f32, d: f32, beat: Beat) {
         if !(0.0..256.).contains(&x) {
             return;
         }
@@ -1788,8 +1855,9 @@ impl View<'_> {
             if charging && d < 0. { 46. } else { 18. },
             if charging && d > 0. { 210. } else { 238. },
         );
-        let py = self.y(f(&s["player"]["y"]) / 256. + 10.);
-        let separation = distance(x - f(&s["player"]["x"]) / 256. - 15.).abs();
+        let pilot = place(&s.player.body);
+        let py = self.y(pilot.y + 10.);
+        let separation = distance(x - pilot.x - 15.).abs();
         let lift = (cy - py).min((58. - separation) * 2.).clamp(0., 31.);
         let y = if cy < 40. {
             cy + 29.
@@ -1797,7 +1865,7 @@ impl View<'_> {
             (cy - 29. - lift).max(10.)
         };
         self.stamp("clasp", x, y, 33., 12., 0., 1.);
-        for j in 0..3 - f(&s["boss"]["hits"]) as i32 {
+        for j in 0..3 - s.boss.hits as i32 {
             self.icon("gem", x + (j - 1) as f32 * 9., y, 8.2);
         }
         if charging {
@@ -1829,12 +1897,17 @@ impl View<'_> {
             let q = (age / 22.).min(1.);
             let fade = 1. - q;
             let u = if self.still { 0.15 } else { 1. - fade.powi(3) };
-            match b.kind.as_str() {
-                "RING" | "EGG" | "JOUST_WIN" | "BOSS_HIT" | "JOUST_CLASH" | "PLAYER_DEATH"
-                | "HEAD_BUMP" => {
-                    let spark = b.kind == "RING";
-                    let egg = b.kind == "EGG";
-                    let death = b.kind == "PLAYER_DEATH";
+            match &b.mark {
+                Mark::Spark
+                | Mark::Egg
+                | Mark::JoustWin
+                | Mark::BossHit
+                | Mark::Clash
+                | Mark::Death
+                | Mark::Bump => {
+                    let spark = b.mark == Mark::Spark;
+                    let egg = b.mark == Mark::Egg;
+                    let death = b.mark == Mark::Death;
                     let wave = &format!("wave{}", ((q * 4.) as usize).min(3));
                     let key = if spark {
                         wave.as_str()
@@ -1872,9 +1945,9 @@ impl View<'_> {
                         }
                     }
                 }
-                "LAND" if !self.still && age < 9. => {
+                Mark::Landing { impact, .. } if !self.still && age < 9. => {
                     let t = age / 9.;
-                    let weight = ((b.impact - 384.) / 512.).clamp(0., 1.);
+                    let weight = ((impact - 384.) / 512.).clamp(0., 1.);
                     let spread = 1. - (1. - t).powi(2);
                     self.stamp("ripple", x, y - 2., 12. + spread * 21., 4., 0., 1. - t);
                     for side in [-1., 1.] {
@@ -1902,15 +1975,13 @@ impl View<'_> {
                         }
                     }
                 }
-                "DART" => self.stamp("lift", x, y, 10., 26., 0., fade),
-                "BOSS_CLEAR" | "SPARK_CLEAR" | "BOSS_DUEL_UNLOCK" => {
-                    let win = b.kind != "BOSS_DUEL_UNLOCK";
+                Mark::Dart => self.stamp("lift", x, y, 10., 26., 0., fade),
+                Mark::BossBeaten | Mark::AllSparks | Mark::DuelOpens => {
                     let t = age / 48.;
-                    let label = match b.kind.as_str() {
-                        "BOSS_CLEAR" => "Rival beaten!",
-                        "SPARK_CLEAR" => "All Sparks!",
-                        "BOSS_DUEL_UNLOCK" => "Fly!",
-                        _ => unreachable!(),
+                    let (label, win) = match b.mark {
+                        Mark::BossBeaten => ("Rival beaten!", true),
+                        Mark::AllSparks => ("All Sparks!", true),
+                        _ => ("Fly!", false),
                     };
                     if win && !self.still {
                         for i in 0..18 {
@@ -1931,7 +2002,7 @@ impl View<'_> {
                     }
                     self.art.text(label, 195., cy, 29., sun);
                 }
-                _ => {}
+                Mark::Landing { .. } => {}
             }
         }
     }
@@ -1990,46 +2061,38 @@ impl Beat {
         }
     }
 }
-fn boss_beat(s: &V, c: &V, stage: usize) -> Beat {
-    if !player_active(s) || c["kind"] != "BOSS" || s["boss"]["phase"] != "DUEL" {
-        return Beat {
-            part: 0,
-            q: 0.,
-            remaining: i32::MAX,
-        };
-    }
-    let hurt = f(&s["boss"]["hurt"]);
-    if hurt > 0. {
-        return Beat {
-            part: 4,
-            q: 1. - hurt / 84.,
-            remaining: hurt as i32,
-        };
-    }
-    let beats = [
-        [60, 24, 36, 54],
-        [42, 22, 40, 48],
-        [32, 26, 34, 50],
-        [32, 22, 42, 44],
-        [24, 20, 46, 40],
-    ][stage];
-    let elapsed = n(&s["world"]["platforms"][0]["tick"]) - 1 - boss_clock_start(c);
-    let mut t = (elapsed.max(0) % i64::from(beats.iter().sum::<i32>())) as i32;
-    for (part, n) in beats.into_iter().enumerate() {
-        if t < n {
-            return Beat {
-                part,
-                q: t as f32 / n as f32,
-                remaining: n - t,
-            };
-        }
-        t -= n;
-    }
-    Beat {
+fn boss_beat(s: &State, c: &sim::Arena) -> Beat {
+    const REST: Beat = Beat {
         part: 0,
         q: 0.,
         remaining: i32::MAX,
+    };
+    let duel = s.player.flies() && s.boss.phase == Showdown::Duel;
+    let Some(lair) = c.as_lair().filter(|_| duel) else {
+        return REST;
+    };
+    let hurt = s.boss.hurt;
+    if hurt > 0 {
+        return Beat {
+            part: 4,
+            q: 1. - hurt as f32 / 84.,
+            remaining: hurt as i32,
+        };
     }
+    let round = sim::Round::of_act(c.act).parts;
+    let elapsed = s.world.clock() - 1 - lair.duel_starts;
+    let mut t = elapsed.max(0) % round.iter().sum::<i64>();
+    for (part, ticks) in round.into_iter().enumerate() {
+        if t < ticks {
+            return Beat {
+                part,
+                q: t as f32 / ticks as f32,
+                remaining: (ticks - t) as i32,
+            };
+        }
+        t -= ticks;
+    }
+    REST
 }
 
 #[cfg(test)]
@@ -2047,8 +2110,12 @@ mod tests {
 
     #[test]
     fn challenger_uses_the_decision_tick_and_holds_each_hit_drawing_for_seven_ticks() {
-        let mut s = json!({"boss":{"phase":"DUEL","hurt":0},"world":{"platforms":[{"tick":0}]}});
-        let c = json!({"kind":"BOSS","record":{"transition":{"unlockAt":114}},"boss":{"lineWindowTicks":[0,130]}});
+        let rules = sim::Rules::authored();
+        let mut s = rules.challenge(0);
+        s.boss.phase = Showdown::Duel;
+        s.player.invulnerable_ticks = 0;
+        let c = rules.arena(&s);
+        let starts = c.as_lair().unwrap().duel_starts;
         for (age, frame) in [
             (52, 44),
             (53, 197),
@@ -2059,8 +2126,8 @@ mod tests {
             (120, 199),
             (174, 44),
         ] {
-            s["world"]["platforms"][0]["tick"] = json!(132 + age);
-            assert_eq!(boss_beat(&s, &c, 0).pose(0, 44, false), frame, "tick {age}");
+            s.world.set_clock(starts + 1 + age);
+            assert_eq!(boss_beat(&s, &c).pose(0, 44, false), frame, "tick {age}");
         }
         for (remaining, frame) in [
             (84, 172),
@@ -2070,8 +2137,8 @@ mod tests {
             (70, 195),
             (1, 44),
         ] {
-            s["boss"]["hurt"] = json!(remaining);
-            let beat = boss_beat(&s, &c, 0);
+            s.boss.hurt = remaining;
+            let beat = boss_beat(&s, &c);
             assert_eq!(beat.pose(0, 44, false), frame);
             assert_eq!(beat.pose(0, 44, true), 175);
         }
@@ -2083,8 +2150,8 @@ mod tests {
         let models: V =
             serde_json::from_str(include_str!("../assets/art/arena/decks.json")).unwrap();
         let mut count = 0;
-        for level in [1, 2, 5, 6, 7, 11, 12, 13, 17, 18, 19, 23, 24, 25, 29] {
-            let room = &data["campaign_levels"][level - 1];
+        for level in sim::ROUTE {
+            let room = &data["campaign_levels"][level as usize - 1];
             let (id, platforms) = if room["platformsRingTrial"].is_array() {
                 (
                     format!("BOSS_{level:02}"),
@@ -2120,10 +2187,7 @@ mod tests {
 
     #[test]
     fn wrapped_flight_crosses_the_near_edge_without_flying_across_the_room() {
-        let mut p = serde_json::json!({"x":255*256,"y":90*256});
-        let old = p.clone();
-        p["x"] = serde_json::json!(256);
-        let mid = motion(&p, &old, 0.5);
-        assert_eq!(mid, vec2(0., 90.));
+        let (old, now) = (Body::at([255, 90]), Body::at([1, 90]));
+        assert_eq!(motion(&now, &old, false, 0.5), vec2(0., 90.));
     }
 }

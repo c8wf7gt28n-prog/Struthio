@@ -1,6 +1,7 @@
 //! Normalize real pointer edges, even if a press and release arrive during
 //! the same frame. A second thumb can complete a stroke already in flight.
 use super::*;
+use crate::sim::{Showdown, State};
 use macroquad::{
     miniquad as mq,
     prelude::{vec2, KeyCode, MouseButton, Vec2},
@@ -236,13 +237,13 @@ impl Wings {
             .values()
             .any(|f| f.press.side == side || f.press.side == 0)
     }
-    pub fn frame(&mut self, s: &V, film: bool) -> PilotInput {
-        let p = &s["player"];
+    pub fn frame(&mut self, s: &State, film: bool) -> PilotInput {
+        let pilot = &s.player;
         let ready = film
-            || (s["boss"]["phase"] != "TRANSITION"
-                && n(&p["flapCooldown"]) <= 1
-                && n(&p["wing"]) > 0
-                && n(&p["invulnerableTicks"]) <= 90);
+            || (s.boss.phase != Showdown::Transition
+                && pilot.flap_cooldown <= 1
+                && pilot.wing > 0
+                && pilot.flies());
         let edge = if ready || self.queue.front().is_some_and(|e| e.upgrade) {
             self.queue.pop_front()
         } else {
@@ -290,23 +291,50 @@ impl Wings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::{engine, start};
+    use crate::sim::{self, Boss, Pilot, Rules};
 
-    fn tick(e: &mut Engine, s: &mut V, w: &mut Wings) -> Vec<V> {
+    fn tick(rules: &mut Rules, s: &mut State, w: &mut Wings) -> Vec<sim::Event> {
         let frame = w.frame(s, false);
-        e.tick(s, &frame)
+        rules.tick(s, &frame)
     }
-    fn count(events: &[V], kind: &str) -> usize {
-        events.iter().filter(|e| e["type"] == kind).count()
+    fn count(events: &[sim::Event], kind: fn(&sim::Event) -> bool) -> usize {
+        events.iter().filter(|e| kind(e)).count()
+    }
+    fn flap(event: &sim::Event) -> bool {
+        matches!(event, sim::Event::Flap(_))
+    }
+    fn chord(event: &sim::Event) -> bool {
+        matches!(event, sim::Event::FlapChord)
+    }
+    fn dart(event: &sim::Event) -> bool {
+        matches!(event, sim::Event::Dart(_))
+    }
+    /// A flight whose pilot has one wing beat left, and what else is asked.
+    fn pilot(wing: i64, invulnerable_ticks: i64, phase: Showdown) -> State {
+        State {
+            player: Pilot {
+                wing,
+                invulnerable_ticks,
+                ..Pilot::default()
+            },
+            boss: Boss {
+                phase,
+                ..Boss::default()
+            },
+            ..State::default()
+        }
+    }
+    fn ready() -> State {
+        pilot(1, 0, Showdown::None)
     }
 
     // Reproduce the 4.0 two-thumb and handling checks through the live engine.
     #[test]
     fn simultaneous_and_staggered_chords_use_one_impulse_and_one_wing() {
-        let mut e = engine();
+        let mut rules = Rules::authored();
         for delay in [0, 1, 3, 6, 7] {
-            let mut s = start(&e, None);
-            s["player"]["wing"] = json!(1);
+            let mut s = rules.begin();
+            s.player.wing = 1;
             let mut w = Wings::default();
             let mut events = vec![];
             w.down(1, -1, Vec2::ZERO, 0.);
@@ -314,48 +342,48 @@ mod tests {
                 if t == delay {
                     w.down(2, 1, Vec2::ZERO, t as f64 / 60.);
                 }
-                events.extend(tick(&mut e, &mut s, &mut w));
+                events.extend(tick(&mut rules, &mut s, &mut w));
                 if t >= delay {
-                    assert_eq!(s["player"]["vx"], 0);
-                    assert_eq!(s["player"]["vy"], -333 + 21 * (t + 1));
+                    assert_eq!(s.player.body.vx, 0);
+                    assert_eq!(s.player.body.vy, -333 + 21 * (t + 1));
                 }
             }
-            assert_eq!(count(&events, "FLAP"), 1);
-            assert_eq!(count(&events, "FLAP_CHORD"), usize::from(delay > 0));
-            assert_eq!(s["player"]["wing"], 0);
+            assert_eq!(count(&events, flap), 1);
+            assert_eq!(count(&events, chord), usize::from(delay > 0));
+            assert_eq!(s.player.wing, 0);
         }
     }
     #[test]
     fn holding_steers_without_repeating_and_reverses_on_tick_22() {
-        let mut e = engine();
+        let mut rules = Rules::authored();
         for sign in [-1, 1] {
-            let mut s = start(&e, None);
+            let mut s = rules.begin();
             let mut w = Wings::default();
             w.down(1, sign, Vec2::ZERO, 0.);
             for _ in 0..16 {
-                tick(&mut e, &mut s, &mut w);
+                tick(&mut rules, &mut s, &mut w);
             }
             let direction = i64::from(sign);
-            assert_eq!(n(&s["player"]["vx"]) * direction, 444);
-            assert_eq!(s["player"]["wing"], 63);
+            assert_eq!(s.player.body.vx * direction, 444);
+            assert_eq!(s.player.wing, 63);
             w.up(1, false);
             w.down(1, -sign, Vec2::ZERO, 16. / 60.);
-            let x = n(&s["player"]["x"]);
+            let x = s.player.body.x;
             let mut overrun = 0;
             for t in 17..=22 {
-                tick(&mut e, &mut s, &mut w);
-                let vx = n(&s["player"]["vx"]) * direction;
+                tick(&mut rules, &mut s, &mut w);
+                let vx = s.player.body.vx * direction;
                 assert_eq!(vx < 0, t == 22);
-                overrun = overrun.max((n(&s["player"]["x"]) - x) * direction);
+                overrun = overrun.max((s.player.body.x - x) * direction);
             }
-            assert_eq!(n(&s["player"]["vx"]) * direction, -6);
+            assert_eq!(s.player.body.vx * direction, -6);
             assert_eq!(overrun, 358);
-            assert_eq!(s["player"]["wing"], 62);
+            assert_eq!(s.player.wing, 62);
         }
     }
     #[test]
     fn released_rolls_and_held_chords_have_distinct_deadlines() {
-        let s = json!({"player":{"wing":1}});
+        let s = ready();
         for sent in [false, true] {
             for (release, limit) in [(true, 65), (false, 130)] {
                 for elapsed in [1, limit, limit + 1, 160] {
@@ -392,15 +420,15 @@ mod tests {
     }
     #[test]
     fn either_thumb_can_be_replaced_at_the_original_deadline() {
-        let mut e = engine();
+        let mut rules = Rules::authored();
         for (sent, lost) in [(false, 1), (false, 2), (true, 2)] {
             for expired in [false, true] {
-                let mut s = start(&e, None);
+                let mut s = rules.begin();
                 let mut w = Wings::default();
                 let mut events = vec![];
                 w.down(1, -1, Vec2::ZERO, 0.);
                 if sent {
-                    events.extend(tick(&mut e, &mut s, &mut w));
+                    events.extend(tick(&mut rules, &mut s, &mut w));
                 }
                 w.down(2, 1, Vec2::ZERO, 0.024);
                 w.up(lost, true);
@@ -412,47 +440,47 @@ mod tests {
                     at + if expired { 0.131 } else { 0.130 },
                 );
                 for _ in 0..8 {
-                    events.extend(tick(&mut e, &mut s, &mut w));
+                    events.extend(tick(&mut rules, &mut s, &mut w));
                 }
-                assert_eq!(count(&events, "FLAP"), 1 + usize::from(expired));
-                assert_eq!(count(&events, "FLAP_CHORD"), usize::from(sent && !expired));
-                assert_eq!(s["player"]["wing"], if expired { 62 } else { 63 });
+                assert_eq!(count(&events, flap), 1 + usize::from(expired));
+                assert_eq!(count(&events, chord), usize::from(sent && !expired));
+                assert_eq!(s.player.wing, if expired { 62 } else { 63 });
             }
         }
     }
     #[test]
     fn cooldown_buffers_quick_taps_but_never_refreshes_a_stale_chord() {
-        let mut e = engine();
-        let mut s = start(&e, None);
+        let mut rules = Rules::authored();
+        let mut s = rules.begin();
         let mut w = Wings::default();
         w.down(1, -1, Vec2::ZERO, 0.);
         w.up(1, false);
-        assert_eq!(count(&tick(&mut e, &mut s, &mut w), "FLAP"), 1);
+        assert_eq!(count(&tick(&mut rules, &mut s, &mut w), flap), 1);
         w.down(1, -1, Vec2::ZERO, 0.02);
         w.up(1, false);
         for wait in 1..=10 {
-            let events = tick(&mut e, &mut s, &mut w);
-            assert_eq!(count(&events, "FLAP"), usize::from(wait == 7));
+            let events = tick(&mut rules, &mut s, &mut w);
+            assert_eq!(count(&events, flap), usize::from(wait == 7));
         }
-        assert_eq!(s["player"]["wing"], 62);
+        assert_eq!(s.player.wing, 62);
         w.down(1, -1, Vec2::ZERO, 1.);
         w.down(2, 1, Vec2::ZERO, 1.);
         for _ in 1..10 {
-            w.frame(&V::Null, false);
+            w.frame(&State::default(), false);
         }
         w.up(1, true);
         w.down(1, -1, Vec2::ZERO, 1.1);
-        w.frame(&V::Null, false);
-        assert!(w.frame(&json!({"player":{"wing":1}}), false).flap.is_none());
+        w.frame(&State::default(), false);
+        assert!(w.frame(&ready(), false).flap.is_none());
     }
     #[test]
     fn queued_taps_keep_separate_deadlines_and_a_four_edge_cap() {
         let mut w = Wings::default();
-        let s = json!({"player":{"wing":1}});
+        let s = ready();
         for blocked in [
-            json!({"player":{"wing":1,"invulnerableTicks":91}}),
-            json!({"player":{"wing":1},"boss":{"phase":"TRANSITION"}}),
-            json!({"player":{"wing":0}}),
+            pilot(1, 91, Showdown::None),
+            pilot(1, 0, Showdown::Transition),
+            pilot(0, 0, Showdown::None),
         ] {
             for t in 0..10 {
                 if t == 0 || t == 3 {
@@ -474,19 +502,19 @@ mod tests {
     }
     #[test]
     fn lifting_one_thumb_restores_steering_without_an_extra_flap() {
-        let mut e = engine();
-        let mut s = start(&e, None);
+        let mut rules = Rules::authored();
+        let mut s = rules.begin();
         let mut w = Wings::default();
         w.down(1, -1, Vec2::ZERO, 0.);
         w.down(2, 1, Vec2::ZERO, 0.);
-        tick(&mut e, &mut s, &mut w);
-        assert_eq!(s["player"]["vx"], 0);
+        tick(&mut rules, &mut s, &mut w);
+        assert_eq!(s.player.body.vx, 0);
         w.up(1, false);
         for _ in 0..8 {
-            assert_eq!(count(&tick(&mut e, &mut s, &mut w), "FLAP"), 0);
+            assert_eq!(count(&tick(&mut rules, &mut s, &mut w), flap), 0);
         }
-        assert!(n(&s["player"]["vx"]) > 0);
-        assert_eq!(s["player"]["wing"], 63);
+        assert!(s.player.body.vx > 0);
+        assert_eq!(s.player.wing, 63);
         w.up(2, false);
         let f = w.frame(&s, false);
         assert!(!f.held);
@@ -494,8 +522,8 @@ mod tests {
     }
     #[test]
     fn dart_is_once_per_thumb_and_preserves_the_other_wing() {
-        let mut e = engine();
-        let mut s = start(&e, None);
+        let mut rules = Rules::authored();
+        let mut s = rules.begin();
         let mut w = Wings::default();
         w.down(1, -1, Vec2::ZERO, 0.);
         w.down(2, 1, Vec2::ZERO, 0.);
@@ -505,14 +533,10 @@ mod tests {
         w.drag(1, vec2(10., 15.));
         w.drag(1, vec2(0., 48.));
         w.up(1, false);
-        let events = tick(&mut e, &mut s, &mut w);
-        assert!(events
-            .iter()
-            .any(|ev| ev["type"] == "DART" && ev["side"] == "LEFT"));
-        assert!(events
-            .iter()
-            .any(|ev| ev["type"] == "FLAP" && ev["kind"] == "RIGHT"));
-        assert_eq!(count(&tick(&mut e, &mut s, &mut w), "DART"), 0);
+        let events = tick(&mut rules, &mut s, &mut w);
+        assert!(events.contains(&sim::Event::Dart(Wing::Left)));
+        assert!(events.contains(&sim::Event::Flap(Some(Wing::Right))));
+        assert_eq!(count(&tick(&mut rules, &mut s, &mut w), dart), 0);
         assert!(w.held(1) && !w.held(-1));
         w.drag(2, vec2(0., 28.));
         w.up(2, true);
@@ -530,7 +554,7 @@ mod tests {
             w.up(id, false);
         }
         for side in [Some(Wing::Right), Some(Wing::Left), None] {
-            let f = w.frame(&json!({"player":{"wing":1}}), false);
+            let f = w.frame(&ready(), false);
             assert_eq!(f.dart, side);
             assert!(f.flap.is_none());
         }
@@ -538,7 +562,7 @@ mod tests {
     #[test]
     fn recycled_ids_cannot_cancel_an_earlier_tap_or_keep_a_stale_wing() {
         let mut w = Wings::default();
-        let s = json!({"player":{"wing":1}});
+        let s = ready();
         w.down(1, -1, Vec2::ZERO, 0.);
         w.up(1, false);
         w.down(1, -1, Vec2::ZERO, 0.1);
@@ -556,7 +580,7 @@ mod tests {
     #[test]
     fn keyboard_aliases_and_repeat_share_one_flap_and_keep_full_grace() {
         let mut w = Wings::default();
-        let s = json!({"player":{"wing":1}});
+        let s = ready();
         let key = |k: KeyCode| u64::MAX - 1 - k as u64;
         w.down(key(KeyCode::A), -1, Vec2::ZERO, 0.);
         w.down(key(KeyCode::Left), -1, Vec2::ZERO, 0.01);

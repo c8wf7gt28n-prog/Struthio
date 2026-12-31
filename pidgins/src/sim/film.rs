@@ -145,3 +145,50 @@ pub(super) fn step(
         events.push(hold(index));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pilot::Flap;
+
+    /// The press that ended a duel does nothing here until it is let go.
+    /// The next one shows the whole shot, and wings held down from there
+    /// end the last film, and the game, once.
+    #[test]
+    fn a_first_press_must_be_let_go_and_held_wings_end_the_last_film_once() {
+        let game = Campaign::authored();
+        let mut state = State::default();
+        state.story.seen_mask = 15;
+        state.boss.phase = Showdown::Clear;
+        let mut events = Vec::new();
+        let held = PilotInput {
+            held: true,
+            ..PilotInput::default()
+        };
+        let press = PilotInput {
+            flap: Some(Flap::Climb),
+            ..held
+        };
+        enter(&mut state, 29, &mut events);
+        step(&game, &mut state, &press, &mut events);
+        assert_eq!(state.cinema.skip_ticks, 0);
+        step(&game, &mut state, &PilotInput::default(), &mut events);
+        step(&game, &mut state, &press, &mut events);
+        assert_eq!(state.cinema.shot_tick, REVEAL + 1);
+        for _ in 1..game.skip_hold {
+            assert_eq!(state.sim.shell, Shell::CinemaSky);
+            step(&game, &mut state, &held, &mut events);
+        }
+        assert_eq!(state.sim.shell, Shell::Winner);
+        assert_eq!(state.story.seen_mask, 31);
+        assert!(state.story.complete);
+        let skipped = Event::CinemaComplete {
+            milestone: 29,
+            how: Ending::Skipped,
+        };
+        assert_eq!(events[2], skipped);
+        complete(&game, &mut state, &mut events, Ending::Watched);
+        let wins = events.iter().filter(|event| **event == Event::Winner);
+        assert_eq!(wins.count(), 1);
+    }
+}

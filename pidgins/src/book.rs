@@ -250,7 +250,7 @@ pub fn draw(g: &Game, u: &mut Ui<'_>, page: usize, pick: usize) {
     }
     draw_line(26., 137., 364., 137., 1.5, hex(0x22649b));
     match page {
-        0 => route(u, data, pick.min(5), style),
+        0 => route(u, &g.book, pick.min(5), style),
         1 => medals(u, data, pick, style),
         2 => gallery(g, u, pick, style),
         3 => options(u, data, g.book.failed, style),
@@ -259,17 +259,16 @@ pub fn draw(g: &Game, u: &mut Ui<'_>, page: usize, pick: usize) {
 }
 
 // Each destination shows a window onto the original stage painting.
-fn route(u: &mut Ui<'_>, data: &V, pick: usize, style: Style) {
+fn route(u: &mut Ui<'_>, book: &crate::saves::Book, pick: usize, style: Style) {
+    let data = &book.data;
     let done = if flag(&data["won"]) {
         15
     } else {
         n(&data["level"]).clamp(1, 15) - 1
     };
     let reached = (done / 3) as usize;
-    let checkpoint = &data["campaign"];
-    let here = checkpoint["boss"]["cleared"]
-        .as_array()
-        .map_or(reached, |stages| stages.len().min(5));
+    let checkpoint = book.flight.as_ref();
+    let here = checkpoint.map_or(reached, |flight| flight.boss.cleared.len().min(5));
     let extra = (u.h - 700.).max(0.);
     let height = 102. + extra * 0.16;
     let step = (u.h - 289. - height) / 5.;
@@ -321,7 +320,23 @@ fn route(u: &mut Ui<'_>, data: &V, pick: usize, style: Style) {
             if i < done { gold() } else { hex(0x32618a) },
         );
     }
-    if checkpoint.is_null() {
+    if let Some(checkpoint) = checkpoint {
+        style.note(
+            u.art,
+            "Saved flight",
+            vec2(103., u.h - 170.),
+            15.,
+            144.,
+            light(),
+        );
+        u.art.text(
+            &format!("Level {}", crate::game::level(checkpoint)),
+            103.,
+            u.h - 148.,
+            18.,
+            gold(),
+        );
+    } else {
         style.note(
             u.art,
             "Tap a stop",
@@ -337,22 +352,6 @@ fn route(u: &mut Ui<'_>, data: &V, pick: usize, style: Style) {
             15.,
             144.,
             light(),
-        );
-    } else {
-        style.note(
-            u.art,
-            "Saved flight",
-            vec2(103., u.h - 170.),
-            15.,
-            144.,
-            light(),
-        );
-        u.art.text(
-            &format!("Level {}", crate::game::level(checkpoint)),
-            103.,
-            u.h - 148.,
-            18.,
-            gold(),
         );
     }
     for (i, area) in AREA.iter().enumerate() {

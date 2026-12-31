@@ -1,6 +1,9 @@
 //! Stereo game audio. One device worker owns the MP3 decoder, mixer and output.
 //! The main loop only sends cues. Neither decoding nor a slow device blocks input.
-use serde_json::Value;
+use crate::{
+    pilot::Wing,
+    sim::{Event, Lunge, Sting},
+};
 #[cfg(any(test, not(target_arch = "wasm32")))]
 use std::sync::mpsc::Receiver;
 use std::sync::{
@@ -37,10 +40,13 @@ pub fn background(value: bool) {
     IN_BACKGROUND.store(value, Ordering::Release);
 }
 
-fn spark_frequency(e: &Value) -> f32 {
-    let order = e["order"]
-        .as_u64()
-        .unwrap_or_else(|| e["mask"].as_u64().unwrap_or(1).count_ones() as u64);
+/// The note of a Spark: the next of six up a room, or of three up a trial.
+fn spark_frequency(event: &Event) -> f32 {
+    let order = match event {
+        Event::Ring { order, .. } => *order,
+        Event::TrialRing { mask, .. } => mask.count_ones() as i64,
+        _ => 1,
+    };
     [523., 659., 784., 880., 988., 1047.][order.clamp(1, 6) as usize - 1]
 }
 
@@ -119,84 +125,86 @@ impl Audio {
             self.send(Cue::new(1280. * pitch, 920. * pitch, 0.100, 0.12, 0.10, -0.06).after(162));
         }
     }
-    pub fn events(&mut self, events: &[Value], player_x: f32) {
-        for e in events {
-            let kind = e["type"].as_str().unwrap_or("");
-            if kind == "JOUST_WIN"
-                && events
+    /// Sound what a tick did. What happened somewhere sounds from there,
+    /// and the rest from where the pilot is.
+    pub fn events(&mut self, events: &[Event], pilot_x: f32) {
+        use Event::*;
+        for event in events {
+            let silent = match event {
+                // A boss struck sounds as that, and not as a joust won too.
+                JoustWin { rival, .. } => events
                     .iter()
-                    .any(|h| h["type"] == "BOSS_HIT" && h["rival"] == e["rival"])
-            {
-                continue;
-            }
-            if kind == "JOUST_CLASH" && e["a"] != 0 && e["b"] != 0 {
-                continue;
-            }
-            if kind == "FLAP" && events.iter().any(|h| h["type"] == "DART") {
-                continue;
-            }
-            let x = e["x"].as_f64().map(|x| x as f32).unwrap_or(player_x);
-            let mut pan = ((x - 128.) / 205.).clamp(-0.58, 0.58);
-            let cue = if kind == "CINEMA_CUE" {
-                e["cue"].as_str().unwrap_or("")
-            } else {
-                kind
+                    .any(|e| matches!(e, BossHit { rival: struck, .. } if struck == rival)),
+                // Rivals clash among themselves unheard. The pilot is number zero.
+                JoustClash { a, b, .. } => *a != 0 && *b != 0,
+                // A dart has a beat of its own.
+                Flap(_) => events.iter().any(|e| matches!(e, Dart(_))),
+                _ => false,
             };
-            let mut hit = match cue {
-                "FLAP" | "DART" => {
-                    let dart = kind == "DART";
-                    let side = e["side"].as_str().or(e["kind"].as_str());
-                    pan = 0.48 * pan
-                        + match side {
-                            Some("RIGHT") => 0.22,
-                            Some("LEFT") => -0.22,
-                            _ => 0.,
-                        };
-                    if dart {
-                        Cue::new(490., 116., 0.22, 0.32, 0.72, pan)
-                    } else {
-                        Cue::new(340., 92., 0.14, 0.23, 0.81, pan)
-                    }
+            if silent {
+                continue;
+            }
+            let x = match event {
+                HeadBump { x, .. }
+                | Land { x, .. }
+                | JoustClash { x, .. }
+                | JoustWin { x, .. }
+                | Egg { x, .. }
+                | PlayerDeath { x, .. }
+                | BossHit { x, .. }
+                | BossWindup(Lunge { x, .. })
+                | BossCommit(Lunge { x, .. }) => *x as f32,
+                _ => pilot_x,
+            };
+            let mut pan = ((x - 128.) / 205.).clamp(-0.58, 0.58);
+            // A wing beat leans to its own side of the head.
+            let lean = |pan: f32, wing: Option<Wing>| {
+                0.48 * pan + wing.map_or(0., |wing| 0.22 * wing.sign() as f32)
+            };
+            let mut hit = match event {
+                Flap(wing) => {
+                    pan = lean(pan, *wing);
+                    Cue::new(340., 92., 0.14, 0.23, 0.81, pan)
                 }
-                "LAND" => {
-                    let force =
-                        (e["impact"].as_f64().unwrap_or(700.) as f32 / 1900.).clamp(0., 0.75);
+                Dart(wing) => {
+                    pan = lean(pan, Some(*wing));
+                    Cue::new(490., 116., 0.22, 0.32, 0.72, pan)
+                }
+                Land { impact, .. } => {
+                    let force = (*impact as f32 / 1900.).clamp(0., 0.75);
                     Cue::new(391., 152., 0.117, 0.15 + 0.18 * force, 0.25, pan)
                 }
-                "HEAD_BUMP" => Cue::new(529., 282., 0.133, 0.25, 0.18, pan),
-                "EGG" => Cue::new(443., 969., 0.21, 0.23, 0.06, pan),
-                "HATCH" => Cue::new(1510., 655., 0.24, 0.24, 0.4, pan),
-                "JOUST_CLASH" => Cue::new(1239., 274., 0.17, 0.32, 0.34, pan),
-                "JOUST_WIN" => Cue::new(374., 125., 0.25, 0.36, 0.14, pan),
-                "RING" => {
-                    let f = spark_frequency(e);
+                HeadBump { .. } => Cue::new(529., 282., 0.133, 0.25, 0.18, pan),
+                Egg { .. } => Cue::new(443., 969., 0.21, 0.23, 0.06, pan),
+                Hatch { .. } => Cue::new(1510., 655., 0.24, 0.24, 0.4, pan),
+                JoustClash { .. } => Cue::new(1239., 274., 0.17, 0.32, 0.34, pan),
+                JoustWin { .. } => Cue::new(374., 125., 0.25, 0.36, 0.14, pan),
+                Ring { .. } | TrialRing { .. } => {
+                    let f = spark_frequency(event);
                     Cue::new(f * 1.047, f, 0.39, 0.25, 0.025, pan)
                 }
-                "BOSS_WINDUP" => {
+                BossWindup(_) => {
                     let f = [554., 349., 698., 440., 262., 262.][self.stage];
                     Cue::new(0.52 * f, 1.34 * f, 0.38, 0.39, 0.14, pan)
                 }
-                "BOSS_COMMIT" => {
-                    let dir = e["direction"].as_i64().unwrap_or(0).signum() as f32;
+                BossCommit(lunge) => {
+                    let dir = lunge.direction.signum() as f32;
                     Cue::new(421., 80., 0.24, 0.41, 0.7, pan - 0.20 * dir).sweep(pan + 0.69 * dir)
                 }
-                "BOSS_HIT" => Cue::new(479., 110., 0.35, 0.46, 0.19, pan),
-                "BOSS_CLEAR" | "CIRCUIT_SYNC" | "EXTRA_LIFE" | "WINNER" => {
+                BossHit { .. } => Cue::new(479., 110., 0.35, 0.46, 0.19, pan),
+                BossClear { .. } | CircuitSync | ExtraLife { .. } | Winner => {
                     Cue::new(744., 819., 0.73, 0.33, 0.03, pan)
                 }
-                "BOSS_TRIAL_TIMEOUT" => Cue::new(555., 207., 0.38, 0.28, 0.09, pan),
-                "BOSS_DUEL_UNLOCK" => Cue::new(358., 617., 0.34, 0.29, 0.08, pan),
-                "PLAYER_DEATH" => Cue::new(662., 91., 0.51, 0.39, 0.21, pan),
-                "CHIRP" | "HERO" => Cue::new(738., 1254., 0.164, 0.18, 0.085, -0.18),
-                "MESSENGER" => Cue::new(1165., 691., 0.161, 0.18, 0.11, 0.18),
-                "CUT" => Cue::new(623., 315., 0.09, 0.16, 0.61, 0.),
-                "SPARK" => Cue::new(1082., 994., 0.27, 0.2, 0.02, 0.),
+                BossTrialTimeout { .. } => Cue::new(555., 207., 0.38, 0.28, 0.09, pan),
+                BossDuelUnlock { .. } => Cue::new(358., 617., 0.34, 0.29, 0.08, pan),
+                PlayerDeath { .. } => Cue::new(662., 91., 0.51, 0.39, 0.21, pan),
                 _ => continue,
             };
-            hit.duck = match cue {
-                "PLAYER_DEATH" | "BOSS_CLEAR" | "BOSS_HIT" => 0.48,
-                "BOSS_WINDUP" | "BOSS_COMMIT" | "JOUST_WIN" => 0.36,
-                "RING" | "EGG" => 0.20,
+            // The music makes room for what matters most.
+            hit.duck = match event {
+                PlayerDeath { .. } | BossClear { .. } | BossHit { .. } => 0.48,
+                BossWindup(_) | BossCommit(_) | JoustWin { .. } => 0.36,
+                Ring { .. } | TrialRing { .. } | Egg { .. } => 0.20,
                 _ => 0.,
             };
             self.send(hit);
@@ -215,38 +223,38 @@ impl Audio {
                     .after(delay),
                 );
             };
-            match cue {
-                "FLAP" => {
+            match event {
+                Flap(_) => {
                     tap(5, 480., 105., 0.055, 0.081, 0.20, -0.06);
                     // The second brush crosses the dry stroke a little later.
                     let side = if pan < 0. { 0.21 } else { -0.21 };
                     tap(39, 1330., 562., 0.072, 0.057, 0.84, side);
                 }
-                "RING" => {
-                    let f = spark_frequency(e);
+                Ring { .. } | TrialRing { .. } => {
+                    let f = spark_frequency(event);
                     // Two inharmonic contact partials from the original Spark cue.
                     tap(0, f * 4.3, f * 3.76, 0.114, 0.045, 0.04, -0.20);
                     tap(24, f * 1.64, f * 2.017, 0.26, 0.076, 0.02, 0.23);
                 }
-                "DART" => tap(1, 610., 126., 0.087, 0.117, 0.13, 0.04),
-                "LAND" => {
+                Dart(_) => tap(1, 610., 126., 0.087, 0.117, 0.13, 0.04),
+                Land { .. } => {
                     tap(14, 1280., 608., 0.038, 0.080, 0.55, -0.12);
                     tap(28, 1640., 734., 0.033, 0.054, 0.64, 0.13);
                 }
-                "EGG" => tap(0, 1780., 1130., 0.053, 0.091, 0.25, -0.08),
-                "HATCH" => tap(52, 711., 1610., 0.197, 0.143, 0.13, 0.06),
-                "JOUST_WIN" => {
+                Egg { .. } => tap(0, 1780., 1130., 0.053, 0.091, 0.25, -0.08),
+                Hatch { .. } => tap(52, 711., 1610., 0.197, 0.143, 0.13, 0.06),
+                JoustWin { .. } => {
                     tap(0, 1540., 870., 0.034, 0.101, 0.28, 0.);
                     tap(32, 236., 545., 0.177, 0.124, 0.03, 0.08);
                 }
-                "BOSS_HIT" => {
+                BossHit { .. } => {
                     tap(1, 1720., 914., 0.055, 0.15, 0.23, -0.09);
                     tap(43, 1480., 752., 0.149, 0.123, 0.25, 0.15);
                     tap(72, 910., 560., 0.088, 0.086, 0.41, -0.12);
                 }
                 // Keep each rival's wind-up and release recognizable even on mono speakers.
-                "BOSS_WINDUP" | "BOSS_COMMIT" => {
-                    let ready = cue == "BOSS_WINDUP";
+                BossWindup(_) | BossCommit(_) => {
+                    let ready = matches!(event, BossWindup(_));
                     match self.stage {
                         0 => tap(
                             14,
@@ -304,6 +312,15 @@ impl Audio {
                 _ => {}
             }
         }
+    }
+    /// The few notes a film shot opens with.
+    pub fn sting(&mut self, sting: Sting) {
+        self.send(match sting {
+            Sting::Hero => Cue::new(738., 1254., 0.164, 0.18, 0.085, -0.18),
+            Sting::Messenger => Cue::new(1165., 691., 0.161, 0.18, 0.11, 0.18),
+            Sting::Cut => Cue::new(623., 315., 0.09, 0.16, 0.61, 0.),
+            Sting::Spark => Cue::new(1082., 994., 0.27, 0.2, 0.02, 0.),
+        })
     }
 }
 impl Default for Audio {
@@ -393,7 +410,14 @@ pub fn offline() -> (Audio, impl FnMut(&mut [f32])) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use crate::{
+        pilot::PilotInput,
+        replay::input,
+        sim::{
+            proof::{Wanderer, CAMPAIGN, RUSH},
+            Rules, Shell, State,
+        },
+    };
 
     fn channel() -> (Audio, Receiver<Cue>) {
         let (tx, rx) = mpsc::sync_channel(48);
@@ -434,7 +458,14 @@ mod tests {
         audio.hold(true);
         audio.set_enabled(true);
         audio.click();
-        audio.events(&[json!({"type":"BOSS_HIT"})], 128.);
+        let struck = Event::BossHit {
+            rival: 1,
+            hits: 1,
+            remaining: 2,
+            x: 128,
+            y: 160,
+        };
+        audio.events(&[struck], 128.);
         assert!(rx.try_recv().is_err());
         assert!(!audio.running.load(Ordering::Acquire));
         audio.hold(false);
@@ -460,7 +491,12 @@ mod tests {
         render(&mut samples);
         assert!(samples.iter().all(|v| *v == 0.));
         audio.set_enabled(true);
-        audio.events(&[json!({"type":"RING","order":3})], 174.);
+        let spark = Event::Ring {
+            ring_id: "L01_R3".into(),
+            order: 3,
+            progression: true,
+        };
+        audio.events(&[spark], 174.);
         render(&mut samples);
         assert!(samples.iter().any(|v| v.abs() > 0.05));
     }
@@ -472,11 +508,15 @@ mod tests {
             let (mut audio, rx) = channel();
             let mut mixer = Mixer::new();
             audio.update(1. / 60., room);
+            let lunge = |x| Lunge {
+                actor: 1,
+                milestone: 5,
+                x,
+                y: 160,
+                direction: -1,
+            };
             audio.events(
-                &[
-                    json!({"type":"BOSS_WINDUP","x":5}),
-                    json!({"type":"BOSS_COMMIT","x":247,"direction":-1}),
-                ],
+                &[Event::BossWindup(lunge(5)), Event::BossCommit(lunge(247))],
                 128.,
             );
             for cue in rx.try_iter() {
@@ -494,4 +534,65 @@ mod tests {
             assert!(shapes.insert(fingerprint.finalize()));
         }
     }
+    /// Fly a flight and sum up every cue it sends to the mixer.
+    fn heard(
+        mut state: State,
+        mut hands: impl FnMut(usize) -> Option<PilotInput>,
+        sum: &mut crc32fast::Hasher,
+    ) {
+        let mut rules = Rules::authored();
+        let (mut audio, rx) = channel();
+        for tick in 0.. {
+            let Some(input) = hands(tick) else { break };
+            let events = rules.tick(&mut state, &input);
+            if state.sim.shell == Shell::Gameover {
+                rules.carry_on(&mut state);
+            }
+            audio.update(1. / 60., state.boss.cleared.len());
+            audio.events(&events, state.player.body.x as f32 / 256. + 14.);
+            for cue in rx.try_iter() {
+                sum.update(format!("{cue:?}").as_bytes());
+            }
+        }
+    }
+
+    /// Every cue of the recordings, and of two dozen pilots who wander into
+    /// what the recordings never do, is the cue that 6.0 sent.
+    #[test]
+    fn flights_sound_as_they_did() {
+        let rules = Rules::authored();
+        let mut recorded = crc32fast::Hasher::new();
+        let tapes = std::iter::once((CAMPAIGN, rules.begin()));
+        let duels = RUSH
+            .iter()
+            .enumerate()
+            .map(|(boss, tape)| (*tape, rules.challenge(boss)));
+        for (tape, start) in tapes.chain(duels) {
+            heard(
+                start,
+                |tick| tape.get(tick).map(|&frame| input(frame)),
+                &mut recorded,
+            );
+        }
+        let mut wandered = crc32fast::Hasher::new();
+        for seed in 0..24 {
+            let start = if seed % 2 == 0 {
+                rules.begin()
+            } else {
+                rules.challenge(seed as usize % 5)
+            };
+            let mut pilot = Wanderer::new(700 + seed);
+            heard(
+                start,
+                |tick| (tick < 3000).then(|| pilot.input(tick)),
+                &mut wandered,
+            );
+        }
+        let sums = [recorded.finalize(), wandered.finalize()];
+        assert!(
+            sums == SOUNDED,
+            "the sound has drifted from 6.0: {sums:#010x?}"
+        );
+    }
+    const SOUNDED: [u32; 2] = [0x951a6db7, 0x40d4918a];
 }

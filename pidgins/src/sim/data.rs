@@ -229,7 +229,13 @@ pub enum Sway {
         period: i64,
         dwell: i64,
     },
-    Still(String),
+    Still(Still),
+}
+/// The data's word for a perch that stands still.
+#[derive(Clone, Copy, Deserialize)]
+pub enum Still {
+    #[serde(rename = "STATIC")]
+    Static,
 }
 
 /// A Spark, which the data and the saves call a ring.
@@ -248,11 +254,16 @@ fn turn<'de, D: Deserializer<'de>>(data: D) -> Result<i64, D::Error> {
     #[serde(untagged)]
     enum Turn {
         Nth(i64),
-        Any(String),
+        Free(Free),
+    }
+    #[derive(Deserialize)]
+    enum Free {
+        #[serde(rename = "ANY")]
+        Any,
     }
     Ok(match Turn::deserialize(data)? {
         Turn::Nth(turn) => turn,
-        Turn::Any(_) => 0,
+        Turn::Free(Free::Any) => 0,
     })
 }
 
@@ -300,4 +311,32 @@ pub struct Shot {
     pub shot_index: i64,
     pub shot_id: String,
     pub duration_ticks: i64,
+    /// The sound it opens with. The rules take no notice of it.
+    #[serde(rename = "presentation", deserialize_with = "opening_sound")]
+    pub sting: Option<Sting>,
+}
+
+/// A few notes that mark the opening of a film shot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sting {
+    Hero,
+    Spark,
+    Messenger,
+    Cut,
+}
+fn opening_sound<'de, D: Deserializer<'de>>(presentation: D) -> Result<Option<Sting>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Presentation {
+        audio_cue: String,
+    }
+    Ok(
+        match Presentation::deserialize(presentation)?.audio_cue.as_str() {
+            "HERO" => Some(Sting::Hero),
+            "SPARK" => Some(Sting::Spark),
+            "MESSENGER" => Some(Sting::Messenger),
+            "CUT" => Some(Sting::Cut),
+            _ => None,
+        },
+    )
 }

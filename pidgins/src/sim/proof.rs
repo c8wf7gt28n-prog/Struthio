@@ -1,17 +1,23 @@
-//! The typed rules flown side by side with the rules of 6.0, tick for tick:
-//! the same state on the wire and the same events, over the recordings and
-//! over flights no good pilot would fly.
-use super::*;
+//! Flights that PIDGINS 6.0 flew first.
+//!
+//! While the rules of 6.0 were still here, they and these rules flew every
+//! flight in this file side by side, and agreed after every tick on the
+//! whole flight as a save holds it and on every event. The checksums are
+//! those of 6.0, over the same.
+//!
+//! The recordings show what good pilots do. These flights go where no good
+//! pilot would, and where only a save from an older version can be.
+use super::{wire::wire, *};
 use crate::{
-    game::{engine, start, FILMS},
-    pilot::{Flap, Wing},
+    game::FILMS,
+    pilot::{Flap, PilotInput, Wing},
     replay::input,
-    Engine,
 };
 use serde_json::{json, Value as V};
+use std::collections::BTreeMap;
 
-const CAMPAIGN: &[u8] = include_bytes!("../../tests/campaign.bin");
-const RUSH: [&[u8]; 5] = [
+pub const CAMPAIGN: &[u8] = include_bytes!("../../tests/campaign.bin");
+pub const RUSH: [&[u8]; 5] = [
     include_bytes!("../../tests/rush1.bin"),
     include_bytes!("../../tests/rush2.bin"),
     include_bytes!("../../tests/rush3.bin"),
@@ -19,241 +25,108 @@ const RUSH: [&[u8]; 5] = [
     include_bytes!("../../tests/rush5.bin"),
 ];
 
-/// An event as 6.0 wrote it.
-pub(crate) fn wire(event: &Event, serial: i64) -> V {
-    use Event::*;
-    let lunge = |kind: &str, l: &Lunge| json!({"type":kind,"actor":l.actor,"milestone":l.milestone,"x":l.x,"y":l.y,"direction":l.direction});
-    let mut v = match event {
-        ArenaActivate {
-            content_id,
-            audio_state,
-        } => json!({"type":"ARENA_ACTIVATE","contentId":content_id,"audioState":audio_state}),
-        Flap(lean) => json!({"type":"FLAP","kind":lean.map_or("STRAIGHT", Wing::label)}),
-        FlapChord => json!({"type":"FLAP_CHORD"}),
-        Dart(wing) => json!({"type":"DART","side":wing.label()}),
-        HeadBump { x, y } => json!({"type":"HEAD_BUMP","x":x,"y":y}),
-        Land {
-            platform,
-            x,
-            y,
-            impact,
-        } => json!({"type":"LAND","platform":platform,"x":x,"y":y,"impact":impact}),
-        WingRefill { wing } => json!({"type":"WING_REFILL","wing":wing}),
-        Spawn {
-            actor,
-            class,
-            habit,
-        } => json!({"type":"SPAWN","actor":actor,"cls":class,"ghost":habit}),
-        Mount { actor } => json!({"type":"MOUNT","actor":actor}),
-        Remount { actor } => json!({"type":"REMOUNT","actor":actor}),
-        Hatch { actor } => json!({"type":"HATCH","actor":actor}),
-        JoustClash { a, b, x, y } => json!({"type":"JOUST_CLASH","a":a,"b":b,"x":x,"y":y}),
-        JoustWin { rival, class, x, y } => {
-            json!({"type":"JOUST_WIN","rival":rival,"cls":class,"x":x,"y":y})
-        }
-        Egg {
-            actor,
-            airborne,
-            x,
-            y,
-        } => json!({"type":"EGG","actor":actor,"airborne":airborne,"x":x,"y":y}),
-        PlayerDeath { x, y } => json!({"type":"PLAYER_DEATH","cause":"JOUST","x":x,"y":y}),
-        RespawnScheduled => json!({"type":"RESPAWN_SCHEDULED"}),
-        ExtraLife { lives } => json!({"type":"EXTRA_LIFE","lives":lives}),
-        Gameover => json!({"type":"GAMEOVER"}),
-        Ring {
-            ring_id,
-            order,
-            progression,
-        } => json!({"type":"RING","ringId":ring_id,"order":order,"progression":progression}),
-        TrialRing { ring_id, mask } => {
-            json!({"type":"RING","ringId":ring_id,"boss":true,"mask":mask})
-        }
-        SparkClear { remaining } => json!({"type":"SPARK_CLEAR","remaining":remaining}),
-        HostileClear { progression } => json!({"type":"HOSTILE_CLEAR","progression":progression}),
-        LevelCommit => json!({"type":"LEVEL_COMMIT"}),
-        LevelReadyCommit => json!({"type":"LEVEL_READY_COMMIT"}),
-        WaveCommit => json!({"type":"WAVE_COMMIT"}),
-        WaveReady => json!({"type":"WAVE_READY"}),
-        WaveScoreOnly => json!({"type":"WAVE_SCORE_ONLY"}),
-        CircuitSync => json!({"type":"CIRCUIT_SYNC"}),
-        BossEnter => json!({"type":"BOSS_ENTER"}),
-        BossRingsComplete { milestone } => {
-            json!({"type":"BOSS_RINGS_COMPLETE","milestone":milestone})
-        }
-        BossTrialTimeout { milestone } => {
-            json!({"type":"BOSS_TRIAL_TIMEOUT","milestone":milestone})
-        }
-        BossPlatformsRemoved { phase_tick } => {
-            json!({"type":"BOSS_PLATFORMS_REMOVED","phaseTick":phase_tick})
-        }
-        BossGroundRestored { phase_tick } => {
-            json!({"type":"BOSS_GROUND_RESTORED","phaseTick":phase_tick})
-        }
-        BossActorsPlaced { phase_tick, actor } => {
-            json!({"type":"BOSS_ACTORS_PLACED","phaseTick":phase_tick,"actor":actor})
-        }
-        BossDuelUnlock { phase_tick } => json!({"type":"BOSS_DUEL_UNLOCK","phaseTick":phase_tick}),
-        BossWindup(l) => lunge("BOSS_WINDUP", l),
-        BossCommit(l) => lunge("BOSS_COMMIT", l),
-        BossHit {
-            rival,
-            hits,
-            remaining,
-            x,
-            y,
-        } => json!({"type":"BOSS_HIT","rival":rival,"hits":hits,"remaining":remaining,"x":x,"y":y}),
-        BossClear { milestone } => json!({"type":"BOSS_CLEAR","milestone":milestone}),
-        CinemaStart { film_id, milestone } => {
-            json!({"type":"CINEMA_START","filmId":film_id,"milestone":milestone})
-        }
-        CinemaShot {
-            shot_index,
-            shot_id,
-        } => json!({"type":"CINEMA_SHOT","shotIndex":shot_index,"shotId":shot_id}),
-        CinemaHold {
-            shot_index,
-            shot_id,
-        } => json!({"type":"CINEMA_HOLD","shotIndex":shot_index,"shotId":shot_id}),
-        CinemaAdvance { shot_index } => json!({"type":"CINEMA_ADVANCE","shotIndex":shot_index}),
-        CinemaComplete { milestone, how } => {
-            let how = match how {
-                Ending::Watched => "WATCHED",
-                Ending::Advanced => "ADVANCED",
-                Ending::Skipped => "SKIPPED",
-            };
-            json!({"type":"CINEMA_COMPLETE","milestone":milestone,"how":how})
-        }
-        Winner => json!({"type":"WINNER"}),
-        Checkpoint(reason) => {
-            let name = match reason {
-                Reason::CircuitTransaction => "CIRCUIT_TRANSACTION",
-                Reason::ArenaActivate => "ARENA_ACTIVATE",
-                Reason::BossEnter => "BOSS_ENTER",
-                Reason::BossTrialRetry => "BOSS_TRIAL_RETRY",
-                Reason::BossDuel => "BOSS_DUEL",
-                Reason::BossClear => "BOSS_CLEAR",
-                Reason::CinemaComplete => "CINEMA_COMPLETE",
-                Reason::Death => "DEATH",
-                Reason::Gameover => "GAMEOVER",
-            };
-            let mut v = json!({"type":"CHECKPOINT_REQUEST","reason":name});
-            if *reason == Reason::BossClear {
-                v["forced"] = json!(true);
-            }
-            v
-        }
-    };
-    v["serial"] = json!(serial);
-    v
-}
-
-/// Where two values part, for a failure worth reading.
-fn differences(path: &str, old: &V, new: &V, out: &mut Vec<String>) {
-    match (old, new) {
-        (V::Object(a), V::Object(b)) => {
-            for key in a.keys().chain(b.keys().filter(|key| !a.contains_key(*key))) {
-                differences(
-                    &format!("{path}/{key}"),
-                    a.get(key).unwrap_or(&V::Null),
-                    b.get(key).unwrap_or(&V::Null),
-                    out,
-                );
-            }
-        }
-        (V::Array(a), V::Array(b)) if a.len() == b.len() => {
-            for (i, (a, b)) in a.iter().zip(b).enumerate() {
-                differences(&format!("{path}/{i}"), a, b, out);
-            }
-        }
-        _ if old != new => out.push(format!("{path}: 6.0 has {old}, typed has {new}")),
-        _ => {}
-    }
-}
-
-/// One flight, flown by both sets of rules.
-struct Pair {
-    old: Engine,
-    new: Rules,
-    json: V,
-    typed: State,
+/// A flight under proof, summed up as 6.0 would have written it down.
+pub struct Flight {
+    rules: Rules,
+    state: State,
+    trace: crc32fast::Hasher,
+    page: Vec<u8>,
     ticks: usize,
-    kinds: std::collections::BTreeMap<String, usize>,
+    /// How often each kind of event has come up.
+    pub seen: BTreeMap<String, usize>,
 }
-impl Pair {
-    fn of(json: V) -> Self {
-        let typed = serde_json::from_value(json.clone()).expect("a state the typed rules can read");
-        let pair = Self {
-            old: engine(),
-            new: Rules::authored(),
-            json,
-            typed,
+impl Flight {
+    pub fn of(state: State) -> Self {
+        Self {
+            rules: Rules::authored(),
+            state,
+            trace: crc32fast::Hasher::new(),
+            page: Vec::with_capacity(16384),
             ticks: 0,
-            kinds: Default::default(),
-        };
-        pair.agree("at the start", &[], &[]);
-        pair
+            seen: BTreeMap::new(),
+        }
     }
-    fn agree(&self, when: &str, old_events: &[V], new_events: &[Event]) {
-        let typed = serde_json::to_value(&self.typed).unwrap();
-        let first = self.typed.sim.event_serial - new_events.len() as i64 + 1;
-        let new_events: Vec<V> = new_events
+    /// A flight as a save holds it.
+    pub fn from_save(save: V) -> Self {
+        Self::of(serde_json::from_value(save).expect("a save these rules can read"))
+    }
+    pub fn save(&self) -> V {
+        serde_json::to_value(&self.state).expect("a flight is plain data")
+    }
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+    pub fn tick(&mut self, input: &PilotInput) -> Vec<Event> {
+        let events = self.rules.tick(&mut self.state, input);
+        let first = self.state.sim.event_serial - events.len() as i64 + 1;
+        let written: Vec<V> = events
             .iter()
             .zip(first..)
             .map(|(event, serial)| wire(event, serial))
             .collect();
-        let mut parted = Vec::new();
-        differences("state", &self.json, &typed, &mut parted);
-        differences(
-            "events",
-            &json!(old_events),
-            &json!(new_events),
-            &mut parted,
-        );
-        assert!(
-            parted.is_empty(),
-            "the rules part {when}, tick {}:\n{}",
-            self.typed.sim.tick,
-            parted.join("\n")
-        );
-    }
-    fn tick(&mut self, input: &PilotInput) -> Vec<Event> {
-        let old_events = self.old.tick(&mut self.json, input);
-        let new_events = self.new.tick(&mut self.typed, input);
-        self.agree(&format!("after {input:?}"), &old_events, &new_events);
-        self.ticks += 1;
-        for event in &old_events {
+        for event in &written {
             *self
-                .kinds
-                .entry(event["type"].as_str().unwrap().into())
+                .seen
+                .entry(event["type"].as_str().expect("a kind").into())
                 .or_default() += 1;
         }
-        // A save reads back as the flight it was written from.
+        // The whole flight and its events, as compact JSON with sorted
+        // keys, one tick after another.
+        let save = self.save();
+        self.page.clear();
+        serde_json::to_writer(&mut self.page, &(&save, &written)).expect("plain data");
+        self.trace.update(&self.page);
+        self.ticks += 1;
         if self.ticks.is_multiple_of(61) {
-            let read: State = serde_json::from_value(self.json.clone()).unwrap();
+            let read: State = serde_json::from_value(save).expect("a save these rules can read");
             assert!(
-                read == self.typed,
+                read == self.state,
                 "a save reads back changed at tick {}",
-                self.typed.sim.tick
+                self.state.sim.tick
             );
         }
-        new_events
+        events
+    }
+    pub fn checksum(&self) -> u32 {
+        self.trace.clone().finalize()
     }
     /// Fly on from here under another pilot, leaving this flight as it is.
-    fn fork(&self) -> Self {
-        Self::of(self.json.clone())
+    pub fn fork(&self) -> Self {
+        Self::of(self.state.clone())
     }
+    /// Wander for a while. A flight that runs out of lives flies on.
+    pub fn wander(&mut self, seed: u32, ticks: usize) {
+        let mut pilot = Wanderer::new(seed);
+        for tick in 0..ticks {
+            self.tick(&pilot.input(tick));
+            if self.state.sim.shell == Shell::Gameover {
+                self.rules.carry_on(&mut self.state);
+            }
+        }
+    }
+    pub fn count(&self, kind: &str) -> usize {
+        self.seen.get(kind).copied().unwrap_or(0)
+    }
+}
+
+/// One checksum for several flights.
+fn fold(flights: impl IntoIterator<Item = u32>) -> u32 {
+    let mut all = crc32fast::Hasher::new();
+    for flight in flights {
+        all.update(&flight.to_le_bytes());
+    }
+    all.finalize()
 }
 
 /// A pilot with no plan: moods of a few ticks, wings beaten at random,
 /// darts, chord corrections, and wings held down.
-struct Wanderer {
+pub struct Wanderer {
     dice: u32,
     mood: u32,
     until: usize,
 }
 impl Wanderer {
-    fn new(seed: u32) -> Self {
+    pub fn new(seed: u32) -> Self {
         Self {
             dice: (seed + 1).wrapping_mul(0x9e37_79b9) | 1,
             mood: 0,
@@ -273,12 +146,13 @@ impl Wanderer {
             Wing::Right
         }
     }
-    fn input(&mut self, tick: usize) -> PilotInput {
+    pub fn input(&mut self, tick: usize) -> PilotInput {
         if tick >= self.until {
             self.mood = self.roll();
             self.until = tick + 4 + (self.roll() % 50) as usize;
         }
         let steer = [None, Some(Wing::Left), Some(Wing::Right)][(self.mood % 3) as usize];
+        // A mood beats its wings never, now and then, often or always.
         let eager = [0, 14, 7, 3, 2][(self.mood >> 2) as usize % 5];
         let flap =
             (eager != 0 && self.roll().is_multiple_of(eager)).then(|| match self.roll() % 10 {
@@ -295,122 +169,87 @@ impl Wanderer {
     }
 }
 
-impl Pair {
-    /// Wander for a while. A flight that runs out of lives flies on.
-    fn wander(&mut self, seed: u32, ticks: usize) {
-        let mut pilot = Wanderer::new(seed);
-        for tick in 0..ticks {
-            self.tick(&pilot.input(tick));
-            if self.typed.sim.shell == Shell::Gameover {
-                self.json["sim"]["lives"] = json!(3);
-                self.json["sim"]["shell"] = json!("PLAY");
-                self.new.carry_on(&mut self.typed);
-                self.agree("on flying on", &[], &[]);
-            }
-        }
-    }
-}
-
-fn tally(into: &mut std::collections::BTreeMap<String, usize>, pair: &Pair) {
-    for (kind, count) in &pair.kinds {
-        *into.entry(kind.clone()).or_default() += count;
-    }
-}
-
-#[test]
-fn fresh_flights_start_alike() {
-    let (old, new) = (engine(), Rules::authored());
-    assert_eq!(
-        serde_json::to_value(new.begin()).unwrap(),
-        start(&old, None)
-    );
-    for boss in 0..5 {
-        assert_eq!(
-            serde_json::to_value(new.challenge(boss)).unwrap(),
-            start(&old, Some(boss))
-        );
-    }
-}
-
-#[test]
-fn the_recordings_fly_alike() {
-    let old = engine();
-    let mut seen = Default::default();
-    let mut flights = vec![(CAMPAIGN, start(&old, None))];
-    flights.extend(
-        RUSH.iter()
-            .enumerate()
-            .map(|(boss, tape)| (*tape, start(&old, Some(boss)))),
-    );
-    for (tape, state) in flights {
-        let mut pair = Pair::of(state);
-        for &frame in tape {
-            pair.tick(&input(frame));
-        }
-        tally(&mut seen, &pair);
-    }
-    println!("{seen:?}");
-}
-
-#[test]
-fn wandering_pilots_fly_alike() {
-    let old = engine();
-    let mut seen = Default::default();
-    let mut ticks = 0;
-    let mut seed = 0;
-    let climb = (CAMPAIGN, start(&old, None), 131, 900);
+/// Each recording with the flight it was flown from.
+fn recordings(rules: &Rules) -> impl Iterator<Item = (&'static [u8], State)> + '_ {
     let duels = RUSH
         .iter()
         .enumerate()
-        .map(|(boss, tape)| (*tape, start(&old, Some(boss)), tape.len() / 5, 4000));
-    for (tape, state, every, long) in std::iter::once(climb).chain(duels) {
-        let mut pair = Pair::of(state);
+        .map(|(boss, tape)| (*tape, rules.challenge(boss)));
+    std::iter::once((CAMPAIGN, rules.begin())).chain(duels)
+}
+
+fn told(sums: &[u32], pinned: &[u32]) {
+    assert!(
+        sums == pinned,
+        "the rules have drifted from 6.0:\n{sums:#010x?}"
+    );
+}
+
+/// These flights leave the recordings at two hundred moments and wander for
+/// fifteen seconds of the climb or a minute of a duel: into head bumps,
+/// darts, chord corrections, missed trials, lost lives, games lost and
+/// games won.
+#[test]
+fn wandering_pilots_fly_as_they_did() {
+    let rules = Rules::authored();
+    let mut seed = 0;
+    let mut sums = Vec::new();
+    for (tape, start) in recordings(&rules) {
+        let (every, long) = if tape.len() == CAMPAIGN.len() {
+            (131, 900)
+        } else {
+            (tape.len() / 5, 4000)
+        };
+        let mut flight = Flight::of(start);
+        let mut forks = Vec::new();
         for (tick, &frame) in tape.iter().enumerate() {
             if tick % every == 0 {
-                let mut fork = pair.fork();
+                let mut fork = flight.fork();
                 fork.wander(seed, long);
-                tally(&mut seen, &fork);
-                ticks += fork.ticks;
+                forks.push(fork.checksum());
                 seed += 1;
             }
-            pair.tick(&input(frame));
+            flight.tick(&input(frame));
         }
+        sums.push(fold(forks));
     }
-    println!("{seed} flights, {ticks} ticks\n{seen:?}");
+    assert_eq!(seed, 200);
+    told(&sums, &WANDERERS);
 }
+const WANDERERS: [u32; 6] = [
+    0x714e339b, 0x4f2ca079, 0x9e712482, 0x66f2b8f6, 0xa4ca48f0, 0x41ccf282,
+];
 
-/// The data keeps rooms that the climb of fifteen passes by. An old save
-/// may lie in one of them.
+/// The data keeps rooms that the climb of fifteen passes by. A save from an
+/// older version may lie in one of them.
 #[test]
-fn every_room_flies_alike() {
-    let old = engine();
+fn every_room_flies_as_it_did() {
     let rules = Rules::authored();
-    let mut seen = Default::default();
-    for level in 1..=29 {
-        if MILESTONES.contains(&level) {
-            continue;
-        }
-        let mut state = start(&old, None);
-        state["circuit"]["levelCursor"] = json!(level);
-        state["circuit"]["waveCursor"] = json!(level);
-        old.activate(&mut state);
-        let mut typed = rules.begin();
-        typed.circuit.level_cursor = level;
-        typed.circuit.wave_cursor = level;
-        arena::activate(rules.game(), &mut typed, &mut Vec::new());
-        assert_eq!(serde_json::to_value(&typed).unwrap(), state);
-        for seed in 0..3 {
-            let mut pair = Pair::of(state.clone());
-            pair.wander(1000 * level as u32 + seed, 2400);
-            tally(&mut seen, &pair);
-        }
+    let mut sums = Vec::new();
+    for level in (1..=29).filter(|level| !MILESTONES.contains(level)) {
+        let mut state = rules.begin();
+        state.circuit.level_cursor = level;
+        state.circuit.wave_cursor = level;
+        arena::activate(rules.game(), &mut state, &mut Vec::new());
+        let flights = (0..3).map(|seed| {
+            let mut flight = Flight::of(state.clone());
+            flight.wander(1000 * level as u32 + seed, 2400);
+            flight.checksum()
+        });
+        sums.push(fold(flights));
     }
-    println!("{seen:?}");
+    told(&sums, &ROOMS);
 }
+const ROOMS: [u32; 24] = [
+    0xbdf9d1e4, 0xe5e85ef5, 0xd129fbfa, 0x35de90e9, 0x3d704230, 0x5e38dbd7, 0x5b0c807b, 0xd8f7e11a,
+    0x8c9495e0, 0xfb5013dc, 0x456bd26c, 0xfb65f7da, 0xe58f3eb2, 0x4250acba, 0xd6f33a2a, 0xd2795446,
+    0x63306b06, 0x7c810689, 0x2bb597f7, 0x757add2e, 0x4eba3d92, 0x29d7d279, 0x3686c6d2, 0xf713a5c2,
+];
 
+/// Every film watched through, tapped through at several paces, skipped at
+/// several moments, and mashed.
 #[test]
-fn films_play_alike() {
-    let old = engine();
+fn films_play_as_they_did() {
     let rules = Rules::authored();
     let idle = PilotInput::default();
     let tap = PilotInput {
@@ -419,14 +258,8 @@ fn films_play_alike() {
         ..idle
     };
     let hold = PilotInput { held: true, ..idle };
-    let mut seen = Default::default();
+    let mut sums = Vec::new();
     for film in FILMS {
-        let mut state = old.new_state("CAMPAIGN", 1);
-        state["sim"]["shell"] = json!("CINEMA_SKY");
-        state["cinema"]["filmId"] = json!(film);
-        assert_eq!(serde_json::to_value(rules.screening(film)).unwrap(), state);
-        // Watched through, tapped through at several paces, skipped at
-        // several moments, and mashed.
         let mut scripts: Vec<Box<dyn FnMut(usize) -> PilotInput>> = vec![Box::new(|_| idle)];
         for pace in [2, 3, 7, 26, 31, 60] {
             scripts.push(Box::new(
@@ -434,55 +267,53 @@ fn films_play_alike() {
             ));
         }
         for from in [0, 1, 5, 23, 24, 25, 100] {
-            scripts.push(Box::new(move |tick| {
-                if tick < from {
-                    idle
-                } else if tick == from {
-                    tap
-                } else {
-                    hold
-                }
+            scripts.push(Box::new(move |tick| match tick.cmp(&from) {
+                std::cmp::Ordering::Less => idle,
+                std::cmp::Ordering::Equal => tap,
+                std::cmp::Ordering::Greater => hold,
             }));
         }
         for seed in 0..6 {
             let mut pilot = Wanderer::new(seed);
             scripts.push(Box::new(move |tick| pilot.input(tick)));
         }
-        for mut script in scripts {
-            let mut pair = Pair::of(state.clone());
+        let showings = scripts.into_iter().map(|mut script| {
+            let mut flight = Flight::of(rules.screening(film));
             for tick in 0..7000 {
-                pair.tick(&script(tick));
+                flight.tick(&script(tick));
             }
-            assert_eq!(pair.typed.sim.shell, Shell::FilmEnd);
-            tally(&mut seen, &pair);
-        }
+            assert_eq!(flight.state().sim.shell, Shell::FilmEnd);
+            flight.checksum()
+        });
+        sums.push(fold(showings));
     }
-    println!("{seen:?}");
+    told(&sums, &SHOWINGS);
 }
+const SHOWINGS: [u32; 6] = [
+    0x729362e8, 0xbb96536f, 0x3d6cb98e, 0x2b7c6e02, 0xe38de9df, 0x00157db1,
+];
 
 /// What saves from older versions may hold: a pilot caught in lava that is
 /// no longer there, falls with no mark of having paid, a trial half flown
 /// and not on the ledger, and a climb whose halves are a level apart.
 #[test]
-fn old_saves_fly_alike() {
-    let old = engine();
-    let mut seen = Default::default();
+fn old_saves_fly_as_they_did() {
+    let rules = Rules::authored();
     let mut seed = 5000;
     let mut dice = Wanderer::new(77);
-    let climb = (CAMPAIGN, start(&old, None), 97);
-    let duels = RUSH
-        .iter()
-        .enumerate()
-        .map(|(boss, tape)| (*tape, start(&old, Some(boss)), 53));
-    for (tape, state, every) in std::iter::once(climb).chain(duels) {
-        let mut pair = Pair::of(state);
+    let mut sums = Vec::new();
+    for (tape, start) in recordings(&rules) {
+        let every = if tape.len() == CAMPAIGN.len() { 97 } else { 53 };
+        let mut flight = Flight::of(start);
+        let mut forks = Vec::new();
         for (tick, &frame) in tape.iter().enumerate() {
-            pair.tick(&input(frame));
-            if tick % every != 0 || pair.typed.sim.shell != Shell::Play {
+            flight.tick(&input(frame));
+            if tick % every != 0 || flight.state().sim.shell != Shell::Play {
                 continue;
             }
-            let mut save = pair.json.clone();
-            let room = save["boss"]["phase"] == "NONE";
+            let mut save = flight.save();
+            let room = flight.state().boss.phase == Showdown::None;
+            let next = flight.state().circuit.level_cursor + 1;
             match dice.roll() % 6 {
                 0 => {
                     save["player"]["lavaPhase"] = json!("SINK");
@@ -496,97 +327,95 @@ fn old_saves_fly_alike() {
                     }
                 }
                 3 => save["oneTime"]["courseAwards"] = json!([]),
-                4 if room => {
-                    save["circuit"]["waveCursor"] = json!(pair.typed.circuit.level_cursor + 1)
-                }
-                5 if room && !MILESTONES.contains(&(pair.typed.circuit.level_cursor + 1)) => {
-                    save["circuit"]["levelCursor"] = json!(pair.typed.circuit.level_cursor + 1);
+                4 if room => save["circuit"]["waveCursor"] = json!(next),
+                5 if room && !MILESTONES.contains(&next) => {
+                    save["circuit"]["levelCursor"] = json!(next);
                     save["circuit"]["levelReady"] = json!(dice.roll() & 1 == 0);
                 }
                 _ => save["circuit"]["waveReady"] = json!(room),
             }
-            let mut fork = Pair::of(save);
+            let mut fork = Flight::from_save(save);
             fork.wander(seed, 1500);
-            tally(&mut seen, &fork);
+            forks.push(fork.checksum());
             seed += 1;
         }
+        sums.push(fold(forks));
     }
-    println!("{} flights\n{seen:?}", seed - 5000);
+    assert_eq!(seed - 5000, 254);
+    told(&sums, &OLD_SAVES);
 }
+const OLD_SAVES: [u32; 6] = [
+    0x634cf3c1, 0x83893a6d, 0x1a99f01d, 0x89664056, 0x6c55146c, 0xf03265cc,
+];
 
 /// A room with its end in reach: the rivals all beaten (0), or five Sparks
 /// flown and the pilot in the sixth, in peace (1) or with rivals about (2).
-fn near_its_end(old: &Engine, rules: &Rules, cursors: (i64, i64), owed: u8, finish: u8) -> V {
-    let room = cursors.0.min(cursors.1);
-    let mut save = start(old, None);
-    save["circuit"]["levelCursor"] = json!(cursors.0);
-    save["circuit"]["waveCursor"] = json!(cursors.1);
-    save["circuit"]["levelReady"] = json!(owed & 1 != 0);
-    save["circuit"]["waveReady"] = json!(owed & 2 != 0);
-    let beaten: Vec<_> = MILESTONES.into_iter().filter(|&boss| boss < room).collect();
-    save["boss"]["cleared"] = json!(beaten);
-    old.activate(&mut save);
-    let typed: State = serde_json::from_value(save.clone()).unwrap();
-    let arena = rules.arena(&typed);
-    save["objectives"]["spawnCursor"] = json!(arena.roster.len());
+fn near_its_end(rules: &Rules, (by_rings, by_rivals): (i64, i64), owed: u8, finish: u8) -> State {
+    let room = by_rings.min(by_rivals);
+    let mut state = rules.begin();
+    state.circuit.level_cursor = by_rings;
+    state.circuit.wave_cursor = by_rivals;
+    state.circuit.level_ready = owed & 1 != 0;
+    state.circuit.wave_ready = owed & 2 != 0;
+    state.boss.cleared = MILESTONES.into_iter().filter(|&boss| boss < room).collect();
+    arena::activate(rules.game(), &mut state, &mut Vec::new());
+    let arena = rules.arena(&state);
+    state.objectives.spawn_cursor = arena.roster.len() as i64;
     if finish > 0 {
         let [x, y] = arena.rings[5].center;
-        save["objectives"]["ringMask"] = json!(0b11111);
-        save["player"]["x"] = json!(x * UNIT - 29 * UNIT / 2);
-        save["player"]["y"] = json!(y * UNIT - 39 * UNIT / 2);
+        state.objectives.ring_mask = 0b11111;
+        state.player.body.x = x * UNIT - 29 * UNIT / 2;
+        state.player.body.y = y * UNIT - 39 * UNIT / 2;
     }
     if finish == 2 {
-        let rival = |id| {
-            json!({"id":id,"kind":"RIVAL","class":"BOUNDER","ghost":"BLINKY","tier":1,"lifecycle":"MOUNTED",
-                "x":0,"y":40 * UNIT,"vx":0,"vy":0,"facing":1,"phase":0,"timer":0,"rngDraws":0})
-        };
-        save["actors"] = json!([rival(1), rival(2), rival(3)]);
-        save["objectives"]["authorizedActorIds"] = json!([1, 2, 3]);
-        save["sim"]["nextActorId"] = json!(4);
+        let rival = |id| Rival::new(id, Class::Bounder, Habit::Chase, 1, [0, 40]);
+        state.actors = vec![rival(1), rival(2), rival(3)];
+        state.objectives.authorized_actor_ids = vec![1, 2, 3];
+        state.sim.next_actor_id = 4;
     }
-    save
+    state
 }
 
 /// Every way the two halves of the climb can stand to each other in a room,
-/// met by every way a room can end. Where 6.0 held a state to be impossible
-/// and stopped, so do these rules, and nowhere else.
+/// met by every way a room can end.
+///
+/// In fifteen of them 6.0 stopped dead: the rivals beaten with something
+/// still owed, and the Sparks a level ahead at a boss's door. No flight of
+/// 6.0 comes to that, but a save may. These rules go on to the boss.
 #[test]
-fn every_turn_of_the_climb_falls_alike() {
-    use std::panic::{catch_unwind, AssertUnwindSafe};
-    let old = engine();
+fn every_turn_of_the_climb_falls_as_it_did() {
     let rules = Rules::authored();
     let idle = PilotInput::default();
-    let mut seen = Default::default();
-    let (mut turns, mut refused, mut seed) = (0, 0, 9000);
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    let (mut turns, mut forgiven, mut seed) = (0, 0, 9000);
+    let mut sums = Vec::new();
     for room in (1..29).filter(|level| !MILESTONES.contains(level)) {
+        let mut flights = Vec::new();
         for cursors in [(room, room), (room, room + 1), (room + 1, room)] {
             for (owed, finish) in (0..4).flat_map(|owed| (0..3).map(move |finish| (owed, finish))) {
-                let save = near_its_end(&old, &rules, cursors, owed, finish);
-                let mut probe = Pair::of(save.clone());
-                let old_stops =
-                    catch_unwind(AssertUnwindSafe(|| probe.old.tick(&mut probe.json, &idle)))
-                        .is_err();
-                let new_stops =
-                    catch_unwind(AssertUnwindSafe(|| probe.new.tick(&mut probe.typed, &idle)))
-                        .is_err();
-                assert_eq!(
-                    old_stops, new_stops,
-                    "only one stops at {cursors:?}, owed {owed}, finish {finish}"
-                );
-                if old_stops {
-                    refused += 1;
+                let mut flight = Flight::of(near_its_end(&rules, cursors, owed, finish));
+                flight.tick(&idle);
+                let at_the_door = MILESTONES.contains(&cursors.0) && cursors.0 > room;
+                if finish == 0 && owed != 0 && at_the_door {
+                    let climb = &flight.state().circuit;
+                    assert_eq!(flight.count("BOSS_ENTER"), 1);
+                    assert!(!climb.level_ready && !climb.wave_ready);
+                    flight.wander(0, 150);
+                    forgiven += 1;
                     continue;
                 }
-                let mut pair = Pair::of(save);
-                pair.tick(&idle);
-                pair.wander(seed, 150);
-                tally(&mut seen, &pair);
+                flight.wander(seed, 150);
+                for (kind, count) in &flight.seen {
+                    *seen.entry(kind.clone()).or_default() += count;
+                }
+                flights.push(flight.checksum());
                 turns += 1;
                 seed += 1;
             }
         }
+        sums.push(fold(flights));
     }
-    println!("{turns} turns of the climb, {refused} that both sets of rules refuse\n{seen:?}");
+    assert_eq!((turns, forgiven), (849, 15));
     for kind in [
         "WAVE_READY",
         "WAVE_SCORE_ONLY",
@@ -597,4 +426,10 @@ fn every_turn_of_the_climb_falls_alike() {
     ] {
         assert!(seen.contains_key(kind), "no flight came to {kind}");
     }
+    told(&sums, &TURNS);
 }
+const TURNS: [u32; 24] = [
+    0xd6b7e53e, 0x4238e0ac, 0x625536ac, 0x706302de, 0x1e8d4e2b, 0x9b871323, 0x5f085b62, 0x0757b2f7,
+    0xcea61cb8, 0xddbb265d, 0x3e1b1e79, 0x5f591df2, 0xabcd542c, 0xeb153f4b, 0x3f593b02, 0xfc5dd228,
+    0x7d9a9e67, 0xccfd4bd6, 0xc36a70ac, 0xe3e21db9, 0xb9fff1f3, 0x9076fef9, 0x6549299c, 0xe8cd874b,
+];

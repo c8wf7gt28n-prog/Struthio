@@ -2,7 +2,7 @@
 //! hatches and mounts again, until its egg is caught.
 use super::{
     event::Event,
-    state::{Body, Kind, Life, Rival},
+    state::{Kind, Life, Rival},
     Fate, Turn,
 };
 
@@ -125,22 +125,14 @@ impl Turn<'_> {
         let id = self.state.sim.next_actor_id;
         self.state.sim.next_actor_id += 1;
         self.state.actors.push(Rival {
-            id,
-            kind: Kind::Rival,
-            class: recruit.class,
-            ghost: recruit.habit,
-            tier: recruit.tier,
             lifecycle: Life::Spawning,
-            body: Body::at(place),
             facing: if place[0] < 128 { 1 } else { -1 },
-            phase: 0,
             timer: if first || opening {
                 k.wave_intro_ticks
             } else {
                 SHIMMER
             },
-            rng_draws: 0,
-            joust_awarded: None,
+            ..Rival::new(id, recruit.class, recruit.habit, recruit.tier, place)
         });
         self.state.objectives.spawn_cursor += 1;
         self.state.objectives.authorized_actor_ids.push(id);
@@ -149,5 +141,39 @@ impl Turn<'_> {
             class: recruit.class,
             habit: recruit.habit,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::{Class, Habit, Pilot, Rules};
+
+    #[test]
+    fn an_egg_caught_on_the_tick_it_would_hatch_is_caught() {
+        let rules = Rules::authored();
+        let mut state = rules.begin();
+        let arena = rules.arena(&state);
+        state.player = Pilot::at([16, 50]);
+        state.actors = vec![Rival {
+            kind: Kind::Egg,
+            lifecycle: Life::Egg,
+            ..Rival::new(7, Class::Bounder, Habit::Chase, 1, [16, 50])
+        }];
+        state.objectives.authorized_actor_ids = vec![7];
+        let mut events = Vec::new();
+        let mut turn = Turn::new(rules.game(), &arena, &mut state, &mut events);
+        turn.joust();
+        turn.lives();
+        let caught = Event::Egg {
+            actor: 7,
+            airborne: false,
+            x: 30,
+            y: 65,
+        };
+        assert_eq!(events, [caught]);
+        assert_eq!(state.sim.score, 500);
+        assert!(state.actors.is_empty());
+        assert!(state.objectives.authorized_actor_ids.is_empty());
     }
 }

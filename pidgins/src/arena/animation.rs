@@ -1,8 +1,8 @@
 //! Presentation-only history for the 4.0 bird rig. All intervals are measured
 //! in 60 Hz simulation ticks. Painting twice (e.g. on a 120 Hz phone) must
 //! never advance a stroke or consume the first frame of a turn.
-use super::{distance, f, rows, word};
-use crate::{delta, flag, n, V};
+use super::distance;
+use crate::sim::{across, Body, Class, Event, Lava, Life, Rival, Shell, Showdown, State, World};
 use std::collections::BTreeMap;
 
 const NEVER: i64 = -1_000_000_000;
@@ -102,18 +102,19 @@ struct Feedback {
     priority: u8,
 }
 impl Feedback {
-    fn update(&mut self, tick: i64, events: &[V]) {
+    fn update(&mut self, tick: i64, events: &[Event]) {
         if tick >= self.until {
             *self = Self::default();
         }
-        for e in events {
-            let (reaction, duration, priority) = match word(&e["type"]) {
-                "RING" => (Reaction::Spark, 22, 3),
-                "EGG" => (Reaction::Egg, 16, 3),
-                "JOUST_CLASH" if e["a"] == 0 || e["b"] == 0 => (Reaction::Clash, 10, 4),
-                "JOUST_WIN" => (Reaction::Joust, 18, 5),
-                "BOSS_HIT" => (Reaction::BossHit, 24, 6),
-                "PLAYER_DEATH" => (Reaction::Death, 20, 7),
+        for event in events {
+            let (reaction, duration, priority) = match event {
+                Event::Ring { .. } | Event::TrialRing { .. } => (Reaction::Spark, 22, 3),
+                Event::Egg { .. } => (Reaction::Egg, 16, 3),
+                // The pilot flies as number zero.
+                Event::JoustClash { a, b, .. } if *a == 0 || *b == 0 => (Reaction::Clash, 10, 4),
+                Event::JoustWin { .. } => (Reaction::Joust, 18, 5),
+                Event::BossHit { .. } => (Reaction::BossHit, 24, 6),
+                Event::PlayerDeath { .. } => (Reaction::Death, 20, 7),
                 _ => continue,
             };
             if self.priority > priority
@@ -133,32 +134,31 @@ impl Feedback {
     }
 }
 
-fn aligned(a: &V, b: &V) -> bool {
-    let dx = delta(n(&a["x"]), n(&b["x"]));
-    let dy = n(&b["y"]) - n(&a["y"]);
-    dx.abs() < 40 * 256 && dx * n(&a["facing"]) > 0 && (0..30 * 256).contains(&dy)
+/// Whether a bird has another before it and a little below, where a lance
+/// would find it.
+fn aligned(bird: &Body, facing: i64, other: &Body) -> bool {
+    let dx = across(bird.x, other.x);
+    let dy = other.y - bird.y;
+    dx.abs() < 40 * 256 && dx * facing > 0 && (0..30 * 256).contains(&dy)
 }
 
 // Contact uses the exact feet. Anticipation considers the next twelve ticks
 // of horizontal travel, independent of the shadow or the interpolated sprite.
-fn footing(s: &V, r: &V) -> (bool, f32) {
-    let center = f(&r["x"]) / 256. + 14.5;
-    let feet = f(&r["y"]) / 256. + 25.;
-    let vy = f(&r["vy"]) / 256.;
-    let vx = f(&r["vx"]) / 256.;
+fn footing(world: &World, bird: &Body) -> (bool, f32) {
+    let center = bird.x as f32 / 256. + 14.5;
+    let feet = bird.y as f32 / 256. + 25.;
+    let vy = bird.vy as f32 / 256.;
+    let vx = bird.vx as f32 / 256.;
     let mut standing = false;
     let mut nearest = f32::INFINITY;
-    for p in rows(&s["world"]["platforms"]) {
-        if !flag(&p["collidable"]) {
-            continue;
-        }
-        let rect = &p["rect"];
-        let gap = f(&rect[1]) - feet;
+    for perch in world.platforms.iter().filter(|perch| perch.collidable) {
+        let [left, top, width, _] = perch.rect.map(|side| side as f32);
+        let gap = top - feet;
         if !(0.0..30.).contains(&gap) {
             continue;
         }
-        let half = f(&rect[2]) * 0.5;
-        let overlaps = |x| distance(x - f(&rect[0]) - half).abs() < half + 6.5;
+        let half = width * 0.5;
+        let overlaps = |x| distance(x - left - half).abs() < half + 6.5;
         standing |= gap == 0. && overlaps(center);
         if vy > 0. && overlaps(center + vx * (gap / vy.max(0.25)).min(12.)) {
             nearest = nearest.min(gap);
@@ -193,75 +193,93 @@ struct Sample {
 }
 
 impl Sample {
-    fn read(s: &V, r: &V, role: usize, feedback: &Feedback) -> Self {
-        let tick = n(&s["sim"]["tick"]);
-        let pilot = role == 0;
-        let phase = n(&r["phase"]);
-        let (period, cooldown) = if pilot {
-            (7, n(&r["flapCooldown"]))
-        } else {
-            (if role == 1 { 10 } else { 8 }, (phase >> 3) & 15)
-        };
-        let (standing, gap) = footing(s, r);
-        let grounded = if pilot {
-            r["groundedPlatformId"].is_string()
-        } else {
-            standing
-        };
-        let boss_hurt = n(&s["boss"]["hurt"]) > 0;
-        let (danger, joust) = if pilot {
-            let mut danger = false;
-            let mut joust = false;
-            for a in rows(&s["actors"])
-                .iter()
-                .filter(|a| a["lifecycle"] == "MOUNTED")
-            {
-                danger |= !(a["class"] == "BOSS" && boss_hurt) && aligned(a, r);
-                joust |= aligned(r, a);
-            }
-            (danger && n(&r["invulnerableTicks"]) == 0, joust)
-        } else {
-            (
-                !(role >= 4 && boss_hurt) && aligned(&s["player"], r),
-                aligned(r, &s["player"]),
-            )
-        };
-        let reaction = if pilot {
-            feedback.reaction
-        } else {
-            Reaction::None
-        };
-        Self {
-            tick,
-            role,
-            offset: if pilot {
-                0
-            } else {
-                (n(&r["id"]) as usize * 31 + role * 7) % 131
-            },
-            x: n(&r["x"]),
-            y: n(&r["y"]),
-            vx: n(&r["vx"]),
-            vy: n(&r["vy"]),
-            facing: if r["facing"] == -1 { -1 } else { 1 },
-            grounded,
-            footing_ticks: n(&r["footingTicks"]),
-            flap_at: if cooldown > 0 && cooldown <= period {
-                tick - (period - cooldown)
-            } else {
-                NEVER
-            },
-            gap,
-            tumble: pilot && r["lavaPhase"] == "SINK",
-            victory: pilot && s["sim"]["shell"] == "WINNER",
-            danger,
-            joust,
-            hurt: reaction == Reaction::Clash || (role >= 4 && boss_hurt),
-            cue: !pilot && grounded && phase & 4 != 0,
-            threat: role >= 4 && s["boss"]["phase"] == "DUEL",
-            reaction,
-            reaction_age: tick - feedback.start,
+    fn pilot(s: &State, feedback: &Feedback) -> Self {
+        let pilot = &s.player;
+        let tick = s.sim.tick;
+        let boss_hurt = s.boss.hurt > 0;
+        let (mut danger, mut joust) = (false, false);
+        for rival in s
+            .actors
+            .iter()
+            .filter(|rival| rival.lifecycle == Life::Mounted)
+        {
+            let harmless = rival.class == Class::Boss && boss_hurt;
+            danger |= !harmless && aligned(&rival.body, rival.facing, &pilot.body);
+            joust |= aligned(&pilot.body, pilot.facing, &rival.body);
         }
+        Self {
+            role: 0,
+            offset: 0,
+            grounded: pilot.grounded_platform_id.is_some(),
+            footing_ticks: pilot.footing_ticks,
+            flap_at: stroke(tick, 7, pilot.flap_cooldown),
+            tumble: pilot.lava_phase == Lava::Sink,
+            victory: s.sim.shell == Shell::Winner,
+            danger: danger && pilot.invulnerable_ticks == 0,
+            joust,
+            hurt: feedback.reaction == Reaction::Clash,
+            cue: false,
+            threat: false,
+            reaction: feedback.reaction,
+            ..Self::of(s, &pilot.body, pilot.facing, feedback)
+        }
+    }
+    fn rival(s: &State, rival: &Rival, role: usize, feedback: &Feedback) -> Self {
+        let pilot = &s.player;
+        let boss_hurt = role >= 4 && s.boss.hurt > 0;
+        let sample = Self::of(s, &rival.body, rival.facing, feedback);
+        Self {
+            role,
+            offset: (rival.id as usize * 31 + role * 7) % 131,
+            // A rival keeps the ticks to its next beat in its standing decision.
+            flap_at: stroke(
+                s.sim.tick,
+                if role == 1 { 10 } else { 8 },
+                (rival.phase >> 3) & 15,
+            ),
+            danger: !boss_hurt && aligned(&pilot.body, pilot.facing, &rival.body),
+            joust: aligned(&rival.body, rival.facing, &pilot.body),
+            hurt: boss_hurt,
+            cue: sample.grounded && rival.phase & 4 != 0,
+            threat: role >= 4 && s.boss.phase == Showdown::Duel,
+            ..sample
+        }
+    }
+    /// What can be said of any bird: where it is, and what is under it.
+    fn of(s: &State, bird: &Body, facing: i64, feedback: &Feedback) -> Self {
+        let (standing, gap) = footing(&s.world, bird);
+        Self {
+            tick: s.sim.tick,
+            role: 0,
+            offset: 0,
+            x: bird.x,
+            y: bird.y,
+            vx: bird.vx,
+            vy: bird.vy,
+            facing: if facing == -1 { -1 } else { 1 },
+            grounded: standing,
+            footing_ticks: 0,
+            flap_at: NEVER,
+            gap,
+            tumble: false,
+            victory: false,
+            danger: false,
+            joust: false,
+            hurt: false,
+            cue: false,
+            threat: false,
+            reaction: Reaction::None,
+            reaction_age: s.sim.tick - feedback.start,
+        }
+    }
+}
+
+/// The tick of the wing beat a bird is resting from, if it is.
+fn stroke(tick: i64, period: i64, cooldown: i64) -> i64 {
+    if cooldown > 0 && cooldown <= period {
+        tick - (period - cooldown)
+    } else {
+        NEVER
     }
 }
 
@@ -341,7 +359,7 @@ impl Track {
                     self.land_speed = if dt <= 4 { p.vy.max(0) } else { 480 };
                     self.roll = NEVER;
                 }
-                (true, true) => self.run += delta(p.x, s.x).abs() as f64 / (256. * 1.8),
+                (true, true) => self.run += across(p.x, s.x).abs() as f64 / (256. * 1.8),
                 _ => {}
             }
             if s.facing != p.facing {
@@ -546,68 +564,66 @@ pub(super) struct Cast {
     pub(super) reduced: bool,
 }
 
-fn key(r: &V, role: usize) -> i64 {
-    if role == 0 {
-        PLAYER
-    } else {
-        n(&r["id"])
-    }
-}
-
-pub(super) fn role(r: &V, c: &V) -> usize {
-    match word(&r["class"]) {
-        "BOSS" => 4 + (n(&c["record"]["act"]) - 1).clamp(0, 4) as usize,
-        "HUNTER" => 2,
-        "SHADOW" => 3,
-        _ => 1,
+/// Which of the ten birds a rival is drawn as. A boss is the bird of its act.
+pub(super) fn role(rival: &Rival, act: i64) -> usize {
+    match rival.class {
+        Class::Boss => 4 + (act - 1).clamp(0, 4) as usize,
+        Class::Hunter => 2,
+        Class::Shadow => 3,
+        Class::Bounder => 1,
     }
 }
 
 impl Cast {
-    pub(super) fn get(&self, r: &V, role: usize) -> Option<&Track> {
-        self.tracks.get(&key(r, role))
+    pub(super) fn pilot(&self) -> Option<&Track> {
+        self.tracks.get(&PLAYER)
+    }
+    pub(super) fn rival(&self, rival: &Rival) -> Option<&Track> {
+        self.tracks.get(&rival.id)
     }
 
-    pub(super) fn sample(&mut self, s: &V, c: &V, events: &[V]) {
-        let room = word(&s["world"]["contentId"]);
-        let tick = n(&s["sim"]["tick"]);
-        if self.room != room
+    /// Take in a tick of the flight, in the act of the climb it plays in.
+    pub(super) fn sample(&mut self, s: &State, act: i64, events: &[Event]) {
+        let room = &s.world.content_id;
+        let tick = s.sim.tick;
+        if self.room != *room
             || self
                 .tick
                 .is_some_and(|old| !(0..=120).contains(&(tick - old)))
         {
             self.tracks.clear();
-            self.room = room.to_owned();
+            self.room.clone_from(room);
             self.feedback = Feedback::default();
         } else if self.tick == Some(tick) {
             return;
         }
         self.tick = Some(tick);
         self.feedback.update(tick, events);
-        if s["boss"]["phase"] == "TRANSITION" {
+        if s.boss.phase == Showdown::Transition {
             self.tracks.clear();
             return;
         }
-        if crate::player_active(s) {
-            self.push(s, &s["player"], 0);
+        if s.player.flies() {
+            self.push(PLAYER, Sample::pilot(s, &self.feedback));
         } else {
             self.tracks.remove(&PLAYER);
         }
-        for r in rows(&s["actors"]) {
-            if r["lifecycle"] == "MOUNTED" {
-                self.push(s, r, role(r, c));
-            }
+        for rival in s
+            .actors
+            .iter()
+            .filter(|rival| rival.lifecycle == Life::Mounted)
+        {
+            self.push(
+                rival.id,
+                Sample::rival(s, rival, role(rival, act), &self.feedback),
+            );
         }
         self.tracks.retain(|_, track| tick - track.last.tick <= 120);
     }
 
-    fn push(&mut self, s: &V, r: &V, role: usize) {
-        let sample = Sample::read(s, r, role, &self.feedback);
-        let track = self
-            .tracks
-            .entry(key(r, role))
-            .or_insert_with(|| Track::new(sample));
-        if sample.tick - track.last.tick > 120 || role != track.last.role {
+    fn push(&mut self, key: i64, sample: Sample) {
+        let track = self.tracks.entry(key).or_insert_with(|| Track::new(sample));
+        if sample.tick - track.last.tick > 120 || sample.role != track.last.role {
             *track = Track::new(sample);
         }
         track.advance(sample, self.reduced);
@@ -617,20 +633,31 @@ impl Cast {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use crate::sim::{Habit, Motion, Perch, Pilot, Sim};
 
-    fn state() -> V {
-        json!({
-            "sim":{"tick":0,"shell":"PLAY"},
-            "world":{"contentId":"lot","platforms":[]},
-            "actors":[],
-            "player":{"x":96*256,"y":140*256,"facing":1,"vx":0,"vy":0}
-        })
+    /// A flight in the first act with the pilot in mid air and nothing else.
+    fn state() -> State {
+        State {
+            sim: Sim {
+                shell: Shell::Play,
+                ..Sim::default()
+            },
+            world: World {
+                content_id: "lot".into(),
+                ..World::default()
+            },
+            player: Pilot {
+                body: Body::at([96, 140]),
+                facing: 1,
+                ..Pilot::default()
+            },
+            ..State::default()
+        }
     }
-    fn pilot(cast: &mut Cast, s: &mut V, tick: i64, events: &[V]) -> (usize, bool) {
-        s["sim"]["tick"] = json!(tick);
-        cast.sample(s, &V::Null, events);
-        cast.get(&s["player"], 0).unwrap().pose(cast.reduced)
+    fn pilot(cast: &mut Cast, s: &mut State, tick: i64, events: &[Event]) -> (usize, bool) {
+        s.sim.tick = tick;
+        cast.sample(s, 1, events);
+        cast.pilot().unwrap().pose(cast.reduced)
     }
 
     #[test]
@@ -639,7 +666,7 @@ mod tests {
         let mut cast = Cast::default();
         let expected = [32, 35, 38, 41, 8, 11, 14, 17, 20, 23, 26, 29, 134, 136];
         for t in 0..42 {
-            s["player"]["flapCooldown"] = json!(7 - t % 7);
+            s.player.flap_cooldown = 7 - t % 7;
             let frame = pilot(&mut cast, &mut s, t, &[]);
             assert_eq!(frame.0, expected[t as usize % 14]);
             assert_eq!(pilot(&mut cast, &mut s, t, &[]), frame);
@@ -650,15 +677,15 @@ mod tests {
     fn takeoff_has_ten_exposures_then_vertical_climb_has_six_holds() {
         let mut s = state();
         let mut cast = Cast::default();
-        s["player"]["groundedPlatformId"] = json!("deck");
+        s.player.grounded_platform_id = Some("deck".into());
         pilot(&mut cast, &mut s, 0, &[]);
-        s["player"]["groundedPlatformId"] = V::Null;
-        s["player"]["vy"] = json!(-512);
+        s.player.grounded_platform_id = None;
+        s.player.body.vy = -512;
         for t in 1..=10 {
-            s["player"]["flapCooldown"] = json!((8i64 - t).max(0));
-            s["player"]["y"] = json!((140 - 2 * t) * 256);
+            s.player.flap_cooldown = (8i64 - t).max(0);
+            s.player.body.y = (140 - 2 * t) * 256;
             assert_eq!(pilot(&mut cast, &mut s, t, &[]).0, 113 + t as usize);
-            let (x, y, _) = cast.get(&s["player"], 0).unwrap().launch_wind().unwrap();
+            let (x, y, _) = cast.pilot().unwrap().launch_wind().unwrap();
             assert_eq!((x, y), (111., 165.));
         }
         for t in 11..54 {
@@ -668,10 +695,10 @@ mod tests {
                 186 + (t as usize % 18) / 3
             );
         }
-        s["player"]["vy"] = json!(-360);
+        s.player.body.vy = -360;
         assert!(pilot(&mut cast, &mut s, 54, &[]).0 < 186);
-        s["player"]["vy"] = json!(-500);
-        s["player"]["vx"] = json!(140);
+        s.player.body.vy = -500;
+        s.player.body.vx = 140;
         assert!(pilot(&mut cast, &mut s, 55, &[]).0 < 186);
     }
 
@@ -679,21 +706,21 @@ mod tests {
     fn countersteer_has_one_heading_transfer_and_uses_the_existing_beat() {
         let mut s = state();
         let mut cast = Cast::default();
-        s["player"]["vx"] = json!(320);
+        s.player.body.vx = 320;
         pilot(&mut cast, &mut s, 0, &[]);
-        s["player"]["facing"] = json!(-1);
+        s.player.facing = -1;
         for t in 1..=7 {
-            s["player"]["vx"] = json!(180 - (t - 1) * 42);
-            s["player"]["flapCooldown"] = json!(8 - t);
+            s.player.body.vx = 180 - (t - 1) * 42;
+            s.player.flap_cooldown = 8 - t;
             let frame = pilot(&mut cast, &mut s, t, &[]);
             assert_eq!(frame, (74 + ROLL[t as usize - 1], t != 1));
         }
-        s["player"]["flapCooldown"] = json!(7);
+        s.player.flap_cooldown = 7;
         assert_eq!(pilot(&mut cast, &mut s, 8, &[]), (17, true));
-        s["world"]["contentId"] = json!("next");
-        s["player"]["flapCooldown"] = json!(0);
-        s["player"]["vy"] = json!(-500);
-        s["player"]["vx"] = json!(0);
+        s.world.content_id = "next".into();
+        s.player.flap_cooldown = 0;
+        s.player.body.vy = -500;
+        s.player.body.vx = 0;
         assert_eq!(pilot(&mut cast, &mut s, 9, &[]), (189, true));
     }
 
@@ -702,11 +729,11 @@ mod tests {
         for (speed, squash) in [(180, 0), (540, 3), (840, 5)] {
             let mut s = state();
             let mut cast = Cast::default();
-            s["player"]["vy"] = json!(speed);
+            s.player.body.vy = speed;
             pilot(&mut cast, &mut s, 0, &[]);
-            s["player"]["vy"] = json!(0);
-            s["player"]["groundedPlatformId"] = json!("floor");
-            s["player"]["x"] = json!(255 * 256);
+            s.player.body.vy = 0;
+            s.player.grounded_platform_id = Some("floor".into());
+            s.player.body.x = 255 * 256;
             let frames: Vec<_> = (1..14)
                 .map(|t| pilot(&mut cast, &mut s, t, &[]).0)
                 .collect();
@@ -715,36 +742,37 @@ mod tests {
                 frames.iter().filter(|&&f| (127..=129).contains(&f)).count(),
                 squash
             );
-            s["player"]["vx"] = json!(320);
-            s["player"]["x"] = json!(256);
+            s.player.body.vx = 320;
+            s.player.body.x = 256;
             assert_eq!(pilot(&mut cast, &mut s, 14, &[]).0, 95);
         }
     }
 
     #[test]
     fn rival_beats_use_class_cooldowns_and_continue_after_the_timer_ends() {
-        for (class, role, period) in [
-            ("BOUNDER", 1, 10),
-            ("HUNTER", 2, 8),
-            ("SHADOW", 3, 8),
-            ("BOSS", 4, 8),
+        for (class, bird, period) in [
+            (Class::Bounder, 1, 10),
+            (Class::Hunter, 2, 8),
+            (Class::Shadow, 3, 8),
+            (Class::Boss, 4, 8),
         ] {
             let mut cast = Cast::default();
             let mut s = state();
-            s["actors"] = json!([{"class":class,"lifecycle":"MOUNTED","id":1,"x":0,"y":0}]);
+            s.actors = vec![Rival::new(1, class, Habit::Chase, 1, [0, 0])];
+            assert_eq!(role(&s.actors[0], 1), bird);
             for (t, expected) in [
                 32, 35, 38, 41, 8, 11, 14, 17, 20, 23, 26, 29, 134, 136, 139, 142, 144, 147,
             ]
             .into_iter()
             .enumerate()
             {
-                s["sim"]["tick"] = json!(t);
-                s["actors"][0]["phase"] = json!((period - t as i32).max(0) << 3);
-                cast.sample(&s, &V::Null, &[]);
+                s.sim.tick = t as i64;
+                s.actors[0].phase = (period - t as i64).max(0) << 3;
+                cast.sample(&s, 1, &[]);
                 assert_eq!(
-                    cast.get(&s["actors"][0], role).unwrap().pose(false).0,
+                    cast.rival(&s.actors[0]).unwrap().pose(false).0,
                     expected,
-                    "{class}, tick {t}"
+                    "{class:?}, tick {t}"
                 );
             }
         }
@@ -760,27 +788,43 @@ mod tests {
         assert_eq!(perch(3, 32), HALF);
         let mut cast = Cast::default();
         let mut s = state();
-        assert_eq!(pilot(&mut cast, &mut s, 0, &[json!({"type":"EGG"})]).0, UP);
+        let egg = Event::Egg {
+            actor: 1,
+            airborne: false,
+            x: 110,
+            y: 158,
+        };
+        let clash = |a, b| Event::JoustClash {
+            a,
+            b,
+            x: 110,
+            y: 158,
+        };
+        assert_eq!(pilot(&mut cast, &mut s, 0, &[egg]).0, UP);
         assert_eq!(pilot(&mut cast, &mut s, 5, &[]).0, BEAM);
         assert_eq!(pilot(&mut cast, &mut s, 10, &[]).0, DOWN);
-        let other = json!({"type":"JOUST_CLASH","a":2,"b":3});
-        assert_eq!(pilot(&mut cast, &mut s, 11, &[other]).0, DOWN);
-        let hit = json!({"type":"JOUST_CLASH","a":0,"b":2});
-        assert_eq!(pilot(&mut cast, &mut s, 12, &[hit]).0, 172);
+        assert_eq!(pilot(&mut cast, &mut s, 11, &[clash(2, 3)]).0, DOWN);
+        assert_eq!(pilot(&mut cast, &mut s, 12, &[clash(0, 2)]).0, 172);
         assert_eq!(pilot(&mut cast, &mut s, 23, &[]).0, 177);
     }
 
     #[test]
     fn anticipation_checks_travel_and_foot_contact_checks_exact_tick() {
         let mut s = state();
-        s["world"]["platforms"] = json!([{"collidable":true,"rect":[120,175,20,4]}]);
-        s["player"]["vy"] = json!(256);
-        s["player"]["vx"] = json!(256);
-        assert_eq!(footing(&s, &s["player"]), (false, 10.));
-        s["player"]["vx"] = json!(-256);
-        assert_eq!(footing(&s, &s["player"]), (false, f32::INFINITY));
-        s["player"]["x"] = json!(112 * 256);
-        s["player"]["y"] = json!(150 * 256);
-        assert!(footing(&s, &s["player"]).0);
+        s.world.platforms = vec![Perch {
+            id: "deck".into(),
+            phase: Motion::Static,
+            tick: 0,
+            rect: [120, 175, 20, 4],
+            collidable: true,
+        }];
+        s.player.body.vy = 256;
+        s.player.body.vx = 256;
+        assert_eq!(footing(&s.world, &s.player.body), (false, 10.));
+        s.player.body.vx = -256;
+        assert_eq!(footing(&s.world, &s.player.body), (false, f32::INFINITY));
+        s.player.body.x = 112 * 256;
+        s.player.body.y = 150 * 256;
+        assert!(footing(&s.world, &s.player.body).0);
     }
 }

@@ -36,6 +36,30 @@ impl Dice {
     }
 }
 
+/// The round a boss fights by, over and over, in ticks.
+#[derive(Clone, Copy)]
+pub struct Round {
+    /// It scouts, winds up where it stands, charges the way it faced, and
+    /// gets its breath back.
+    pub parts: [i64; 4],
+    /// The ticks between its wing beats in a charge.
+    wing_rest: i64,
+}
+impl Round {
+    /// Each act of the climb quickens the round.
+    pub fn of_act(act: i64) -> Self {
+        const ROUNDS: [([i64; 4], i64); 5] = [
+            ([60, 24, 36, 54], 10),
+            ([42, 22, 40, 48], 9),
+            ([32, 26, 34, 50], 10),
+            ([32, 22, 42, 44], 8),
+            ([24, 20, 46, 40], 8),
+        ];
+        let (parts, wing_rest) = ROUNDS[(act - 1).clamp(0, 4) as usize];
+        Self { parts, wing_rest }
+    }
+}
+
 /// What a rival can see of the flight.
 struct Sight<'a> {
     flight: &'a Flight,
@@ -82,7 +106,9 @@ impl Sight<'_> {
                 Habit::Ambush => ahead,
                 Habit::Mirror => (WIDTH - ahead.0, 384 * UNIT - ahead.1),
                 Habit::Shy if near => {
-                    let [cx, cy] = self.arena.anchor(self.goals, rival.id as usize - 1);
+                    let [cx, cy] = self
+                        .arena
+                        .anchor(self.goals, (rival.id as usize).saturating_sub(1));
                     (cx * UNIT, cy * UNIT)
                 }
                 Habit::Chase | Habit::Shy => (px, py),
@@ -131,13 +157,6 @@ impl Sight<'_> {
     /// and rests. Each act of the climb quickens the round. A boss that has
     /// just been struck only backs away.
     fn charge(&self, lair: &Lair, boss: &mut Rival, wish: &mut Wish, events: &mut Vec<Event>) {
-        const ROUNDS: [[i64; 5]; 5] = [
-            [60, 24, 36, 54, 10],
-            [42, 22, 40, 48, 9],
-            [32, 26, 34, 50, 10],
-            [32, 22, 42, 44, 8],
-            [24, 20, 46, 40, 8],
-        ];
         let (x, y) = (boss.body.x, boss.body.y);
         let toward = if across(x, self.pilot.body.x) >= 0 {
             1
@@ -153,10 +172,11 @@ impl Sight<'_> {
         if self.boss.phase != Showdown::Duel || !self.pilot.flies() {
             return;
         }
-        let [scout, windup, commit, recover, rest] =
-            ROUNDS[(self.arena.act - 1).clamp(0, 4) as usize];
+        let round = Round::of_act(self.arena.act);
+        let [scout, windup, commit, _] = round.parts;
+        let rest = round.wing_rest;
         let elapsed = (self.world.clock() - lair.duel_starts).max(0);
-        let beat = elapsed % (scout + windup + commit + recover) - scout;
+        let beat = elapsed % round.parts.iter().sum::<i64>() - scout;
         if beat < 0 {
             return;
         }
