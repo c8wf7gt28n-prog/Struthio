@@ -1,0 +1,60 @@
+# PIDGINS for the iPhone: built from Rust, played in Apple's simulator with real taps, and packed for the phone.
+name: PIDGINS for iPhone
+on:
+  push:
+    paths: [".github/workflows/pidgins-iphone.yml", ".github/pidgins-iphone/**", "pidgins/ios/**", "pidgins/src/ios/**", "pidgins/src/ios.rs"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pidgins-iphone-${{ github.ref }}
+  # A Mac is worth waiting for: a run that has one goes on to its end.
+  cancel-in-progress: false
+
+jobs:
+  play:
+    name: iPhone
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The tools
+        run: xcodebuild -version && cargo --version && xcrun simctl list devices available
+      - name: Build it for the simulator
+        working-directory: pidgins
+        run: cargo xtask ios simulator
+      - name: Play it in the simulator
+        run: |
+          device=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" pidgins/ios/build/Build/Products/Debug-iphonesimulator/Pidgins.app
+          mkdir -p play
+          xcrun simctl io "$device" recordVideo --codec h264 --force play/flight.mp4 &
+          film=$!
+          played=0
+          xcodebuild test -project .github/pidgins-iphone/Play.xcodeproj -scheme Play -destination "id=$device" -derivedDataPath play/build -resultBundlePath play/Play.xcresult || played=$?
+          kill -INT "$film" && wait "$film" || true
+          exit "$played"
+      - name: What it looked like
+        if: always()
+        run: xcrun xcresulttool export attachments --path play/Play.xcresult --output-path play/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: |
+            play/pictures
+            play/flight.mp4
+      # The project's own check builds the simulator's app again and the phone's, unsigned.
+      - name: Build it for the phone
+        working-directory: pidgins
+        run: |
+          cargo xtask ios check
+          mkdir -p ios/build/Payload && cp -R ios/build/Build/Products/Release-iphoneos/Pidgins.app ios/build/Payload
+          cd ios/build && zip -qry PIDGINS-unsigned.ipa Payload && ls -l PIDGINS-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: pidgins/ios/build/PIDGINS-unsigned.ipa
