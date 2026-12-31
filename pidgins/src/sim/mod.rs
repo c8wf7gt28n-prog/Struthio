@@ -21,6 +21,8 @@ pub mod proof;
 mod wire;
 
 pub use arena::Arena;
+#[cfg(test)]
+pub use data::Part;
 pub use data::{Campaign, Shot, Sting, MILESTONES, ROUTE};
 pub use event::{Event, Lunge, Reason};
 pub use rivals::Round;

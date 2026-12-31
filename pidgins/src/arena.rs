@@ -1,12 +1,13 @@
 //! Native 2D scene. Atlas front edges are exactly the simulation's bearing
 //! surfaces. One logical unit is 256 physics subpixels and 390/256 UI units.
 mod animation;
+mod sheets;
 use super::*;
 use crate::sim::{
     Body, Class, Event, Lava, Life, Motion, Perch, Pilot, Rival, Shell, Showdown, State,
 };
 use macroquad::prelude::*;
-use serde_json::Value as V;
+use sheets::{Decks, Effects, Make};
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
 
@@ -27,20 +28,8 @@ fn center_y(feet: f32, size: f32) -> f32 {
     feet - size * (87. / 96. - 0.5)
 }
 
-fn f(v: &V) -> f32 {
-    v.as_f64().unwrap_or(0.) as f32
-}
-fn word(v: &V) -> &str {
-    v.as_str().unwrap_or_default()
-}
-fn rows(v: &V) -> &[V] {
-    v.as_array().map(Vec::as_slice).unwrap_or_default()
-}
 fn tint(opacity: f32) -> Color {
     Color::new(1., 1., 1., opacity.clamp(0., 1.))
-}
-fn crop(v: &V) -> Rect {
-    Rect::new(f(&v[0]), f(&v[1]), f(&v[2]), f(&v[3]))
 }
 /// A perch as the rules keep it: left, top, width and height in pixels.
 fn outline(rect: [i64; 4]) -> Rect {
@@ -258,10 +247,8 @@ impl FlightPath {
 }
 
 pub struct Arena {
-    decks: Texture2D,
-    models: V,
-    fx: Texture2D,
-    tiles: V,
+    decks: Decks,
+    fx: Effects,
     camera: Follow,
     flight: FlightPath,
     bursts: Vec<Flash>,
@@ -271,11 +258,8 @@ pub struct Arena {
 impl Arena {
     pub fn new() -> Self {
         Self {
-            decks: texture(include_bytes!("../assets/art/arena/decks.webp")),
-            fx: texture(include_bytes!("../assets/art/arena/fx.webp")),
-            models: serde_json::from_slice(include_bytes!("../assets/art/arena/decks.json"))
-                .unwrap(),
-            tiles: serde_json::from_slice(include_bytes!("../assets/art/arena/fx.json")).unwrap(),
+            decks: Decks::load(),
+            fx: Effects::load(),
             camera: Follow::default(),
             flight: FlightPath::default(),
             bursts: Vec::new(),
@@ -486,8 +470,8 @@ impl View<'_> {
             return;
         }
         self.sprite(
-            &self.arena.fx,
-            crop(&self.arena.tiles[key]),
+            &self.arena.fx.sheet,
+            self.arena.fx.at(key),
             Rect::new(x - w.abs() / 2., y - h / 2., w, h),
             angle,
             tint(opacity),
@@ -919,16 +903,8 @@ impl View<'_> {
             );
             return;
         }
-        let name = format!("{room}/{}", p.id);
-        let info = &self.arena.models[&name];
-        // Legacy save IDs can reference layouts outside the current route.
-        let info = if info.is_null() {
-            &self.arena.models["L01/L01_P3"]
-        } else {
-            info
-        };
-        let uv = crop(&info["rect"]);
-        let cap = f(&info["cap"]);
+        let deck = self.arena.decks.of(room, &p.id);
+        let (uv, cap) = (deck.plate(), deck.cap);
         let pitch = if self.still {
             0.84
         } else {
@@ -949,7 +925,7 @@ impl View<'_> {
         let rise = cap / 3. * pitch * (1. + spring * 0.16);
         let depth = (uv.h - cap) / 3. * (1. - spring * 0.15);
         let t = self.t;
-        let seed = f(&info["seed"]);
+        let seed = deck.seed;
         for shift in [-256., 0., 256.] {
             let x = box_.x + shift;
             if x + w <= 0. || x >= 256. {
@@ -958,23 +934,22 @@ impl View<'_> {
             self.stamp("haze", x + w / 2., y + depth, w * 1.24, 18., 0., 1.);
             self.stamp("haze", x + w / 2., y + depth, w * 1.026, 9., 0., 1.);
             self.sprite(
-                &self.arena.decks,
+                &self.arena.decks.sheet,
                 Rect::new(uv.x, uv.y, uv.w, cap),
                 Rect::new(x, y - rise, w, rise + 0.08),
                 0.,
                 WHITE,
             );
             self.sprite(
-                &self.arena.decks,
+                &self.arena.decks.sheet,
                 Rect::new(uv.x, uv.y + cap, uv.w, uv.h - cap),
                 Rect::new(x, y, w, depth),
                 0.,
                 WHITE,
             );
-            for rotor in rows(&info["rotors"]) {
-                let (q, j, r) = (f(&rotor[0]), f(&rotor[1]), f(&rotor[2]));
+            for &[q, j, r] in &deck.rotors {
                 let cx = x + w * q / 100.;
-                let cy = y + depth * j / f(&info["foot"]);
+                let cy = y + depth * j / deck.foot;
                 let d = 2. * w * r / 100.;
                 self.stamp(
                     "mill",
@@ -987,10 +962,9 @@ impl View<'_> {
                 );
                 self.icon("hub", cx, cy, d * 0.34);
             }
-            for fan in rows(&info["fans"]) {
-                let q = f(fan);
-                let cx = x + w * (q + (f(&info["rear"]) - q) * 0.255 * 0.495) / 100.;
-                let cy = y - rise * 0.495 * f(&info["back"]);
+            for &q in &deck.fans {
+                let cx = x + w * (q + (deck.rear - q) * 0.255 * 0.495) / 100.;
+                let cy = y - rise * 0.495 * deck.back;
                 // Rotate the vanes in the sloping roof plane.
                 for blade in 0..7 {
                     let theta = blade as f32 * TAU / 7.
@@ -1010,20 +984,20 @@ impl View<'_> {
                 }
                 self.stamp("hub", cx, cy, w * 0.088, rise * 0.2, 0., 1.);
             }
-            for roller in rows(&info["rollers"]) {
-                let mut belt = crop(&self.arena.tiles["belt"]);
+            for &roller in &deck.rollers {
+                let mut belt = self.arena.fx.at("belt");
                 belt.x += (t * 0.8) % 24.;
                 belt.w = 144.;
                 self.sprite(
-                    &self.arena.fx,
+                    &self.arena.fx.sheet,
                     belt,
-                    Rect::new(x + w * f(roller) / 100., y + w * 0.018, w * 0.25, w * 0.036),
+                    Rect::new(x + w * roller / 100., y + w * 0.018, w * 0.25, w * 0.036),
                     0.,
                     WHITE,
                 );
             }
             let sweep = (t * 0.018 + seed * 3.54 + y * 0.0014).sin();
-            if !matches!(word(&info["type"]), "stripe" | "timber" | "kraft" | "fan") {
+            if deck.make.shines() {
                 self.stamp(
                     "satin",
                     x + w * (0.49 + 0.22 * sweep),
@@ -1035,7 +1009,7 @@ impl View<'_> {
                 );
             }
             self.stamp(
-                if info["type"] == "duel" {
+                if deck.make == Make::Duel {
                     "landing"
                 } else {
                     "mount"
@@ -1200,11 +1174,11 @@ impl View<'_> {
                 let start = left.max(bounds.0);
                 let end = (left + width).min(bounds.1);
                 if end > start {
-                    let mut uv = crop(&self.arena.tiles["shadow"]);
+                    let mut uv = self.arena.fx.at("shadow");
                     uv.x += uv.w * (start - left) / width;
                     uv.w *= (end - start) / width;
                     self.sprite(
-                        &self.arena.fx,
+                        &self.arena.fx.sheet,
                         uv,
                         Rect::new(start, y - height / 2., end - start, height),
                         0.,
@@ -2148,35 +2122,6 @@ mod tests {
             assert_eq!(beat.pose(0, 44, false), frame);
             assert_eq!(beat.pose(0, 44, true), 175);
         }
-    }
-
-    #[test]
-    fn every_campaign_perch_has_an_exact_width_illustration() {
-        let data: V = serde_json::from_str(include_str!("../assets/world.json")).unwrap();
-        let models: V =
-            serde_json::from_str(include_str!("../assets/art/arena/decks.json")).unwrap();
-        let mut count = 0;
-        for level in sim::ROUTE {
-            let room = &data["campaign_levels"][level as usize - 1];
-            let (id, platforms) = if room["platformsRingTrial"].is_array() {
-                (
-                    format!("BOSS_{level:02}"),
-                    rows(&room["platformsRingTrial"]),
-                )
-            } else {
-                (format!("L{level:02}"), rows(&room["platforms"]))
-            };
-            for perch in platforms.iter().filter(|p| p["id"] != "GROUND") {
-                let key = format!("{id}/{}", word(&perch["id"]));
-                let model = &models[&key];
-                let src = crop(&model["rect"]);
-                assert_eq!(src.w, 3. * f(&perch["rect"][2]), "{key}");
-                assert!((1.0..src.h).contains(&f(&model["cap"])));
-                assert!(src.right() <= 2048. && src.bottom() <= 1572.);
-                count += 1;
-            }
-        }
-        assert_eq!(count, 75);
     }
 
     #[test]
