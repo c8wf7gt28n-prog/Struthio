@@ -91,7 +91,7 @@ pub fn birds(dest: &Path) -> Result {
         fs::copy(work.path(name), dest.join(name))?;
     }
     println!(
-        "10 birds • 670 poses • 114 portraits • 21 sheets written to {}",
+        "10 birds • 670 poses • 140 portraits • 21 sheets written to {}",
         dest.display()
     );
     Ok(())

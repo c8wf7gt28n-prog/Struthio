@@ -16,6 +16,8 @@ const ICONS: &[u8] = include_bytes!("../../assets/art/birds/icons.webp");
 type Page = (usize, Texture2D);
 /// The drawings in a flight bank.
 const POSE_COUNT: usize = 67;
+/// The portraits each bird has: poses 0, 1, 3 and 42, then the ten greetings.
+const PORTRAITS: usize = 14;
 /// The dark rim that parts a bird from the scenery behind it.
 const RIM: Color = Color::new(0.035, 0.08, 0.24, 0.40);
 /// The pilot's pale edge, between the bird and that rim.
@@ -241,8 +243,7 @@ impl Birds {
         blit(tex, Some(src), rect, flip, tint)
     }
     pub fn portrait(&self, role: usize, row: usize, rect: Rect, flip: bool, tint: Color) {
-        debug_assert!(role < 10 && row < 14);
-        // The gallery holds poses 0, 1, 3 and 42, then the ten greetings.
+        debug_assert!(role < 10 && row < PORTRAITS);
         let rect = flight_bounds(
             if row < 4 {
                 [0, 1, 3, 42][row]
@@ -333,19 +334,17 @@ mod tests {
     #[test]
     fn every_bank_has_the_expected_ink_and_gutters() {
         for role in 0..10 {
-            for (bytes, columns, size, n) in [(FLIGHT[role], 9, 192, 67), (FACE[role], 4, 384, 14)]
-            {
+            for (bytes, columns, size, n) in [
+                (FLIGHT[role], 9, 192, POSE_COUNT as u32),
+                (FACE[role], 4, 384, PORTRAITS as u32),
+            ] {
                 let img = ::image::load_from_memory(bytes).unwrap().into_rgba8();
                 assert_eq!(img.dimensions(), (columns * size, 1536));
                 for id in 0..n {
                     let (x, y) = ((id % columns) * size, (id / columns) * size);
-                    let intended_blank = n == 14
-                        && ((id == 5 && !matches!(role, 6 | 8))
-                            || (id == 9 && role != 7)
-                            || (id == 13 && role != 1));
                     let ink = (0..size)
                         .any(|dy| (0..size).any(|dx| img.get_pixel(x + dx, y + dy)[3] > 0));
-                    assert_ne!(ink, intended_blank, "role {role} pose {id}");
+                    assert!(ink, "role {role} pose {id}");
                     // No bilinear sampling across cells where colors are visible.
                     for i in 0..size {
                         for (dx, dy) in [(0, i), (size - 1, i), (i, 0), (i, size - 1)] {
@@ -358,6 +357,51 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+    /// A film asks for its speaker's face by its place among the portraits,
+    /// and shows the small one or the large one as the pose is framed.
+    #[test]
+    fn every_line_of_the_story_is_spoken_with_a_face() {
+        let mut asked = std::collections::BTreeSet::new();
+        let mut lines = 0;
+        for shot in crate::story::Story::authored()
+            .films()
+            .iter()
+            .flat_map(|film| &film.shots)
+        {
+            let Some((name, role)) = shot.voice().speaker() else {
+                continue;
+            };
+            for face in [shot.face(0, false), shot.face(10, false)] {
+                assert!(face < PORTRAITS, "{name}: {}", shot.line());
+                asked.insert((role, face, name, shot.line().to_owned()));
+            }
+            lines += 1;
+        }
+        assert_eq!(lines, 30);
+        let painted = |sheet: &RgbaImage, x: u32, y: u32, size: u32| {
+            let seen = |i: u32| sheet.get_pixel(x + i % size, y + i / size)[3] > 128;
+            (0..size * size).filter(|&i| seen(i)).count() * 12 > (size * size) as usize
+        };
+        let small = ::image::load_from_memory(ICONS).unwrap().into_rgba8();
+        assert_eq!(small.dimensions(), (10 * 128, PORTRAITS as u32 * 128));
+        let mut large = None;
+        for (role, face, name, line) in asked {
+            let (_, sheet) = large
+                .take()
+                .filter(|&(of, _)| of == role)
+                .unwrap_or_else(|| {
+                    let sheet = ::image::load_from_memory(FACE[role]).unwrap();
+                    (role, sheet.into_rgba8())
+                });
+            let (r, f) = (role as u32, face as u32);
+            assert!(
+                painted(&small, r * 128, f * 128, 128)
+                    && painted(&sheet, f % 4 * 384, f / 4 * 384, 384),
+                "{name} has no face {face} for: {line}"
+            );
+            large = Some((role, sheet));
         }
     }
 }

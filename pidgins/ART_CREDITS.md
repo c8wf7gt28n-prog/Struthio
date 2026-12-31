@@ -4,6 +4,12 @@ R. A. Peddycoart created the original PIDGINS game and supplied its artwork and 
 
 # PIDGINS 6.1 credits
 
+## A face for every line
+
+In a film the speaker's portrait follows the line: a wink, a shout, wings out. In 6.0 each bird had eleven of the fourteen portraits and four birds had one more, so ten of Pidgin's lines and two of the Messenger's were spoken beside an empty ring. Every bird now has all fourteen.
+
+The 26 added portraits are poses each bird already had in its flight sheet. The bird studio rendered them at portrait size from the same paintings. The portraits that were there are the same renders as before, encoded again beside the new ones, as close to their renders as they were to within 0.11 dB. The ten portrait sheets and the icon sheet grew by 0.55 MB together.
+
 ## Sharper films
 
 The 96 story panels are kept at 768 × 438, twice their size in 6.0, and the game shows them as they are kept. In 6.0 it doubled each panel on the phone as it came on.

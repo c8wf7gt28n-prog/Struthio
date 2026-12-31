@@ -1,8 +1,8 @@
 //! The 3.9.2 Encore exposure sheet carried into PIDGINS 4.0.
 //! Times are seconds since selection or tap, independent of simulation ticks.
 
-// Each row in the portrait index corresponds to a logical flight pose. Codes 197
-// and 201 are only painted in the Aisle Captain and Bounder columns.
+// Each row in the portrait index corresponds to a logical flight pose. Every
+// bird has a portrait in every row.
 const POSES: [u8; 14] = [
     0, 1, 6, 124, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201,
 ];

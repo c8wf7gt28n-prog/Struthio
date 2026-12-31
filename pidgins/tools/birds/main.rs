@@ -90,19 +90,11 @@ impl Bank {
             Self::Face => (4, 4, 4, 12),
         }
     }
-    fn poses(self, role: Role) -> Vec<(usize, i32)> {
+    /// Every bird has every pose, and a portrait of every pose in the gallery.
+    fn poses(self) -> Vec<(usize, i32)> {
         match self {
             Self::Flight => (0..67).enumerate().collect(),
-            Self::Face => GALLERY
-                .into_iter()
-                .enumerate()
-                .filter(|&(_, frame)| match frame {
-                    58 => matches!(role, Doorkeeper | Veteran),
-                    62 => role == Captain,
-                    66 => role == Bounder,
-                    _ => true,
-                })
-                .collect(),
+            Self::Face => GALLERY.into_iter().enumerate().collect(),
         }
     }
     fn render(self, role: Role, workers: usize) -> Vec<u8> {
@@ -110,7 +102,7 @@ impl Bank {
         let edge = 96 * scale;
         let pitch = cols * edge * 4;
         let mut output = vec![0; pitch * rows * edge];
-        let poses = self.poses(role);
+        let poses = self.poses();
         // Each worker reuses its depth and contour buffers. Scatter complete
         // cells on the calling thread so writes never overlap.
         thread::scope(|scope| {

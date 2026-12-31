@@ -681,6 +681,11 @@ async fn capture(art: &Art, arena: &mut Arena) {
         g.step(&PilotInput::default());
     }
     snap!("movie");
+    // On to a line that is spoken with a face of its own, a little way in.
+    for _ in 135..634 {
+        g.step(&PilotInput::default());
+    }
+    snap!("spoken");
     g.act(Action::Replace);
     for _ in 0..44 {
         g.step(&PilotInput::default());

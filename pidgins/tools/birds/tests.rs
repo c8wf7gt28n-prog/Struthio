@@ -4,28 +4,24 @@
 use super::*;
 
 #[test]
-fn bank_order_and_portrait_gaps_match_runtime() {
-    let mut flight = 0;
-    let mut faces = 0;
+fn bank_order_matches_runtime() {
     for (index, role) in CAST.into_iter().enumerate() {
         assert_eq!(role as usize, index);
-        let poses = Bank::Flight.poses(role);
-        assert_eq!(poses, (0..67).enumerate().collect::<Vec<_>>());
-        flight += poses.len();
-        let portraits = Bank::Face.poses(role);
-        faces += portraits.len();
-        for (slot, frame) in portraits {
-            assert_eq!(frame, GALLERY[slot]);
-            assert!(
-                matches!(frame, 0 | 1 | 3 | 42 | 57 | 59..=61 | 63..=65)
-                    || matches!(
-                        (role, frame),
-                        (Doorkeeper | Veteran, 58) | (Captain, 62) | (Bounder, 66)
-                    )
-            );
-        }
     }
-    assert_eq!((flight, faces), (670, 114));
+    assert_eq!(
+        Bank::Flight.poses(),
+        (0..67).enumerate().collect::<Vec<_>>()
+    );
+    // The films ask for a speaker's face by its place in the gallery, so no
+    // bird may lack one.
+    assert_eq!(
+        Bank::Face.poses(),
+        GALLERY.into_iter().enumerate().collect::<Vec<_>>()
+    );
+    assert_eq!(
+        (CAST.len() * 67, CAST.len() * GALLERY.len()),
+        (670, 140)
+    );
 }
 
 fn cell(studio: &mut Studio, role: Role, frame: i32) -> Vec<u8> {
