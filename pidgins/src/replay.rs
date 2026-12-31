@@ -30,6 +30,16 @@ mod tests {
         (include_bytes!("../tests/rush4.bin"), 0xae228949),
         (include_bytes!("../tests/rush5.bin"), 0xff940921),
     ];
+    const WANDERERS: [u32; 52] = [
+        0x9a33b73f, 0x370cab85, 0xfe48713c, 0x491f0bd8, 0x6de42c83, 0x2eaed955, 0x1edb40c0,
+        0xf1a87005, 0x00b5cd23, 0xc21d46c6, 0x46007fc9, 0xdabba3c9, 0xdfa262b0, 0x0b4c31d4,
+        0x9ecb0ed6, 0x233e1d4e, 0x072c6a5e, 0xc9fdaf34, 0xc477e60b, 0x275f1970, 0x7cfc5c4f,
+        0x60022499, 0x38211b68, 0xbc795ca7, 0xf92e2c90, 0xd188995e, 0xd6ac0ebe, 0xd4048830,
+        0x0d265853, 0x08f5ecf6, 0xadf41770, 0x873d1b4d, 0x47c87a13, 0x138e466b, 0x3d601556,
+        0x3cc02ae1, 0x32b1ab0e, 0x74ca26f8, 0x48717ac0, 0xfe3c2a44, 0x4a876a57, 0x90ca4549,
+        0xf2cc8fe4, 0x4149071d, 0xff4123b0, 0xcfa7b119, 0xb33d3b26, 0xf4ff9ffc, 0x6cedce45,
+        0x5e452943, 0xfa2e21cf, 0x69474bc9,
+    ];
     fn replay(tape: &[u8], round: Option<usize>, reference: u32) -> (V, Vec<V>) {
         let mut eng = engine();
         let mut state = start(&eng, round);
@@ -149,5 +159,101 @@ mod tests {
         assert_eq!(state["sim"]["shell"], "GAMEOVER");
         assert_eq!(state["sim"]["lives"], 0);
         assert_eq!(state["sim"]["score"], 1500);
+    }
+    /// A pilot with no plan. It keeps a mood for a moment and, within it,
+    /// steers, flaps, darts and holds at random: every kind of input, the
+    /// darts and chord corrections that the recorded pilots never give too.
+    struct Wanderer {
+        dice: u32,
+        mood: u32,
+        until: u32,
+    }
+    impl Wanderer {
+        fn new(seed: u32) -> Self {
+            Self {
+                dice: (seed + 1).wrapping_mul(0x9e37_79b9) | 1,
+                mood: 0,
+                until: 0,
+            }
+        }
+        fn roll(&mut self) -> u32 {
+            self.dice ^= self.dice << 13;
+            self.dice ^= self.dice >> 17;
+            self.dice ^= self.dice << 5;
+            self.dice >> 8
+        }
+        fn wing(&mut self) -> Wing {
+            if self.roll() & 1 == 0 {
+                Wing::Left
+            } else {
+                Wing::Right
+            }
+        }
+        fn input(&mut self) -> PilotInput {
+            if self.until == 0 {
+                self.mood = self.roll();
+                self.until = 6 + self.roll() % 40;
+            }
+            self.until -= 1;
+            let steer = match self.mood % 3 {
+                0 => None,
+                1 => Some(Wing::Left),
+                _ => Some(Wing::Right),
+            };
+            // A mood beats its wings never, now and then, often or always.
+            let eager = [0, 12, 6, 2][(self.mood >> 2) as usize % 4];
+            let flap =
+                (eager != 0 && self.roll().is_multiple_of(eager)).then(|| match self.roll() % 10 {
+                    0 => Flap::Straighten,
+                    1..=4 => Flap::Climb,
+                    _ => Flap::Bank(steer.unwrap_or_else(|| self.wing())),
+                });
+            PilotInput {
+                steer,
+                flap,
+                dart: self.roll().is_multiple_of(90).then(|| self.wing()),
+                held: self.mood >> 4 & 3 == 0,
+            }
+        }
+    }
+    /// The checksum of a flight that leaves a recorded one and wanders.
+    fn wander(from: &V, seed: u32, ticks: usize) -> u32 {
+        let mut eng = engine();
+        let mut state = from.clone();
+        let mut pilot = Wanderer::new(seed);
+        let mut trace = crc32fast::Hasher::new();
+        let mut buf = Vec::with_capacity(16384);
+        for _ in 0..ticks {
+            let events = eng.tick(&mut state, &pilot.input());
+            buf.clear();
+            serde_json::to_writer(&mut buf, &(&state, &events)).unwrap();
+            trace.update(&buf);
+        }
+        trace.finalize()
+    }
+    /// The recordings only show what good pilots do. These flights leave
+    /// them at 52 moments and wander for ten seconds of the climb or fifty
+    /// of a duel: into head bumps, darts, chord corrections, missed trials,
+    /// lost lives, games lost and games won. Every checksum was taken from
+    /// the rules as they stood in 6.0.
+    #[test]
+    fn wandering_pilots_fly_as_they_did() {
+        let climb = (CAMPAIGN, None, 559, 600);
+        let duels = RUSH
+            .iter()
+            .enumerate()
+            .map(|(i, (tape, _))| (*tape, Some(i), tape.len() / 2, 3000));
+        let mut flights = Vec::new();
+        for (tape, round, every, ticks) in std::iter::once(climb).chain(duels) {
+            let mut eng = engine();
+            let mut state = start(&eng, round);
+            for (tick, &frame) in tape.iter().enumerate() {
+                if tick % every == 0 {
+                    flights.push(wander(&state, flights.len() as u32, ticks));
+                }
+                eng.tick(&mut state, &input(frame));
+            }
+        }
+        assert!(flights == WANDERERS, "the rules drifted:\n{flights:#010x?}");
     }
 }
