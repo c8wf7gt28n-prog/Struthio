@@ -1,4 +1,4 @@
-# PIDGINS for the iPhone: built from Rust, played in Apple's simulator with real taps, and packed for the phone.
+# PIDGINS for the iPhone: built from Rust, played in Apple's simulator with two thumbs, and packed for the phone.
 name: PIDGINS for iPhone
 on:
   push:
@@ -31,10 +31,12 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" pidgins/ios/build/Build/Products/Debug-iphonesimulator/Pidgins.app
           mkdir -p play
+          test=(-project .github/pidgins-iphone/Play.xcodeproj -scheme Play -destination "id=$device" -derivedDataPath play/build)
+          xcodebuild build-for-testing "${test[@]}"
           xcrun simctl io "$device" recordVideo --codec h264 --force play/flight.mp4 &
           film=$!
           played=0
-          xcodebuild test -project .github/pidgins-iphone/Play.xcodeproj -scheme Play -destination "id=$device" -derivedDataPath play/build -resultBundlePath play/Play.xcresult || played=$?
+          xcodebuild test-without-building "${test[@]}" -resultBundlePath play/Play.xcresult || played=$?
           kill -INT "$film" && wait "$film" || true
           exit "$played"
       - name: What it looked like
