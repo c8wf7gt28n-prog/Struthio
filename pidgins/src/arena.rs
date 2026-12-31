@@ -6,6 +6,7 @@ use crate::sim::{
     Body, Class, Event, Lava, Life, Motion, Perch, Pilot, Rival, Shell, Showdown, State,
 };
 use macroquad::prelude::*;
+use serde_json::Value as V;
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
 

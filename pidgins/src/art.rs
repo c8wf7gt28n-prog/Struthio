@@ -1,5 +1,5 @@
 //! All art is embedded in the executable and decoded by Rust.
-use super::*;
+use crate::story::{Panels, Story};
 use macroquad::prelude::*;
 use std::cell::{Ref, RefCell};
 include!("frames.rs");
@@ -91,15 +91,14 @@ pub struct Art {
     pub font: Font,
     pub body: Font,
     pub title: Texture2D,
-    pub panels: picture::Cinema,
+    pub story: Story,
+    pub panels: Panels,
     pub medals: Texture2D,
     pub wing: Texture2D,
     pub rush: Texture2D,
     pub flock: Texture2D,
     background: RefCell<(usize, Plates)>,
     pub map: Vec<Texture2D>,
-    pub shots: V,
-    pub story: V,
 }
 pub fn blit(tex: &Texture2D, src: Option<Rect>, rect: Rect, flip: bool, tint: Color) {
     draw_texture_ex(
@@ -154,17 +153,13 @@ impl Art {
         warm_fonts(&font, &body);
         let birds = birds::Birds::load();
         progress!(0.28);
-        let shots = serde_json::from_str(include_str!("../assets/shots.json")).unwrap();
-        let panels = picture::Cinema::load(&shots);
+        let story = Story::authored();
+        let panels = Panels::load(&story);
         progress!(0.64);
         let map = STAGES.iter().map(|s| texture(s.2)).collect();
         progress!(0.76);
         let background = RefCell::new((0, (texture(STAGES[0].0), texture(STAGES[0].1))));
         progress!(0.92);
-
-        let story = serde_json::from_str::<V>(include_str!("../assets/story.json")).unwrap()
-            ["story_strings"]
-            .take();
         Self {
             medals: medals(),
             wing: asset!("wing.png"),
@@ -174,11 +169,10 @@ impl Art {
             font,
             body,
             title,
+            story,
             panels,
             background,
             map,
-            shots,
-            story,
         }
     }
     /// Keep a single pair of GPU textures. The map has its own small pictures,

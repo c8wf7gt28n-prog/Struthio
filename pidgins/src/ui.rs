@@ -2,6 +2,7 @@ use super::*;
 use crate::game::{level, Action, Game, Screen, FILMS};
 use crate::saves::Setting;
 use crate::sim::Showdown;
+use crate::story::Wipe;
 use art::blit;
 use macroquad::prelude::*;
 pub struct Ui<'a> {
@@ -571,61 +572,20 @@ fn rush(g: &Game, u: &mut Ui<'_>) {
         blue(),
     )
 }
-fn val(x: &V) -> f32 {
-    x.as_f64().unwrap_or_default() as f32
-}
-fn source(shot: &V, tick: i64, quiet: bool) -> (usize, usize, Rect) {
-    let p = &shot["presentation"];
-    let poses = arr(&p["poses"]);
-    let pose = poses
-        .iter()
-        .rev()
-        .find(|v| n(&v["at"]) <= tick)
-        .unwrap_or(&poses[0]);
-    let r = &pose["rect"];
-    let f = if quiet {
-        0.
-    } else {
-        (tick as f32 / val(&shot["durationTicks"])).clamp(0., 1.)
-    };
-    let ease = f * f * (3. - 2. * f);
-    let k = match string(&p["beat"]) {
-        "PUNCH" | "DISRUPT" => 1. - (1. - f).powi(3),
-        "RELEASE" => ease,
-        _ => 0.35 * f + 0.65 * ease,
-    };
-    // Source crops are 256x146, the reconstructed pose is 768x438.
-    let axis = |i: usize| 3. * ((1. - k) * val(&p["cropFrom"][i]) + k * val(&p["cropTo"][i]));
-    let x = axis(0).clamp(0., 766.);
-    let y = axis(1).clamp(0., 436.);
-    (
-        n(&r[0]) as usize,
-        n(&r[1]) as usize,
-        Rect::new(
-            x + 0.5,
-            y + 0.5,
-            axis(2).min(768. - x) - 1.,
-            axis(3).min(438. - y) - 1.,
-        ),
-    )
-}
-/// Reveal the incoming shot using the three directional cuts authored in
-/// the episode. No previous tile or live GPU readback is required.
-fn reveal(rect: Rect, p: &V, tick: i64, quiet: bool, accent: Color) {
-    let length = n(&p["cutFrames"]);
-    if quiet || tick >= length || length == 0 {
+/// A shot's wipe, drawn over its picture: what the wipe still covers.
+fn reveal(rect: Rect, wipe: Option<(Wipe, f32)>, accent: Color) {
+    let Some((wipe, q)) = wipe else {
         return;
-    }
-    let q = (1. - (tick as f32 + 1.) / length as f32).powi(2);
+    };
     let ink = hex(0x041631);
-    match string(&p["transition"]) {
-        "PANEL_COLLIDE" => {
+    match wipe {
+        Wipe::PanelCollide => {
             let w = rect.w * 0.5 * q;
             for x in [rect.x, rect.right() - w] {
                 draw_rectangle(x, rect.y, w, rect.h, ink);
             }
         }
-        "BLUE_KNIFE" => {
+        Wipe::BlueKnife => {
             let edge = rect.right() - rect.w * q;
             let tip = vec2(edge, rect.bottom());
             let tip2 = vec2((edge + 38.).min(rect.right()), rect.y);
@@ -641,21 +601,21 @@ fn reveal(rect: Rect, p: &V, tick: i64, quiet: bool, accent: Color) {
                 hex(0x53d8ff).with_alpha(q.sqrt()),
             );
         }
-        "RECEIPT" => {
+        Wipe::Receipt => {
             let y = rect.bottom() - rect.h * q;
             draw_rectangle(rect.x, y, rect.w, rect.h * q, ink);
             draw_line(rect.x, y, rect.right(), y, 2., accent.with_alpha(q.sqrt()));
         }
-        _ => {}
+        Wipe::Cut => {}
     }
 }
 fn theater(u: &mut Ui<'_>) {
     header(u, "Cinema");
     let art = u.art;
     let step = (u.h - 189.) / 6.;
-    for (i, name) in FILMS.iter().enumerate() {
+    for (i, film) in art.story.films().iter().enumerate() {
         let y = 75. + step * (i as f32 + 0.5);
-        let title = &art.story["CINEMA_TITLES"][*name];
+        let card = &film.card;
         panel(
             14.,
             y - step * 0.5 + 3.,
@@ -673,28 +633,16 @@ fn theater(u: &mut Ui<'_>) {
             hex(0x072c5b),
         );
         blit(
-            &art.panels.covers[i],
+            art.panels.cover(i),
             None,
             Rect::new(25., y - 30., 105., 60.),
             false,
             WHITE,
         );
-        art.type_at(
-            &art.font,
-            string(&title["title"]),
-            248.,
-            y - 9.,
-            17.,
-            WHITE,
-            213.,
-        );
+        art.type_at(&art.font, &card.title, 248., y - 9., 17., WHITE, 213.);
         art.type_at(
             &art.body,
-            if i == 0 {
-                "Prologue"
-            } else {
-                string(&title["boss"])
-            },
+            if i == 0 { "Prologue" } else { &card.boss },
             248.,
             y + 14.,
             13.,
@@ -723,22 +671,16 @@ fn theater(u: &mut Ui<'_>) {
 fn film(g: &Game, u: &mut Ui<'_>) {
     let art = u.art;
     let showing = &g.state.cinema;
-    let name = showing.film_id.as_str();
-    let index = showing.shot_index;
+    let film = art.story.film(&showing.film_id);
+    let index = showing.shot_index as usize;
     let tick = showing.shot_tick;
-    let cut = arr(&art.shots)
-        .iter()
-        .find(|s| s["filmId"] == name && s["shotIndex"] == index)
-        .unwrap();
-    let count = arr(&art.shots)
-        .iter()
-        .filter(|s| s["filmId"] == name)
-        .count();
-    let quiet = !g.book.settings.motion;
-    let (px, py, src) = source(cut, tick, quiet);
-    let film_texture = art.panels.frame(px, py);
-    let title = &art.story["CINEMA_TITLES"][name];
-    let accent = hex(n(&title["accent"]) as u32);
+    let shot = &film.shots[index];
+    let count = film.shots.len();
+    let still = !g.book.settings.motion;
+    let (pose, src) = shot.view(tick, still);
+    let film_texture = art.panels.frame(pose);
+    let card = &film.card;
+    let accent = hex(card.accent);
     let cy = u.h * 0.44;
     let height = (368. * src.h / src.w).min(u.h * 0.46);
     let width = (height * src.w / src.h).min(368.);
@@ -772,52 +714,37 @@ fn film(g: &Game, u: &mut Ui<'_>) {
     );
     panel(dst.x - 2., top - 2., width + 4., height + 4., 3., accent);
     blit(film_texture, Some(src), dst, false, WHITE);
-    reveal(dst, &cut["presentation"], tick, quiet, accent);
+    reveal(dst, shot.wipe(tick, still), accent);
     let head = (top * 0.59).max(78.);
     art.body(
         &format!(
             "{}   /   {}",
-            if name == "PROLOGUE" {
+            if showing.film_id == FILMS[0] {
                 "PROLOGUE"
             } else {
-                string(&title["numeral"])
+                &card.numeral
             },
-            string(&title["route"])
+            card.route
         ),
         195.,
         head - 17.,
         13.,
         accent,
     );
-    art.text(string(&title["title"]), 195., head + 17., 33., WHITE);
-    let cap = &cut["caption"];
-    let who = string(&cap["who"]);
-    let line = string(&cap["text"]);
+    art.text(&card.title, 195., head + 17., 33., WHITE);
+    let speaker = shot.voice().speaker();
+    let line = shot.line();
     let y = (end + u.h - 102.) * 0.5;
     let premium = g.book.settings.bold;
-    if !who.is_empty() {
+    if let Some((name, role)) = speaker {
         disc(195., y - 26., 28., accent);
         disc(195., y - 26., 26., navy());
-        art.portrait(
-            if who == "PIDGIN" { 0 } else { 9 },
-            if quiet || tick < 10 {
-                0
-            } else {
-                n(&cut["presentation"]["expression"]) as usize
-            },
-            195.,
-            y - 26.,
-            60.,
-        );
-        art.body(who, 195., y + 17., 14., accent)
+        art.portrait(role, shot.face(tick, still), 195., y - 26., 60.);
+        art.body(name, 195., y + 17., 14., accent)
     }
     if !line.is_empty() {
-        let y = if who.is_empty() { y } else { y + 46. };
-        let k = if quiet {
-            1.
-        } else {
-            (tick as f32 / val(&cut["presentation"]["revealFrames"]).max(1.)).clamp(0., 1.)
-        };
+        let y = if speaker.is_none() { y } else { y + 46. };
+        let k = shot.spoken(tick, still);
         art.type_at(
             &art.font,
             line,
@@ -832,12 +759,8 @@ fn film(g: &Game, u: &mut Ui<'_>) {
         let w = 334. / count as f32;
         let x = 28. + i as f32 * w;
         panel(x, u.h - 88., w - 3., 4., 2., hex(0x4072a6));
-        if i <= index as usize {
-            let f = if i < index as usize {
-                1.
-            } else {
-                (tick as f32 / val(&cut["durationTicks"])).clamp(0., 1.)
-            };
+        if i <= index {
+            let f = if i < index { 1. } else { shot.progress(tick) };
             panel(x, u.h - 88., (w - 3.) * f, 4., 2., accent);
         }
     }
@@ -952,7 +875,7 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
         art.text(RIVALS[g.stage().min(4)], 195., y - 16., 25., gold());
         art.type_at(
             &art.body,
-            string(&art.story[&format!("BOSS_{}", s.boss.milestone)]),
+            art.story.taunt(s.boss.milestone),
             195.,
             y + 16.,
             15.,

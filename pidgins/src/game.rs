@@ -699,7 +699,7 @@ async fn capture(art: &Art, arena: &mut Arena) {
         }
         if g.tick() % 30 == 0 {
             // Named as a save names them, so that captures of any version compare.
-            let named = |part: V| string(&part).to_owned();
+            let named = |part: serde_json::Value| part.as_str().unwrap_or_default().to_owned();
             let phase = named(serde_json::json!(g.state.boss.phase));
             let shell = named(serde_json::json!(g.state.sim.shell));
             let tag = format!("{}-{phase}-{shell}", level(&g.state));

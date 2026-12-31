@@ -1,23 +1,9 @@
 //! PIDGINS. The rules of the game are in `sim`, which knows nothing of
 //! screens, sound or files. Everything else shows a flight, sounds it, or
 //! keeps it.
-use serde_json::Value as V;
 mod pilot;
 pub use pilot::{Flap, PilotInput, Wing};
-pub mod picture;
 mod sim;
-
-// Readers of the JSON that is still kept as a tree: the tables that come
-// with the art.
-fn n(x: &V) -> i64 {
-    x.as_i64().unwrap_or(0)
-}
-fn arr(x: &V) -> &[V] {
-    x.as_array().map(Vec::as_slice).unwrap_or_default()
-}
-fn string(x: &V) -> &str {
-    x.as_str().unwrap_or_default()
-}
 
 #[cfg(target_os = "android")]
 mod android;
@@ -29,6 +15,7 @@ mod game;
 #[cfg(target_os = "ios")]
 mod ios;
 mod saves;
+mod story;
 mod ui;
 use art::{disc, hex, texture, Art};
 
