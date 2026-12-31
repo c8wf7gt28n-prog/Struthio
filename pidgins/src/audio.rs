@@ -485,7 +485,7 @@ mod tests {
             let mut samples = vec![0.; RATE as usize];
             mixer.render(&mut samples);
             let mut fingerprint = crc32fast::Hasher::new();
-            for pair in samples.chunks_exact(2) {
+            for pair in samples.as_chunks::<2>().0 {
                 for &value in pair {
                     assert!(value.is_finite() && value.abs() < 0.941);
                     fingerprint.update(&value.to_le_bytes());

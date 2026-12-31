@@ -269,7 +269,7 @@ impl Mixer {
         self.voices.push(Voice::new(cue, self.seed | 1));
     }
     pub(super) fn render(&mut self, out: &mut [f32]) {
-        for pair in out.chunks_exact_mut(2) {
+        for pair in out.as_chunks_mut::<2>().0 {
             let music = self.music.as_mut().map_or([0.; 2], Music::frame);
             let (mut l, mut r) = (0., 0.);
             self.voices.retain_mut(|v| {
@@ -323,8 +323,14 @@ mod tests {
         mix.render(&mut samples);
         let offset = (11 * RATE / 1000 * 2) as usize;
         assert!(samples[..offset].iter().all(|&s| s == 0.));
-        let power =
-            |slice: &[f32], ch: usize| slice.chunks_exact(2).map(|p| p[ch] * p[ch]).sum::<f32>();
+        let power = |slice: &[f32], ch: usize| {
+            slice
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| p[ch] * p[ch])
+                .sum::<f32>()
+        };
         let head = &samples[offset..offset + 1024];
         let tail = &samples[offset + 13800..offset + 15800];
         assert!(power(head, 0) > power(head, 1) * 2.);

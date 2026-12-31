@@ -4,6 +4,7 @@
 use super::{blit, texture, POSES};
 use macroquad::prelude::*;
 use std::cell::RefCell;
+use std::num::NonZeroU32;
 
 macro_rules! pages {
     ($name:literal, $($id:literal),+) => { [$(include_bytes!(concat!("../../assets/art/birds/", $name, $id, ".webp")) as &[u8]),+] }
@@ -65,7 +66,7 @@ fn load_bank(role: usize) -> Texture2D {
         let src = img.as_raw();
         let mut out = vec![0u8; (w * h * 4) as usize];
         let stride = w as usize * 8;
-        for (i, p) in out.chunks_exact_mut(4).enumerate() {
+        for (i, p) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let a = (i / w as usize) * 2 * stride + (i % w as usize) * 8;
             let mut sum = [0u32; 4];
             for k in [a, a + 4, a + stride, a + stride + 4] {
@@ -75,12 +76,14 @@ fn load_bank(role: usize) -> Texture2D {
                 }
                 sum[3] += alpha;
             }
-            if sum[3] > 0 {
-                for c in 0..3 {
-                    p[c] = ((sum[c] + sum[3] / 2) / sum[3]) as u8;
-                }
-                p[3] = sum[3].div_ceil(4) as u8;
+            // Four clear pixels stay clear.
+            let Some(weight) = NonZeroU32::new(sum[3]) else {
+                continue;
+            };
+            for c in 0..3 {
+                p[c] = ((sum[c] + sum[3] / 2) / weight) as u8;
             }
+            p[3] = sum[3].div_ceil(4) as u8;
         }
         Texture2D::from_rgba8(w as u16, h as u16, &out)
     } else {

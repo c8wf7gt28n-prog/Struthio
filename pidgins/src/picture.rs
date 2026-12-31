@@ -147,7 +147,12 @@ mod tests {
         }
         let mut work = Work::new();
         work.rebuild(&image, 0, 0);
-        assert!(work.output.chunks_exact(4).all(|p| p == [18, 86, 171, 255]));
+        assert!(work
+            .output
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|p| *p == [18, 86, 171, 255]));
     }
     #[test]
     fn every_shot_and_pose_fits_the_master() {

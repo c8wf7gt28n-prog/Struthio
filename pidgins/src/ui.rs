@@ -997,7 +997,7 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
     // A rival waits in every third room of the climb. Rush is its five rivals.
     let (rooms, room) = match g.round {
         Some(rd) => (5, rd.index),
-        None => (15, leg as usize - 1),
+        None => (15, leg - 1),
     };
     let pitch = 86. / rooms as f32;
     for i in 0..rooms {

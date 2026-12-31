@@ -132,11 +132,12 @@ mod tests {
         let mut eng = engine();
         let mut state = start(&eng, Some(0));
         let mut deaths = 0;
-        for tick in 0..6000 {
+        let tape = RUSH[0].0.iter().copied().chain(std::iter::repeat(0));
+        for taped in tape.take(6000) {
             let frame = if state["boss"]["phase"] == "DUEL" {
                 0
             } else {
-                RUSH[0].0[tick]
+                taped
             };
             let events = eng.tick(&mut state, &input(frame));
             deaths += count(&events, "PLAYER_DEATH");
