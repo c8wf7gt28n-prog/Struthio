@@ -42,15 +42,13 @@ jobs:
         with:
           name: pictures-${{ matrix.device }}
           path: arcade/app/ios/build/pictures
-      # One app is for both.
+      # One app is for both. Each Mac builds it, so that there is one whenever either Mac could be had.
       - name: Build it for the phone
-        if: matrix.device == 'iPhone'
         run: |
           xcodebuild build -project Struthio.xcodeproj -scheme Struthio -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO
           mkdir -p build/Payload && cp -R build/Build/Products/Release-iphoneos/Struthio.app build/Payload
           cd build && zip -qry STRUTHIO-unsigned.ipa Payload && ls -l STRUTHIO-unsigned.ipa
       - uses: actions/upload-artifact@v4
-        if: matrix.device == 'iPhone'
         with:
-          name: app
+          name: app-from-the-${{ matrix.device }}-run
           path: arcade/app/ios/build/STRUTHIO-unsigned.ipa
