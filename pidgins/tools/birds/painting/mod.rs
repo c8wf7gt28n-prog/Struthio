@@ -2,12 +2,17 @@
 //! All coordinates, lighting and feather patterns come from that single
 //! paint layer. Articulated parts share UVs where they meet at the joints.
 //!
-//! The bosses fly in the same layer. Each boss's plate is that illustration
-//! wearing the head of the boss's own portrait, with a matte that says how
-//! far the new head, its crown and its whiskers reach beyond Pidgin's.
+//! The rest of the cast flies in the same layer, each in its own feathers
+//! and vest. A boss wears the head of its own portrait and a rival a crest
+//! of the illustration's spare feathers. `casting` says who wears what.
 use super::*;
+mod casting;
+mod colour;
+mod crest;
 mod expression;
+mod heads;
 mod joints;
+mod marks;
 mod raster;
 mod torso;
 mod wings;
@@ -64,36 +69,58 @@ fn smooth(t: f64) -> f64 {
     q * q * (3. - 2. * q)
 }
 
-struct Plate {
-    /// The painting, RGB, WIDTH × HEIGHT.
+/// The flight illustration, read once: its texels, the parts cut by
+/// their contours, and what a painter would call each texel.
+struct Cover {
+    /// RGB, WIDTH × HEIGHT.
     texels: Vec<u8>,
     /// How much of each texel belongs to each part, 0..=16.
     coverage: [Vec<u8>; 6],
     /// The texels each part can show: low x, low y, high x, high y.
     extent: [[i32; 4]; 6],
-    /// The lids are authored at Pidgin's own eyes.
-    blinks: bool,
+    marks: marks::Marks,
 }
 
-/// Whether the role is drawn from a painted plate, not from the toy rig.
-pub(super) fn painted(role: Role) -> bool {
-    matches!(
-        role,
-        Pidgin | Watcher | CartKing | Doorkeeper | Captain | Veteran
-    )
+impl Cover {
+    fn get() -> &'static Self {
+        static COVER: OnceLock<Cover> = OnceLock::new();
+        COVER.get_or_init(|| {
+            let sheet = decode(include_bytes!("cover.webp"), WIDTH, 1536);
+            let texels = sheet[3 * WIDTH * TOP..3 * WIDTH * (TOP + HEIGHT)].to_vec();
+            Self {
+                marks: marks::Marks::read(&texels),
+                texels,
+                coverage: ORDER.map(|part| SelfMask::build(part.outline())),
+                extent: ORDER.map(|part| around(part.outline().iter().copied())),
+            }
+        })
+    }
+}
+
+/// One bird's copy of the illustration.
+struct Plate {
+    /// What the body shows: with the bird's own head or crest.
+    body: Vec<u8>,
+    /// What wings, tail and feet show. A boss's whiskers lie over the far
+    /// wing on the body's layer. The wing itself moves clear of them.
+    limbs: Vec<u8>,
+    coverage: [Vec<u8>; 6],
+    extent: [[i32; 4]; 6],
+    /// How the lids rest, for a bird that looks out of Pidgin's own eyes.
+    lids: Option<expression::Lids>,
+    /// The bird's feathers, which its lids are made of.
+    feathers: Option<colour::Curve>,
+}
+
+/// Whether the role is drawn from the painting. Every role is. The toy
+/// rig that drew the rivals and the bosses before is kept beside it.
+pub(super) fn painted(_role: Role) -> bool {
+    true
 }
 
 fn plate(role: Role) -> &'static Plate {
     static ART: [OnceLock<Plate>; 10] = [const { OnceLock::new() }; 10];
-    ART[role as usize].get_or_init(|| match role {
-        Pidgin => Plate::cover(),
-        Watcher => Plate::cast(include_bytes!("plates/watcher.webp")),
-        CartKing => Plate::cast(include_bytes!("plates/king.webp")),
-        Doorkeeper => Plate::cast(include_bytes!("plates/doorkeeper.webp")),
-        Captain => Plate::cast(include_bytes!("plates/captain.webp")),
-        Veteran => Plate::cast(include_bytes!("plates/veteran.webp")),
-        Bounder | Hunter | Shadow | Messenger => unreachable!("{role:?} has no plate"),
-    })
+    ART[role as usize].get_or_init(|| casting::of(role).plate())
 }
 
 /// FFmpeg already packs the sheets. Each painting is decoded once, in the
@@ -130,47 +157,13 @@ fn decode(webp: &[u8], width: usize, height: usize) -> Vec<u8> {
     output.stdout
 }
 
-impl Plate {
-    /// Pidgin: the flight illustration, every part cut by its contour.
-    fn cover() -> Self {
-        let cover = decode(include_bytes!("cover.webp"), WIDTH, 1536);
-        Self {
-            texels: cover[3 * WIDTH * TOP..3 * WIDTH * (TOP + HEIGHT)].to_vec(),
-            coverage: ORDER.map(|part| SelfMask::build(part.outline())),
-            extent: ORDER.map(|part| around(part.outline().iter().copied())),
-            blinks: true,
-        }
-    }
-    /// A boss: the painting on the left and the matte of its body, head and
-    /// crown on the right. Wings, tail and feet keep Pidgin's contours.
-    fn cast(webp: &[u8]) -> Self {
-        let pair = decode(webp, 2 * WIDTH, HEIGHT);
-        let mut texels = Vec::with_capacity(3 * WIDTH * HEIGHT);
-        let mut matte = Vec::with_capacity(WIDTH * HEIGHT);
-        for row in pair.chunks_exact(6 * WIDTH) {
-            texels.extend_from_slice(&row[..3 * WIDTH]);
-            // Sixteen levels, as the contours have. Coding noise stays clear.
-            matte.extend(
-                row[3 * WIDTH..]
-                    .chunks_exact(3)
-                    .map(|grey| ((u32::from(grey[0]) * 16 + 127) / 255) as u8),
-            );
-        }
-        let inked = (0..WIDTH * HEIGHT)
-            .filter(|&i| matte[i] > 0)
-            .map(|i| ((i % WIDTH) as i32, (i / WIDTH) as i32));
-        let body = around(inked);
-        let mut coverage = ORDER.map(|part| SelfMask::build(part.outline()));
-        let mut extent = ORDER.map(|part| around(part.outline().iter().copied()));
-        coverage[Body as usize] = matte;
-        extent[Body as usize] = body;
-        Self {
-            texels,
-            coverage,
-            extent,
-            blinks: false,
-        }
-    }
+/// One texel of an RGB layer.
+fn texel(layer: &[u8], i: usize) -> V {
+    v3(
+        layer[3 * i].into(),
+        layer[3 * i + 1].into(),
+        layer[3 * i + 2].into(),
+    )
 }
 
 /// The box around some texels, with the margin the sampler reads.
@@ -214,14 +207,6 @@ impl SelfMask {
     }
 }
 impl Plate {
-    fn color(&self, i: usize) -> V {
-        let at = 3 * i;
-        v3(
-            self.texels[at].into(),
-            self.texels[at + 1].into(),
-            self.texels[at + 2].into(),
-        )
-    }
     fn sample(&self, part: Part, uv: V) -> Option<(V, f64)> {
         let (x, y) = (uv.x - 0.5, uv.y - 0.5);
         let (i, j) = (x as usize, y as usize);
@@ -230,6 +215,11 @@ impl Plate {
         }
         let base = j * WIDTH + i;
         let mask = &self.coverage[part as usize];
+        let layer = if part == Body {
+            &self.body
+        } else {
+            &self.limbs
+        };
         let (u, v) = (x - i as f64, y - j as f64);
         let mut sum = V::default();
         let mut alpha = 0.;
@@ -248,8 +238,7 @@ impl Plate {
             if part == Wing && self.coverage[Body as usize][k] > 0 {
                 a *= smooth((397. - uv.x) / 48.) * smooth((411. - uv.y) / 20.);
             }
-            let color = self.color(k);
-            sum = sum + color * a;
+            sum = sum + texel(layer, k) * a;
             alpha += a;
         }
         if alpha < 0.001 {

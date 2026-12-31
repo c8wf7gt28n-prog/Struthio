@@ -57,7 +57,7 @@ Collect three Sparks in 19 seconds to start a duel. Hit your rival from above th
 
 ## Work on Pidgin
 
-The [bird studio](tools/birds/main.rs) maps the original [cover painting](tools/birds/painting/cover.webp) onto Pidgin’s [skeleton](tools/birds/painting/joints.rs). The raised wingspan is about 22% shorter than the earlier version. His face, vest and torso keep their proportions across the stroke.
+The [bird studio](tools/birds/main.rs) maps the original [cover painting](tools/birds/painting/cover.webp) onto Pidgin’s [skeleton](tools/birds/painting/joints.rs). The raised wingspan is about 22% shorter than the earlier version. His face, vest and torso keep their proportions across the stroke. Every other bird is the same painting in its own feathers and vest, and each boss wears the head of its portrait. The [cast list](tools/birds/painting/casting.rs) says who wears what.
 
 All 21 finished sheets are in `assets/art/birds`. To try a change, install FFmpeg with libwebp and render into a separate folder.
 

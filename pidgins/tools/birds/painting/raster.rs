@@ -54,8 +54,11 @@ impl Film {
                 let Some((mut col, alpha)) = art.sample(part, uv) else {
                     continue;
                 };
-                if part == Body && act.blink > 0. && art.blinks {
-                    col = expression::eyelids(uv.x, uv.y, col, act.blink);
+                if let (Body, Some(lids)) = (part, &art.lids) {
+                    let shut = lids.shut(act.blink);
+                    if shut > 0. {
+                        col = expression::eyelids(uv.x, uv.y, col, shut, lids.frown, &art.feathers);
+                    }
                 }
                 let light = a.light + s * (b.light - a.light) + t * (c.light - a.light);
                 pixel.rgb = pixel.rgb * (1. - alpha) + col * (light * alpha);

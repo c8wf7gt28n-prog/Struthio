@@ -8,9 +8,15 @@ R. A. Peddycoart created the original PIDGINS game and supplied its artwork and 
 
 The view from above and the parking lot now show the round tower and the glass upper floor of the entrance painting, so the three outdoor stages read as one building. Both additions were made on the existing paintings. The signs on the tower are scaled copies of the sign already on each painting's storefront, and the flowers are cut from the entrance painting's planter. The glass, the pale bands and the tower's shade were painted by a script to each picture's own light. The entrance painting is unchanged. The two retouched files were encoded once more from the shipped textures at quality 92.
 
-## Painted bosses
+## One painted flock
 
-The five bosses now fly in the same painted body as Pidgin, in all 67 poses. Each boss's head, crown and whiskers are cut from that boss's own portrait in `assets/flock.webp` and set on the body of the cover painting. The vest is the cover's vest in the boss's colour, and the feathers are shifted toward the portrait's. The cut-outs were made with a graph-cut tool and hand-drawn outlines. The finished plates are kept in `tools/birds/painting/plates`, the painting on the left and its matte on the right. Bounder, Hunter, Shadow and the Messenger are still drawn by the toy rig.
+All ten birds now fly in the painted body of the cover, in all 67 poses. Pidgin is unchanged, pixel for pixel.
+
+Each boss wears the head, crown and whiskers of its own portrait in `assets/flock.webp`, set on the cover's shoulders. Its feathers are shifted toward the grey of that portrait, and its vest is the cover's vest in the boss's colour. The matte that cuts the five heads from the flock painting is `tools/birds/painting/heads.webp`, in the painting's own layout. It was made once with a graph-cut tool and hand-drawn outlines.
+
+Bounder, Hunter, Shadow and the Messenger are the cover in other feathers: the greys pass through a colour curve, the shimmer of the neck is gathered round another hue, and the vest is dyed. Bounder's curl is the loose feather that drifts beside Pidgin on the cover. Hunter's crest and Shadow's two tufts are the cover's own tail feathers. Hunter and Shadow rest their lids lower. Nothing in these birds was drawn anew.
+
+The bird studio composes every plate from the two paintings and that one matte each time it runs. `tools/birds/painting/casting.rs` says who wears what. The toy models that drew the rivals and the bosses before are in this repository's history.
 
 # PIDGINS 4.0 credits
 

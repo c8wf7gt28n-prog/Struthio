@@ -35,19 +35,12 @@ fn cell(index: usize, columns: usize, size: f32) -> Rect {
     )
 }
 
-/// Pidgin and the five bosses are drawn from painted plates. The rest of
-/// the cast still comes from the toy rig, which fills its cells differently.
-const fn painted(role: usize) -> bool {
-    matches!(role, 0 | 4..=8)
-}
-
-// A spread wing needs a wider atlas crop than a folded one. Restore a
-// painted bird's scale about the same actor center on takeoff. Only the
-// visible quad grows, so the physical contacts and the camera remain unchanged.
-fn flight_bounds(role: usize, index: usize, rect: Rect) -> Rect {
-    if !painted(role) {
-        return rect;
-    }
+// A spread wing needs a wider atlas crop than a folded one, so a flying
+// pose is drawn smaller in its cell than a standing one. Restore the bird's
+// scale about the same actor center on takeoff, in the arena and in the
+// Book alike. Only the visible quad grows, so the physical contacts and
+// the camera remain unchanged.
+fn flight_bounds(index: usize, rect: Rect) -> Rect {
     let factor = match index {
         4..=30 | 39..=41 | 45..=47 | 50..=53 | 62..=65 => 0.1265 / 0.085,
         54..=56 => 0.1265 / 0.078,
@@ -128,18 +121,13 @@ impl Birds {
         let tex = &page.as_ref().unwrap().1;
         let index = pose(frame);
         let src = cell(index, 9, tex.width() / 9.);
-        let rect = if scene {
-            flight_bounds(role, index, rect)
-        } else {
-            rect
-        };
+        let rect = flight_bounds(index, rect);
         if scene {
             // A narrow contact rim on the scenery side of the silhouette.
             // The original bird is drawn once at full opacity on top.
-            // A painting has no ink line of its own, so its rim is stronger.
-            let d = rect.w * if painted(role) { 0.022 } else { 0.016 };
-            let alpha = if painted(role) { 0.40 } else { 0.25 };
-            let shadow = Color::new(0.035, 0.08, 0.24, alpha * tint.a);
+            // A painting has no ink line of its own, so the rim is a firm one.
+            let d = rect.w * 0.022;
+            let shadow = Color::new(0.035, 0.08, 0.24, 0.40 * tint.a);
             for (x, y) in [
                 (-d, 0.42 * d),
                 (d, 0.42 * d),
@@ -159,6 +147,15 @@ impl Birds {
     }
     pub fn portrait(&self, role: usize, row: usize, rect: Rect, flip: bool, tint: Color) {
         debug_assert!(role < 10 && row < 14);
+        // The gallery holds poses 0, 1, 3 and 42, then the ten greetings.
+        let rect = flight_bounds(
+            if row < 4 {
+                [0, 1, 3, 42][row]
+            } else {
+                53 + row
+            },
+            rect,
+        );
         if rect.w <= 84. {
             blit(
                 &self.icons,
@@ -186,21 +183,21 @@ impl Birds {
 mod tests {
     use super::*;
     #[test]
-    fn painted_wings_do_not_move_the_actor_or_the_toy_roles() {
+    fn spread_wings_do_not_move_the_actor() {
         let r = Rect::new(31., 17., 46., 46.);
         for id in 0..67 {
-            let p = flight_bounds(0, id, r);
-            assert!((p.center() - r.center()).length() < 0.001);
-            for boss in 4..=8 {
-                assert_eq!(flight_bounds(boss, id, r), p);
-            }
-            for toy in [1, 2, 3, 9] {
-                assert_eq!(flight_bounds(toy, id, r), r);
-            }
+            assert!((flight_bounds(id, r).center() - r.center()).length() < 0.001);
         }
-        assert_eq!(flight_bounds(0, 0, r), r);
-        assert_eq!(flight_bounds(0, 43, r), r);
-        assert!((flight_bounds(0, 7, r).w * 0.085 - r.w * 0.1265).abs() < 0.001);
+        assert_eq!(flight_bounds(0, r), r);
+        assert_eq!(flight_bounds(43, r), r);
+        assert!((flight_bounds(7, r).w * 0.085 - r.w * 0.1265).abs() < 0.001);
+        // Of the greetings, the four in the air keep the standing scale too.
+        for greeting in 57..67 {
+            assert_eq!(
+                flight_bounds(greeting, r) == r,
+                !(62..=65).contains(&greeting)
+            );
+        }
     }
     #[test]
     fn every_gesture_and_flight_drawing_is_addressable() {

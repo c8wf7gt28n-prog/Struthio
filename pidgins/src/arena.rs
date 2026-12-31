@@ -15,7 +15,8 @@ fn diameter(role: usize) -> f32 {
         0 => 46.,
         // A boss is the same painted pigeon as Pidgin, and a head taller.
         4..=8 => 54.,
-        _ => 36.,
+        // The rest of the flock, a head shorter.
+        _ => 40.,
     }
 }
 fn center_y(feet: f32, size: f32) -> f32 {
@@ -2037,7 +2038,7 @@ mod tests {
 
     #[test]
     fn toe_registration_is_identical_for_all_mounts() {
-        for (role, size) in [(0, 46.), (1, 36.), (2, 36.), (3, 36.), (4, 54.), (8, 54.)] {
+        for (role, size) in [(0, 46.), (1, 40.), (2, 40.), (3, 40.), (4, 54.), (8, 54.)] {
             assert_eq!(diameter(role), size);
             let top = center_y(165., size) - size / 2.;
             assert_eq!(top + size * 87. / 96., 165.);

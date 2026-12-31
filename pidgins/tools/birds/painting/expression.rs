@@ -20,9 +20,40 @@ fn corners(v: f64, edge: &[(f64, f64, f64)]) -> (f64, f64) {
     (curve(a.1, b.1, c.1, d.1), curve(a.2, b.2, c.2, d.2))
 }
 
-pub(super) fn eyelids(x: f64, y: f64, color: V, blink: f64) -> V {
-    if blink <= 0. || !(526.0..=728.0).contains(&x) || !(162.0..=307.0).contains(&y) {
-        return color;
+/// How a bird's lids rest when it is not blinking.
+#[derive(Clone, Copy)]
+pub(super) struct Lids {
+    /// How far shut, 0..=1.
+    pub rest: f64,
+    /// How much lower the upper lids hang toward the bill than away from it.
+    pub frown: f64,
+}
+
+impl Lids {
+    pub(super) const OPEN: Self = Self {
+        rest: 0.,
+        frown: 0.,
+    };
+    /// How far shut the lids are in a pose that blinks by `blink`.
+    pub(super) fn shut(&self, blink: f64) -> f64 {
+        self.rest + (1. - self.rest) * blink
+    }
+}
+
+/// A point of the cover in the frame of the eye beside it.
+struct Eye {
+    near: bool,
+    u: f64,
+    v: f64,
+    /// How far the point is from the opening's corners, along `u`.
+    span: f64,
+    /// How far inside the opening it is. Outside at zero and below.
+    inside: f64,
+}
+
+fn eye(x: f64, y: f64) -> Option<Eye> {
+    if !(526.0..=728.0).contains(&x) || !(162.0..=307.0).contains(&y) {
+        return None;
     }
     let near = x < 643.0;
     let (cx, cy) = if near { (580., 212.) } else { (694., 265.) };
@@ -63,12 +94,51 @@ pub(super) fn eyelids(x: f64, y: f64, color: V, blink: f64) -> V {
     };
     let (left, right) = corners(v, outline);
     let span = (u - left).min(right - u);
-    let mask = span
+    let inside = span
         .min(v - outline[0].0)
         .min(outline[outline.len() - 1].0 - v);
+    Some(Eye {
+        near,
+        u,
+        v,
+        span,
+        inside,
+    })
+}
+
+/// How much of a texel of the cover is eye: the white, the iris and the
+/// dark line around them. A painter of feathers leaves it alone.
+pub(super) fn open_eye(x: f64, y: f64) -> f64 {
+    eye(x, y).map_or(0., |eye| smooth((eye.inside + 1.) / 2.))
+}
+
+/// The lids over the cover's colour at one point. `shut` runs from open
+/// at 0 to closed at 1. `feathers` are the bird's own, if not Pidgin's.
+pub(super) fn eyelids(
+    x: f64,
+    y: f64,
+    color: V,
+    shut: f64,
+    frown: f64,
+    feathers: &Option<colour::Curve>,
+) -> V {
+    if shut <= 0. {
+        return color;
+    }
+    let Some(Eye {
+        near,
+        u,
+        v,
+        span,
+        inside: mask,
+    }) = eye(x, y)
+    else {
+        return color;
+    };
     if mask <= 0.0 {
         return color;
     }
+    let blink = shut;
     let t = if near {
         (u - 1.) / 37.
     } else {
@@ -87,7 +157,9 @@ pub(super) fn eyelids(x: f64, y: f64, color: V, blink: f64) -> V {
     } else {
         35.1 - 10.9 * q + 4.8 * t
     };
-    let line = upper + (closed - upper) * blink;
+    // A frown lowers the upper lid at the corner beside the bill.
+    let toward_bill = if near { t } else { -t };
+    let line = upper + (closed - upper) * sat(blink + frown * toward_bill);
     let bottom = lower + (closed - lower) * (blink * (0.63 + 0.37 * blink));
     let spread = if near { 0.68 } else { 0.63 };
     let ink = (3.07 - 2.26 * q).clamp(0.22, 3.12);
@@ -128,5 +200,9 @@ pub(super) fn eyelids(x: f64, y: f64, color: V, blink: f64) -> V {
         painted = mix(rgb(0x372338), painted, sat((v - bottom + 0.72) * 0.46));
     }
     let amount = fade * fade * (3. - 2. * fade) * sat(10. * blink);
-    mix(color, mix(painted, pigment, stroke), amount)
+    let mut lid = mix(painted, pigment, stroke);
+    if let Some(curve) = feathers {
+        lid = mix(lid, curve.worn(lid), colour::feathery(lid, 1.));
+    }
+    mix(color, lid, amount)
 }

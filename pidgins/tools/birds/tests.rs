@@ -44,14 +44,10 @@ fn cell(studio: &mut Studio, role: Role, frame: i32) -> Vec<u8> {
 #[test]
 fn every_bird_keeps_its_width_and_toe_line() {
     // Mean opaque width in the standing pose, over rows 124–143 of the
-    // 192-pixel flight cell. The tolerances allow small libm differences.
-    // The bosses stand in Pidgin's painted body. Their mattes are stored
-    // with loss, which is the twentieth of a pixel between his width and theirs.
-    let widths = [
-        86.59, 96.02, 96.34, 95.09, 86.65, 86.65, 86.65, 86.65, 86.65, 89.02,
-    ];
+    // 192-pixel flight cell. The tolerance allows small libm differences.
+    // Every bird stands in Pidgin's painted body, so one width serves all.
     let mut studio = Studio::new(8);
-    for (role, expected) in CAST.into_iter().zip(widths) {
+    for role in CAST {
         let rgba = cell(&mut studio, role, 0);
         let alpha: u32 = rgba[124 * 192 * 4..144 * 192 * 4]
             .chunks_exact(4)
@@ -59,7 +55,7 @@ fn every_bird_keeps_its_width_and_toe_line() {
             .sum();
         let width = f64::from(alpha) / (20.0 * 255.0);
         assert!(
-            (width - expected).abs() < 0.04,
+            (width - 86.59).abs() < 0.04,
             "{role:?} now measures {width}"
         );
         let last = rgba.chunks_exact(4).rposition(|p| p[3] > 0).unwrap();
@@ -67,16 +63,26 @@ fn every_bird_keeps_its_width_and_toe_line() {
     }
 }
 
+const MESSENGER_27: [i32; 4] = [1149385, 891687, 890208, 1402437];
+const HUNTER_59: [i32; 4] = [1761764, 922923, 701893, 2590687];
+const SHADOW_3: [i32; 4] = [1042015, 835605, 1155492, 2368900];
+const BOUNDER_42: [i32; 4] = [1786685, 1592259, 1006450, 2751376];
+const VETERAN_7: [i32; 4] = [1151990, 890891, 965119, 1608301];
+
 #[test]
 fn wing_stroke_bank_and_hit_keep_their_coverage_and_color() {
-    // The totals are from the 6.0 portrait revision and unchanged 5.4
-    // raw renders. They exercise feathers, facial expressions and banking.
+    // Pidgin's totals are from the 6.0 portrait revision and unchanged
+    // since. The others are from the first painted cast. They exercise
+    // feathers, crests, a boss's head, lids at rest and shut, and banking.
     let mut studio = Studio::new(8);
     for (role, frame, reference) in [
         (Pidgin, 8, [892234, 804427, 865402, 1524737]),
         (Pidgin, 53, [856291, 776146, 840586, 1474547]),
-        (Messenger, 27, [1786747, 1725012, 1916969, 2691764]),
-        (Hunter, 59, [1917706, 979408, 1049078, 3022578]),
+        (Messenger, 27, MESSENGER_27),
+        (Hunter, 59, HUNTER_59),
+        (Shadow, 3, SHADOW_3),
+        (Bounder, 42, BOUNDER_42),
+        (Veteran, 7, VETERAN_7),
     ] {
         let rgba = cell(&mut studio, role, frame);
         let mut sums = [0_i32; 4];
@@ -94,11 +100,11 @@ fn wing_stroke_bank_and_hit_keep_their_coverage_and_color() {
     }
 }
 #[test]
-fn all_painted_poses_fit_cells_and_keep_contacts() {
-    // Crowns, whiskers and a headband's tails reach beyond Pidgin's own
-    // head. They too must stay clear of the cell's edge in every pose.
+fn every_pose_fits_its_cell_and_keeps_its_contacts() {
+    // Crowns, whiskers, crests and a headband's tails reach beyond
+    // Pidgin's own head. They too must stay clear of the cell's edge.
     let mut studio = Studio::new(8);
-    for role in CAST.into_iter().filter(|&role| painting::painted(role)) {
+    for role in CAST {
         for frame in 0..67 {
             let art = cell(&mut studio, role, frame);
             let last = art
@@ -132,26 +138,25 @@ fn all_painted_poses_fit_cells_and_keep_contacts() {
 }
 
 #[test]
-fn a_boss_differs_from_pidgin_only_in_its_plate() {
-    // Same strokes, same body: below the neck the two silhouettes agree.
+fn every_bird_flies_pidgins_strokes() {
+    // Same strokes, same body: in every upright pose all silhouettes
+    // agree below the neck. Tumbling turns a crown downward.
     let mut studio = Studio::new(8);
-    for frame in [0, 7, 30, 42, 55, 59, 66] {
-        let hero = cell(&mut studio, Pidgin, frame);
-        let boss = cell(&mut studio, CartKing, frame);
-        let low = |art: &[u8]| -> Vec<bool> {
-            art[4 * 192 * 150..]
-                .chunks_exact(4)
-                .map(|p| p[3] > 128)
-                .collect()
-        };
-        let apart = low(&hero)
-            .into_iter()
-            .zip(low(&boss))
-            .filter(|(a, b)| a != b)
-            .count();
-        assert!(
-            apart < 24,
-            "pose {frame}: {apart} pixels apart below the neck"
-        );
+    let low = |art: &[u8]| -> Vec<bool> {
+        art[4 * 192 * 150..]
+            .chunks_exact(4)
+            .map(|p| p[3] > 128)
+            .collect()
+    };
+    for frame in [0, 7, 30, 42, 59, 66] {
+        let hero = low(&cell(&mut studio, Pidgin, frame));
+        for role in CAST {
+            let other = low(&cell(&mut studio, role, frame));
+            let apart = hero.iter().zip(&other).filter(|(a, b)| a != b).count();
+            assert!(
+                apart < 24,
+                "{role:?}, pose {frame}: {apart} pixels apart below the neck"
+            );
+        }
     }
 }

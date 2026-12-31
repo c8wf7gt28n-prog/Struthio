@@ -824,7 +824,7 @@ impl Bird {
     }
     pub(super) fn cell(&mut self, studio: &mut Studio, scale: usize) -> Vec<u8> {
         if painting::painted(self.role) {
-            // The painted cast flies Pidgin's strokes, each from its own plate.
+            // Every bird flies Pidgin's strokes, each from its own plate.
             return Bird::new(Pidgin, self.frame).pilot_action().draw(
                 self.role,
                 96 * scale,
