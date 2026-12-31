@@ -12,7 +12,7 @@
 * **To the edges of the glass.** On a phone with a notch, every screen paints behind the notch and the home bar. On the title the cover’s sky is carried on above the painting, sun and all. Nothing to read or touch moves.
 * **Round circles.** The wing buttons, the pause button and the medals are drawn with as many sides as their size needs. 6.0 drew every circle with twenty.
 * **In a browser.** `cargo xtask web` builds the game and its page into `target/web`. The page shows how much of the game has arrived, and offers another try if the line drops.
-* **An iPhone build without a Mac at hand.** The workflow `pidgins-iphone.yml` builds the Xcode project on a hosted Mac, plays the game in Apple’s simulator with real touches, and keeps its pictures, a film and the unsigned app. The Xcode project now hands Xcode an object to link. Without one it made an app with no program in it.
+* **An iPhone build without a Mac at hand.** In the repository that holds this project, the workflow `.github/workflows/pidgins-iphone.yml` builds the Xcode project on a hosted Mac, plays the game in Apple’s simulator with real touches, and keeps its pictures, a film and the unsigned app. The Xcode project now hands Xcode an object to link. Without one it made an app with no program in it.
 
 ### The code
 
