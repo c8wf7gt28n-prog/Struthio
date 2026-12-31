@@ -298,6 +298,20 @@ mod tests {
         assert_eq!(shots, 64, "every shot belongs to a film of the Cinema");
     }
     #[test]
+    fn a_new_sentence_in_a_line_begins_with_a_capital() {
+        for shot in Story::authored()
+            .films()
+            .iter()
+            .flat_map(|film| &film.shots)
+        {
+            let letters: Vec<char> = shot.line().chars().collect();
+            for at in letters.windows(3) {
+                let begins = matches!(at[0], '.' | '!' | '?') && at[1] == ' ';
+                assert!(!(begins && at[2].is_lowercase()), "{}", shot.line());
+            }
+        }
+    }
+    #[test]
     fn every_boss_has_a_word_and_no_one_else() {
         let story = Story::authored();
         assert_eq!(story.taunt(5), "LET'S SEE THOSE WINGS, LITTLE BIRD.");

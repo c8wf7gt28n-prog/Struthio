@@ -692,10 +692,16 @@ async fn capture(art: &Art, arena: &mut Arena) {
     }
     snap!("prologue");
     g.act(Action::Skip);
+    // `--capture DIR WIDTH EVERY` also photographs the climb every so many
+    // ticks, to look a whole flight over.
+    let every: Option<i64> = std::env::args().nth(4).and_then(|n| n.parse().ok());
     let mut seen = std::collections::HashSet::new();
     for &byte in include_bytes!("../tests/campaign.bin") {
         let events = g.step(&crate::replay::input(byte));
         arena.events(&g.state, &g.place, &events);
+        if every.is_some_and(|ticks| g.tick() % ticks == 0) {
+            snap!(format!("at-{:05}", g.tick()));
+        }
         if g.tick() == 20 {
             snap!("flight");
             g.act(Action::Pause);
