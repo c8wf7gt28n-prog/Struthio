@@ -2,6 +2,12 @@
 
 R. A. Peddycoart created the original PIDGINS game and supplied its artwork and audio. Version 6.0 uses the Rust bird studio in `tools/birds` and the Rust production tools in `tools/xtask`. The following original credits are preserved for attribution and historical reference. Mentions of C++, JavaScript or older paths describe earlier releases.
 
+# PIDGINS 6.1 credits
+
+## One store
+
+The view from above and the parking lot now show the round tower and the glass upper floor of the entrance painting, so the three outdoor stages read as one building. Both additions were made on the existing paintings. The signs on the tower are scaled copies of the sign already on each painting's storefront, and the flowers are cut from the entrance painting's planter. The glass, the pale bands and the tower's shade were painted by a script to each picture's own light. The entrance painting is unchanged. The two retouched files were encoded once more from the shipped textures at quality 92.
+
 # PIDGINS 4.0 credits
 
 The Definitive Edition preserves the approved Encore sheets, portraits, poses, backgrounds, cinema panels, music and sound sources. The short uses gameplay captures, staged poses of the same characters and music and effects from the game.
