@@ -7,6 +7,8 @@ mod flight;
 mod pilot;
 pub use pilot::{Flap, PilotInput, Wing};
 pub mod picture;
+#[allow(dead_code, unused_imports)] // Until the game flies by them.
+mod sim;
 mod start;
 mod world;
 use world::*;
