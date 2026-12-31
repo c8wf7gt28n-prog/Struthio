@@ -293,12 +293,12 @@ const CUTS: [(usize, usize); 7] = [
     // The first rival is named, and struck.
     (2044, 250),
     // The lot, the entrance, the aisles and the back of the store.
-    (4310, 250),
-    (9409, 235),
+    (4310, 265),
+    (9409, 255),
     (13283, 180),
     (17069, 195),
     // The last rival, struck twice.
-    (20793, 160),
+    (20793, 190),
 ];
 
 /// The trailer, on an iPhone's glass: the title, the first film, the best of
