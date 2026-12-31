@@ -74,7 +74,7 @@ fn glint(x: f32, y: f32, r: f32, a: f32) {
     if a < 0.03 {
         return;
     }
-    draw_circle(x, y, r * 0.6, gold().with_alpha(a * 0.24));
+    disc(x, y, r * 0.6, gold().with_alpha(a * 0.24));
     let p = vec2(x, y);
     for v in [Vec2::X, Vec2::Y, -Vec2::X, -Vec2::Y] {
         let d = vec2(v.y, -v.x) * r * 0.19;
@@ -184,7 +184,7 @@ fn star(x: f32, y: f32, r: f32, c: Color) {
             r * 0.24,
             c,
         );
-        draw_circle(x + d.x * r, y + d.y * r, r * 0.12, c)
+        disc(x + d.x * r, y + d.y * r, r * 0.12, c)
     }
 }
 fn wing(art: &Art, x: f32, y: f32, r: f32, dir: f32) {
@@ -217,9 +217,9 @@ fn emblem(art: &Art, i: usize, x: f32, y: f32, size: f32) {
 }
 fn speaker(u: &mut Ui<'_>, g: &Game, x: f32, y: f32) {
     let on = flag(&g.book.data["sound"]);
-    draw_circle(x, y + 2., 20., hex(0x031331));
-    draw_circle(x, y, 20., gold());
-    draw_circle(x, y, 18.5, navy());
+    disc(x, y + 2., 20., hex(0x031331));
+    disc(x, y, 20., gold());
+    disc(x, y, 18.5, navy());
     draw_rectangle(x - 11., y - 4., 8., 8., WHITE);
     for sign in [-1., 1.] {
         draw_triangle(
@@ -339,7 +339,7 @@ fn title(g: &Game, u: &mut Ui<'_>) {
     );
     for i in 0..4 {
         for j in [-1., 1.] {
-            draw_circle(195. + j * (122. + i as f32 * 13.), shelf + 26., 2., gold())
+            disc(195. + j * (122. + i as f32 * 13.), shelf + 26., 2., gold())
         }
     }
     let saved = g.saved();
@@ -434,14 +434,14 @@ fn title(g: &Game, u: &mut Ui<'_>) {
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
         let y = h - 27.;
-        draw_circle(35., y + 2., 20., hex(0x031331));
-        draw_circle(35., y, 20., gold());
-        draw_circle(35., y, 18.5, navy());
+        disc(35., y + 2., 20., hex(0x031331));
+        disc(35., y, 20., gold());
+        disc(35., y, 18.5, navy());
         for dy in [-8., 8.] {
             draw_line(28., y, 41., y + dy, 2.2, WHITE);
-            draw_circle(41., y + dy, 3.5, WHITE)
+            disc(41., y + dy, 3.5, WHITE)
         }
-        draw_circle(28., y, 3.5, WHITE);
+        disc(28., y, 3.5, WHITE);
         u.hit(Rect::new(11., y - 22., 48., 44.), Action::Share);
     }
     speaker(u, g, 355., h - 27.);
@@ -528,7 +528,7 @@ fn rush(g: &Game, u: &mut Ui<'_>) {
         if t > 0 {
             emblem(art, i, 45., y, step - 10.)
         } else {
-            draw_circle(45., y, 23., hex(0x1266ac));
+            disc(45., y, 23., hex(0x1266ac));
             art.portrait(i + 4, 0, 45., y, 57.);
         }
         art.type_at(&art.font, name, 175., y, 19., WHITE, 196.);
@@ -795,8 +795,8 @@ fn film(g: &Game, u: &mut Ui<'_>) {
     let y = (end + u.h - 102.) * 0.5;
     let premium = flag(&g.book.data["bold"]);
     if !who.is_empty() {
-        draw_circle(195., y - 26., 28., accent);
-        draw_circle(195., y - 26., 26., navy());
+        disc(195., y - 26., 28., accent);
+        disc(195., y - 26., 26., navy());
         art.portrait(
             if who == "PIDGIN" { 0 } else { 9 },
             if quiet || tick < 10 {
@@ -872,10 +872,10 @@ fn film(g: &Game, u: &mut Ui<'_>) {
     }
 }
 fn pause(u: &mut Ui<'_>, x: f32, y: f32, r: f32) {
-    draw_circle(x, y + 3., r + 2., hex(0x011530));
-    draw_circle(x, y, r + 1., gold());
-    draw_circle(x, y, r, hex(0x2187d3));
-    draw_circle(x, y + 2., r - 3., hex(0x095099));
+    disc(x, y + 3., r + 2., hex(0x011530));
+    disc(x, y, r + 1., gold());
+    disc(x, y, r, hex(0x2187d3));
+    disc(x, y + 2., r - 3., hex(0x095099));
     for sign in [-1., 1.] {
         panel(x + sign * 5. - 2.3, y - 8., 4.6, 16., 1.7, WHITE)
     }
@@ -942,8 +942,8 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
             len - 34.,
         );
         let x = 203. - len * 0.5;
-        draw_circle(x, 83., 23., gold());
-        draw_circle(x, 83., 21., hex(0x8edeff));
+        disc(x, 83., 23., gold());
+        disc(x, 83., 21., hex(0x8edeff));
         art.portrait(9, 0, x, 83., 54.);
     }
     if phase == "TRANSITION" {
@@ -1047,8 +1047,8 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
             - arr(&s["objectives"]["authorizedActorIds"]).len() as i64)
             .max(0);
         draw_ellipse(213., 25., 7., 10., 0., WHITE);
-        draw_circle(214., 29., 2., navy());
-        draw_circle(211., 21., 1.7, hex(0x448edf));
+        disc(214., 29., 2., navy());
+        disc(211., 21., 1.7, hex(0x448edf));
         art.text(
             &format!("{}/{}", count, arr(&g.c["rosterList"]).len()),
             247.,
@@ -1086,16 +1086,16 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
     );
     for x in [14., 376.] {
         for y in [action + 17., height - 16.] {
-            draw_circle(x, y + 0.8, 4.8, hex(0x01152c));
-            draw_circle(x, y, 3.3, hex(0xf8bb4b));
+            disc(x, y + 0.8, 4.8, hex(0x01152c));
+            disc(x, y, 3.3, hex(0xf8bb4b));
             draw_line(x - 1.7, y + 1.8, x + 1.7, y - 1.8, 1.2, hex(0x984b0b));
         }
         for i in 0..10 {
             for j in 0..3 {
                 let px = x + (j as f32 - 1.) * 4.;
                 let py = action + 49. + i as f32 * 4.6;
-                draw_circle(px, py + 0.9, 1.4, hex(0x1263a5));
-                draw_circle(px, py, 1.45, hex(0x011631));
+                disc(px, py + 0.9, 1.4, hex(0x1263a5));
+                disc(px, py, 1.45, hex(0x011631));
             }
         }
     }
@@ -1114,11 +1114,11 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
             (47., 0x04204b),
             (43., 0x228fe8),
         ] {
-            draw_circle(x, y, k * r, hex(col))
+            disc(x, y, k * r, hex(col))
         }
         for i in 0..28 {
             let a = i as f32 * std::f32::consts::TAU / 28.;
-            draw_circle(
+            disc(
                 x + a.sin() * 50. * k,
                 y + a.cos() * 50. * k,
                 1.,

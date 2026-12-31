@@ -98,7 +98,7 @@ impl Style {
 }
 
 fn lock(x: f32, y: f32, r: f32) {
-    draw_circle(x, y, r, hex(0x08224a));
+    disc(x, y, r, hex(0x08224a));
     draw_circle_lines(x, y - r * 0.25, r * 0.34, r * 0.15, WHITE);
     panel(
         x - r * 0.48,
@@ -108,11 +108,11 @@ fn lock(x: f32, y: f32, r: f32) {
         r * 0.15,
         WHITE,
     );
-    draw_circle(x, y + r * 0.12, r * 0.12, navy());
+    disc(x, y + r * 0.12, r * 0.12, navy());
 }
 fn check(x: f32, y: f32, r: f32) {
-    draw_circle(x, y, r + 1.7, navy());
-    draw_circle(x, y, r, hex(0x66ffce));
+    disc(x, y, r + 1.7, navy());
+    disc(x, y, r, hex(0x66ffce));
     draw_line(
         x - r * 0.54,
         y - r * 0.07,
@@ -135,8 +135,8 @@ fn chevron(x: f32, y: f32, dx: f32, ink: Color) {
         let a = vec2(x - 0.45 * dx, y + dy);
         let b = vec2(x + 0.45 * dx, y);
         draw_line(a.x, a.y, b.x, b.y, 3., ink);
-        draw_circle(a.x, a.y, 1.5, ink);
-        draw_circle(b.x, b.y, 1.5, ink);
+        disc(a.x, a.y, 1.5, ink);
+        disc(b.x, b.y, 1.5, ink);
     }
 }
 fn navy() -> Color {
@@ -292,7 +292,7 @@ fn route(u: &mut Ui<'_>, data: &V, pick: usize, style: Style) {
                 start.y + (end.y - start.y) * (0.5 - 0.5 * (k * std::f32::consts::PI).cos()),
             );
             if i <= reached || j % 2 == 0 {
-                draw_circle(
+                disc(
                     dot.x,
                     dot.y,
                     if i <= reached { 4. } else { 2.5 },
@@ -416,8 +416,8 @@ fn route(u: &mut Ui<'_>, data: &V, pick: usize, style: Style) {
             140.,
         );
         let cx = x - 61.;
-        draw_circle(cx, top + 16., 14., navy());
-        draw_circle(
+        disc(cx, top + 16., 14., navy());
+        disc(
             cx,
             top + 16.,
             12.,
@@ -427,7 +427,7 @@ fn route(u: &mut Ui<'_>, data: &V, pick: usize, style: Style) {
         if i < 5 {
             for j in 0..3 {
                 let gx = x - 17. + j as f32 * 17.;
-                draw_circle(gx, end - 1., 6., navy());
+                disc(gx, end - 1., 6., navy());
                 glint(
                     gx,
                     end - 1.,
@@ -462,7 +462,7 @@ fn route(u: &mut Ui<'_>, data: &V, pick: usize, style: Style) {
         "Open"
     };
     let role = 4 + pick;
-    draw_circle(65., y, 37., hex(0x175fa1));
+    disc(65., y, 37., hex(0x175fa1));
     u.art.portrait(role, 7, 65., y, 84.);
     style.note(
         u.art,
@@ -493,9 +493,9 @@ fn route(u: &mut Ui<'_>, data: &V, pick: usize, style: Style) {
 
 fn browse(u: &mut Ui<'_>, page: usize, previous: usize, next: usize, y: f32) {
     for (x, sign, target) in [(50., -1., previous), (340., 1., next)] {
-        draw_circle(x, y + 2., 22., hex(0x031b40));
-        draw_circle(x, y, 22., hex(0x4da9e1));
-        draw_circle(x, y, 20.5, hex(0x105694));
+        disc(x, y + 2., 22., hex(0x031b40));
+        disc(x, y, 22., hex(0x4da9e1));
+        disc(x, y, 20.5, hex(0x105694));
         chevron(x, y, sign * 8., WHITE);
         u.hit(
             Rect::new(x - 26., y - 29., 52., 58.),
@@ -688,14 +688,14 @@ fn gallery(g: &Game, u: &mut Ui<'_>, pick: usize, style: Style) {
         let x = 61. + (i % 5) as f32 * 67.;
         let y = u.h - 137. + (i / 5) as f32 * 69.;
         let unlocked = known & (1 << r) != 0;
-        draw_circle(x, y + 3., 30., hex(0x001b38));
-        draw_circle(
+        disc(x, y + 3., 30., hex(0x001b38));
+        disc(
             x,
             y,
             if role == r { 32. } else { 29. },
             if role == r { gold() } else { hex(0x397db2) },
         );
-        draw_circle(x, y, 27., if unlocked { hex(0x8cdaff) } else { navy() });
+        disc(x, y, 27., if unlocked { hex(0x8cdaff) } else { navy() });
         if unlocked {
             u.art.portrait(r, 0, x, y, 58.)
         } else {
@@ -715,15 +715,15 @@ fn medal(a: &Art, i: usize, x: f32, y: f32, size: f32, earned: bool) {
     }
     let color = [0x078cf8, 0xdf2f61, 0x8f50df, 0x069a87, 0xdd4018, 0x1460bf][i];
     let r = size / 2.;
-    draw_circle(x, y + r * 0.09, r, navy());
-    draw_circle(x, y, r, if earned { gold() } else { hex(0x6483a4) });
-    draw_circle(
+    disc(x, y + r * 0.09, r, navy());
+    disc(x, y, r, if earned { gold() } else { hex(0x6483a4) });
+    disc(
         x,
         y,
         r * 0.9,
         if earned { hex(0xfff09b) } else { hex(0x86a2ba) },
     );
-    draw_circle(
+    disc(
         x,
         y,
         r * 0.82,
@@ -731,7 +731,7 @@ fn medal(a: &Art, i: usize, x: f32, y: f32, size: f32, earned: bool) {
     );
     for tick in 0..16 {
         let a = tick as f32 * std::f32::consts::TAU / 16.;
-        draw_circle(
+        disc(
             x + r * 0.86 * a.cos(),
             y + r * 0.86 * a.sin(),
             r * 0.028,
@@ -743,7 +743,7 @@ fn medal(a: &Art, i: usize, x: f32, y: f32, size: f32, earned: bool) {
         1 => {
             draw_ellipse(x, y, r * 0.41, r * 0.55, 0., WHITE);
             for (dx, dy) in [(0.12, -0.10), (-0.13, 0.22), (-0.07, -0.29), (0.17, 0.25)] {
-                draw_circle(x + dx * r, y + dy * r, r * 0.09, hex(0x1565c5));
+                disc(x + dx * r, y + dy * r, r * 0.09, hex(0x1565c5));
             }
         }
         2 => a.text("x4", x, y, r * 0.8, WHITE),
@@ -895,8 +895,8 @@ fn medals(u: &mut Ui<'_>, d: &V, pick: usize, style: Style) {
             let i = row * 6 + col;
             let x = 55. + col as f32 * 56.;
             if i == pick {
-                draw_circle(x, y + 41., 26., gold());
-                draw_circle(x, y + 41., 24., navy());
+                disc(x, y + 41., 26., gold());
+                disc(x, y + 41., 24., navy());
             }
             medal(u.art, i, x, y + 41., 42., earned(i));
             if earned(i) {
@@ -931,7 +931,7 @@ const OPTIONS: &[(&str, &str, &str)] = &[
 
 fn setting_icon(a: &Art, key: &str, x: f32, y: f32, on: bool) {
     let ink = if on { gold() } else { light() };
-    draw_circle(x, y, 21., navy());
+    disc(x, y, 21., navy());
     match key {
         "sound" => {
             panel(x - 11., y - 4., 7., 8., 2., ink);
@@ -955,7 +955,7 @@ fn setting_icon(a: &Art, key: &str, x: f32, y: f32, on: bool) {
             }
         }
         "hints" => {
-            draw_circle(x, y - 4., 8., ink);
+            disc(x, y - 4., 8., ink);
             panel(x - 4., y - 1., 8., 8., 2., ink);
             panel(x - 3., y + 9., 6., 3., 1.5, ink);
             glint(x, y - 4., 5., navy());
@@ -1034,8 +1034,8 @@ fn options(u: &mut Ui<'_>, d: &V, failed: bool, style: Style) {
             if on { gold() } else { navy() },
         );
         let knob = if on { 338. } else { 298. };
-        draw_circle(knob, y + 1., 13., if on { navy() } else { hex(0x91c7e8) });
-        draw_circle(knob - 3., y - 4., 4., WHITE.with_alpha(0.21));
+        disc(knob, y + 1., 13., if on { navy() } else { hex(0x91c7e8) });
+        disc(knob - 3., y - 4., 4., WHITE.with_alpha(0.21));
         u.art.text(
             if on { "On" } else { "Off" },
             if on { 303. } else { 331. },
@@ -1282,7 +1282,7 @@ fn manual_page(u: &mut Ui<'_>, selection: usize, style: Style) {
                 hex(0x0c3b70)
             },
         );
-        draw_circle(46., y - 27., 13., gold());
+        disc(46., y - 27., 13., gold());
         u.art.text(&(i + 1).to_string(), 46., y - 27., 16., navy());
         u.art.type_at(
             &u.art.font,
@@ -1293,7 +1293,7 @@ fn manual_page(u: &mut Ui<'_>, selection: usize, style: Style) {
             if showing_tip { gold() } else { WHITE },
             249.,
         );
-        draw_circle(342., y - 27., 14., navy());
+        disc(342., y - 27., 14., navy());
         if showing_tip {
             chevron(342., y - 27., -5., gold());
         } else {

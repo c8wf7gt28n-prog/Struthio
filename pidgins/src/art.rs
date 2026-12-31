@@ -34,6 +34,12 @@ const STAGES: [(&[u8], &[u8], &[u8]); 6] = [
 pub fn hex(rgb: u32) -> Color {
     Color::from_rgba((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, 255)
 }
+/// A filled circle that stays round on a sharp screen. The engine's own has
+/// twenty sides, and a wing button that size shows every one of them.
+pub fn disc(x: f32, y: f32, r: f32, color: Color) {
+    let sides = (8. * r.abs().sqrt()).ceil().clamp(20., 72.) as u8;
+    draw_poly(x, y, sides, r, 0., color);
+}
 pub fn texture(data: &[u8]) -> Texture2D {
     let img = ::image::load_from_memory(data)
         .expect("embedded artwork")

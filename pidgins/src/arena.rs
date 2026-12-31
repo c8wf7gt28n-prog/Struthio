@@ -1033,7 +1033,7 @@ impl View<'_> {
             (10.9, hex(0xffda67)),
             (9.6, hex(0x0e4084)),
         ] {
-            draw_circle(x * K, y, r * K, col);
+            disc(x * K, y, r * K, col);
             let a = vec2((x - r * 0.62) * K, y + r * d * 0.6 * K);
             let b = vec2((x + r * 0.62) * K, a.y);
             draw_triangle(a, b, vec2(x * K, y + r * d * 1.58 * K), col);

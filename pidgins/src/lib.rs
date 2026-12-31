@@ -164,7 +164,7 @@ mod game;
 mod ios;
 mod saves;
 mod ui;
-use art::{hex, texture, Art};
+use art::{disc, hex, texture, Art};
 
 #[cfg(target_os = "android")]
 use android as platform;
