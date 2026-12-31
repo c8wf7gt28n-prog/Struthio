@@ -1,5 +1,6 @@
 use super::*;
 use crate::game::{level, Action, Game, Screen, FILMS};
+use crate::saves::Setting;
 use crate::sim::Showdown;
 use art::blit;
 use macroquad::prelude::*;
@@ -217,7 +218,7 @@ fn emblem(art: &Art, i: usize, x: f32, y: f32, size: f32) {
     )
 }
 fn speaker(u: &mut Ui<'_>, g: &Game, x: f32, y: f32) {
-    let on = flag(&g.book.data["sound"]);
+    let on = g.book.settings.sound;
     disc(x, y + 2., 20., hex(0x031331));
     disc(x, y, 20., gold());
     disc(x, y, 18.5, navy());
@@ -252,7 +253,7 @@ fn speaker(u: &mut Ui<'_>, g: &Game, x: f32, y: f32) {
     }
     u.hit(
         Rect::new(x - 23., y - 23., 46., 46.),
-        Action::Toggle("sound"),
+        Action::Toggle(Setting::Sound),
     )
 }
 fn title(g: &Game, u: &mut Ui<'_>) {
@@ -504,7 +505,7 @@ fn rush(g: &Game, u: &mut Ui<'_>) {
     let step = (u.h - top - 130.) / 5.;
     for (i, name) in RIVALS.iter().enumerate() {
         let y = top + 31. + step * (i as f32 + 0.5);
-        let t = n(&g.book.data["records"][i]);
+        let t = g.book.feats.records[i];
         panel(
             15.,
             y - step * 0.5 + 3.,
@@ -557,7 +558,7 @@ fn rush(g: &Game, u: &mut Ui<'_>) {
         true,
     );
     emblem(art, 5, 64., u.h - 61., 41.);
-    let best = n(&g.book.data["records"][5]);
+    let best = g.book.feats.records[5];
     art.body(
         &if best > 0 {
             format!("Best time  {}", clock(best))
@@ -733,7 +734,7 @@ fn film(g: &Game, u: &mut Ui<'_>) {
         .iter()
         .filter(|s| s["filmId"] == name)
         .count();
-    let quiet = !flag(&g.book.data["motion"]);
+    let quiet = !g.book.settings.motion;
     let (px, py, src) = source(cut, tick, quiet);
     let film_texture = art.panels.frame(px, py);
     let title = &art.story["CINEMA_TITLES"][name];
@@ -793,7 +794,7 @@ fn film(g: &Game, u: &mut Ui<'_>) {
     let who = string(&cap["who"]);
     let line = string(&cap["text"]);
     let y = (end + u.h - 102.) * 0.5;
-    let premium = flag(&g.book.data["bold"]);
+    let premium = g.book.settings.bold;
     if !who.is_empty() {
         disc(195., y - 26., 28., accent);
         disc(195., y - 26., 26., navy());
@@ -900,12 +901,12 @@ fn dash(g: &Game, u: &mut Ui<'_>) {
         s.objectives.ring_mask
     };
     let height = u.h;
-    let big = flag(&g.book.data["bold"]);
+    let big = g.book.settings.bold;
     let action = height - 140.;
     let mut top = String::new();
     if g.notice.1 > g.tick() {
         top.push_str(g.notice.0)
-    } else if flag(&g.book.data["hints"]) {
+    } else if g.book.settings.hints {
         if leg == 1 {
             let msg = if r == 0 && g.tick() < 100 && wing_left == 64 {
                 "Tap the left wing"
@@ -1231,7 +1232,7 @@ fn result(g: &Game, u: &mut Ui<'_>, win: bool) {
     );
     if win {
         art.body(
-            &format!("Personal best   {}", clock(n(&g.book.data["records"][i]))),
+            &format!("Personal best   {}", clock(g.book.feats.records[i])),
             195.,
             y + 65.,
             16.,

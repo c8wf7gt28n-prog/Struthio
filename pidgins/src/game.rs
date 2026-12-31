@@ -5,7 +5,7 @@ use crate::{
     arena::Arena,
     audio::Audio,
     controls::{Event as Input, Raw, Wings},
-    saves::Book,
+    saves::{Book, Setting},
     sim::{Class, Event, Rules, Shell, State, Sting, ROUTE},
 };
 use macroquad::{miniquad as mq, prelude::*};
@@ -41,7 +41,7 @@ pub enum Action {
     Resume,
     Retry,
     Page(usize, usize),
-    Toggle(&'static str),
+    Toggle(Setting),
     Rush,
     Challenge(usize),
     Next,
@@ -197,7 +197,7 @@ impl Game {
         use Action::*;
         match a {
             #[cfg(any(target_os = "android", target_os = "ios"))]
-            Share => platform::share(n(&self.book.data["score"])),
+            Share => platform::share(self.book.feats.score),
             Home => self.home(),
             Back => match self.screen {
                 Screen::Title => {}
@@ -229,16 +229,16 @@ impl Game {
                     self.checkpoint();
                 }
             }
-            Toggle(key) => {
-                self.book.data[key] = json!(!flag(&self.book.data[key]));
+            Toggle(setting) => {
+                self.book.settings.toggle(setting);
                 self.book.commit()
             }
             Page(2, pick) => {
                 let role = pick % 10;
-                let known = n(&self.book.data["birds"]) & (1 << role) != 0;
+                let known = self.book.feats.knows(role);
                 let mut dest = pick;
                 if pick >= 10 && known {
-                    if !flag(&self.book.data["motion"])
+                    if !self.book.settings.motion
                         && self.bird_started.is_some()
                         && self.screen == Screen::Page(2, pick)
                     {
@@ -294,21 +294,21 @@ impl Game {
         for event in events {
             match event {
                 Spawn { class, .. } => match class {
-                    Class::Bounder => self.book.meet(1),
-                    Class::Hunter => self.book.meet(2),
-                    Class::Shadow => self.book.meet(3),
+                    Class::Bounder => self.book.feats.meet(1),
+                    Class::Hunter => self.book.feats.meet(2),
+                    Class::Shadow => self.book.feats.meet(3),
                     Class::Boss => {}
                 },
-                Ring { .. } | TrialRing { .. } => self.book.data["spark"] = json!(true),
-                Egg { airborne: true, .. } => self.book.data["egg"] = json!(true),
-                BossClear { .. } => self.book.meet(3 + self.stage()),
+                Ring { .. } | TrialRing { .. } => self.book.feats.spark = true,
+                Egg { airborne: true, .. } => self.book.feats.egg = true,
+                BossClear { .. } => self.book.feats.meet(3 + self.stage()),
                 ExtraLife { .. } => self.notice = ("Extra life!", tick + 80),
                 BossTrialTimeout { .. } => self.notice = ("Time's up! Try again", tick + 80),
                 PlayerDeath { .. } => {
                     self.chain = 0;
                     self.notice = ("Back in flight", tick + 84)
                 }
-                Winner => self.book.data["won"] = json!(true),
+                Winner => self.book.feats.won = true,
                 _ => {}
             }
             if matches!(
@@ -321,18 +321,13 @@ impl Game {
                     1
                 };
                 self.last = tick;
-                if self.chain > n(&self.book.data["chain"]) {
-                    self.book.data["chain"] = json!(self.chain)
-                }
+                self.book.feats.chain = self.book.feats.chain.max(self.chain);
             }
         }
         if self.live {
-            let best = n(&self.book.data["level"]).max(level(&self.state) as i64);
-            self.book.data["level"] = json!(best);
-            let score = self.state.sim.score;
-            if score > n(&self.book.data["score"]) {
-                self.book.data["score"] = json!(score)
-            }
+            let feats = &mut self.book.feats;
+            feats.level = feats.level.max(level(&self.state));
+            feats.score = feats.score.max(self.state.sim.score);
         }
     }
     fn step(&mut self, input: &PilotInput) -> Vec<Event> {
@@ -376,9 +371,9 @@ impl Game {
                 r.total += self.tick();
                 self.round = Some(r);
                 if won {
-                    self.book.record(r.index, self.tick());
+                    self.book.feats.record(r.index, self.tick());
                     if r.all && r.index == 4 {
-                        self.book.record(5, r.total);
+                        self.book.feats.record(5, r.total);
                     }
                 }
                 self.go(Screen::Result(won));
@@ -522,7 +517,7 @@ impl Game {
 fn paint(g: &Game, art: &Art, arena: &mut Arena, display: Display, t: f32, alpha: f32) -> Buttons {
     clear_background(hex(0x041b40));
     display.apply();
-    let still = !flag(&g.book.data["motion"]);
+    let still = !g.book.settings.motion;
     if matches!(g.screen, Screen::Play | Screen::Pause | Screen::Out) && !g.cinema() {
         arena.draw(
             art,
@@ -588,7 +583,7 @@ pub async fn run() {
                 if let Some(a) = g.event(event, display, &buttons) {
                     g.act(a);
                     if let Action::Page(2, pick @ 10..=19) = a {
-                        if n(&g.book.data["birds"]) & (1 << (pick % 10)) != 0 {
+                        if g.book.feats.knows(pick % 10) {
                             sound.greet(pick % 10);
                         } else {
                             sound.click();
@@ -597,7 +592,7 @@ pub async fn run() {
                         sound.click();
                     }
                     #[cfg(any(target_os = "android", target_os = "ios"))]
-                    if flag(&g.book.data["buzz"]) {
+                    if g.book.settings.buzz {
                         platform::haptic(false);
                     }
                     if g.screen != last_screen {
@@ -609,7 +604,7 @@ pub async fn run() {
         if last_screen != g.screen {
             lag = 0.;
         }
-        sound.set_enabled(flag(&g.book.data["sound"]));
+        sound.set_enabled(g.book.settings.sound);
         sound.hold(g.paused);
         if matches!(g.screen, Screen::Play | Screen::Film(_)) {
             lag += dt * 60.;
@@ -620,7 +615,7 @@ pub async fn run() {
                 arena.events(&g.state, &g.place, &events);
                 g.sound(&events, &mut sound);
                 #[cfg(any(target_os = "android", target_os = "ios"))]
-                if flag(&g.book.data["buzz"]) {
+                if g.book.settings.buzz {
                     use Event::*;
                     let blow = |e: &Event| {
                         matches!(e, BossHit { .. } | JoustWin { .. } | PlayerDeath { .. })
@@ -704,8 +699,10 @@ async fn capture(art: &Art, arena: &mut Arena) {
         }
         if g.tick() % 30 == 0 {
             // Named as a save names them, so that captures of any version compare.
-            let (phase, shell) = (json!(g.state.boss.phase), json!(g.state.sim.shell));
-            let tag = format!("{}-{}-{}", level(&g.state), string(&phase), string(&shell));
+            let named = |part: V| string(&part).to_owned();
+            let phase = named(serde_json::json!(g.state.boss.phase));
+            let shell = named(serde_json::json!(g.state.sim.shell));
+            let tag = format!("{}-{phase}-{shell}", level(&g.state));
             if seen.insert(tag.clone()) {
                 snap!(tag);
             }
@@ -716,11 +713,7 @@ async fn capture(art: &Art, arena: &mut Arena) {
     }
     assert_eq!(g.screen, Screen::Won);
     snap!("winner");
-    assert_eq!(
-        n(&g.book.data["birds"]) & 1023,
-        1023,
-        "campaign meets all ten birds"
-    );
+    assert_eq!(g.book.feats.flock(), 10, "campaign meets all ten birds");
     for role in 0..10 {
         g.ui_clock = 1.105;
         g.act(Action::Page(2, role));
@@ -842,7 +835,7 @@ async fn record(art: &Art, arena: &mut Arena) {
     }
     g.act(Action::Home);
     // A preview-only gallery profile. Never written to a player's save.
-    g.book.data["birds"] = json!(1023);
+    (0..10).for_each(|role| g.book.feats.meet(role));
     for role in [0, 9, 1, 2, 3, 4, 5, 6, 7, 8] {
         g.ui_clock = frame as f32 / 60.;
         g.act(Action::Page(2, role));
@@ -883,7 +876,7 @@ mod tests {
             g.act(Action::Page(2, 19));
             assert_eq!(g.bird_started, Some(t));
         }
-        g.book.data["motion"] = json!(false);
+        g.book.settings.motion = false;
         g.act(Action::Page(2, 19));
         assert_eq!(g.bird_started, None);
         assert_eq!(g.screen, Screen::Page(2, 9));
@@ -966,7 +959,7 @@ mod tests {
         let checkpoint = g.state.clone();
         g.act(Action::Pause);
         g.act(Action::Page(3, 0));
-        g.act(Action::Toggle("sound"));
+        g.act(Action::Toggle(Setting::Sound));
         g.act(Action::Back);
         assert_eq!(g.screen, Screen::Pause);
         g.act(Action::Home);
@@ -993,7 +986,7 @@ mod tests {
                 g.step(&crate::replay::input(b));
             }
             assert_eq!(g.screen, Screen::Result(true));
-            assert_eq!(g.book.data["records"][i], frames.len());
+            assert_eq!(g.book.feats.records[i], frames.len() as i64);
         }
         g.act(Action::Home);
         g.act(Action::Film(4));
@@ -1003,8 +996,8 @@ mod tests {
         let mut fresh = Game::open(dir.clone());
         fresh.act(Action::Continue);
         assert_eq!(fresh.state, checkpoint);
-        assert_eq!(fresh.book.data["records"][5], 3880);
-        assert_eq!(fresh.book.data["sound"], false);
+        assert_eq!(fresh.book.feats.records[5], 3880);
+        assert!(!fresh.book.settings.sound);
         fresh.state.sim.shell = Shell::Gameover;
         fresh.state.sim.lives = 0;
         fresh.act(Action::Retry);

@@ -2,6 +2,7 @@
 //! separate from the campaign and Rush clocks.
 use super::*;
 use crate::game::{Action, Game};
+use crate::saves::{Book, Feats, Setting, Settings};
 use crate::ui::*;
 use macroquad::prelude::*;
 
@@ -199,10 +200,10 @@ fn burst(x: f32, y: f32, r: f32, style: Style) {
 }
 
 pub fn draw(g: &Game, u: &mut Ui<'_>, page: usize, pick: usize) {
-    let data = &g.book.data;
+    let settings = g.book.settings;
     let style = Style {
-        bold: flag(&data["bold"]),
-        time: flag(&data["motion"]).then_some(u.t),
+        bold: settings.bold,
+        time: settings.motion.then_some(u.t),
     };
     let manual = page == 4;
     let tabs = if manual {
@@ -251,22 +252,21 @@ pub fn draw(g: &Game, u: &mut Ui<'_>, page: usize, pick: usize) {
     draw_line(26., 137., 364., 137., 1.5, hex(0x22649b));
     match page {
         0 => route(u, &g.book, pick.min(5), style),
-        1 => medals(u, data, pick, style),
+        1 => medals(u, &g.book.feats, pick, style),
         2 => gallery(g, u, pick, style),
-        3 => options(u, data, g.book.failed, style),
+        3 => options(u, settings, g.book.failed, style),
         _ => manual_page(u, pick, style),
     }
 }
 
 // Each destination shows a window onto the original stage painting.
-fn route(u: &mut Ui<'_>, book: &crate::saves::Book, pick: usize, style: Style) {
-    let data = &book.data;
-    let done = if flag(&data["won"]) {
+fn route(u: &mut Ui<'_>, book: &Book, pick: usize, style: Style) {
+    let done = if book.feats.won {
         15
     } else {
-        n(&data["level"]).clamp(1, 15) - 1
+        book.feats.level.clamp(1, 15) - 1
     };
-    let reached = (done / 3) as usize;
+    let reached = done / 3;
     let checkpoint = book.flight.as_ref();
     let here = checkpoint.map_or(reached, |flight| flight.boss.cleared.len().min(5));
     let extra = (u.h - 700.).max(0.);
@@ -431,7 +431,7 @@ fn route(u: &mut Ui<'_>, book: &crate::saves::Book, pick: usize, style: Style) {
                     gx,
                     end - 1.,
                     5.5,
-                    if (3 * i + j) < done as usize {
+                    if (3 * i + j) < done {
                         gold()
                     } else {
                         hex(0x6f96bf)
@@ -575,9 +575,9 @@ fn heart(center: Vec2, size: f32, h: greetings::Heart) {
 // The second set of picks opens a greeting or an extra clue without adding a
 // new screen, changing the pause state or touching the saved collection.
 fn gallery(g: &Game, u: &mut Ui<'_>, pick: usize, style: Style) {
-    let known = n(&g.book.data["birds"]) as usize;
+    let feats = &g.book.feats;
     let role = pick % FLOCK.len();
-    let seen = known & (1 << role) != 0;
+    let seen = feats.knows(role);
     let started = if seen { g.bird_started } else { None };
     let detail = if seen {
         started.is_some()
@@ -677,7 +677,7 @@ fn gallery(g: &Game, u: &mut Ui<'_>, pick: usize, style: Style) {
     draw_line(31., line, 112., line, 1.5, hex(0x3573ab));
     draw_line(278., line, 359., line, 1.5, hex(0x3573ab));
     u.art.text(
-        &format!("Flock   {} / 10", (known & 1023).count_ones()),
+        &format!("Flock   {} / 10", feats.flock()),
         195.,
         line,
         19.,
@@ -686,7 +686,7 @@ fn gallery(g: &Game, u: &mut Ui<'_>, pick: usize, style: Style) {
     for (i, r) in FLOCK.into_iter().enumerate() {
         let x = 61. + (i % 5) as f32 * 67.;
         let y = u.h - 137. + (i / 5) as f32 * 69.;
-        let unlocked = known & (1 << r) != 0;
+        let unlocked = feats.knows(r);
         disc(x, y + 3., 30., hex(0x001b38));
         disc(
             x,
@@ -751,17 +751,17 @@ fn medal(a: &Art, i: usize, x: f32, y: f32, size: f32, earned: bool) {
         _ => a.portrait(0, 7, x, y, r * 1.46),
     }
 }
-fn medals(u: &mut Ui<'_>, d: &V, pick: usize, style: Style) {
+fn medals(u: &mut Ui<'_>, feats: &Feats, pick: usize, style: Style) {
     let tip = pick >= 12;
     let pick = pick % 12;
-    let birds = n(&d["birds"]);
+    let (chain, flock, bosses) = (feats.chain, feats.flock(), feats.bosses());
     let got = [
-        flag(&d["spark"]),
-        flag(&d["egg"]),
-        n(&d["chain"]) >= 4,
-        birds & 496 != 0,
-        birds & 1023 == 1023,
-        flag(&d["won"]),
+        feats.spark,
+        feats.egg,
+        chain >= 4,
+        bosses > 0,
+        flock == 10,
+        feats.won,
     ];
     let names = [
         "First Spark",
@@ -781,12 +781,9 @@ fn medals(u: &mut Ui<'_>, d: &V, pick: usize, style: Style) {
         if i < 6 {
             got[i]
         } else {
-            n(&d["records"][i - 6]) > 0
+            feats.records[i - 6] > 0
         }
     };
-    let chain = n(&d["chain"]);
-    let flock = (birds & 1023).count_ones();
-    let bosses = (birds & 496).count_ones();
     let progress = match pick {
         0 if earned(0) => "You caught your first gold Spark!".into(),
         0 => "Fly through a gold Spark.".into(),
@@ -801,10 +798,10 @@ fn medals(u: &mut Ui<'_>, d: &V, pick: usize, style: Style) {
         5 if earned(5) => "You brought the flock to the feast!".into(),
         5 => format!(
             "Reach the seed pallet • Level {} / 15",
-            n(&d["level"]).clamp(1, 15)
+            feats.level.clamp(1, 15)
         ),
         6..=11 if earned(pick) => {
-            let t = n(&d["records"][pick - 6]);
+            let t = feats.records[pick - 6];
             format!(
                 "Best time  {}:{:02}.{:02}",
                 t / 3600,
@@ -906,11 +903,14 @@ fn medals(u: &mut Ui<'_>, d: &V, pick: usize, style: Style) {
     }
     panel(24., u.h - 121., 342., 90., 18., hex(0x104984));
     draw_line(195., u.h - 108., 195., u.h - 46., 1., hex(0x4c80b1));
-    for (x, k, name) in [(111., "score", "Best score"), (279., "chain", "Best chain")] {
+    for (x, best, name) in [
+        (111., feats.score, "Best score"),
+        (279., chain, "Best chain"),
+    ] {
         style.note(u.art, name, vec2(x, u.h - 94.), 17., 150., light());
         u.art.type_at(
             &u.art.font,
-            &n(&d[k]).to_string(),
+            &best.to_string(),
             x,
             u.h - 62.,
             27.,
@@ -919,20 +919,24 @@ fn medals(u: &mut Ui<'_>, d: &V, pick: usize, style: Style) {
         );
     }
 }
-const OPTIONS: &[(&str, &str, &str)] = &[
-    ("sound", "Game sound", "Music and effects"),
-    ("hints", "Flying tips", "Help on your first trip"),
-    ("motion", "Motion", "Camera and bird motion"),
-    ("bold", "Clear lettering", "Larger, bolder captions"),
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    ("buzz", "Vibration", "Taps and impacts"),
+const OPTIONS: &[(Setting, &str, &str)] = &[
+    (Setting::Sound, "Game sound", "Music and effects"),
+    (Setting::Hints, "Flying tips", "Help on your first trip"),
+    (Setting::Motion, "Motion", "Camera and bird motion"),
+    (Setting::Bold, "Clear lettering", "Larger, bolder captions"),
+    (Setting::Buzz, "Vibration", "Taps and impacts"),
 ];
+/// The switches this device has a use for: only a phone can buzz.
+fn offered() -> &'static [(Setting, &'static str, &'static str)] {
+    let phone = cfg!(any(target_os = "android", target_os = "ios"));
+    &OPTIONS[..if phone { 5 } else { 4 }]
+}
 
-fn setting_icon(a: &Art, key: &str, x: f32, y: f32, on: bool) {
+fn setting_icon(a: &Art, setting: Setting, x: f32, y: f32, on: bool) {
     let ink = if on { gold() } else { light() };
     disc(x, y, 21., navy());
-    match key {
-        "sound" => {
+    match setting {
+        Setting::Sound => {
             panel(x - 11., y - 4., 7., 8., 2., ink);
             draw_triangle(
                 vec2(x - 10., y),
@@ -953,21 +957,21 @@ fn setting_icon(a: &Art, key: &str, x: f32, y: f32, on: bool) {
                 }
             }
         }
-        "hints" => {
+        Setting::Hints => {
             disc(x, y - 4., 8., ink);
             panel(x - 4., y - 1., 8., 8., 2., ink);
             panel(x - 3., y + 9., 6., 3., 1.5, ink);
             glint(x, y - 4., 5., navy());
         }
-        "motion" => crate::art::blit(
+        Setting::Motion => crate::art::blit(
             &a.wing,
             None,
             Rect::new(x - 16., y - 16., 32., 32.),
             false,
             ink,
         ),
-        "bold" => a.text("Aa", x, y, 20., ink),
-        _ => {
+        Setting::Bold => a.text("Aa", x, y, 20., ink),
+        Setting::Buzz => {
             panel(x - 7., y - 11., 14., 22., 3., ink);
             panel(x - 5., y - 8., 10., 13., 1., navy());
             for side in [-1., 1.] {
@@ -976,17 +980,17 @@ fn setting_icon(a: &Art, key: &str, x: f32, y: f32, on: bool) {
         }
     }
 }
-fn options(u: &mut Ui<'_>, d: &V, failed: bool, style: Style) {
+fn options(u: &mut Ui<'_>, settings: Settings, failed: bool, style: Style) {
     let top = 243. + (u.h - 700.) * 0.27;
-    let step = (u.h - top - 80.) / OPTIONS.len() as f32;
+    let step = (u.h - top - 80.) / offered().len() as f32;
     let mid = (top + 137.) / 2.;
     u.art
         .portrait(9, 6, 76., mid + style.wave(0.) * 2., (top - 145.).min(121.));
     u.art
         .type_at(&u.art.font, "Flight settings", 233., mid, 28., WHITE, 232.);
-    for (i, &(key, label, copy)) in OPTIONS.iter().enumerate() {
+    for (i, &(setting, label, copy)) in offered().iter().enumerate() {
         let y = top + step * (i as f32 + 0.5);
-        let on = flag(&d[key]);
+        let on = settings.is_on(setting);
         let bg = Rect::new(22., y - step / 2. + 4., 346., step - 8.);
         panel(
             bg.x,
@@ -1004,7 +1008,7 @@ fn options(u: &mut Ui<'_>, d: &V, failed: bool, style: Style) {
             16.,
             if on { hex(0x10477e) } else { hex(0x0c325f) },
         );
-        setting_icon(u.art, key, 56., y, on);
+        setting_icon(u.art, setting, 56., y, on);
         let center = 176.;
         u.art.type_at(
             &u.art.font,
@@ -1042,7 +1046,7 @@ fn options(u: &mut Ui<'_>, d: &V, failed: bool, style: Style) {
             16.,
             if on { navy() } else { WHITE },
         );
-        u.hit(bg, Action::Toggle(key));
+        u.hit(bg, Action::Toggle(setting));
     }
     if failed {
         style.note(
