@@ -14,7 +14,7 @@ Xcode links the library and signs the final app. A static library cannot be inst
 
 ## Rust host
 
-* `src/ios/uikit.rs` exports the app entry point. The Xcode project has an empty Compile Sources phase by design. The linker requests `_main` from the target-specific Rust library. Debug builds disable Xcode’s debug dylib launcher.
+* `src/ios/uikit.rs` exports the app entry point. The Xcode project has an empty Compile Sources phase by design. Xcode links a target only when it has an object file, so the project asks for a single-object prelink: it takes `_main` from the target-specific Rust library and hands Xcode the one object it needs. The final link then finds the rest in the same library. Debug builds disable Xcode’s debug dylib launcher.
 * The Rust entry point registers for activation and interruption notifications before Miniquad creates the UIKit window. On activation, the app updates the safe area and sets the audio session to Ambient so Silent Mode and other apps’ audio are respected.
 * A transparent touch view receives only the fingers that changed during each UIKit event. `src/ios/contacts.rs` assigns an independent ID to each new contact and drops stale IDs after interruption. This lets one thumb keep steering while the other flaps.
 * `src/ios.rs` forwards input and pause state. Haptics and score sharing execute on the main queue. Only the best-score message goes to the share sheet. Progress remains in Application Support. The privacy manifest covers local file operations and timing.
