@@ -38,29 +38,57 @@
     inset: 0;
     display: grid;
     place-content: center;
-    gap: 18px;
+    gap: 16px;
     justify-items: center;
     color: #ffcc32;
     font: 600 15px/1 system-ui, sans-serif;
     letter-spacing: 0.22em;
     pointer-events: none;
   }
+  /* The runway fills as the game arrives. */
   #waiting i {
-    width: 132px;
+    width: 168px;
     height: 6px;
     border-radius: 3px;
+    background: #123156;
+    overflow: hidden;
+  }
+  #waiting b {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 3px;
+    background: #ffcc32;
+    transition: width 0.15s linear;
+  }
+  #waiting small {
+    min-height: 1em;
+    color: #8fb0d8;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Nothing to measure the wait by, or all here and starting: it only glints. */
+  #waiting.unmeasured b {
+    width: 100%;
     background: linear-gradient(90deg, #123156 0 40%, #ffcc32 50%, #123156 60% 100%) 0 0 / 300% 100%;
     animation: arriving 1.3s linear infinite;
+    transition: none;
+  }
+  /* The game did not arrive: a tap anywhere asks for it again. */
+  #waiting.grounded {
+    pointer-events: auto;
+    cursor: pointer;
   }
   @keyframes arriving { from { background-position: 100% 0; } to { background-position: 0 0; } }
-  @media (prefers-reduced-motion: reduce) { #waiting i { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #waiting b { animation: none; transition: none; } }
 </style>
 </head>
 <body>
 <canvas id="glcanvas" tabindex="1"></canvas>
-<div id="waiting"><i></i>TAKING OFF</div>
+<!-- The build writes the game's size here, to measure the wait by. -->
+<div id="waiting" class="unmeasured" data-bytes="0"><i><b></b></i><span>TAKING OFF</span><small></small></div>
 <script src="gl.js"></script>
+<!-- Fetches the game and hands it to the engine's loader in gl.js. -->
 <script src="pidgins.js"></script>
-<script>load("pidgins.wasm");</script>
 </body>
 </html>

@@ -206,7 +206,10 @@ fn audit() -> Result {
     walk(Path::new("."), &mut paths)?;
     let mut rust = 0;
     for p in &paths {
-        if web::SHELL.iter().any(|shell| p == &Path::new(".").join(shell)) {
+        if web::SHELL
+            .iter()
+            .any(|shell| p == &Path::new(".").join(shell))
+        {
             continue;
         }
         let ext = p
@@ -246,6 +249,9 @@ fn audit() -> Result {
     println!(
         "{rust} first-party Rust files. 55 runtime resources. No legacy implementation files."
     );
-    println!("The browser shell is the only code outside Rust: {} files.", web::SHELL.len());
+    println!(
+        "The browser shell is the only code outside Rust: {} files.",
+        web::SHELL.len()
+    );
     Ok(())
 }

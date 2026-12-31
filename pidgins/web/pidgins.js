@@ -1,5 +1,5 @@
 // What the page gives the game beyond a canvas: a loudspeaker, a shelf for
-// its saves, and the size of the notch and the home bar.
+// its saves, the size of the notch and the home bar, and the way in.
 "use strict";
 (() => {
   // ---- Sound. The game mixes at its own rate; the page asks for each block.
@@ -120,6 +120,75 @@
     return hidden * (window.devicePixelRatio || 1);
   }
 
+  // ---- Arrival. The game is one large file. The page fetches it itself, to
+  // say how far along it is, and then hands it to the engine's loader.
+  const GAME = "pidgins.wasm";
+  const WAITS = ["PREENING FEATHERS", "COUNTING SEEDS", "CHECKING THE WIND", "STRETCHING WINGS"];
+  const curtain = document.getElementById("waiting");
+  const [runway, words, count] = ["b", "span", "small"].map((part) => curtain.querySelector(part));
+  // The whole percent on show, and the address the fetched game is handed
+  // over under until it has started.
+  let shown = -1;
+  let ticket = null;
+
+  function say(state, line, detail = "") {
+    curtain.className = state;
+    words.textContent = line;
+    count.textContent = detail;
+  }
+  function measured(fraction) {
+    const percent = Math.floor(fraction * 100);
+    if (percent === shown) return;
+    shown = percent;
+    runway.style.width = `${percent}%`;
+    say("", WAITS[Math.min(Math.floor(fraction * WAITS.length), WAITS.length - 1)], `${percent}%`);
+  }
+  function unmeasured() {
+    runway.style.width = "";
+    say("unmeasured", "TAKING OFF");
+  }
+  function grounded() {
+    shown = -1;
+    runway.style.width = "0";
+    say("grounded", "GROUNDED", "TAP TO TRY AGAIN");
+    curtain.addEventListener("click", arrive, { once: true });
+  }
+
+  // The whole game, read piece by piece so that the wait can be measured. A
+  // built page knows the game's size. A page served as written goes by what
+  // the server says, which is right only when the server does not compress.
+  async function fetched() {
+    const response = await fetch(GAME);
+    if (!response.ok) throw new Error(`${GAME}: ${response.status}`);
+    const size = Number(curtain.dataset.bytes) || Number(response.headers.get("content-length"));
+    const pieces = [];
+    if (response.body && size) {
+      let arrived = 0;
+      measured(0);
+      for (const reader = response.body.getReader(); ; ) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        pieces.push(value);
+        arrived += value.length;
+        measured(Math.min(arrived / size, 1));
+      }
+    } else {
+      pieces.push(await response.arrayBuffer());
+    }
+    return new Blob(pieces, { type: "application/wasm" });
+  }
+  async function arrive() {
+    unmeasured();
+    try {
+      ticket = URL.createObjectURL(await fetched());
+    } catch {
+      grounded();
+      return;
+    }
+    unmeasured();
+    load(ticket);
+  }
+
   miniquad_add_plugin({
     name: "pidgins",
     version: 1,
@@ -127,7 +196,9 @@
       Object.assign(imports.env, { pidgins_inset, pidgins_kept_size, pidgins_kept_read, pidgins_keep });
     },
     on_init() {
-      document.getElementById("waiting")?.remove();
+      URL.revokeObjectURL(ticket);
+      curtain.remove();
     },
   });
+  arrive();
 })();
