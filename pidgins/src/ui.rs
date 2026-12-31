@@ -8,7 +8,7 @@ use super::*;
 use crate::game::{level, Action, Game, Screen, FILMS};
 use crate::saves::Setting;
 use crate::sim::Showdown;
-use crate::story::Wipe;
+use crate::story::{Wipe, RIVALS};
 use art::blit;
 use macroquad::prelude::*;
 pub struct Ui<'a> {
@@ -21,39 +21,6 @@ pub struct Ui<'a> {
     pub below: f32,
     pub t: f32,
     pub buttons: Vec<(Rect, Action)>,
-}
-/// The five bosses, by stage.
-const RIVALS: [&str; 5] = [
-    "The Lot Watcher",
-    "The Cart Corral King",
-    "The Doorkeeper",
-    "The Aisle Captain",
-    "The Seed Veteran",
-];
-pub fn gold() -> Color {
-    hex(0xffd34d)
-}
-pub fn panel(x: f32, y: f32, w: f32, h: f32, r: f32, c: Color) {
-    let r = r.min(w * 0.5).min(h * 0.5);
-    draw_rectangle(x + r, y, w - r * 2., h, c);
-    for sign in [0., 1.] {
-        let edge = x + sign * (w - r);
-        draw_rectangle(edge, y + r, r, h - 2. * r, c);
-        for top in [0., 1.] {
-            let center = vec2(x + r + (w - r * 2.) * sign, y + r + (h - r * 2.) * top);
-            let mut last = center + vec2(r * (sign * 2. - 1.), 0.);
-            for i in 1..=8 {
-                let theta = (i as f32) * std::f32::consts::FRAC_PI_2 / 8.;
-                let p = center
-                    + r * vec2(
-                        theta.cos() * (sign * 2. - 1.),
-                        theta.sin() * (top * 2. - 1.),
-                    );
-                draw_triangle(center, last, p, c);
-                last = p
-            }
-        }
-    }
 }
 // Vertex colors give smooth lighting at any screen scale without stacking
 // transparent rectangles or re-drawing the entire control for each shade.
@@ -195,9 +162,6 @@ impl Ui<'_> {
         );
         self.hit(Rect::new(x - w / 2., y - h / 2., w, h), a)
     }
-}
-fn navy() -> Color {
-    hex(0x062557)
 }
 fn blue() -> Color {
     hex(0x99ddff)

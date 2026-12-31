@@ -63,20 +63,6 @@ pub(super) fn draw(g: &Game, u: &mut Ui<'_>) {
         disc(x, 83., 21., hex(0x8edeff));
         art.portrait(9, 0, x, 83., 54.);
     }
-    if phase == Showdown::Transition {
-        let y = height * 0.32;
-        panel(16., y - 45., 358., 90., 23., navy().with_alpha(0.96));
-        art.text(RIVALS[g.stage().min(4)], 195., y - 16., 25., gold());
-        art.type_at(
-            &art.body,
-            art.story.taunt(s.boss.milestone),
-            195.,
-            y + 16.,
-            15.,
-            WHITE,
-            335.,
-        );
-    }
     // The bar runs on to the top of the glass, deepening as it goes: a notch
     // sits better in the dark. With no glass above it, it keeps its lit edge.
     let (bar, deep, lit) = (hex(0x115dae), hex(0x0a3b78), hex(0x3eabf1));

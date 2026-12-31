@@ -10,6 +10,26 @@ use macroquad::math::Rect;
 use serde::Deserialize;
 use std::collections::HashMap;
 
+/// The flock by name, in the order of its roles: Pidgin, the three rivals of
+/// the rooms, the five bosses, and the Messenger.
+pub const NAMES: [&str; 10] = [
+    "Pidgin",
+    "Bounder",
+    "Hunter",
+    "Shadow",
+    "The Lot Watcher",
+    "The Cart Corral King",
+    "The Doorkeeper",
+    "The Aisle Captain",
+    "The Seed Veteran",
+    "Messenger",
+];
+/// The five bosses, by stage.
+pub const RIVALS: [&str; 5] = {
+    let [_, _, _, _, bosses @ .., _] = NAMES;
+    bosses
+};
+
 pub struct Story {
     films: [Film; 6],
     taunts: [String; 5],
@@ -310,6 +330,12 @@ mod tests {
                 assert!(!(begins && at[2].is_lowercase()), "{}", shot.line());
             }
         }
+    }
+    #[test]
+    fn the_five_bosses_are_named_in_the_order_of_their_stages() {
+        assert_eq!(RIVALS[0], "The Lot Watcher");
+        assert_eq!(RIVALS[4], "The Seed Veteran");
+        assert_eq!(NAMES[4..9], RIVALS);
     }
     #[test]
     fn every_boss_has_a_word_and_no_one_else() {

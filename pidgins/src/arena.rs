@@ -189,6 +189,7 @@ impl Arena {
         }
         view.sparks(s, c);
         view.wind(s);
+        view.name_card(s, c);
         // The room before is no guide to where a bird was a tick ago.
         let old = if prev.world.content_id == s.world.content_id {
             prev

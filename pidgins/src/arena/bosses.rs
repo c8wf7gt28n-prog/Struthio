@@ -1,5 +1,7 @@
-//! A boss: the way it comes in, its challenge, and the beat of its duel.
+//! A boss: its name on a card, the way it comes in, its challenge, and the
+//! beat of its duel.
 use super::*;
+use crate::story::RIVALS;
 
 // Read the AI decision tick. The stored world clock is one tick ahead of
 // the heading lock, so reading it directly would telegraph a dash too early.
@@ -89,6 +91,37 @@ pub(super) fn boss_beat(s: &State, c: &sim::Arena) -> Beat {
 }
 
 impl View<'_> {
+    /// The boss by name, and its word before the duel. The card hangs in the
+    /// room, behind the birds: no pilot is lost under it.
+    pub(super) fn name_card(&self, s: &State, c: &sim::Arena) {
+        let entrance = c.as_lair().filter(|_| s.boss.phase == Showdown::Transition);
+        let Some(lair) = entrance else {
+            return;
+        };
+        // In within a tenth of a second, and out again as the duel opens.
+        let time = s.world.clock() as f32 + self.tick.fract();
+        let shown = if self.still {
+            1.
+        } else {
+            smooth(time / 6.).min(smooth((lair.duel_starts as f32 - time) / 10.))
+        };
+        let y = self.top + K * self.h / 3. + 6. * (1. - shown);
+        panel(
+            16.,
+            y - 45.,
+            358.,
+            90.,
+            23.,
+            navy().with_alpha(0.96 * shown),
+        );
+        let name = RIVALS[self.stage.min(4)];
+        self.art
+            .text(name, 195., y - 16., 25., gold().with_alpha(shown));
+        let word = self.art.story.taunt(s.boss.milestone);
+        let ink = WHITE.with_alpha(shown);
+        self.art
+            .type_at(&self.art.body, word, 195., y + 16., 15., ink, 335.);
+    }
     // The five entrances follow distinct paths while steering is locked.
     // Their arcs are in screen space. Simulation spawn positions stay fixed.
     pub(super) fn enter_boss(&self, role: usize, pos: Vec2, age: f32) {

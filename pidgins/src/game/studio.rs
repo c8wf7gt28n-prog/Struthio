@@ -1,6 +1,7 @@
 //! The developer's camera, on a Linux desk and never on a phone: every screen
 //! photographed, a flight recorded with its sound, and the trailer filmed.
 use super::*;
+use crate::sim::Showdown;
 use std::{
     fs::File,
     io::{BufWriter, Write},
@@ -102,7 +103,9 @@ pub(super) async fn capture(art: &Art, arena: &mut Arena) {
             snap!("pause");
             g.act(Action::Resume);
         }
-        if g.tick() % 30 == 0 {
+        // A boss's name card takes a moment to come in: its picture waits.
+        let arriving = g.state.boss.phase == Showdown::Transition && g.state.world.clock() < 6;
+        if g.tick() % 30 == 0 && !arriving {
             // Named as a save names them, so that captures of any version compare.
             let named = |part: serde_json::Value| part.as_str().unwrap_or_default().to_owned();
             let phase = named(serde_json::json!(g.state.boss.phase));

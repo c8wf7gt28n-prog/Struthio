@@ -3,6 +3,7 @@
 use super::*;
 use crate::game::{Action, Game};
 use crate::saves::{Book, Feats, Setting, Settings};
+use crate::story::NAMES;
 use crate::ui::*;
 use macroquad::prelude::*;
 
@@ -20,19 +21,6 @@ const AREA: [&str; 6] = [
     "Colorful aisles",
     "Back room",
     "Seed pallet",
-];
-
-const NAMES: [&str; 10] = [
-    "Pidgin",
-    "Bounder",
-    "Hunter",
-    "Shadow",
-    "The Lot Watcher",
-    "The Cart Corral King",
-    "The Doorkeeper",
-    "The Aisle Captain",
-    "The Seed Veteran",
-    "Messenger",
 ];
 
 const BOSS_TIPS: [&str; 5] = [

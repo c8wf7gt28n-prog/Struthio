@@ -10,6 +10,7 @@
 * **One store.** The view from above and the parking lot show the round tower and the glass upper floor of the entrance painting. So do the eight story panels that show the store from afar.
 * **A top bar without words.** The score sits over the rooms of the climb as fifteen pips, beside the level’s two goals, and Pidgin beside the lives left and the strength of the wings. The words LEVEL, LIVES and BOTH are gone. A fine cream edge marks out the pilot among the flock.
 * **To the edges of the glass.** On a phone with a notch, every screen paints behind the notch and the home bar. On the title the cover’s sky is carried on above the painting, sun and all. Nothing to read or touch moves.
+* **A name card behind the birds.** A boss’s name and its word hang in the room, and the birds fly in front of them. In 6.0 the card lay over the playfield, and Pidgin could be lost under it as the perches fell away. It now comes in softly and is gone as the duel opens.
 * **Round circles.** The wing buttons, the pause button and the medals are drawn with as many sides as their size needs. 6.0 drew every circle with twenty.
 * **In a browser.** `cargo xtask web` builds the game and its page into `target/web`. The page shows how much of the game has arrived, and offers another try if the line drops.
 * **An iPhone build without a Mac at hand.** In the repository that holds this project, the workflow `.github/workflows/pidgins-iphone.yml` builds the Xcode project on a hosted Mac, plays the game in Apple’s simulator with real touches, and keeps its pictures, a film and the unsigned app. The Xcode project now hands Xcode an object to link. Without one it made an app with no program in it.
@@ -29,7 +30,7 @@
 * The rules were broken in 159 places, one at a time, to see what the proofs would catch. They caught 143. Six more are pinned now, two were stores that nothing read and are gone, and eight change nothing that can be seen.
 * `cargo run --release --locked -- --capture DIR` photographs 58 screens along the recorded flights on Linux, for comparing one build with another. `--capture DIR iphone` photographs them on an iPhone’s glass, notch and home bar included.
 * `cargo xtask trailer` films the game on Linux: the title, the first film, a few seconds of every stage from the recorded climb, two rivals and three of the flock, on an iPhone’s glass, with the game’s own sound. It needs `xvfb-run` and FFmpeg, and writes `pidgins-trailer.mp4` in the target directory.
-* `cargo test --locked` runs 92 tests. The bird studio and the icon tool keep their own, as below.
+* `cargo test --locked` runs 93 tests. The bird studio and the icon tool keep their own, as below.
 
 6.1 has not run on a real iPhone. The build is unsigned, and Apple’s simulator is as far as it has gone. The Android app has not been built or run in 6.1. Its code passes the compiler’s checks and the linter for Android, and no more is claimed for it.
 
