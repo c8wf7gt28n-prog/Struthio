@@ -2,6 +2,37 @@
 //! photographed, and a flight recorded with its sound.
 use super::*;
 
+/// The glass the camera photographs, in pixels: `--capture DIR [GLASS [EVERY]]`.
+/// GLASS is a width, 468 where the comparisons are kept and twice as tall, or
+/// `iphone` for an iPhone 17 Pro's, with its notch and its home bar.
+pub struct Glass {
+    pub width: i32,
+    pub height: i32,
+    top: f32,
+    bottom: f32,
+}
+impl Glass {
+    pub fn asked() -> Self {
+        match std::env::args().nth(3).as_deref() {
+            Some("iphone") => Self {
+                width: 1206,
+                height: 2622,
+                top: 186.,
+                bottom: 102.,
+            },
+            width => {
+                let width = width.and_then(|w| w.parse().ok()).unwrap_or(468);
+                Self {
+                    width,
+                    height: width * 2,
+                    top: 0.,
+                    bottom: 0.,
+                }
+            }
+        }
+    }
+}
+
 /// Photographs every screen along a recorded climb and five duels, for
 /// comparing one build with another.
 pub(super) async fn capture(art: &Art, arena: &mut Arena) {
@@ -9,7 +40,8 @@ pub(super) async fn capture(art: &Art, arena: &mut Arena) {
     std::fs::create_dir_all(&dir).unwrap();
     let mut g = Game::open(dir.join("test-save"));
     let (w, h) = mq::window::screen_size();
-    let d = Display::rect(w, h, 0., 0.);
+    let glass = Glass::asked();
+    let d = Display::rect(w, h, glass.top, glass.bottom);
     macro_rules! snap {
         ($tag:expr) => {{
             let controls = paint(&g, art, arena, d, 1.75, 1.);
@@ -48,7 +80,7 @@ pub(super) async fn capture(art: &Art, arena: &mut Arena) {
     }
     snap!("prologue");
     g.act(Action::Skip);
-    // `--capture DIR WIDTH EVERY` also photographs the climb every so many
+    // `--capture DIR GLASS EVERY` also photographs the climb every so many
     // ticks, to look a whole flight over.
     let every: Option<i64> = std::env::args().nth(4).and_then(|n| n.parse().ok());
     let mut seen = std::collections::HashSet::new();

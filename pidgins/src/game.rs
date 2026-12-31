@@ -10,7 +10,7 @@ use crate::{
 };
 use macroquad::{miniquad as mq, prelude::*};
 #[cfg(target_os = "linux")]
-mod studio;
+pub(crate) mod studio;
 pub const FILMS: [&str; 6] = ["PROLOGUE", "SKY_1", "SKY_2", "SKY_3", "SKY_4", "SKY_5"];
 /// Which of the fifteen rooms a flight is in, counted from one.
 pub fn level(s: &State) -> usize {
@@ -420,15 +420,25 @@ impl Display {
             window: h,
         }
     }
+    /// How far the glass runs on above the field and below it, in the
+    /// field's own units.
+    fn margins(&self) -> (f32, f32) {
+        (self.y / self.k, (self.window - self.y) / self.k - self.h)
+    }
+    /// The camera takes in the whole height of the glass, so that a screen
+    /// can paint behind the notch and the home bar. The field stays where the
+    /// safe area puts it.
     fn apply(&self) {
-        let mut c = Camera2D::from_display_rect(Rect::new(0., 0., 390., self.h));
+        let (above, below) = self.margins();
+        let glass = Rect::new(0., -above, 390., above + self.h + below);
+        let mut c = Camera2D::from_display_rect(glass);
         // The on-screen camera also applies a Y inversion, unlike a render target.
         c.zoom.y = c.zoom.y.abs();
         c.viewport = Some((
             self.x as i32,
-            (self.window - self.y - self.h * self.k).round() as i32,
+            0,
             (390. * self.k).round() as i32,
-            (self.h * self.k).round() as i32,
+            self.window.round() as i32,
         ));
         set_camera(&c)
     }
@@ -532,9 +542,12 @@ fn paint(g: &Game, art: &Art, arena: &mut Arena, display: Display, t: f32, alpha
             still,
         )
     }
+    let (above, below) = display.margins();
     let mut u = ui::Ui {
         art,
         h: display.h,
+        above,
+        below,
         t: if still { 0. } else { t },
         buttons: Vec::new(),
     };
@@ -810,5 +823,20 @@ mod tests {
                 assert!(d.point(vec2(d.x, d.y) + p * d.k).distance(p) < 0.001);
             }
         }
+    }
+
+    #[test]
+    fn the_glass_runs_on_past_the_field_as_far_as_the_notch_and_the_home_bar() {
+        // An iPhone 17 Pro: the field sits between the notch and the home bar,
+        // and the glass runs on past it by exactly their heights.
+        let d = Display::rect(1206., 2622., 186., 102.);
+        let (above, below) = d.margins();
+        assert!((above * d.k - 186.).abs() < 0.51 && (below * d.k - 102.).abs() < 0.51);
+        assert!(((above + d.h + below) * d.k - 2622.).abs() < 0.01);
+        // Glass with no notch is all field. A window taller than the field
+        // can be has the same to spare above and below.
+        assert_eq!(Display::rect(468., 936., 0., 0.).margins(), (0., 0.));
+        let (above, below) = Display::rect(390., 1200., 0., 0.).margins();
+        assert_eq!((above, below), (145., 145.));
     }
 }

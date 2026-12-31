@@ -91,7 +91,7 @@ pub(super) fn result(g: &Game, u: &mut Ui<'_>, win: bool) {
 pub(super) fn pause_menu(g: &Game, u: &mut Ui<'_>) {
     let art = u.art;
     let y = u.h / 2.;
-    draw_rectangle(0., 0., 390., u.h, hex(0x021331).with_alpha(0.68));
+    u.wash(hex(0x021331).with_alpha(0.68));
     card(u, y, 552.);
     art.text("Paused", 195., y - 223., 36., gold());
     speaker(u, g, 330., y - 228.);

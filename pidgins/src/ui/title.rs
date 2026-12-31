@@ -15,6 +15,24 @@ pub(super) fn draw(g: &Game, u: &mut Ui<'_>) {
         false,
         WHITE,
     );
+    if u.above > 0. {
+        // More sky over the painting, and a soft end to the clouds its edge cuts.
+        use art::sky::{FEATHER, ROWS, STEP};
+        let row = STEP as f32 * 390. / 1024.;
+        let rows = (u.above / row).min(ROWS as f32);
+        blit(
+            &art.sky,
+            Some(Rect::new(
+                0.,
+                ROWS as f32 - rows,
+                art.sky.width(),
+                rows + FEATHER as f32,
+            )),
+            Rect::new(0., -u.above, 390., u.above + FEATHER as f32 * row),
+            false,
+            WHITE,
+        );
+    }
     let fade = shelf.min(height);
     bevel(
         Rect::new(0., fade - 96., 390., 96.),
@@ -84,6 +102,7 @@ pub(super) fn draw(g: &Game, u: &mut Ui<'_>) {
         hex(0x082e63),
         hex(0x021836),
     );
+    draw_rectangle(0., h, 390., u.below, hex(0x021836));
     for i in 0..4 {
         for j in [-1., 1.] {
             disc(195. + j * (122. + i as f32 * 13.), shelf + 26., 2., gold())

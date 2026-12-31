@@ -14,6 +14,11 @@ use macroquad::prelude::*;
 pub struct Ui<'a> {
     pub art: &'a Art,
     pub h: f32,
+    /// How far the glass runs on above the field and below it: behind a
+    /// phone's notch and its home bar. Backgrounds reach there; nothing to
+    /// read or touch does.
+    pub above: f32,
+    pub below: f32,
     pub t: f32,
     pub buttons: Vec<(Rect, Action)>,
 }
@@ -99,6 +104,15 @@ fn glint(x: f32, y: f32, r: f32, a: f32) {
     }
 }
 impl Ui<'_> {
+    /// The field and what runs on past it, top and bottom.
+    pub fn glass(&self) -> Rect {
+        Rect::new(0., -self.above, 390., self.above + self.h + self.below)
+    }
+    /// One colour over the whole glass.
+    pub fn wash(&self, color: Color) {
+        let glass = self.glass();
+        draw_rectangle(glass.x, glass.y, glass.w, glass.h, color)
+    }
     pub fn hit(&mut self, r: Rect, a: Action) {
         self.buttons.push((r, a))
     }
@@ -273,15 +287,19 @@ fn speaker(u: &mut Ui<'_>, g: &Game, x: f32, y: f32) {
 }
 fn backdrop(u: &Ui<'_>, stage: usize) {
     let bg = u.art.bg(stage);
-    let height = u.h * 768. / 390.;
+    let glass = u.glass();
+    // The field keeps its place on the plate; the glass shows more of it.
+    let scale = 768. / 390.;
+    let rows = (glass.h * scale).min(2112.);
+    let top = (2112. - u.h * scale) * 0.4 - u.above * scale;
     blit(
         &bg.0,
-        Some(Rect::new(0., (2112. - height) * 0.4, 768., height)),
-        Rect::new(0., 0., 390., u.h),
+        Some(Rect::new(0., top.clamp(0., 2112. - rows), 768., rows)),
+        glass,
         false,
         WHITE,
     );
-    draw_rectangle(0., 0., 390., u.h, hex(0x031a45).with_alpha(0.66));
+    u.wash(hex(0x031a45).with_alpha(0.66));
 }
 fn header(u: &mut Ui<'_>, label: &str) {
     u.button(50., 36., 76., 40., "Back", Action::Back, false);
@@ -390,7 +408,7 @@ pub fn draw(g: &Game, u: &mut Ui<'_>) {
             if win {
                 backdrop(u, 5)
             } else {
-                draw_rectangle(0., 0., 390., u.h, navy().with_alpha(0.6))
+                u.wash(navy().with_alpha(0.6))
             }
             card(u, y, 540.);
             art.text(

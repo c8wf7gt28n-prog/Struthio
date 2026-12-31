@@ -52,22 +52,20 @@ mod platform {
 pub fn main() {
     use macroquad::prelude::*;
     #[cfg(target_os = "linux")]
-    let width = match std::env::args().nth(1).as_deref() {
-        Some("--record") => 720,
-        // `--capture DIR [WIDTH [EVERY]]`: 468 is the width the comparisons
-        // are kept at.
-        Some("--capture") => std::env::args()
-            .nth(3)
-            .and_then(|width| width.parse().ok())
-            .unwrap_or(468),
-        _ => 468,
+    let (width, height) = match std::env::args().nth(1).as_deref() {
+        Some("--record") => (720, 1440),
+        Some("--capture") => {
+            let glass = game::studio::Glass::asked();
+            (glass.width, glass.height)
+        }
+        _ => (468, 936),
     };
     #[cfg(not(target_os = "linux"))]
-    let width = 468;
+    let (width, height) = (468, 936);
     let conf = Conf {
         window_title: "PIDGINS".into(),
         window_width: width,
-        window_height: width * 2,
+        window_height: height,
         high_dpi: true,
         sample_count: 1,
         ..Default::default()

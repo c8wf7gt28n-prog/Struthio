@@ -77,13 +77,15 @@ pub(super) fn draw(g: &Game, u: &mut Ui<'_>) {
             335.,
         );
     }
+    // The bar runs on to the top of the glass, and its lit edge goes with it.
+    draw_rectangle(0., -u.above, 390., u.above, hex(0x115dae));
     bevel(
         Rect::new(0., 0., 390., 52.),
         0.,
         hex(0x115dae),
         hex(0x04204b),
     );
-    draw_rectangle(0., 0., 390., 2., hex(0x3eabf1));
+    draw_rectangle(0., -u.above, 390., 2., hex(0x3eabf1));
     draw_rectangle(0., 50., 390., 2., gold());
     for (x, w) in [(6., 100.), (112., 78.), (196., 78.), (280., 104.)] {
         panel(x, 6., w, 38., 8., hex(0x427fbc));
@@ -199,6 +201,7 @@ pub(super) fn draw(g: &Game, u: &mut Ui<'_>) {
         hex(0x0c5198),
         hex(0x031d40),
     );
+    draw_rectangle(0., height, 390., u.below, hex(0x031d40));
     for x in [14., 376.] {
         for y in [action + 17., height - 16.] {
             disc(x, y + 0.8, 4.8, hex(0x01152c));

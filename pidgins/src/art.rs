@@ -4,6 +4,7 @@ use macroquad::prelude::*;
 use std::cell::{Ref, RefCell};
 include!("frames.rs");
 mod birds;
+pub mod sky;
 use birds::Setting;
 
 type Plates = (Texture2D, Texture2D);
@@ -42,10 +43,15 @@ pub fn disc(x: f32, y: f32, r: f32, color: Color) {
     draw_poly(x, y, sides, r, 0., color);
 }
 pub fn texture(data: &[u8]) -> Texture2D {
-    let img = ::image::load_from_memory(data)
+    uploaded(&decoded(data))
+}
+fn decoded(data: &[u8]) -> ::image::RgbaImage {
+    ::image::load_from_memory(data)
         .expect("embedded artwork")
-        .into_rgba8();
-    let t = Texture2D::from_rgba8(img.width() as u16, img.height() as u16, &img);
+        .into_rgba8()
+}
+fn uploaded(img: &::image::RgbaImage) -> Texture2D {
+    let t = Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img);
     t.set_filter(FilterMode::Linear);
     t
 }
@@ -91,6 +97,8 @@ pub struct Art {
     pub font: Font,
     pub body: Font,
     pub title: Texture2D,
+    /// More of the title's sky, for the glass above the field.
+    pub sky: Texture2D,
     pub story: Story,
     pub panels: Panels,
     pub medals: Texture2D,
@@ -121,7 +129,9 @@ impl Art {
                 texture(include_bytes!(concat!("../assets/", $p)))
             };
         }
-        let title = asset!("start-screen.webp");
+        let cover = decoded(include_bytes!("../assets/start-screen.webp"));
+        let title = uploaded(&cover);
+        let sky = uploaded(&sky::above(&cover));
         let font = load_ttf_font_from_bytes(include_bytes!("../assets/fredoka.ttf")).unwrap();
         let body = load_ttf_font_from_bytes(include_bytes!("../assets/nunito.ttf")).unwrap();
         macro_rules! progress {
@@ -169,6 +179,7 @@ impl Art {
             font,
             body,
             title,
+            sky,
             story,
             panels,
             background,

@@ -119,20 +119,15 @@ pub(super) fn film(g: &Game, u: &mut Ui<'_>) {
     let dst = Rect::new(195. - width / 2., top, width, height);
     let bw = src.h * 390. / u.h;
     let back = Rect::new(src.x + (src.w - bw) * 0.5, src.y, bw.min(src.w), src.h);
-    blit(
-        film_texture,
-        Some(back),
-        Rect::new(0., 0., 390., u.h),
-        false,
-        WHITE,
-    );
-    draw_rectangle(0., 0., 390., u.h, hex(0x02173c).with_alpha(0.87));
+    blit(film_texture, Some(back), u.glass(), false, WHITE);
+    u.wash(hex(0x02173c).with_alpha(0.87));
     bevel(
         Rect::new(0., end, 390., u.h - end),
         0.,
         hex(0x011532).with_alpha(0.),
         hex(0x011532).with_alpha(0.89),
     );
+    draw_rectangle(0., u.h, 390., u.below, hex(0x011532).with_alpha(0.89));
     panel(
         dst.x - 4.,
         top + 1.,
