@@ -55,7 +55,7 @@ impl Entry {
     }
 
     /// The same with every number in the range a record may hold, and its date
-    /// one line no longer than a date.
+    /// cut to one short line.
     fn tidied(self) -> Entry {
         let date = self.date.chars().filter(|letter| !letter.is_control());
         Entry {

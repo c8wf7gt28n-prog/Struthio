@@ -93,7 +93,7 @@ const FLAP_BUTTONS: u32 = 0b0000_0000_1111_1111;
 /// Select and Start on a pad with the standard layout.
 const START_BUTTONS_STANDARD: u32 = 0b0000_0011_0000_0000;
 /// On other pads Start may be any of four.
-const START_BUTTONS_RAW: u32 = 0b0000_1111_0000_0000;
+const START_BUTTONS_OTHER: u32 = 0b0000_1111_0000_0000;
 const DPAD_UP: u32 = 0b0001_0000_0000_0000;
 const DPAD_DOWN: u32 = 0b0010_0000_0000_0000;
 const DPAD_LEFT: u32 = 0b0100_0000_0000_0000;
@@ -112,7 +112,7 @@ impl Pad {
         let (x, y) = (stick(0), stick(1));
         let pressed = |mask: u32| buttons & mask != 0;
         let start_buttons =
-            if standard { START_BUTTONS_STANDARD } else { START_BUTTONS_RAW };
+            if standard { START_BUTTONS_STANDARD } else { START_BUTTONS_OTHER };
         let sticks_and_buttons = Reading {
             left: x < -AXIS_ON || pressed(DPAD_LEFT),
             right: x > AXIS_ON || pressed(DPAD_RIGHT),
@@ -295,13 +295,13 @@ mod tests {
     #[test]
     fn an_axis_that_never_centred_is_ignored_after_45_readings() {
         let mut pads = Pads::default();
-        for poll in 1..=45 {
+        for reading in 1..=45 {
             assert!(
                 pads.read(0, true, 0, &[1.0, 0.0]).right,
-                "poll {poll} is still believed"
+                "reading {reading} is still believed"
             );
         }
-        assert!(!pads.read(0, true, 0, &[1.0, 0.0]).right, "poll 46 is not");
+        assert!(!pads.read(0, true, 0, &[1.0, 0.0]).right, "reading 46 is not");
         assert!(
             !pads.read(0, true, 0, &[-1.0, 0.0]).left,
             "and nor is anything it says later"

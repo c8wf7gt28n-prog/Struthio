@@ -133,7 +133,9 @@ fn read_player(json: &Json) -> Option<Player> {
     let mut fields = Fields::of(json)?;
     let grounded = match fields.field("groundedPlatformId")? {
         Json::Null => None,
-        Json::Text(id) => Some(ISLANDS.iter().position(|i| i.id == id)?),
+        Json::Text(id) => {
+            Some(ISLANDS.iter().position(|island| island.id == id)?)
+        }
         _ => return None,
     };
     let player = Player {

@@ -601,7 +601,7 @@ mod tests {
     }
 
     #[test]
-    fn the_key_that_leaves_a_menu_flaps_if_the_session_hands_it_over_again() {
+    fn the_key_that_leaves_a_menu_flaps_if_the_arcade_hands_it_over_again() {
         let mut controls = Controls::new(Device::Keys);
         let start = key("ArrowRight", true);
         controls.hear(&start, 0.0);
