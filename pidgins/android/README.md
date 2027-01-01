@@ -1,4 +1,4 @@
-# PIDGINS 6.1 for Android
+# PIDGINS 6.2 for Android
 
 Use the ARM64 test APK on an Android 9 or newer phone with support for 4096-pixel textures. The separate x86-64 build is intended for emulators. The game works offline from first launch. It requests no permissions and keeps campaign files private.
 

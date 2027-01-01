@@ -60,9 +60,9 @@ fn every_bird_keeps_its_width_and_toe_line() {
 }
 
 const MESSENGER_27: [i32; 4] = [1149385, 891687, 890208, 1402437];
-const HUNTER_59: [i32; 4] = [1761764, 922923, 701893, 2590687];
-const SHADOW_3: [i32; 4] = [1042015, 835605, 1155492, 2368900];
-const BOUNDER_42: [i32; 4] = [1786685, 1592259, 1006450, 2751376];
+const PEPPER_59: [i32; 4] = [1761764, 922923, 701893, 2590687];
+const DUSK_3: [i32; 4] = [1042015, 835605, 1155492, 2368900];
+const CRUMB_42: [i32; 4] = [1786685, 1592259, 1006450, 2751376];
 const VETERAN_7: [i32; 4] = [1151990, 890891, 965119, 1608301];
 
 #[test]
@@ -75,9 +75,9 @@ fn wing_stroke_bank_and_hit_keep_their_coverage_and_color() {
         (Pidgin, 8, [892234, 804427, 865402, 1524737]),
         (Pidgin, 53, [856291, 776146, 840586, 1474547]),
         (Messenger, 27, MESSENGER_27),
-        (Hunter, 59, HUNTER_59),
-        (Shadow, 3, SHADOW_3),
-        (Bounder, 42, BOUNDER_42),
+        (Pepper, 59, PEPPER_59),
+        (Dusk, 3, DUSK_3),
+        (Crumb, 42, CRUMB_42),
         (Veteran, 7, VETERAN_7),
     ] {
         let rgba = cell(&mut studio, role, frame);

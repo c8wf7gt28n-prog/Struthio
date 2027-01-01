@@ -43,12 +43,12 @@ impl Bird {
             );
         }
     }
-    // The Bounder's tuft width is an authored distance in studio units.
+    // Crumb's tuft width is an authored distance in studio units.
     #[allow(clippy::approx_constant)]
     fn crest(&self, studio: &mut Studio) {
         let drift = self.tufts * 0.88;
-        if self.role == Bounder {
-            // The Bounder has a quail's bouncing comma and two honey patches.
+        if self.role == Crumb {
+            // Crumb has a quail's bouncing comma and two honey patches.
             let warm = rgb(0xf49725);
             self.plume(
                 studio,
@@ -107,7 +107,7 @@ impl Bird {
                 }
             }
         }
-        if self.role == Hunter {
+        if self.role == Pepper {
             // A cardinal's red pennant sweeps back into a dark, forked fan.
             for i in -1..=1 {
                 let h = f64::from(i32::abs(i));
@@ -153,8 +153,8 @@ impl Bird {
                 );
             }
         }
-        if self.role == Shadow {
-            // The Shadow's two violet ear tufts are visible from the back.
+        if self.role == Dusk {
+            // Dusk's two violet ear tufts are visible from the back.
             for s in [-1.0, 1.0] {
                 self.plume(
                     studio,
@@ -702,7 +702,7 @@ impl Bird {
     fn eyes(&self, studio: &mut Studio, side: f64) {
         let soft = self.pilot
             || self.baby
-            || self.role == Bounder
+            || self.role == Crumb
             || self.frame == 59
             || self.frame == 60
             || self.frame == 65
@@ -734,7 +734,7 @@ impl Bird {
             } else {
                 -0.449 + 0.208 * t - 0.043 * f64::sin(PI * t)
             };
-            if self.role == Bounder {
+            if self.role == Crumb {
                 y += 0.074 * t;
             }
             if self.frame == 60 {
@@ -783,7 +783,7 @@ impl Bird {
             0.91
         } else if self.pilot {
             0.965
-        } else if self.role == Bounder {
+        } else if self.role == Crumb {
             0.89
         } else if self.role == Doorkeeper {
             0.92

@@ -131,12 +131,12 @@ impl Audio {
         use Event::*;
         for event in events {
             let silent = match event {
-                // A boss struck sounds as that, and not as a joust won too.
-                JoustWin { rival, .. } => events
+                // A boss struck sounds as that, and not as a bonk too.
+                Bonk { rival, .. } => events
                     .iter()
                     .any(|e| matches!(e, BossHit { rival: struck, .. } if struck == rival)),
                 // Rivals clash among themselves unheard. The pilot is number zero.
-                JoustClash { a, b, .. } => *a != 0 && *b != 0,
+                Clash { a, b, .. } => *a != 0 && *b != 0,
                 // A dart has a beat of its own.
                 Flap(_) => events.iter().any(|e| matches!(e, Dart(_))),
                 _ => false,
@@ -147,8 +147,8 @@ impl Audio {
             let x = match event {
                 HeadBump { x, .. }
                 | Land { x, .. }
-                | JoustClash { x, .. }
-                | JoustWin { x, .. }
+                | Clash { x, .. }
+                | Bonk { x, .. }
                 | Egg { x, .. }
                 | PlayerDeath { x, .. }
                 | BossHit { x, .. }
@@ -177,8 +177,8 @@ impl Audio {
                 HeadBump { .. } => Cue::new(529., 282., 0.133, 0.25, 0.18, pan),
                 Egg { .. } => Cue::new(443., 969., 0.21, 0.23, 0.06, pan),
                 Hatch { .. } => Cue::new(1510., 655., 0.24, 0.24, 0.4, pan),
-                JoustClash { .. } => Cue::new(1239., 274., 0.17, 0.32, 0.34, pan),
-                JoustWin { .. } => Cue::new(374., 125., 0.25, 0.36, 0.14, pan),
+                Clash { .. } => Cue::new(1239., 274., 0.17, 0.32, 0.34, pan),
+                Bonk { .. } => Cue::new(374., 125., 0.25, 0.36, 0.14, pan),
                 Ring { .. } | TrialRing { .. } => {
                     let f = spark_frequency(event);
                     Cue::new(f * 1.047, f, 0.39, 0.25, 0.025, pan)
@@ -203,7 +203,7 @@ impl Audio {
             // The music makes room for what matters most.
             hit.duck = match event {
                 PlayerDeath { .. } | BossClear { .. } | BossHit { .. } => 0.48,
-                BossWindup(_) | BossCommit(_) | JoustWin { .. } => 0.36,
+                BossWindup(_) | BossCommit(_) | Bonk { .. } => 0.36,
                 Ring { .. } | TrialRing { .. } | Egg { .. } => 0.20,
                 _ => 0.,
             };
@@ -243,7 +243,7 @@ impl Audio {
                 }
                 Egg { .. } => tap(0, 1780., 1130., 0.053, 0.091, 0.25, -0.08),
                 Hatch { .. } => tap(52, 711., 1610., 0.197, 0.143, 0.13, 0.06),
-                JoustWin { .. } => {
+                Bonk { .. } => {
                     tap(0, 1540., 870., 0.034, 0.101, 0.28, 0.);
                     tap(32, 236., 545., 0.177, 0.124, 0.03, 0.08);
                 }

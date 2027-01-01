@@ -80,9 +80,9 @@ impl Sight<'_> {
         // How long a decision stands, how soon it may beat again, and how
         // far below its mark it lets itself sink.
         let (patience, rest, sink) = match breed {
-            Class::Bounder => (24, 10, -10),
-            Class::Hunter => (12, 8, -2),
-            Class::Shadow | Class::Boss => (8, 8, 4),
+            Class::Dawdler => (24, 10, -10),
+            Class::Cruiser => (12, 8, -2),
+            Class::Swooper | Class::Boss => (8, 8, 4),
         };
         let mut window = rival.phase >> 7;
         let mut cooldown = (rival.phase >> 3) & 15;
@@ -102,7 +102,7 @@ impl Sight<'_> {
             };
             let ahead = (px + 4 * self.pilot.body.vx, py + 4 * self.pilot.body.vy);
             let near = across(x, px).abs() <= 72 * UNIT && (py - y).abs() <= 72 * UNIT;
-            let (tx, ty) = match if hunting { Habit::Chase } else { rival.ghost } {
+            let (tx, ty) = match if hunting { Habit::Chase } else { rival.habit } {
                 Habit::Ambush => ahead,
                 Habit::Mirror => (WIDTH - ahead.0, 384 * UNIT - ahead.1),
                 Habit::Shy if near => {
@@ -117,8 +117,8 @@ impl Sight<'_> {
             dir = if dx.abs() > 2 * UNIT { dx.signum() } else { 0 };
             climbing = ty - y < sink * UNIT || roll & 15 == 15;
             let flinches = match breed {
-                Class::Bounder => roll & 15 == 0,
-                Class::Shadow => roll & 3 == 0,
+                Class::Dawdler => roll & 15 == 0,
+                Class::Swooper => roll & 3 == 0,
                 _ => false,
             };
             if flinches {

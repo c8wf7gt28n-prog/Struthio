@@ -14,7 +14,7 @@ pub(super) enum Mark {
     AllSparks,
     Egg,
     Clash,
-    JoustWin,
+    Bonk,
     BossHit,
     BossBeaten,
     DuelOpens,
@@ -81,7 +81,7 @@ impl View<'_> {
             match &b.mark {
                 Mark::Spark
                 | Mark::Egg
-                | Mark::JoustWin
+                | Mark::Bonk
                 | Mark::BossHit
                 | Mark::Clash
                 | Mark::Death

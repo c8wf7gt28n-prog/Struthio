@@ -155,7 +155,8 @@ pub struct Rival {
     pub id: i64,
     pub kind: Kind,
     pub class: Class,
-    pub ghost: Habit,
+    #[serde(alias = "ghost")]
+    pub habit: Habit,
     #[serde(default)]
     pub tier: i64,
     pub lifecycle: Life,
@@ -172,9 +173,13 @@ pub struct Rival {
     pub timer: i64,
     #[serde(default)]
     pub rng_draws: i64,
-    /// Set when its joust has paid, so a rival that hatches pays only once.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub joust_awarded: Option<bool>,
+    /// Set when its fall has paid, so a rival that hatches pays only once.
+    #[serde(
+        default,
+        alias = "joustAwarded",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bonk_paid: Option<bool>,
 }
 impl Rival {
     /// A rival in the saddle and at rest, with its corner at this pixel.
@@ -183,7 +188,7 @@ impl Rival {
             id,
             kind: Kind::Rival,
             class,
-            ghost: habit,
+            habit,
             tier,
             lifecycle: Life::Mounted,
             body: Body::at(place),
@@ -191,7 +196,7 @@ impl Rival {
             phase: 0,
             timer: 0,
             rng_draws: 0,
-            joust_awarded: None,
+            bonk_paid: None,
         }
     }
 }
@@ -207,26 +212,33 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Class {
-    Bounder,
-    Hunter,
-    Shadow,
+    /// Slow to make up its mind, slow on the wing, and content to fly low.
+    #[serde(alias = "BOUNDER")]
+    Dawdler,
+    /// Keeps level with its mark and never turns away.
+    #[serde(alias = "HUNTER")]
+    Cruiser,
+    /// Quick, holds the height above its mark, and feints one time in four.
+    #[serde(alias = "SHADOW")]
+    Swooper,
     Boss,
 }
 
 /// How a rival picks the place it flies to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Habit {
     /// Straight at the pilot.
-    #[serde(rename = "BLINKY")]
+    #[serde(alias = "BLINKY")]
     Chase,
     /// To where the pilot will be.
-    #[serde(rename = "PINKY")]
+    #[serde(alias = "PINKY")]
     Ambush,
     /// To the far side of the room from there.
-    #[serde(rename = "INKY")]
+    #[serde(alias = "INKY")]
     Mirror,
     /// At the pilot from afar, and back to its corner when near.
-    #[serde(rename = "CLYDE")]
+    #[serde(alias = "CLYDE")]
     Shy,
 }
 

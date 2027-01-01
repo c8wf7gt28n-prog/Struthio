@@ -1,4 +1,4 @@
-//! Lances and eggs. Contacts are half-open boxes in whole 1/256 pixels: a
+//! Bonks and eggs. Contacts are half-open boxes in whole 1/256 pixels: a
 //! bird fills [8,21) by [14,25) of its picture. An egg is caught by a wider
 //! box, [5,24) by [5,26), which takes in the shell one sees, though it
 //! lands on the narrow box of its foot.
@@ -9,9 +9,9 @@ use super::{
     Fate, Turn,
 };
 
-const JOUST_SCORE: i64 = 500;
+const BONK_SCORE: i64 = 500;
 const EGG_SCORE: i64 = 500;
-/// Three lances fell a boss, and each of the first two leaves it reeling.
+/// Three bonks fell a boss, and each of the first two leaves it reeling.
 const BOSS_HITS: i64 = 3;
 const STAGGER: i64 = 84;
 
@@ -28,16 +28,16 @@ fn bounce(k: &Flight, left: &mut Body, right: &mut Body, dx: i64) {
     let overlap = (13 * UNIT + 1 - dx.abs()).max(0);
     left.x = (left.x - side * ((overlap + 1) / 2)).rem_euclid(WIDTH);
     right.x = (right.x + side * (overlap / 2)).rem_euclid(WIDTH);
-    left.vx = -side * k.lance_bounce_vx;
-    right.vx = side * k.lance_bounce_vx;
-    left.vy = k.lance_bounce_vy;
-    right.vy = k.lance_bounce_vy;
+    left.vx = -side * k.bounce_vx;
+    right.vx = side * k.bounce_vx;
+    left.vy = k.bounce_vy;
+    right.vy = k.bounce_vy;
 }
 fn recoil(k: &Flight, pilot: &mut Pilot, rival: &mut Rival, dx: i64) {
     bounce(k, &mut pilot.body, &mut rival.body, dx);
     pilot.grounded_platform_id = None;
 }
-/// Where two lances met, in pixels.
+/// Where two birds met, in pixels.
 fn meeting(a: &Body, b: &Body, dx: i64) -> (i64, i64) {
     (
         (a.x + dx / 2).rem_euclid(WIDTH) / UNIT + 14,
@@ -46,14 +46,14 @@ fn meeting(a: &Body, b: &Body, dx: i64) -> (i64, i64) {
 }
 
 impl Turn<'_> {
-    pub(super) fn joust(&mut self) {
+    pub(super) fn contacts(&mut self) {
         if !self.can_collect() {
             return;
         }
         let k = &self.game.flight;
         let room = self.arena.as_room().is_some();
         let pilot = &self.state.player;
-        // Both wings at once is a lance held high.
+        // A bird climbing straight up bonks whatever it meets.
         let climbing =
             pilot.body.vy < 0 && pilot.body.vx == 0 && pilot.grounded_platform_id.is_none();
 
@@ -89,7 +89,7 @@ impl Turn<'_> {
                     let (x, y) = meeting(&a.body, &b.body, dx);
                     bounce(k, &mut a.body, &mut b.body, dx);
                     let (a, b) = (a.id, b.id);
-                    self.events.push(Event::JoustClash { a, b, x, y });
+                    self.events.push(Event::Clash { a, b, x, y });
                 }
                 continue;
             }
@@ -101,10 +101,10 @@ impl Turn<'_> {
             let id = rival.id;
             let dx = across(pilot.body.x, rival.body.x);
             let (x, y) = meeting(&pilot.body, &rival.body, dx);
-            let clash = Event::JoustClash { a: 0, b: id, x, y };
-            // The higher lance wins, and level lances part.
+            let clash = Event::Clash { a: 0, b: id, x, y };
+            // The higher bird wins, and level birds part.
             let dy = pilot.body.y - rival.body.y;
-            let tie = k.lance_tie_band;
+            let tie = k.tie_band;
             let boss = rival.class == Class::Boss;
             let reeling = boss && self.state.boss.hurt > 0;
             if !reeling && !climbing && dy > tie + k.player_grace && pilot.invulnerable_ticks == 0 {
@@ -138,25 +138,25 @@ impl Turn<'_> {
                     rival.tier = (rival.tier + 1).min(5);
                     recoil(k, pilot, rival, dx);
                     rival.body.vx *= 2;
-                    rival.body.vy = 3 * k.lance_bounce_vy;
-                    self.score(JOUST_SCORE / 2);
+                    rival.body.vy = 3 * k.bounce_vy;
+                    self.score(BONK_SCORE / 2);
                     continue;
                 }
             }
             beaten.push(j);
             let class = rival.class;
-            self.events.push(Event::JoustWin {
+            self.events.push(Event::Bonk {
                 rival: id,
                 class,
                 x,
                 y,
             });
             // In a room a rival pays for its first fall only.
-            if !room || rival.joust_awarded != Some(true) {
-                self.score(JOUST_SCORE);
+            if !room || rival.bonk_paid != Some(true) {
+                self.score(BONK_SCORE);
             }
             if room {
-                rival.joust_awarded = Some(true);
+                rival.bonk_paid = Some(true);
             }
             self.fates
                 .push((id, if boss { Fate::Gone } else { Fate::Unseated }));

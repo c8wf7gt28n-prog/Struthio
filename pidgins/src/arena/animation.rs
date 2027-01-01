@@ -89,7 +89,7 @@ enum Reaction {
     Spark,
     Egg,
     Clash,
-    Joust,
+    Bonk,
     BossHit,
     Death,
 }
@@ -111,8 +111,8 @@ impl Feedback {
                 Event::Ring { .. } | Event::TrialRing { .. } => (Reaction::Spark, 22, 3),
                 Event::Egg { .. } => (Reaction::Egg, 16, 3),
                 // The pilot flies as number zero.
-                Event::JoustClash { a, b, .. } if *a == 0 || *b == 0 => (Reaction::Clash, 10, 4),
-                Event::JoustWin { .. } => (Reaction::Joust, 18, 5),
+                Event::Clash { a, b, .. } if *a == 0 || *b == 0 => (Reaction::Clash, 10, 4),
+                Event::Bonk { .. } => (Reaction::Bonk, 18, 5),
                 Event::BossHit { .. } => (Reaction::BossHit, 24, 6),
                 Event::PlayerDeath { .. } => (Reaction::Death, 20, 7),
                 _ => continue,
@@ -134,8 +134,8 @@ impl Feedback {
     }
 }
 
-/// Whether a bird has another before it and a little below, where a lance
-/// would find it.
+/// Whether a bird has another before it and a little below, where a bonk
+/// would land.
 fn aligned(bird: &Body, facing: i64, other: &Body) -> bool {
     let dx = across(bird.x, other.x);
     let dy = other.y - bird.y;
@@ -184,7 +184,7 @@ struct Sample {
     tumble: bool,
     victory: bool,
     danger: bool,
-    joust: bool,
+    poised: bool,
     hurt: bool,
     cue: bool,
     threat: bool,
@@ -197,7 +197,7 @@ impl Sample {
         let pilot = &s.player;
         let tick = s.sim.tick;
         let boss_hurt = s.boss.hurt > 0;
-        let (mut danger, mut joust) = (false, false);
+        let (mut danger, mut poised) = (false, false);
         for rival in s
             .actors
             .iter()
@@ -205,7 +205,7 @@ impl Sample {
         {
             let harmless = rival.class == Class::Boss && boss_hurt;
             danger |= !harmless && aligned(&rival.body, rival.facing, &pilot.body);
-            joust |= aligned(&pilot.body, pilot.facing, &rival.body);
+            poised |= aligned(&pilot.body, pilot.facing, &rival.body);
         }
         Self {
             role: 0,
@@ -216,7 +216,7 @@ impl Sample {
             tumble: pilot.lava_phase == Lava::Sink,
             victory: s.sim.shell == Shell::Winner,
             danger: danger && pilot.invulnerable_ticks == 0,
-            joust,
+            poised,
             hurt: feedback.reaction == Reaction::Clash,
             cue: false,
             threat: false,
@@ -238,7 +238,7 @@ impl Sample {
                 (rival.phase >> 3) & 15,
             ),
             danger: !boss_hurt && aligned(&pilot.body, pilot.facing, &rival.body),
-            joust: aligned(&rival.body, rival.facing, &pilot.body),
+            poised: aligned(&rival.body, rival.facing, &pilot.body),
             hurt: boss_hurt,
             cue: sample.grounded && rival.phase & 4 != 0,
             threat: role >= 4 && s.boss.phase == Showdown::Duel,
@@ -264,7 +264,7 @@ impl Sample {
             tumble: false,
             victory: false,
             danger: false,
-            joust: false,
+            poised: false,
             hurt: false,
             cue: false,
             threat: false,
@@ -374,7 +374,7 @@ impl Track {
                     && !s.tumble
                     && !s.hurt
                     && !s.victory
-                    && !s.joust
+                    && !s.poised
                     && s.gap > 9.
                 {
                     self.roll = t;
@@ -468,7 +468,7 @@ impl Track {
             }
         } else if t - self.launch < 10 && self.flap <= self.launch {
             114 + (t - self.launch) as usize
-        } else if pilot && roll < ROLL.len() && !s.joust && s.gap > 9. && s.vy < 650 {
+        } else if pilot && roll < ROLL.len() && !s.poised && s.gap > 9. && s.vy < 650 {
             if roll == 0 {
                 facing = self.roll_from;
             }
@@ -491,7 +491,7 @@ impl Track {
             }
         } else if s.vy >= 650 {
             162 + (t - self.flap.max(0)) as usize % 10
-        } else if s.joust {
+        } else if s.poised {
             if s.vx.abs() > 180 {
                 170
             } else {
@@ -512,7 +512,7 @@ impl Track {
         }
         let perk = matches!(
             s.reaction,
-            Reaction::Spark | Reaction::Egg | Reaction::Joust | Reaction::BossHit
+            Reaction::Spark | Reaction::Egg | Reaction::Bonk | Reaction::BossHit
         );
         let free = !s.grounded && t - self.launch >= 10 && s.gap > 9.;
         let expression = if s.grounded
@@ -541,7 +541,7 @@ impl Track {
             }
         } else if free
             && !pilot
-            && !s.joust
+            && !s.poised
             && !s.threat
             && beat >= 12
             && s.vy < 400
@@ -568,9 +568,9 @@ pub(super) struct Cast {
 pub(super) fn role(rival: &Rival, act: i64) -> usize {
     match rival.class {
         Class::Boss => 4 + (act - 1).clamp(0, 4) as usize,
-        Class::Hunter => 2,
-        Class::Shadow => 3,
-        Class::Bounder => 1,
+        Class::Cruiser => 2,
+        Class::Swooper => 3,
+        Class::Dawdler => 1,
     }
 }
 
@@ -751,9 +751,9 @@ mod tests {
     #[test]
     fn rival_beats_use_class_cooldowns_and_continue_after_the_timer_ends() {
         for (class, bird, period) in [
-            (Class::Bounder, 1, 10),
-            (Class::Hunter, 2, 8),
-            (Class::Shadow, 3, 8),
+            (Class::Dawdler, 1, 10),
+            (Class::Cruiser, 2, 8),
+            (Class::Swooper, 3, 8),
             (Class::Boss, 4, 8),
         ] {
             let mut cast = Cast::default();
@@ -794,7 +794,7 @@ mod tests {
             x: 110,
             y: 158,
         };
-        let clash = |a, b| Event::JoustClash {
+        let clash = |a, b| Event::Clash {
             a,
             b,
             x: 110,

@@ -99,7 +99,7 @@ impl Arena {
             let recruit = Recruit {
                 class: squad.class,
                 tier: squad.tier,
-                habit: squad.ghost,
+                habit: squad.habit,
             };
             std::iter::repeat_n(recruit, squad.count as usize)
         });
@@ -139,7 +139,7 @@ impl Arena {
         let boss = Recruit {
             class: Class::Boss,
             tier: duel.tier,
-            habit: duel.ghost,
+            habit: duel.habit,
         };
         let line_ends = game.boss(milestone).line_window_ticks[1];
         Self {

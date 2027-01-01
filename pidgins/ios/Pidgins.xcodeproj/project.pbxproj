@@ -100,9 +100,9 @@
                     "-framework", MetalKit, "-framework", Metal, "-framework", Vision,
                 );
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 7;
+                CURRENT_PROJECT_VERSION = 8;
                 INFOPLIST_FILE = Pidgins/Info.plist;
-                MARKETING_VERSION = 6.1.0;
+                MARKETING_VERSION = 6.2.0;
                 PRODUCT_BUNDLE_IDENTIFIER = com.peddycoart.pidgins.nativegame;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SUPPORTS_MACCATALYST = NO;
@@ -135,9 +135,9 @@
                     "-framework", MetalKit, "-framework", Metal, "-framework", Vision,
                 );
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 7;
+                CURRENT_PROJECT_VERSION = 8;
                 INFOPLIST_FILE = Pidgins/Info.plist;
-                MARKETING_VERSION = 6.1.0;
+                MARKETING_VERSION = 6.2.0;
                 PRODUCT_BUNDLE_IDENTIFIER = com.peddycoart.pidgins.nativegame;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SUPPORTS_MACCATALYST = NO;

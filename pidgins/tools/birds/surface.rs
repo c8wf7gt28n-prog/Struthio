@@ -8,7 +8,7 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
         || mood == Expression::Smile
         || mood == Expression::Curious
         || mood == Expression::Startled;
-    let stern = !sweet && role != Bounder;
+    let stern = !sweet && role != Crumb;
     *mat = Down;
     let side = if t.z < 0.0 { -1.0 } else { 1.0 };
     let z = f64::abs(t.z);
@@ -30,11 +30,11 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
     );
     let pad = if kind {
         rgb(0xfff6ed)
-    } else if role == Bounder {
+    } else if role == Crumb {
         rgb(0xffdc96)
-    } else if role == Hunter {
+    } else if role == Pepper {
         rgb(0xff8161)
-    } else if role == Shadow {
+    } else if role == Dusk {
         rgb(0xe9c1fc)
     } else {
         mix(col, rgb(0xd0d4eb), 0.64)
@@ -42,7 +42,7 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
     base = mix(
         base,
         pad,
-        bib * (if kind || role == Bounder { 0.92 } else { 0.65 }),
+        bib * (if kind || role == Crumb { 0.92 } else { 0.65 }),
     );
     let blush = f64::hypot((a - 0.79) * 4.23, (y - 0.207) * 9.4);
     base = mix(
@@ -51,7 +51,7 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
         sat(1.0 - 0.59 * blush)
             * (if kind {
                 0.81
-            } else if role == Bounder {
+            } else if role == Crumb {
                 0.49
             } else {
                 0.12
@@ -71,7 +71,7 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
         0.477
     } else if baby {
         0.483
-    } else if role == Shadow {
+    } else if role == Dusk {
         0.54
     } else {
         0.525
@@ -83,9 +83,9 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
         5.45
     } else if baby {
         5.60
-    } else if role == Bounder {
+    } else if role == Crumb {
         5.8
-    } else if role == Shadow {
+    } else if role == Dusk {
         6.1
     } else {
         5.52
@@ -96,7 +96,7 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
         6.19
     } else if role == Doorkeeper {
         4.8
-    } else if role == Bounder {
+    } else if role == Crumb {
         5.12
     } else {
         5.66
@@ -119,10 +119,10 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
             })
             + u * u * 0.035;
     }
-    if role == Bounder && !sweet {
+    if role == Crumb && !sweet {
         high = -4.05 - u * 0.071 + 0.05 * u * u;
     }
-    if mood == Expression::LowerLid && (role != Shadow || side < 0.0) {
+    if mood == Expression::LowerLid && (role != Dusk || side < 0.0) {
         high = 0.31 + 0.08 * u * u;
     }
     if mood == Expression::Brace {
@@ -223,7 +223,7 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
         3.76
     } else if baby {
         3.98
-    } else if role == Shadow {
+    } else if role == Dusk {
         4.28
     } else if role == Doorkeeper {
         3.85
@@ -236,7 +236,7 @@ pub(super) fn face_paint(role: Role, mood: Expression, col: V, mat: &mut Finish,
     }
     let hue = if role == Doorkeeper {
         rgb(0xcd6bf2)
-    } else if role == Shadow {
+    } else if role == Dusk {
         rgb(0xfa9847)
     } else if hero {
         rgb(0xec8a30)

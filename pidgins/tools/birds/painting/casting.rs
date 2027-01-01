@@ -39,15 +39,15 @@ const fn tuft(spare: Spare, base: (f64, f64), turn: f64, scale: f64) -> Tuft {
     }
 }
 
-/// Bounder's curl, like a quail's: the loose feather, leaning over the bill.
+/// Crumb's curl, like a quail's: the loose feather, leaning over the bill.
 const CURL: [Tuft; 1] = [Tuft {
     wide: 1.9,
     shade: 0.8,
     ..tuft(Spare::Plume, (628., 168.), -62., 0.86)
 }];
-/// Hunter's crest: the tail's fan, swept back from the crown.
+/// Pepper's crest: the tail's fan, swept back from the crown.
 const CREST: [Tuft; 1] = [tuft(Spare::Fan, (620., 158.), -112., 0.85)];
-/// Shadow's two tufts, one over each brow.
+/// Dusk's two tufts, one over each brow.
 const EARS: [Tuft; 2] = [
     tuft(Spare::Fan, (590., 172.), -128., 0.50),
     Tuft {
@@ -94,7 +94,7 @@ pub(super) const fn of(role: Role) -> Casting {
             lids: Some(Lids::OPEN),
         },
         // Tan with a cream chest, a green vest and a curl.
-        Bounder => Casting {
+        Crumb => Casting {
             feathers: plumage([1., 0.97, 0.93], [0.62, 1., 1.75]),
             shimmer: Some(Hues {
                 hue: 32.,
@@ -108,7 +108,7 @@ pub(super) const fn of(role: Role) -> Casting {
             lids: Some(Lids::OPEN),
         },
         // Red with a chest of embers, a charcoal vest, a crest and a frown.
-        Hunter => Casting {
+        Pepper => Casting {
             feathers: plumage([1., 0.80, 0.76], [0.44, 2., 2.3]),
             shimmer: Some(Hues {
                 hue: 22.,
@@ -125,7 +125,7 @@ pub(super) const fn of(role: Role) -> Casting {
             }),
         },
         // Violet with a moonlit chest, a midnight vest, two tufts and heavy lids.
-        Shadow => Casting {
+        Dusk => Casting {
             feathers: plumage([0.86, 0.70, 1.], [1.35, 1.75, 0.92]),
             shimmer: Some(Hues {
                 hue: 196.,

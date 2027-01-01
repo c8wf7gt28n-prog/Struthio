@@ -5,6 +5,12 @@
 //! whole flight as a save holds it and on every event. The checksums are
 //! those of 6.0, over the same.
 //!
+//! 6.2 gave the three rivals, their habits and the meeting of two birds
+//! words of PIDGINS' own. Every flight here was then summed twice at once,
+//! as 6.0 worded it and with those words alone exchanged, and each sum of
+//! 6.0 gave way to its twin. The rules did not change, and a save in the
+//! old words is read as before.
+//!
 //! The recordings show what good pilots do. These flights go where no good
 //! pilot would, and where only a save from an older version can be.
 use super::{wire::wire, *};
@@ -221,7 +227,7 @@ fn wandering_pilots_fly_as_they_did() {
     told(&sums, &WANDERERS);
 }
 const WANDERERS: [u32; 6] = [
-    0x714e339b, 0x4f2ca079, 0x9e712482, 0x66f2b8f6, 0xa4ca48f0, 0x41ccf282,
+    0xa8fa3294, 0x916c5951, 0x6ab39cd1, 0xe90aaebe, 0x4061c998, 0x4539241f,
 ];
 
 /// The data keeps rooms that the climb of fifteen passes by. A save from an
@@ -245,9 +251,9 @@ fn every_room_flies_as_it_did() {
     told(&sums, &ROOMS);
 }
 const ROOMS: [u32; 24] = [
-    0xbdf9d1e4, 0xe5e85ef5, 0xd129fbfa, 0x35de90e9, 0x3d704230, 0x5e38dbd7, 0x5b0c807b, 0xd8f7e11a,
-    0x8c9495e0, 0xfb5013dc, 0x456bd26c, 0xfb65f7da, 0xe58f3eb2, 0x4250acba, 0xd6f33a2a, 0xd2795446,
-    0x63306b06, 0x7c810689, 0x2bb597f7, 0x757add2e, 0x4eba3d92, 0x29d7d279, 0x3686c6d2, 0xf713a5c2,
+    0x6a45aad9, 0x1c4602a8, 0x643cafcd, 0x35de90e9, 0x3d704230, 0x6a09c440, 0x1e00e1f9, 0xd8f7e11a,
+    0x220cd237, 0xfb5013dc, 0xa609ddb7, 0xed3db891, 0x65520955, 0x3148da13, 0xd5a2a50d, 0xe6d440db,
+    0x63306b06, 0xdd98f55a, 0x7c73f2fc, 0xefc1bd0c, 0x4eba3d92, 0x29d7d279, 0x2c6d8bd2, 0x30a57c63,
 ];
 
 /// Every film watched through, tapped through at several paces, skipped at
@@ -327,7 +333,7 @@ fn old_saves_fly_as_they_did() {
                 1 => save["player"]["lavaPhase"] = json!("RESCUED"),
                 2 => {
                     for rival in save["actors"].as_array_mut().unwrap() {
-                        rival.as_object_mut().unwrap().remove("joustAwarded");
+                        rival.as_object_mut().unwrap().remove("bonkPaid");
                     }
                 }
                 3 => save["oneTime"]["courseAwards"] = json!([]),
@@ -349,7 +355,7 @@ fn old_saves_fly_as_they_did() {
     told(&sums, &OLD_SAVES);
 }
 const OLD_SAVES: [u32; 6] = [
-    0x634cf3c1, 0x83893a6d, 0x1a99f01d, 0x89664056, 0x6c55146c, 0xf03265cc,
+    0xf54fad37, 0x8ea35cf5, 0x189b285c, 0x42c2d19f, 0x9ac76de4, 0x25a9a641,
 ];
 
 /// A room with its end in reach: the rivals all beaten (0), or five Sparks
@@ -372,7 +378,7 @@ fn near_its_end(rules: &Rules, (by_rings, by_rivals): (i64, i64), owed: u8, fini
         state.player.body.y = y * UNIT - 39 * UNIT / 2;
     }
     if finish == 2 {
-        let rival = |id| Rival::new(id, Class::Bounder, Habit::Chase, 1, [0, 40]);
+        let rival = |id| Rival::new(id, Class::Dawdler, Habit::Chase, 1, [0, 40]);
         state.actors = vec![rival(1), rival(2), rival(3)];
         state.objectives.authorized_actor_ids = vec![1, 2, 3];
         state.sim.next_actor_id = 4;
@@ -433,9 +439,9 @@ fn every_turn_of_the_climb_falls_as_it_did() {
     told(&sums, &TURNS);
 }
 const TURNS: [u32; 24] = [
-    0xd6b7e53e, 0x4238e0ac, 0x625536ac, 0x706302de, 0x1e8d4e2b, 0x9b871323, 0x5f085b62, 0x0757b2f7,
-    0xcea61cb8, 0xddbb265d, 0x3e1b1e79, 0x5f591df2, 0xabcd542c, 0xeb153f4b, 0x3f593b02, 0xfc5dd228,
-    0x7d9a9e67, 0xccfd4bd6, 0xc36a70ac, 0xe3e21db9, 0xb9fff1f3, 0x9076fef9, 0x6549299c, 0xe8cd874b,
+    0xcff180cb, 0x258ef116, 0x31d14b62, 0x50b5b593, 0xc58b9a26, 0x7a509076, 0x7caf6099, 0x709905b2,
+    0x4d74013f, 0x9b140c69, 0x354fcead, 0x83f2a903, 0x965f5c3a, 0xf21864d6, 0xfbf96cdd, 0xd5799cb7,
+    0x6beb4bc3, 0x8da53e6b, 0xf7b141ca, 0xe4b2c10e, 0x9086c5b5, 0x03543bbd, 0xfb6bdaa5, 0xefd298a1,
 ];
 
 /// A rival that has made up its mind to do nothing for fifty ticks. Put in
@@ -459,7 +465,7 @@ fn open_air(rules: &Rules) -> State {
     state.player.body.vy = 100;
     state.actors = vec![Rival {
         phase: SETTLED,
-        ..Rival::new(1, Class::Hunter, Habit::Chase, 2, [120, 50])
+        ..Rival::new(1, Class::Cruiser, Habit::Chase, 2, [120, 50])
     }];
     state.objectives.spawn_cursor = 1;
     state.objectives.authorized_actor_ids = vec![1];
@@ -487,17 +493,17 @@ fn each<'a>(across: &'a [i64], down: &'a [i64]) -> impl Iterator<Item = (i64, i6
         .flat_map(move |&dx| down.iter().map(move |&dy| (dx, dy)))
 }
 
-/// Lances a 256th of a pixel above and below every line the rules draw:
-/// where two birds touch, where the higher lance wins, where the pilot's
+/// Birds a 256th of a pixel above and below every line the rules draw:
+/// where two birds touch, where the higher bird wins, where the pilot's
 /// grace runs out, where coming back shields the pilot, and where a climb
 /// comes to rest. In a room and with a boss, struck fresh, reeling, and for
 /// the last time.
 #[test]
-fn lances_cross_as_they_did() {
+fn birds_meet_as_they_did() {
     let rules = Rules::authored();
     let idle = PilotInput::default();
     let k = &rules.game().flight;
-    let level = k.lance_tie_band;
+    let level = k.tie_band;
     let heights = around(&[-11 * UNIT, -level, 0, level + k.player_grace, 11 * UNIT]);
     let sides = around(&[-13 * UNIT, 0, 13 * UNIT]);
     // A coarser net, should 6.0 have drawn a line where none is known.
@@ -515,7 +521,7 @@ fn lances_cross_as_they_did() {
             start.player.invulnerable_ticks = shield;
             start.player.body.vy = speed;
             start.player.body.x = x * UNIT;
-            start.actors[0].joust_awarded = paid;
+            start.actors[0].bonk_paid = paid;
             for (dx, dy) in each(&sides, &heights) {
                 room.set(apart(&start, dx, dy));
                 room.tick(&idle);
@@ -530,8 +536,8 @@ fn lances_cross_as_they_did() {
             room.tick(&idle);
         }
     }
-    // A lance is held high on the way up and no longer: a tick's fall short
-    // of rest the climb ends at rest, and the lance is level again.
+    // A climb bonks on the way up and no longer: a tick's fall short of
+    // rest the climb ends at rest, and the birds meet level again.
     for speed in around(&[-k.gravity]) {
         let mut start = base.clone();
         start.player.body.vy = speed;
@@ -559,7 +565,7 @@ fn lances_cross_as_they_did() {
                 y: pilot.y + (id - 2) * 3 * UNIT,
                 ..pilot
             },
-            ..Rival::new(id, Class::Hunter, Habit::Chase, 2, [0, 0])
+            ..Rival::new(id, Class::Cruiser, Habit::Chase, 2, [0, 0])
         };
         state.actors = order.map(rival).to_vec();
         state.objectives.spawn_cursor = 3;
@@ -569,8 +575,8 @@ fn lances_cross_as_they_did() {
         room.tick(&idle);
         room.tick(&idle);
     }
-    for kind in ["JOUST_CLASH", "JOUST_WIN", "PLAYER_DEATH"] {
-        assert!(room.count(kind) > 0, "no lance came to {kind}");
+    for kind in ["CLASH", "BONK", "PLAYER_DEATH"] {
+        assert!(room.count(kind) > 0, "no meeting came to {kind}");
     }
 
     let mut sums = vec![room.checksum()];
@@ -607,7 +613,7 @@ fn lances_cross_as_they_did() {
             duel.set(apart(&base, dx, dy));
             duel.tick(&idle);
         }
-        // A boss on its last lance whose reward a save says was paid.
+        // A boss on its last bonk whose reward a save says was paid.
         let mut paid = base.clone();
         paid.boss.hits = 2;
         paid.one_time.boss_rewards.push(paid.boss.milestone);
@@ -616,14 +622,14 @@ fn lances_cross_as_they_did() {
             duel.tick(&idle);
             duel.tick(&idle);
         }
-        for kind in ["JOUST_CLASH", "BOSS_HIT", "BOSS_CLEAR", "PLAYER_DEATH"] {
-            assert!(duel.count(kind) > 0, "no lance came to {kind}");
+        for kind in ["CLASH", "BOSS_HIT", "BOSS_CLEAR", "PLAYER_DEATH"] {
+            assert!(duel.count(kind) > 0, "no meeting came to {kind}");
         }
         sums.push(duel.checksum());
     }
-    told(&sums, &LANCES);
+    told(&sums, &BONKS);
 }
-const LANCES: [u32; 3] = [0x3b555b48, 0x3df286fe, 0xb80e892d];
+const BONKS: [u32; 3] = [0x98d71d21, 0x044473ba, 0x4bfd3103];
 
 /// Eggs and thrown riders at the edge of the pilot's reach: a rider in the
 /// ticks before it can be caught, an egg on the tick it would hatch, a
@@ -665,7 +671,7 @@ fn eggs_and_riders_are_caught_as_they_were() {
     }
     told(&[flight.checksum()], &CATCHES);
 }
-const CATCHES: [u32; 1] = [0xe06d94fa];
+const CATCHES: [u32; 1] = [0x02132fe4];
 
 /// Darts at a rival on every edge of the dive: straight below, as far
 /// aside as down, at the limits of reach, and two rivals equally near.
@@ -703,7 +709,7 @@ fn darts_find_their_mark_as_they_did() {
                         y: pilot.y + down * UNIT,
                         ..pilot
                     },
-                    ..Rival::new(id, Class::Hunter, Habit::Chase, 2, [0, 0])
+                    ..Rival::new(id, Class::Cruiser, Habit::Chase, 2, [0, 0])
                 }
             };
             state.actors = order.map(rival).to_vec();
@@ -717,7 +723,7 @@ fn darts_find_their_mark_as_they_did() {
     assert!(flight.count("DART") > 0, "no dart was thrown");
     told(&[flight.checksum()], &DARTS);
 }
-const DARTS: [u32; 1] = [0x2b381317];
+const DARTS: [u32; 1] = [0x8f9d22fa];
 
 /// A flight at the door of a room, of the climb or off it, as it is on
 /// arriving there.
@@ -745,7 +751,7 @@ fn rivals_arrive_as_they_did() {
         lifecycle,
         timer,
         phase: SETTLED,
-        ..Rival::new(id, Class::Bounder, Habit::Chase, 1, place)
+        ..Rival::new(id, Class::Dawdler, Habit::Chase, 1, place)
     };
     let mut sums = Vec::new();
     let mut arrivals = 0;
@@ -811,9 +817,9 @@ fn rivals_arrive_as_they_did() {
     told(&sums, &ARRIVALS);
 }
 const ARRIVALS: [u32; 24] = [
-    0x4687a1b9, 0x906f6446, 0x89bb969d, 0xfcf48a95, 0xdaf704d2, 0xc47e31fc, 0x00582606, 0xeb7e5821,
-    0xe72a3099, 0x94660249, 0x72ec5a6c, 0x3444213f, 0x31789990, 0x28272336, 0xc0f321ed, 0xa932d1b3,
-    0x6e443295, 0xf8ae6735, 0x0681ed2d, 0x5ad5b87d, 0xfa7c89a8, 0x23ec9a68, 0xa5f72603, 0xfc06f28b,
+    0xdc687305, 0x59273d5f, 0x6e7d3fa4, 0xf3ad0862, 0x7d75f722, 0xfabea3ca, 0x80562262, 0x52ef9b10,
+    0x06e8139c, 0xda5aeb4c, 0xda227ab4, 0xc40cdd3e, 0xabb0d946, 0x6372840d, 0x76ade036, 0xa60743c0,
+    0xe0a814be, 0x7a6c8a56, 0x3bc94567, 0x12efc013, 0x6c63fd08, 0x059cde3e, 0x9e928a94, 0x2d890c21,
 ];
 
 /// The three Sparks of each trial with a pilot hanging at the edge of each:
@@ -926,7 +932,7 @@ fn level_perches_side_by_side_are_met_as_they_would_have_been() {
     }
     told(&[flight.checksum()], &SEAMS);
 }
-const SEAMS: [u32; 1] = [0x33a0a414];
+const SEAMS: [u32; 1] = [0xc3d62f02];
 
 /// A rival making up its mind with its mark on every line it judges by:
 /// dead ahead and a hair to either side, level with the height it keeps
@@ -939,7 +945,7 @@ fn rivals_make_up_their_minds_as_they_did() {
     let rules = Rules::authored();
     let idle = PilotInput::default();
     let base = open_air(&rules);
-    let breeds = [Class::Bounder, Class::Hunter, Class::Shadow];
+    let breeds = [Class::Dawdler, Class::Cruiser, Class::Swooper];
     let habits = [Habit::Chase, Habit::Ambush, Habit::Mirror, Habit::Shy];
     // A rival about to decide, and a pilot at rest where the rival's habit
     // puts its mark this far from it.
@@ -1020,7 +1026,7 @@ fn rivals_make_up_their_minds_as_they_did() {
     }
     told(&[flight.checksum()], &MINDS);
 }
-const MINDS: [u32; 1] = [0x02fbb8c2];
+const MINDS: [u32; 1] = [0x125e46f4];
 
 /// What no flight comes to, and a save may hold all the same: a boss fought
 /// while the save lists it as beaten, an unseated rival in a lair from
@@ -1057,7 +1063,7 @@ fn a_save_may_hold_what_no_flight_comes_to() {
             lifecycle,
             kind,
             timer: 20,
-            ..Rival::new(1, Class::Hunter, Habit::Chase, 2, [40, 60])
+            ..Rival::new(1, Class::Cruiser, Habit::Chase, 2, [40, 60])
         }];
         trial.set(start);
         for _ in 0..240 {
@@ -1068,7 +1074,7 @@ fn a_save_may_hold_what_no_flight_comes_to() {
 
     let base = open_air(&rules);
     let mut room = Flight::of(base.clone());
-    for (class, tier) in [Class::Bounder, Class::Hunter, Class::Shadow]
+    for (class, tier) in [Class::Dawdler, Class::Cruiser, Class::Swooper]
         .into_iter()
         .flat_map(|class| [-3, 6, 7, 8, 9].map(|tier| (class, tier)))
     {
@@ -1094,7 +1100,7 @@ fn a_save_may_hold_what_no_flight_comes_to() {
     told(&sums, &ODDITIES);
 }
 const ODDITIES: [u32; 7] = [
-    0x4ac738e8, 0xe0c515f8, 0x412226ff, 0x25e934da, 0x95c8d957, 0x41f99ca0, 0x4ca962e5,
+    0x348947c7, 0x1e5bcf96, 0xe03f0d0b, 0x5e18d303, 0x1b9d8bc8, 0xf6e0b8ce, 0xa46fe1cf,
 ];
 
 /// A boss through every part of its round, a tick to either side of each
@@ -1168,7 +1174,7 @@ fn bosses_charge_as_they_did() {
                 }
             }
         }
-        // Reeling from a lance, it backs away and beats its wings by turns.
+        // Reeling from a bonk, it backs away and beats its wings by turns.
         for (y, hurt) in each(&around(&[140 * UNIT]), &[9, 10]) {
             for dx in [-1, 0, 1] {
                 let mut state = meet(y, 200 * UNIT, dx);
@@ -1185,4 +1191,4 @@ fn bosses_charge_as_they_did() {
     }
     told(&sums, &CHARGES);
 }
-const CHARGES: [u32; 2] = [0x818df79f, 0xa1b0e0ea];
+const CHARGES: [u32; 2] = [0x3a959f86, 0x99e16845];

@@ -4,12 +4,12 @@
 //! lets a recording stand in for a proof.
 mod arena;
 mod circuit;
+mod contact;
 mod data;
 mod event;
 mod film;
 mod flight;
 mod flock;
-mod joust;
 mod rings;
 mod rivals;
 mod showdown;
@@ -228,7 +228,7 @@ impl<'a> Turn<'a> {
         let stroke = self.stroke(input);
         let wishes = self.wishes();
         self.fly(stroke, wishes);
-        self.joust();
+        self.contacts();
         self.lives();
         self.objectives();
         self.showdown();

@@ -1,11 +1,12 @@
-//! The events as PIDGINS 6.0 wrote them down. Nothing in the game reads
-//! them this way any more. The checksums that prove these rules were taken
-//! from 6.0 over events in this form, so the proofs still write them so.
+//! The events as PIDGINS 6.0 wrote them down, in the words of 6.2. Nothing
+//! in the game reads them this way any more. The checksums that prove these
+//! rules were taken from 6.0 over events in this form, so the proofs still
+//! write them so.
 use super::event::{Ending, Event, Lunge, Reason};
 use crate::pilot::Wing;
 use serde_json::{json, Value as V};
 
-/// An event as 6.0 wrote it.
+/// An event as 6.0 wrote it, but for the words that 6.2 changed.
 pub fn wire(event: &Event, serial: i64) -> V {
     use Event::*;
     let lunge = |kind: &str, l: &Lunge| json!({"type":kind,"actor":l.actor,"milestone":l.milestone,"x":l.x,"y":l.y,"direction":l.direction});
@@ -29,13 +30,13 @@ pub fn wire(event: &Event, serial: i64) -> V {
             actor,
             class,
             habit,
-        } => json!({"type":"SPAWN","actor":actor,"cls":class,"ghost":habit}),
+        } => json!({"type":"SPAWN","actor":actor,"cls":class,"habit":habit}),
         Mount { actor } => json!({"type":"MOUNT","actor":actor}),
         Remount { actor } => json!({"type":"REMOUNT","actor":actor}),
         Hatch { actor } => json!({"type":"HATCH","actor":actor}),
-        JoustClash { a, b, x, y } => json!({"type":"JOUST_CLASH","a":a,"b":b,"x":x,"y":y}),
-        JoustWin { rival, class, x, y } => {
-            json!({"type":"JOUST_WIN","rival":rival,"cls":class,"x":x,"y":y})
+        Clash { a, b, x, y } => json!({"type":"CLASH","a":a,"b":b,"x":x,"y":y}),
+        Bonk { rival, class, x, y } => {
+            json!({"type":"BONK","rival":rival,"cls":class,"x":x,"y":y})
         }
         Egg {
             actor,
@@ -43,7 +44,7 @@ pub fn wire(event: &Event, serial: i64) -> V {
             x,
             y,
         } => json!({"type":"EGG","actor":actor,"airborne":airborne,"x":x,"y":y}),
-        PlayerDeath { x, y } => json!({"type":"PLAYER_DEATH","cause":"JOUST","x":x,"y":y}),
+        PlayerDeath { x, y } => json!({"type":"PLAYER_DEATH","cause":"BONK","x":x,"y":y}),
         RespawnScheduled => json!({"type":"RESPAWN_SCHEDULED"}),
         ExtraLife { lives } => json!({"type":"EXTRA_LIFE","lives":lives}),
         Gameover => json!({"type":"GAMEOVER"}),

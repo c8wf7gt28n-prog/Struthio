@@ -43,14 +43,15 @@ pub enum Event {
     Hatch {
         actor: i64,
     },
-    /// Two lances met and neither won. The pilot flies as number zero.
-    JoustClash {
+    /// Two birds met and neither won. The pilot flies as number zero.
+    Clash {
         a: i64,
         b: i64,
         x: i64,
         y: i64,
     },
-    JoustWin {
+    /// The pilot came down on a rival, or climbed straight up into it.
+    Bonk {
         rival: i64,
         class: Class,
         x: i64,

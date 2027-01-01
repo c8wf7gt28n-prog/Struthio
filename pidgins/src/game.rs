@@ -296,9 +296,9 @@ impl Game {
         for event in events {
             match event {
                 Spawn { class, .. } => match class {
-                    Class::Bounder => self.book.feats.meet(1),
-                    Class::Hunter => self.book.feats.meet(2),
-                    Class::Shadow => self.book.feats.meet(3),
+                    Class::Dawdler => self.book.feats.meet(1),
+                    Class::Cruiser => self.book.feats.meet(2),
+                    Class::Swooper => self.book.feats.meet(3),
                     Class::Boss => {}
                 },
                 Ring { .. } | TrialRing { .. } => self.book.feats.spark = true,
@@ -315,7 +315,7 @@ impl Game {
             }
             if matches!(
                 event,
-                Ring { .. } | TrialRing { .. } | Egg { .. } | JoustWin { .. }
+                Ring { .. } | TrialRing { .. } | Egg { .. } | Bonk { .. }
             ) {
                 self.chain = if tick - self.last < 120 {
                     self.chain + 1
@@ -629,9 +629,8 @@ pub async fn run() {
                 #[cfg(any(target_os = "android", target_os = "ios"))]
                 if g.book.settings.buzz {
                     use Event::*;
-                    let blow = |e: &Event| {
-                        matches!(e, BossHit { .. } | JoustWin { .. } | PlayerDeath { .. })
-                    };
+                    let blow =
+                        |e: &Event| matches!(e, BossHit { .. } | Bonk { .. } | PlayerDeath { .. });
                     let touch = |e: &Event| matches!(e, Flap(_) | Land { impact: 451.., .. });
                     let impact = events.iter().any(blow);
                     if impact || events.iter().any(touch) {

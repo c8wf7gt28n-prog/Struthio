@@ -26,7 +26,7 @@
         "toe_y": 173,
         "width_px": 86.68
       },
-      "name": "Bounder",
+      "name": "Crumb",
       "portrait": {
         "drawings": 14,
         "median_occupied_area_pct": 25.4,
@@ -43,7 +43,7 @@
         "toe_y": 173,
         "width_px": 86.68
       },
-      "name": "Hunter",
+      "name": "Pepper",
       "portrait": {
         "drawings": 14,
         "median_occupied_area_pct": 25.31,
@@ -60,7 +60,7 @@
         "toe_y": 173,
         "width_px": 86.68
       },
-      "name": "Shadow",
+      "name": "Dusk",
       "portrait": {
         "drawings": 14,
         "median_occupied_area_pct": 25.11,
@@ -180,7 +180,7 @@
     "flight": 670,
     "portrait": 140
   },
-  "edition": "6.1.0",
+  "edition": "6.2.0",
   "nontransparent_border_pixels": 0,
   "toe_method": "Lowest nontransparent row of the standing drawing, cell 0, counting from zero at the top.",
   "width_method": "Mean alpha-covered pixels per row in the 65–75% height band of the standing drawing, cell 0, including folded feathers."

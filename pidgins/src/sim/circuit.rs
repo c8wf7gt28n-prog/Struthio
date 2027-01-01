@@ -15,7 +15,7 @@ impl Turn<'_> {
         MILESTONES.contains(&level) && !self.state.boss.cleared.contains(&level)
     }
 
-    /// The rivals of the room are beaten, by lances or by its last Spark.
+    /// The rivals of the room are beaten, by bonks or by its last Spark.
     pub(super) fn climb(&mut self, last_ring: bool) {
         let Circuit {
             level_cursor: mut level,

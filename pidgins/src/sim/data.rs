@@ -122,10 +122,10 @@ pub struct Flight {
     pub wing_max: i64,
     pub wing_recharge_arm_ticks: i64,
     pub wing_recharge_interval_ticks: i64,
-    pub lance_bounce_vx: i64,
-    pub lance_bounce_vy: i64,
-    #[serde(rename = "lanceTieBandSubpx")]
-    pub lance_tie_band: i64,
+    pub bounce_vx: i64,
+    pub bounce_vy: i64,
+    #[serde(rename = "tieBandSubpx")]
+    pub tie_band: i64,
     #[serde(rename = "playerGraceSubpx")]
     pub player_grace: i64,
     pub lava_y: i64,
@@ -271,7 +271,7 @@ fn turn<'de, D: Deserializer<'de>>(data: D) -> Result<i64, D::Error> {
 pub struct Squad {
     pub class: Class,
     pub count: i64,
-    pub ghost: Habit,
+    pub habit: Habit,
     pub tier: i64,
 }
 
@@ -280,7 +280,7 @@ pub struct Squad {
 pub struct Duel {
     pub boss_class: Class,
     pub boss_spawn: [i64; 2],
-    pub ghost: Habit,
+    pub habit: Habit,
     pub player_spawn: [i64; 2],
     pub tier: i64,
     pub wing_refill: i64,

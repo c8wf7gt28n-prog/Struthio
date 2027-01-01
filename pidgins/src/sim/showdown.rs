@@ -81,7 +81,7 @@ impl Turn<'_> {
             state.sim.next_actor_id += 1;
             state.actors = vec![Rival {
                 facing: -1,
-                ..Rival::new(id, Class::Boss, duel.ghost, duel.tier, duel.boss_spawn)
+                ..Rival::new(id, Class::Boss, duel.habit, duel.tier, duel.boss_spawn)
             }];
             state.objectives.authorized_actor_ids = vec![id];
             state.objectives.spawn_cursor = 1;

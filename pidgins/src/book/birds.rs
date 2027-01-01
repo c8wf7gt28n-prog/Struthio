@@ -49,22 +49,22 @@ const FLOCK: [usize; 10] = [0, 9, 1, 2, 3, 4, 5, 6, 7, 8];
 
 fn bird_clue(role: usize, tip: bool) -> (&'static str, &'static str) {
     match (role, tip) {
-        (1, false) => ("Find Bounder on level 1.", "Fly through the second Spark."),
+        (1, false) => ("Find Crumb on level 1.", "Fly through the second Spark."),
         (2, false) => (
-            "Hunter joins the chase on level 4.",
+            "Pepper joins the chase on level 4.",
             "Keep collecting Sparks in the lot.",
         ),
         (3, false) => (
-            "Look for Shadow at the entrance.",
+            "Look for Dusk at the entrance.",
             "Keep climbing on level 7.",
         ),
         (1, true) => (
             "Keep an eye on the shimmer.",
             "It marks a rival about to appear.",
         ),
-        (2, true) => ("Clear the first few rivals", "to make room for Hunter."),
+        (2, true) => ("Clear the first few rivals", "to make room for Pepper."),
         (3, true) => (
-            "Shadow arrives late in the climb.",
+            "Dusk arrives late in the climb.",
             "Catch eggs to keep rivals away.",
         ),
         (4..=8, true) => (BOSS_TIPS[role - 4], "Land three hits to win the duel."),

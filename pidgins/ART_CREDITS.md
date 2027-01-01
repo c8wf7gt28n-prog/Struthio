@@ -32,7 +32,7 @@ All ten birds now fly in the painted body of the cover, in all 67 poses. Pidgin 
 
 Each boss wears the head, crown and whiskers of its own portrait in `assets/flock.webp`, set on the cover's shoulders. Its feathers are shifted toward the grey of that portrait, and its vest is the cover's vest in the boss's colour. The matte that cuts the five heads from the flock painting is `tools/birds/painting/heads.webp`, in the painting's own layout. It was made once with a graph-cut tool and hand-drawn outlines.
 
-Bounder, Hunter, Shadow and the Messenger are the cover in other feathers: the greys pass through a colour curve, the shimmer of the neck is gathered round another hue, and the vest is dyed. Bounder's curl is the loose feather that drifts beside Pidgin on the cover. Hunter's crest and Shadow's two tufts are the cover's own tail feathers. Hunter and Shadow rest their lids lower. Nothing in these birds was drawn anew.
+Crumb, Pepper, Dusk and the Messenger are the cover in other feathers: the greys pass through a colour curve, the shimmer of the neck is gathered round another hue, and the vest is dyed. Crumb's curl is the loose feather that drifts beside Pidgin on the cover. Pepper's crest and Dusk's two tufts are the cover's own tail feathers. Pepper and Dusk rest their lids lower. Nothing in these birds was drawn anew.
 
 The bird studio composes every plate from the two paintings and that one matte each time it runs. `tools/birds/painting/casting.rs` says who wears what. The toy models that drew the rivals and the bosses before are in this repository's history.
 

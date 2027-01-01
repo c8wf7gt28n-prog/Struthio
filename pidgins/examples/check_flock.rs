@@ -9,9 +9,9 @@ use std::path::Path;
 
 const NAMES: [&str; 10] = [
     "Pidgin",
-    "Bounder",
-    "Hunter",
-    "Shadow",
+    "Crumb",
+    "Pepper",
+    "Dusk",
     "The Lot Watcher",
     "The Cart Corral King",
     "The Doorkeeper",

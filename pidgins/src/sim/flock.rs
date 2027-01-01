@@ -23,8 +23,8 @@ impl Turn<'_> {
                 Life::Dismounted | Life::Egg | Life::Hatching | Life::Remounting
             );
             // A save from before falls were marked must not pay for one twice.
-            if room && unseated && rival.joust_awarded.is_none() {
-                rival.joust_awarded = Some(true);
+            if room && unseated && rival.bonk_paid.is_none() {
+                rival.bonk_paid = Some(true);
             }
             if rival.timer != 0 {
                 continue;
@@ -158,12 +158,12 @@ mod tests {
         state.actors = vec![Rival {
             kind: Kind::Egg,
             lifecycle: Life::Egg,
-            ..Rival::new(7, Class::Bounder, Habit::Chase, 1, [16, 50])
+            ..Rival::new(7, Class::Dawdler, Habit::Chase, 1, [16, 50])
         }];
         state.objectives.authorized_actor_ids = vec![7];
         let mut events = Vec::new();
         let mut turn = Turn::new(rules.game(), &arena, &mut state, &mut events);
-        turn.joust();
+        turn.contacts();
         turn.lives();
         let caught = Event::Egg {
             actor: 7,

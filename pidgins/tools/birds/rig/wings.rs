@@ -132,7 +132,7 @@ impl Bird {
                 spread = if side > 0.0 { 0.625 } else { 0.11 };
                 f = if side > 0.0 { 0.81 } else { 0.05 };
             }
-            if self.role == Bounder || self.role == Shadow {
+            if self.role == Crumb || self.role == Dusk {
                 spread = 0.46;
             }
         }

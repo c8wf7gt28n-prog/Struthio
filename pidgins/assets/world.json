@@ -22,9 +22,9 @@
   "headBumpVy": 196,
   "horizonY": 92,
   "inputFlapQueueMax": 4,
-  "lanceBounceVx": 265,
-  "lanceBounceVy": -111,
-  "lanceTieBandSubpx": 512,
+  "bounceVx": 265,
+  "bounceVy": -111,
+  "tieBandSubpx": 512,
   "lavaInvulnerableTicks": 54,
   "lavaRescueVy": -563,
   "lavaRescueWindowTicks": 24,
@@ -89,7 +89,7 @@
    [
     "MOUNTED",
     "DISMOUNTED",
-    "decisive joust loss"
+    "bonked"
    ],
    [
     "DISMOUNTED",
@@ -161,7 +161,7 @@
     ],
     "tier": 1,
     "title": "LOT WATCHER",
-    "trait": "CLYDE"
+    "trait": "SHY"
    },
    {
     "id": "GUARDIAN_2",
@@ -188,7 +188,7 @@
     ],
     "tier": 2,
     "title": "CART CORRAL KING",
-    "trait": "BLINKY"
+    "trait": "CHASE"
    },
    {
     "id": "GUARDIAN_3",
@@ -215,7 +215,7 @@
     ],
     "tier": 3,
     "title": "DOORKEEPER",
-    "trait": "INKY"
+    "trait": "MIRROR"
    },
    {
     "id": "GUARDIAN_4",
@@ -242,7 +242,7 @@
     ],
     "tier": 4,
     "title": "AISLE CAPTAIN",
-    "trait": "PINKY"
+    "trait": "AMBUSH"
    },
    {
     "id": "GUARDIAN_5",
@@ -269,12 +269,12 @@
     ],
     "tier": 5,
     "title": "SEED VETERAN",
-    "trait": "BLINKY"
+    "trait": "CHASE"
    }
   ],
   "common": {
    "checkpoint": "BEFORE_CINEMA",
-   "duel": "STANDARD_JOUST",
+   "duel": "STANDARD_BONK",
    "entry": "levelCursor == waveCursor == milestone and uncleared",
    "phases": [
     "RINGS",
@@ -514,21 +514,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 4,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 1
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 0,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 1
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 0,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 1
     }
    ],
@@ -755,21 +755,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 5,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 1
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 0,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 1
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 0,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 1
     }
    ],
@@ -996,21 +996,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 8,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 1
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 2,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 1
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 0,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 1
     }
    ],
@@ -1231,21 +1231,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 8,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 1
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 0,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 1
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 0,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 1
     }
    ],
@@ -1258,13 +1258,13 @@
    "act": 1,
    "audioState": "BOSS_1",
    "duel": {
-    "bossClass": "HUNTER",
+    "bossClass": "CRUISER",
     "bossSpawn": [
      184,
      310
     ],
-    "ghost": "CLYDE",
-    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "habit": "SHY",
+    "hitRule": "THREE_BONKS",
     "playerSpawn": [
      72,
      310
@@ -1591,21 +1591,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 4,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 2
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 2,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 2
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 0,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 2
     }
    ],
@@ -1832,21 +1832,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 6,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 2
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 1,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 2
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 0,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 2
     }
    ],
@@ -2073,21 +2073,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 8,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 2
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 2,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 2
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 2,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 2
     }
    ],
@@ -2308,21 +2308,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 8,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 2
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 4,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 2
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 0,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 2
     }
    ],
@@ -2543,21 +2543,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 8,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 2
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 2,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 2
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 0,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 2
     }
    ],
@@ -2570,13 +2570,13 @@
    "act": 2,
    "audioState": "BOSS_2",
    "duel": {
-    "bossClass": "HUNTER",
+    "bossClass": "CRUISER",
     "bossSpawn": [
      184,
      310
     ],
-    "ghost": "BLINKY",
-    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "habit": "CHASE",
+    "hitRule": "THREE_BONKS",
     "playerSpawn": [
      72,
      310
@@ -2908,21 +2908,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 2,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 3
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 3,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 3
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 2,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 3
     }
    ],
@@ -3154,21 +3154,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 3,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 3
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 3,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 3
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 2,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 3
     }
    ],
@@ -3400,21 +3400,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 4,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 3
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 3,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 3
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 2,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 3
     }
    ],
@@ -3640,21 +3640,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 5,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 3
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 5,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 3
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 1,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 3
     }
    ],
@@ -3880,21 +3880,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 5,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 3
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 3,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 3
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 3,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 3
     }
    ],
@@ -3907,13 +3907,13 @@
    "act": 3,
    "audioState": "BOSS_3",
    "duel": {
-    "bossClass": "SHADOW",
+    "bossClass": "SWOOPER",
     "bossSpawn": [
      184,
      310
     ],
-    "ghost": "INKY",
-    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "habit": "MIRROR",
+    "hitRule": "THREE_BONKS",
     "playerSpawn": [
      72,
      310
@@ -4245,21 +4245,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 3,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 4
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 3,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 4
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 2,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 4
     }
    ],
@@ -4491,21 +4491,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 3,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 4
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 4,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 4
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 2,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 4
     }
    ],
@@ -4742,21 +4742,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 4,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 4
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 5,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 4
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 5,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 4
     }
    ],
@@ -4987,21 +4987,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 5,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 4
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 6,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 4
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 3,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 4
     }
    ],
@@ -5232,21 +5232,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 4,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 4
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 5,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 4
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 3,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 4
     }
    ],
@@ -5259,13 +5259,13 @@
    "act": 4,
    "audioState": "BOSS_4",
    "duel": {
-    "bossClass": "SHADOW",
+    "bossClass": "SWOOPER",
     "bossSpawn": [
      184,
      310
     ],
-    "ghost": "PINKY",
-    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "habit": "AMBUSH",
+    "hitRule": "THREE_BONKS",
     "playerSpawn": [
      72,
      310
@@ -5602,21 +5602,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 2,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 5
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 4,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 5
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 3,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 5
     }
    ],
@@ -5853,21 +5853,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 2,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 5
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 4,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 5
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 4,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 5
     }
    ],
@@ -6104,21 +6104,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 3,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 5
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 6,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 5
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 5,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 5
     }
    ],
@@ -6349,21 +6349,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 3,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 5
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 6,
-     "ghost": "BLINKY",
+     "habit": "CHASE",
      "tier": 5
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 5,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 5
     }
    ],
@@ -6594,21 +6594,21 @@
    ],
    "roster": [
     {
-     "class": "BOUNDER",
+     "class": "DAWDLER",
      "count": 3,
-     "ghost": "CLYDE",
+     "habit": "SHY",
      "tier": 5
     },
     {
-     "class": "HUNTER",
+     "class": "CRUISER",
      "count": 6,
-     "ghost": "PINKY",
+     "habit": "AMBUSH",
      "tier": 5
     },
     {
-     "class": "SHADOW",
+     "class": "SWOOPER",
      "count": 5,
-     "ghost": "INKY",
+     "habit": "MIRROR",
      "tier": 5
     }
    ],
@@ -6621,13 +6621,13 @@
    "act": 5,
    "audioState": "BOSS_5",
    "duel": {
-    "bossClass": "SHADOW",
+    "bossClass": "SWOOPER",
     "bossSpawn": [
      184,
      310
     ],
-    "ghost": "BLINKY",
-    "hitRule": "STANDARD_JOUST_THREE_DECISIVE_WINS",
+    "habit": "CHASE",
+    "hitRule": "THREE_BONKS",
     "playerSpawn": [
      72,
      310
@@ -7381,18 +7381,18 @@
    "wave": 1
   },
   "waveGenerator": {
-   "bounder": "max(1,4-floor(tier/2))",
-   "ghostIndex": "(wave+spawnSerial) mod 4",
-   "ghostOrder": [
-    "CLYDE",
-    "BLINKY",
-    "PINKY",
-    "INKY"
+   "cruiser": "min(5,1+floor((wave-1)/3))",
+   "dawdler": "max(1,4-floor(tier/2))",
+   "habitIndex": "(wave+spawnSerial) mod 4",
+   "habitOrder": [
+    "SHY",
+    "CHASE",
+    "AMBUSH",
+    "MIRROR"
    ],
-   "hunter": "min(5,1+floor((wave-1)/3))",
    "maxMounted": "min(6,2+tier)",
-   "shadow": "min(4,floor((wave-1)/5))",
    "spawnCadenceTicks": "max(48,96-8*tier)",
+   "swooper": "min(4,floor((wave-1)/5))",
    "tier": "min(5,1+floor((wave-1)/6))"
   },
   "worldSelection": {

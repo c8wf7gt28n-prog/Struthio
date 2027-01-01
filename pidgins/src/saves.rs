@@ -362,6 +362,40 @@ mod tests {
         fs::remove_dir_all(path).unwrap()
     }
 
+    /// Two saves that 6.1 wrote in the middle of a room, when the rivals and
+    /// their habits still went by other names: all three kinds, all four
+    /// habits, eggs, riders and hatchlings. Each is read as the very flight
+    /// that the recording reaches at that tick.
+    #[test]
+    fn saves_from_6_1_with_rivals_in_the_room_are_read_as_those_flights() {
+        use crate::{replay::input, sim::proof::CAMPAIGN};
+        let mut rules = Rules::authored();
+        let kept = [
+            (17585, include_str!("../tests/flight-6.1-tick-17585.json")),
+            (18939, include_str!("../tests/flight-6.1-tick-18939.json")),
+        ];
+        let mut flown = rules.begin();
+        let mut tape = CAMPAIGN.iter();
+        for (tick, save) in kept {
+            let path = folder(&format!("kept-at-{tick}"));
+            fs::create_dir_all(&path).unwrap();
+            fs::write(path.join("flight0.json"), save).unwrap();
+            let read = Book::load(path.clone(), &rules).flight.expect("a flight");
+            while flown.sim.tick < tick {
+                rules.tick(
+                    &mut flown,
+                    &input(*tape.next().expect("a longer recording")),
+                );
+            }
+            assert!(
+                read == flown,
+                "the save at tick {tick} reads as another flight"
+            );
+            assert_eq!(read.actors.len(), 5);
+            fs::remove_dir_all(path).unwrap()
+        }
+    }
+
     /// A save that leaves out what a later game added has it as a new book
     /// does, and keeps the rest.
     #[test]

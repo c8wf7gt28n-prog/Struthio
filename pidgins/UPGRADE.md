@@ -1,10 +1,16 @@
-# PIDGINS 6.1 | Flight Edition
+# PIDGINS 6.2 | Flight Edition
+
+## New in 6.2
+
+6.2 is the game of 6.1 under names of its own: the same rooms, scoring and flight timing, proven by the same flights.
+
+* **Names of their own.** The three birds of the climb are Crumb, Pepper and Dusk. In the rules their kinds are the dawdler, the cruiser and the swooper, and their habits are to chase, to ambush, to mirror and to be shy. A bird that comes down on another bonks it. A save from 6.0 or 6.1 is read as before.
 
 ## New in 6.1
 
 6.1 is the game of 6.0: the same rooms, rivals, scoring, flight timing and saves. It changes how the game looks, where it runs and how its code is laid out. The sections after this one are the 6.0 notes, brought up to date where 6.1 changed a fact. The [art credits](ART_CREDITS.md) say how each picture was made.
 
-* **One painted flock.** All ten birds fly in the painted body of the cover, in all 67 poses. Pidgin’s flight drawings are unchanged, byte for byte. Bounder, Hunter, Shadow and the Messenger are the same painting in their own feathers and vests, and each boss wears the head of its own portrait. The toy models no longer draw any bird.
+* **One painted flock.** All ten birds fly in the painted body of the cover, in all 67 poses. Pidgin’s flight drawings are unchanged, byte for byte. Crumb, Pepper, Dusk and the Messenger are the same painting in their own feathers and vests, and each boss wears the head of its own portrait. The toy models no longer draw any bird.
 * **A face for every line.** Every bird has all 14 portraits, 140 in all. In 6.0 twelve story lines were spoken beside an empty ring.
 * **Sharper films.** The 96 story panels are kept at 768 × 438 and shown as kept. 6.0 kept them at half that size and doubled each one on the phone.
 * **One store.** The view from above and the parking lot show the round tower and the glass upper floor of the entrance painting. So do the eight story panels that show the store from afar.
@@ -60,7 +66,7 @@ The shoulder, elbow, wrist and tip checks follow the landmark approach in the [M
 
 ## The ten birds
 
-In 6.0 Pidgin, Messenger, Bounder, Hunter and Shadow gained narrower bodies, higher necks, closer shoulders and a tighter fold to the wings and tail, and the five bosses kept their broad 5.2 shapes. Since 6.1 all ten share one body, the cover’s. The primary feathers still reach full extension.
+In 6.0 Pidgin, Messenger, Crumb, Pepper and Dusk gained narrower bodies, higher necks, closer shoulders and a tighter fold to the wings and tail, and the five bosses kept their broad 5.2 shapes. Since 6.1 all ten share one body, the cover’s. The primary feathers still reach full extension.
 
 The [pilot’s skeleton](tools/birds/painting/joints.rs) rotates his head, beak, breast and jacket together. The inner wings pivot at the armholes. The outer feathers follow at the wrist. A regression test measures distances between landmarks in every one of his 67 poses to guard against stretching. His folded wing rests closer to his side. The title illustration keeps the original aspect ratio on tall displays. In the arena the renderer expands the pilot’s airborne drawing about the same actor center to accommodate the longer feathers. The controller, contact points and save data are unchanged.
 
@@ -81,9 +87,9 @@ The [bird report](reports/bird-report.json) measures the standing portraits. Eac
 |---|---:|---:|---:|
 | Pidgin | 222.3 px | 173.4 px | 173.4 px |
 | Messenger | 224.3 px | 177.7 px | 173.4 px |
-| Bounder | 239.6 px | 191.2 px | 173.4 px |
-| Hunter | 223.0 px | 191.8 px | 173.4 px |
-| Shadow | 219.8 px | 189.4 px | 173.4 px |
+| Crumb | 239.6 px | 191.2 px | 173.4 px |
+| Pepper | 223.0 px | 191.8 px | 173.4 px |
+| Dusk | 219.8 px | 189.4 px | 173.4 px |
 | The Lot Watcher | 222.2 px | 222.2 px | 173.4 px |
 | The Cart Corral King | 235.9 px | 235.9 px | 173.4 px |
 | The Doorkeeper | 222.9 px | 222.9 px | 173.4 px |

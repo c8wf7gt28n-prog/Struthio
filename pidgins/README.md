@@ -1,4 +1,4 @@
-# PIDGINS 6.1 · Flight Edition
+# PIDGINS 6.2 · Flight Edition
 
 A game by R. A. Peddycoart. Fly through 15 rooms, take on five rivals, and meet all ten birds in the Flight Book. The native game, mobile entry points, artwork generator and build tools are written in Rust.
 

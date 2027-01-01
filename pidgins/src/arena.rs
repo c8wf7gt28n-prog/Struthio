@@ -108,8 +108,8 @@ impl Arena {
                 Event::Dart(_) => (Mark::Dart, pilot + vec2(15., 10.)),
                 Event::Egg { x, y, .. } => (Mark::Egg, at(x, y)),
                 Event::BossHit { x, y, .. } => (Mark::BossHit, at(x, y)),
-                Event::JoustWin { x, y, .. } => (Mark::JoustWin, at(x, y)),
-                Event::JoustClash { x, y, .. } => (Mark::Clash, at(x, y)),
+                Event::Bonk { x, y, .. } => (Mark::Bonk, at(x, y)),
+                Event::Clash { x, y, .. } => (Mark::Clash, at(x, y)),
                 Event::PlayerDeath { x, y } => (Mark::Death, at(x, y)),
                 Event::HeadBump { x, y } => (Mark::Bump, at(x, y)),
                 Event::Land {
@@ -159,7 +159,7 @@ impl Arena {
         let mut shake = 0.;
         if !still {
             for b in &self.bursts {
-                if matches!(b.mark, Mark::BossHit | Mark::Death | Mark::JoustWin) {
+                if matches!(b.mark, Mark::BossHit | Mark::Death | Mark::Bonk) {
                     let t = (tick - b.start).max(0.);
                     if t < 10. {
                         shake += 2.0 * (t * 2.1).sin() * (1. - t / 10.);

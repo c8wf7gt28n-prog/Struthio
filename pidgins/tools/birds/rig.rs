@@ -308,9 +308,9 @@ impl Bird {
         // follows this fit, but the tip still reaches full span in flight.
         let (plum, shade, light, skull, length, girth, face_size, temperament) = match role {
             Pidgin => (0x959ec8, 0x303664, 0xf2f1ff, 24.06, 0.72, 0.69, 0.846, 1.0),
-            Bounder => (0xd28948, 0x773539, 0xffc56b, 23.30, 0.69, 0.66, 0.836, 0.71),
-            Hunter => (0xe2443d, 0x660f29, 0xff8a64, 21.50, 0.76, 0.74, 0.855, 1.12),
-            Shadow => (0x7955ad, 0x342256, 0xe5a0de, 22.30, 0.76, 0.73, 0.850, 1.21),
+            Crumb => (0xd28948, 0x773539, 0xffc56b, 23.30, 0.69, 0.66, 0.836, 0.71),
+            Pepper => (0xe2443d, 0x660f29, 0xff8a64, 21.50, 0.76, 0.74, 0.855, 1.12),
+            Dusk => (0x7955ad, 0x342256, 0xe5a0de, 22.30, 0.76, 0.73, 0.850, 1.21),
             Watcher => (0x75769a, 0x41365f, 0xddd4fd, 21.00, 1.00, 1.00, 1.000, 0.58),
             CartKing => (0x90849f, 0x51405d, 0xd7d4e8, 21.70, 1.00, 1.00, 1.000, 0.69),
             Doorkeeper => (0x786997, 0x302047, 0xe5c5f2, 21.00, 1.00, 1.00, 1.000, 1.17),
@@ -320,7 +320,7 @@ impl Bird {
         };
         let pilot = role == Pidgin;
         let baby = role == Messenger;
-        let enemy = matches!(role, Bounder | Hunter | Shadow);
+        let enemy = matches!(role, Crumb | Pepper | Dusk);
         let boss = matches!(role, Watcher | CartKing | Doorkeeper | Captain | Veteran);
         let neck = v3(
             (if baby {
@@ -643,7 +643,7 @@ impl Bird {
         if bird.role == CartKing && bird.frame == 59 {
             bird.pose.tilt -= 0.103;
         }
-        if bird.role == Hunter && bird.frame == 60 {
+        if bird.role == Pepper && bird.frame == 60 {
             bird.pose.look += 0.091;
         }
         if bird.role == Watcher && bird.frame == 60 {

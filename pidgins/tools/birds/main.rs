@@ -23,9 +23,9 @@ const PI: f64 = 3.141_592_653_59;
 #[repr(u8)]
 enum Role {
     Pidgin,
-    Bounder,
-    Hunter,
-    Shadow,
+    Crumb,
+    Pepper,
+    Dusk,
     Watcher,
     CartKing,
     Doorkeeper,
@@ -35,7 +35,7 @@ enum Role {
 }
 use Role::*;
 const CAST: [Role; 10] = [
-    Pidgin, Bounder, Hunter, Shadow, Watcher, CartKing, Doorkeeper, Captain, Veteran, Messenger,
+    Pidgin, Crumb, Pepper, Dusk, Watcher, CartKing, Doorkeeper, Captain, Veteran, Messenger,
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

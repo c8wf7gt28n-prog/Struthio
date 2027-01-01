@@ -12,7 +12,7 @@ impl Bird {
         let b = cy[self.role as usize];
         let w = width[self.role as usize] * t;
         let d = depth[self.role as usize] * t;
-        let height = (if self.role == Bounder || self.role == CartKing || self.role == Veteran {
+        let height = (if self.role == Crumb || self.role == CartKing || self.role == Veteran {
             30.0
         } else if self.baby {
             29.5
@@ -96,9 +96,9 @@ impl Bird {
         if !self.boss {
             let back = if self.baby {
                 rgb(0xfff4ee)
-            } else if self.role == Bounder {
+            } else if self.role == Crumb {
                 rgb(0xc46730)
-            } else if self.role == Hunter {
+            } else if self.role == Pepper {
                 rgb(0xed2435)
             } else {
                 rgb(0x49309b)
@@ -114,7 +114,7 @@ impl Bird {
                 0.0,
                 0.0,
             );
-            if self.baby || self.role == Bounder {
+            if self.baby || self.role == Crumb {
                 let cream = if self.baby {
                     rgb(0xfffbf3)
                 } else {
@@ -175,7 +175,7 @@ impl Bird {
                         }
                     }
                 }
-            } else if self.role == Hunter {
+            } else if self.role == Pepper {
                 self.egg(
                     studio,
                     v3(4.0, 8.2, 0.0),
