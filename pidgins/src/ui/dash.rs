@@ -63,18 +63,18 @@ pub(super) fn draw(g: &Game, u: &mut Ui<'_>) {
         disc(x, 83., 21., hex(0x8edeff));
         art.portrait(9, 0, x, 83., 54.);
     }
-    // The bar runs on to the top of the glass, deepening as it goes: a notch
-    // sits better in the dark. With no glass above it, it keeps its lit edge.
-    let (bar, deep, lit) = (hex(0x115dae), hex(0x0a3b78), hex(0x3eabf1));
-    bevel(Rect::new(0., -u.above, 390., u.above), 0., deep, bar);
-    bevel(Rect::new(0., 0., 390., 52.), 0., bar, hex(0x04204b));
-    if u.above == 0. {
-        draw_rectangle(0., 0., 390., 2., lit)
-    }
-    draw_rectangle(0., 50., 390., 2., gold());
+    // The counts float over the world, in a dusk that the top of the glass
+    // and its foot fade into.
+    let dusk = hex(0x04204b);
+    bevel(
+        Rect::new(0., -u.above, 390., u.above + 64.),
+        0.,
+        dusk.with_alpha(0.62),
+        dusk.with_alpha(0.),
+    );
     for (x, w) in [(6., 100.), (112., 78.), (196., 78.), (280., 104.)] {
-        panel(x, 6., w, 38., 8., hex(0x427fbc));
-        panel(x + 1., 7., w - 2., 36., 7., hex(0x041d47));
+        panel(x, 6., w, 38., 12., hex(0x6fb4ee).with_alpha(0.85));
+        panel(x + 1., 7., w - 2., 36., 11., hex(0x072a5e).with_alpha(0.9));
     }
     // The score, over the rooms of the climb: flown, in flight, still ahead.
     if let Some(rd) = g.round {
@@ -181,29 +181,11 @@ pub(super) fn draw(g: &Game, u: &mut Ui<'_>) {
         )
     }
     bevel(
-        Rect::new(0., action, 390., 140.),
+        Rect::new(0., action - 30., 390., 170. + u.below),
         0.,
-        hex(0x0c5198),
-        hex(0x031d40),
+        dusk.with_alpha(0.),
+        dusk.with_alpha(0.72),
     );
-    draw_rectangle(0., height, 390., u.below, hex(0x031d40));
-    for x in [14., 376.] {
-        for y in [action + 17., height - 16.] {
-            disc(x, y + 0.8, 4.8, hex(0x01152c));
-            disc(x, y, 3.3, hex(0xf8bb4b));
-            draw_line(x - 1.7, y + 1.8, x + 1.7, y - 1.8, 1.2, hex(0x984b0b));
-        }
-        for i in 0..10 {
-            for j in 0..3 {
-                let px = x + (j as f32 - 1.) * 4.;
-                let py = action + 49. + i as f32 * 4.6;
-                disc(px, py + 0.9, 1.4, hex(0x1263a5));
-                disc(px, py, 1.45, hex(0x011631));
-            }
-        }
-    }
-    draw_rectangle(0., action, 390., 2.5, gold());
-    draw_rectangle(0., action + 4., 390., 1., blue());
     for (x, side) in [(91., -1i8), (299., 1)] {
         let down = g.wings.held(side);
         let y = action + 70. + if down { 3. } else { 0. };

@@ -168,11 +168,11 @@ impl View<'_> {
                         for i in 0..18 {
                             let angle = i as f32 * 2.39996;
                             let x = 128. + angle.cos() * (25. + 120. * t);
-                            let y = self.h * 0.28 + angle.sin() * 90. * t + 75. * t * t;
+                            let y = self.row(0.28) + angle.sin() * 90. * t + 75. * t * t;
                             self.stamp("star", x, y, 6., 8., angle + t * 4., 1. - t * t);
                         }
                     }
-                    let cy = self.top + K * (self.h * 0.28 - u * 8.);
+                    let cy = self.top + K * (self.row(0.28) - u * 8.);
                     let alpha = ((1. - t) * 4.).min(1.);
                     let mut ink = hex(0x082154);
                     ink.a = alpha;

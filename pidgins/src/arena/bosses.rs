@@ -135,7 +135,7 @@ impl View<'_> {
         } else {
             smooth(time / 6.).min(smooth((lair.duel_starts as f32 - time) / 10.))
         };
-        let y = self.top + K * self.h / 3. + 6. * (1. - shown);
+        let y = self.top + K * self.row(1. / 3.) + 6. * (1. - shown);
         panel(
             16.,
             y - 45.,

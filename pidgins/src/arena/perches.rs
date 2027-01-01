@@ -13,15 +13,6 @@ impl View<'_> {
             return;
         }
         if p.id == "GROUND" {
-            if y + 13. < self.h {
-                draw_rectangle(
-                    0.,
-                    self.top + (y + 13.) * K,
-                    390.,
-                    (self.h - y - 13.) * K,
-                    hex(0x476983),
-                );
-            }
             self.stamp(
                 &format!("floor{}", self.stage),
                 128.,

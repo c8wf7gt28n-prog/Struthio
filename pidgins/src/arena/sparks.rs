@@ -2,10 +2,20 @@
 use super::*;
 
 impl View<'_> {
+    /// Whether a row is under the bar or the wings, or nearer than that to
+    /// them.
+    fn beyond(&self, y: f32, margin: f32) -> bool {
+        y < self.field.0 + margin || y > self.field.1 - margin
+    }
+
     fn pointer(&self, x: f32, above: bool, egg: bool) {
         let x = x.rem_euclid(256.).clamp(14., 242.);
         let d = if above { -1. } else { 1. };
-        let cy = (if above { 19. } else { self.h - 19. }) + d * (self.t * 0.12).sin() * 1.5;
+        let cy = (if above {
+            self.field.0 + 19.
+        } else {
+            self.field.1 - 19.
+        }) + d * (self.t * 0.12).sin() * 1.5;
         let y = self.top + cy * K;
         for (r, col) in [
             (12., hex(0x10234d)),
@@ -48,14 +58,14 @@ impl View<'_> {
                 if let Some(rival) = s.actors.iter().find(fallen) {
                     let at = place(&rival.body);
                     let y = self.y(at.y + 18.);
-                    if y < 6. || y > self.h - 6. {
-                        self.pointer(at.x + 14., y < 6., true)
+                    if self.beyond(y, 6.) {
+                        self.pointer(at.x + 14., y < self.field.0 + 6., true)
                     }
                 }
                 break;
             }
-            if y < 8. || y > self.h - 8. {
-                self.pointer(x, y < 8., false);
+            if self.beyond(y, 8.) {
+                self.pointer(x, y < self.field.0 + 8., false);
             }
             let t = self.t + i as f32 * 7.;
             let pulse = 0.5 + 0.5 * (TAU * (t / 80. - 0.125)).cos();

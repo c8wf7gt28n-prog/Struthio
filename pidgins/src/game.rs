@@ -2,7 +2,7 @@
 //! a checkpoint. Rival Rush and film replays have their own transient state.
 use super::*;
 use crate::{
-    arena::Arena,
+    arena::{Arena, Glass},
     audio::Audio,
     controls::{Event as Input, Raw, Wings},
     saves::{Book, Setting},
@@ -530,6 +530,7 @@ fn paint(g: &Game, art: &Art, arena: &mut Arena, display: Display, t: f32, alpha
     clear_background(hex(0x041b40));
     display.apply();
     let still = !g.book.settings.motion;
+    let (above, below) = display.margins();
     if matches!(g.screen, Screen::Play | Screen::Pause | Screen::Out) && !g.cinema() {
         arena.draw(
             art,
@@ -537,12 +538,16 @@ fn paint(g: &Game, art: &Art, arena: &mut Arena, display: Display, t: f32, alpha
             &g.place,
             &g.before,
             alpha,
-            52.,
-            display.h - 192.,
+            Glass {
+                above,
+                below,
+                height: display.h,
+                bar: 52.,
+                deck: 140.,
+            },
             still,
         )
     }
-    let (above, below) = display.margins();
     let mut u = ui::Ui {
         art,
         h: display.h,

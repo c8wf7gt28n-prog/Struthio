@@ -163,8 +163,7 @@ impl Arena {
         c: &sim::Arena,
         prev: &State,
         alpha: f32,
-        top: f32,
-        height: f32,
+        glass: Glass,
         still: bool,
     ) {
         // A checkpoint can be painted before its first new simulation step.
@@ -172,7 +171,12 @@ impl Arena {
         let staged = |flier: Flier<'_>| fliers::staged(s, c, flier, still);
         self.cast.sample(s, c.act, staged, &[]);
         let stage = s.boss.cleared.len().min(5);
-        let h = height / K;
+        let top = -glass.above;
+        let h = (glass.above + glass.height + glass.below) / K;
+        let field = (
+            (glass.above + glass.bar) / K,
+            (glass.above + glass.height - glass.deck) / K,
+        );
         let alpha = alpha.clamp(0., 1.);
         let (cam, pan, climb) = self.camera.resolve(s, c, stage, alpha, still);
         let tick = (s.sim.tick as f32 - 1. + alpha).max(0.);
@@ -187,8 +191,8 @@ impl Arena {
                 }
             }
         }
-        let (scale, origin) = vertical_frame(h, c.as_room().is_some(), cam);
-        let offset = origin + shake;
+        let (scale, origin) = vertical_frame(field.1 - field.0, c.as_room().is_some(), cam);
+        let offset = field.0 + origin + shake;
         #[cfg(target_os = "linux")]
         {
             self.rows = (top, offset, scale);
@@ -203,6 +207,7 @@ impl Arena {
             offset,
             top,
             h,
+            field,
             tick,
             t: if still { 0. } else { tick },
             still,
@@ -233,6 +238,20 @@ impl Arena {
     }
 }
 
+/// Where a room is seen: the whole glass, with the bar over the top of it and
+/// the wings over the foot. All in the field's own units.
+#[derive(Clone, Copy)]
+pub struct Glass {
+    /// How far the glass runs on above the field and below it.
+    pub above: f32,
+    pub below: f32,
+    pub height: f32,
+    /// What the bar and the wings cover of the field. The flight is framed
+    /// between them; the world goes on behind.
+    pub bar: f32,
+    pub deck: f32,
+}
+
 struct View<'a> {
     arena: &'a Arena,
     art: &'a Art,
@@ -243,6 +262,8 @@ struct View<'a> {
     offset: f32,
     top: f32,
     h: f32,
+    /// The rows between the bar and the wings.
+    field: (f32, f32),
     tick: f32,
     t: f32,
     still: bool,
@@ -251,6 +272,10 @@ struct View<'a> {
 impl View<'_> {
     fn y(&self, y: f32) -> f32 {
         self.offset + self.scale * y
+    }
+    /// The row that far down from the bar to the wings.
+    fn row(&self, part: f32) -> f32 {
+        interp(self.field.0, self.field.1, part)
     }
     // Game-local pixels. Negative width mirrors a stamp about its center.
     fn sprite(&self, texture: &Texture2D, src: Rect, dst: Rect, angle: f32, color: Color) {
