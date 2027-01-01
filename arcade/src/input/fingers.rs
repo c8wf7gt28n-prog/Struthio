@@ -1,7 +1,7 @@
 //! Fingers on the frame. In flight a finger on a wing pad beats that wing and
 //! holds it, and a flick downwards is a dart. On a menu a finger taps.
 //!
-//! The first game moved its menus by the wing pads too, and a finger on a wing
+//! The old game moved its menus by the wing pads too, and a finger on a wing
 //! still does where a menu finds the pads within reach.
 use super::wing_pads::Flick;
 use super::wings::Wings;

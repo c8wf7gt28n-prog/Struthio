@@ -15,7 +15,7 @@ use super::words;
 use crate::audio::{Director, Instrument, Moment};
 use crate::host::{Phase, Request, Signal};
 use crate::input::{self, Bird, Mode, Move};
-use crate::save::{Run as Entry, Settings};
+use crate::save::{Entry, Settings};
 use crate::sim::Input;
 use crate::sim::event::Event;
 use crate::sim::state::Flap;

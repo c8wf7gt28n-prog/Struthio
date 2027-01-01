@@ -1,4 +1,4 @@
-//! The state of a run as the first game wrote it down: canonical JSON, with
+//! The state of a run as the old game wrote it down: canonical JSON, with
 //! the keys in the order of the alphabet, no spaces, and whole numbers only.
 //! Each part is written and read side by side.
 //!
@@ -6,22 +6,21 @@
 //! them and forgotten here does not compile. Reading takes nothing on trust: a
 //! state that the rules could not have left behind (an island the tower does
 //! not have, a wing fuller than full) is refused.
+use std::fmt::{self, Write};
+use std::ops::RangeInclusive;
+
+use super::fields::Fields;
 use super::json::{Json, LARGEST_NUMBER};
 use crate::sim::rivals::Plan;
-
 use crate::sim::rules::{
     EXTRA_LIFE_EVERY, FLAP_COOLDOWN, HIGHEST_TIER, LAVA_Y_PX, MAX_LIVES,
     MOST_MERCY, WING_MAX, next_life_at,
 };
-
 use crate::sim::state::{
     Actor, Body, Class, Climb, Ghost, Kind, Lava, Life, Platform, Player,
     Shell, State, VERSION,
 };
-
 use crate::sim::tower::{ALL_RINGS, GOLD_TAKEN, ISLAND_COUNT, ISLANDS, Island};
-use std::fmt::{self, Write};
-use std::ops::RangeInclusive;
 
 /// The state as text.
 pub fn write(state: &State) -> String {
@@ -256,7 +255,7 @@ fn read_actor(json: &Json) -> Option<Actor> {
     Some(actor)
 }
 
-/// A rival's plan in one number, as the first game kept it: bits 0 and 1 say
+/// A rival's plan in one number, as the old game kept it: bits 0 and 1 say
 /// where it steers, bit 2 that it wants to beat its wings, bits 3 to 6 how long
 /// they rest, and all the others how long the plan still stands.
 fn packed(plan: Plan) -> i64 {
@@ -321,57 +320,4 @@ fn read_island(island: &Island, json: &Json) -> Option<Platform> {
     let in_place = now.tick == tick
         && rect.iter().map(Json::number).eq(now.rect.map(Some));
     (named && solid && in_place).then_some(now)
-}
-
-/// The fields of one object, read one at a time. `end` then says whether
-/// every field was read: a save may hold nothing the game does not know.
-pub(super) struct Fields<'a> {
-    fields: &'a [(String, Json)],
-    read: usize,
-}
-
-impl<'a> Fields<'a> {
-    pub(super) fn of(json: &'a Json) -> Option<Fields<'a>> {
-        Some(Fields { fields: json.object_fields()?, read: 0 })
-    }
-
-    pub(super) fn has(&self, key: &str) -> bool {
-        self.fields.iter().any(|(name, _)| name == key)
-    }
-
-    /// The field with this key. The reader refuses repeated keys, so asking
-    /// for each key once counts each field once.
-    pub(super) fn field(&mut self, key: &str) -> Option<&'a Json> {
-        let (_, value) = self.fields.iter().find(|(name, _)| name == key)?;
-        self.read += 1;
-        Some(value)
-    }
-
-    pub(super) fn object(&mut self, key: &str) -> Option<Fields<'a>> {
-        Fields::of(self.field(key)?)
-    }
-
-    pub(super) fn number(
-        &mut self,
-        key: &str,
-        range: RangeInclusive<i64>,
-    ) -> Option<i64> {
-        self.field(key)?.number().filter(|number| range.contains(number))
-    }
-
-    pub(super) fn bool(&mut self, key: &str) -> Option<bool> {
-        self.field(key)?.bool()
-    }
-
-    pub(super) fn named<T>(
-        &mut self,
-        key: &str,
-        from_name: fn(&str) -> Option<T>,
-    ) -> Option<T> {
-        from_name(self.field(key)?.text()?)
-    }
-
-    pub(super) fn end(self) -> Option<()> {
-        (self.read == self.fields.len()).then_some(())
-    }
 }

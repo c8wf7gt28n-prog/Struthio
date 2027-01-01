@@ -104,7 +104,7 @@ pub struct Settings {
     pub ghost: bool,
     /// The device buzzes, where it can.
     pub vibration: bool,
-    /// How the wings under the thumbs look.
+    /// How the bird and the wings under the thumbs look.
     pub plumage: Plumage,
 }
 
@@ -128,10 +128,7 @@ impl Default for Settings {
 impl Settings {
     /// The settings stored text holds, with the default for each one it lacks.
     pub(super) fn read(text: Option<&str>) -> Settings {
-        let defaults = Settings::default();
-        let Some(json) = text.and_then(|text| Json::read(text).ok()) else {
-            return defaults;
-        };
+        let (json, defaults) = (Json::stored(text), Settings::default());
         let volume = |key: &str, default: Volume| {
             let level = json
                 .field(key)

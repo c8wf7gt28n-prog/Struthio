@@ -36,7 +36,7 @@ impl Grace {
     pub const GIVEN: Grace =
         Grace { chord_ms: 160.0, late_wing: true, lift_ticks: 6 };
 
-    /// As the first STRUTHIO ARCADE had it, whose recordings are flown with it.
+    /// As the old game had it, whose recordings are flown with it.
     pub const NONE: Grace =
         Grace { chord_ms: TAPS_MS, late_wing: false, lift_ticks: 0 };
 }

@@ -5,7 +5,7 @@ use super::beats::Dart;
 use super::wings::Wings;
 use crate::sim::state::Side;
 
-/// The left pad where it lies when the frame is the playfield alone: the first
+/// The left pad where it lies when the frame is the playfield alone: the old
 /// game's wing region, three frame pixels to each of its own.
 const LEFT_WING_PAD: [f32; 4] = [24.0, 912.0, 336.0, 216.0];
 /// The right pad, likewise.
@@ -34,7 +34,7 @@ pub struct WingPads {
     /// it lies over them; with no size, there is none.
     pub both: [f32; 4],
     /// How far down a touch must flick to dart, in frame pixels. If nothing is
-    /// said it is a tenth of the pad's smaller side, as in the first game.
+    /// said it is a tenth of the pad's smaller side, as in the old game.
     pub dart_travel: Option<f32>,
 }
 
@@ -94,7 +94,7 @@ impl Default for WingPads {
     }
 }
 
-/// A rectangle by its edges, in the precision the first game measured with.
+/// A rectangle by its edges, in the precision the old game measured with.
 #[derive(Clone, Copy)]
 struct Edges {
     left: f64,

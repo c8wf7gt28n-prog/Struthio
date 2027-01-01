@@ -16,12 +16,10 @@
 //! assert_eq!(best.field("score").and_then(Json::number), Some(4250));
 //! assert_eq!(best.canonical(), r#"{"round":2,"score":4250}"#);
 //! ```
-use std::fmt::Write;
-
-/// Longer text than this is not read. A saved run is about twelve kilobytes.
+/// Longer text than this is not read. A saved run is about seven kilobytes.
 const TEXT_LIMIT_BYTES: usize = 256 * 1024;
 /// Lists and objects nested deeper than this are not read. A saved run nests
-/// five deep.
+/// six deep.
 const DEPTH_LIMIT: usize = 16;
 /// The largest whole number the old game's JavaScript holds exactly, and so
 /// the largest a save may carry (and the smallest, negated).
@@ -62,10 +60,16 @@ impl Json {
         if text.len() > TEXT_LIMIT_BYTES {
             return Err(Flaw::TooLong);
         }
-        let mut reader = Reader { text, at: 0 };
+        let mut reader = Reader { rest: text };
         let value = reader.value(DEPTH_LIMIT)?;
         reader.skip_space();
-        if reader.at == text.len() { Ok(value) } else { Err(Flaw::Malformed) }
+        if reader.rest.is_empty() { Ok(value) } else { Err(Flaw::Malformed) }
+    }
+
+    /// What stored text holds, which is nothing if it is missing or has a
+    /// flaw.
+    pub fn stored(text: Option<&str>) -> Json {
+        text.and_then(|text| Json::read(text).ok()).unwrap_or(Json::Null)
     }
 
     /// An object from its fields, in the order given.
@@ -123,22 +127,22 @@ impl Json {
             .map(|(_, value)| value)
     }
 
+    /// Whether this is a record that says it is of a format and version.
+    pub fn is_of(&self, format: &str, version: i64) -> bool {
+        self.field("format").and_then(Json::text) == Some(format)
+            && self.field("version").and_then(Json::number) == Some(version)
+    }
+
     fn write(&self, out: &mut String, order: Order) {
         match self {
             Json::Null => out.push_str("null"),
-            Json::Bool(value) => {
-                out.push_str(if *value { "true" } else { "false" })
-            }
-            Json::Number(value) => {
-                write!(out, "{value}").expect("writing to a string")
-            }
+            Json::Bool(value) => out.push_str(&value.to_string()),
+            Json::Number(value) => out.push_str(&value.to_string()),
             Json::Text(value) => write_text(out, value),
             Json::List(items) => {
                 out.push('[');
                 for (i, item) in items.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
+                    out.push_str(if i > 0 { "," } else { "" });
                     item.write(out, order);
                 }
                 out.push(']');
@@ -152,9 +156,7 @@ impl Json {
                 }
                 out.push('{');
                 for (i, (key, value)) in fields.into_iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
+                    out.push_str(if i > 0 { "," } else { "" });
                     write_text(out, key);
                     out.push(':');
                     value.write(out, order);
@@ -174,8 +176,8 @@ enum Order {
 /// Text in quotes, escaped exactly as `JSON.stringify` escapes it.
 fn write_text(out: &mut String, text: &str) {
     out.push('"');
-    for character in text.chars() {
-        match character {
+    for letter in text.chars() {
+        match letter {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             '\u{8}' => out.push_str("\\b"),
@@ -184,8 +186,7 @@ fn write_text(out: &mut String, text: &str) {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             control if control < ' ' => {
-                write!(out, "\\u{:04x}", control as u32)
-                    .expect("writing to a string")
+                out.push_str(&format!("\\u{:04x}", u32::from(control)))
             }
             plain => out.push(plain),
         }
@@ -193,131 +194,88 @@ fn write_text(out: &mut String, text: &str) {
     out.push('"');
 }
 
-/// A place in text being read.
+/// What is left to read of a text.
 struct Reader<'a> {
-    text: &'a str,
-    at: usize,
+    rest: &'a str,
 }
 
-impl Reader<'_> {
-    fn peek(&self) -> Option<u8> {
-        self.text.as_bytes().get(self.at).copied()
-    }
-
-    fn skip_space(&mut self) {
-        while matches!(self.peek(), Some(b' ' | b'\t' | b'\n' | b'\r')) {
-            self.at += 1;
-        }
-    }
-
-    /// Steps over `word` if it is next.
-    fn take(&mut self, word: &str) -> bool {
-        let found = self
-            .text
-            .as_bytes()
-            .get(self.at..)
-            .is_some_and(|rest| rest.starts_with(word.as_bytes()));
-        if found {
-            self.at += word.len();
-        }
-        found
-    }
-
-    fn expect(&mut self, word: &str) -> Result<(), Flaw> {
-        if self.take(word) { Ok(()) } else { Err(Flaw::Malformed) }
-    }
-
+impl<'a> Reader<'a> {
     /// One value, which may nest `depth` deep.
     fn value(&mut self, depth: usize) -> Result<Json, Flaw> {
         self.skip_space();
-        match self.peek().ok_or(Flaw::Malformed)? {
-            b'n' => self.expect("null").map(|()| Json::Null),
-            b't' => self.expect("true").map(|()| Json::Bool(true)),
-            b'f' => self.expect("false").map(|()| Json::Bool(false)),
-            b'"' => self.string().map(Json::Text),
-            b'-' | b'0'..=b'9' => self.number().map(Json::Number),
-            b'[' | b'{' if depth == 0 => Err(Flaw::TooDeep),
-            b'[' => self.list(depth - 1).map(Json::List),
-            b'{' => self.object(depth - 1).map(Json::Object),
+        match self.rest.chars().next().ok_or(Flaw::Malformed)? {
+            'n' => self.expect("null").map(|()| Json::Null),
+            't' => self.expect("true").map(|()| Json::Bool(true)),
+            'f' => self.expect("false").map(|()| Json::Bool(false)),
+            '"' => self.string().map(Json::Text),
+            '-' | '0'..='9' => self.number().map(Json::Number),
+            '[' | '{' if depth == 0 => Err(Flaw::TooDeep),
+            '[' => self.list(depth - 1).map(Json::List),
+            '{' => self.object(depth - 1).map(Json::Object),
             _ => Err(Flaw::Malformed),
         }
     }
 
     fn list(&mut self, depth: usize) -> Result<Vec<Json>, Flaw> {
-        self.expect("[")?;
-        let mut items = Vec::new();
-        self.skip_space();
-        if self.take("]") {
-            return Ok(items);
-        }
-        loop {
-            items.push(self.value(depth)?);
-            self.skip_space();
-            if self.take("]") {
-                return Ok(items);
-            }
-            self.expect(",")?;
-        }
+        self.between("[", "]", |reader, _| reader.value(depth))
     }
 
     fn object(&mut self, depth: usize) -> Result<Vec<(String, Json)>, Flaw> {
-        self.expect("{")?;
-        let mut fields: Vec<(String, Json)> = Vec::new();
-        self.skip_space();
-        if self.take("}") {
-            return Ok(fields);
-        }
-        loop {
-            self.skip_space();
-            let key = self.string()?;
+        self.between("{", "}", |reader, fields| {
+            reader.skip_space();
+            let key = reader.string()?;
             if fields.iter().any(|(name, _)| *name == key) {
                 return Err(Flaw::Repeated);
             }
-            self.skip_space();
-            self.expect(":")?;
-            fields.push((key, self.value(depth)?));
-            self.skip_space();
-            if self.take("}") {
-                return Ok(fields);
+            reader.skip_space();
+            reader.expect(":")?;
+            Ok((key, reader.value(depth)?))
+        })
+    }
+
+    /// Everything between two brackets, with a comma after all but the last.
+    /// `item` reads one more, and is shown those before it.
+    fn between<T>(
+        &mut self,
+        open: &str,
+        close: &str,
+        item: impl Fn(&mut Self, &[T]) -> Result<T, Flaw>,
+    ) -> Result<Vec<T>, Flaw> {
+        self.expect(open)?;
+        self.skip_space();
+        let mut items = Vec::new();
+        while !self.take(close) {
+            if !items.is_empty() {
+                self.expect(",")?;
             }
-            self.expect(",")?;
+            items.push(item(self, &items)?);
+            self.skip_space();
         }
+        Ok(items)
     }
 
     fn number(&mut self) -> Result<i64, Flaw> {
         let negative = self.take("-");
-        let start = self.at;
-        let mut value: i64 = 0;
-        while let Some(digit @ b'0'..=b'9') = self.peek() {
-            value = value * 10 + i64::from(digit - b'0');
-            if value > LARGEST_NUMBER {
-                return Err(Flaw::NotWhole);
-            }
-            self.at += 1;
+        let digits = self.take_while(|letter| letter.is_ascii_digit());
+        let padded = digits.len() > 1 && digits.starts_with('0');
+        if digits.is_empty() || padded {
+            return Err(Flaw::Malformed);
         }
-        let digits =
-            self.text.as_bytes().get(start..self.at).unwrap_or_default();
-        match (digits, self.peek()) {
-            ([], _) | ([b'0', _, ..], _) => Err(Flaw::Malformed),
-            (_, Some(b'.' | b'e' | b'E')) => Err(Flaw::NotWhole),
-            ([b'0'], _) if negative => Err(Flaw::NotWhole),
-            _ => Ok(if negative { -value } else { value }),
+        let number: i64 = digits.parse().map_err(|_| Flaw::NotWhole)?;
+        let goes_on = self.rest.starts_with(['.', 'e', 'E']);
+        let minus_zero = negative && number == 0;
+        if goes_on || minus_zero || number > LARGEST_NUMBER {
+            return Err(Flaw::NotWhole);
         }
+        Ok(if negative { -number } else { number })
     }
 
     fn string(&mut self) -> Result<String, Flaw> {
         self.expect("\"")?;
         let mut out = String::new();
         loop {
-            let run_start = self.at;
-            while !matches!(self.peek(), None | Some(b'"' | b'\\' | 0..0x20)) {
-                self.at += 1;
-            }
-            // The run ends at an ASCII byte or the end, so both ends are
-            // character boundaries.
-            out.push_str(
-                self.text.get(run_start..self.at).ok_or(Flaw::Malformed)?,
-            );
+            out += self
+                .take_while(|letter| !matches!(letter, '"' | '\\' | '\0'..' '));
             if self.take("\"") {
                 return Ok(out);
             }
@@ -328,18 +286,14 @@ impl Reader<'_> {
 
     /// The character an escape stands for, the backslash already read.
     fn escape(&mut self) -> Result<char, Flaw> {
-        let letter = self.peek().ok_or(Flaw::Malformed)?;
-        self.at += 1;
-        Ok(match letter {
-            b'"' => '"',
-            b'\\' => '\\',
-            b'/' => '/',
-            b'b' => '\u{8}',
-            b'f' => '\u{c}',
-            b'n' => '\n',
-            b'r' => '\r',
-            b't' => '\t',
-            b'u' => return self.escaped_character(),
+        Ok(match self.next()? {
+            mark @ ('"' | '\\' | '/') => mark,
+            'b' => '\u{8}',
+            'f' => '\u{c}',
+            'n' => '\n',
+            'r' => '\r',
+            't' => '\t',
+            'u' => self.escaped_character()?,
             _ => return Err(Flaw::Malformed),
         })
     }
@@ -347,32 +301,52 @@ impl Reader<'_> {
     /// A `\u` escape, or the two that make a pair, the `\u` of the first
     /// already read.
     fn escaped_character(&mut self) -> Result<char, Flaw> {
-        let first = self.four_hex()?;
-        let code = match first {
-            0xD800..0xDC00 => {
-                self.expect("\\u")?;
-                let second = self.four_hex()?;
-                if !(0xDC00..0xE000).contains(&second) {
-                    return Err(Flaw::Malformed);
-                }
-                0x10000 + ((first - 0xD800) << 10) + (second - 0xDC00)
-            }
-            _ => first,
-        };
-        char::from_u32(code).ok_or(Flaw::Malformed)
+        let mut units = vec![self.four_hex()?];
+        if matches!(units[0], 0xD800..0xDC00) {
+            self.expect("\\u")?;
+            units.push(self.four_hex()?);
+        }
+        let letter = char::decode_utf16(units).next();
+        letter.and_then(Result::ok).ok_or(Flaw::Malformed)
     }
 
-    fn four_hex(&mut self) -> Result<u32, Flaw> {
+    fn four_hex(&mut self) -> Result<u16, Flaw> {
         let mut code = 0;
         for _ in 0..4 {
-            let digit = self
-                .peek()
-                .and_then(|byte| char::from(byte).to_digit(16))
-                .ok_or(Flaw::Malformed)?;
-            code = code << 4 | digit;
-            self.at += 1;
+            let digit = self.next()?.to_digit(16).ok_or(Flaw::Malformed)?;
+            code = code << 4 | digit as u16;
         }
         Ok(code)
+    }
+
+    fn skip_space(&mut self) {
+        self.rest = self.rest.trim_start_matches([' ', '\t', '\n', '\r']);
+    }
+
+    fn expect(&mut self, word: &str) -> Result<(), Flaw> {
+        if self.take(word) { Ok(()) } else { Err(Flaw::Malformed) }
+    }
+
+    /// Steps over `word` if it is next.
+    fn take(&mut self, word: &str) -> bool {
+        let Some(after) = self.rest.strip_prefix(word) else { return false };
+        self.rest = after;
+        true
+    }
+
+    fn next(&mut self) -> Result<char, Flaw> {
+        let mut letters = self.rest.chars();
+        let next = letters.next().ok_or(Flaw::Malformed)?;
+        self.rest = letters.as_str();
+        Ok(next)
+    }
+
+    /// Steps over as many characters as are `wanted`, and gives them.
+    fn take_while(&mut self, wanted: impl Fn(char) -> bool) -> &'a str {
+        let end = self.rest.find(|letter| !wanted(letter));
+        let (taken, rest) = self.rest.split_at(end.unwrap_or(self.rest.len()));
+        self.rest = rest;
+        taken
     }
 }
 
