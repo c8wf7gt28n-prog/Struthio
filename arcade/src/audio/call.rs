@@ -64,8 +64,8 @@ pub(super) fn calls_for(event: &Event, state: &State) -> Vec<Call> {
 
 /// How far each egg of a chain is raised: up a pentatonic scale.
 const EGG_CHAIN_SEMITONES: [i32; 6] = [0, 2, 4, 7, 9, 12];
-/// How far each ring of a round is raised: up a major scale, which the gold
-/// ring's octave completes.
+/// How far each ring of a round is raised: the first six steps of a major
+/// scale. The gold ring sounds its keynote and the octave.
 const RING_SEMITONES: [i32; 6] = [0, 2, 4, 5, 7, 9];
 
 /// The `nth` step of a rising scale, the first being 1. Its top note is held

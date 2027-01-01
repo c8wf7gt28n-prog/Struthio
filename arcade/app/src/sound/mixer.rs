@@ -83,9 +83,9 @@ impl Mixer {
 /// A sound that is playing.
 pub(super) struct Playing {
     samples: Arc<[f32]>,
-    /// How many of its samples are played.
+    /// How many of its samples have gone by.
     place: f64,
-    /// How many more are with each one that the loudspeaker is given.
+    /// How many go by for each one that the loudspeaker is given.
     speed: f64,
     /// How loud it is on the left and on the right.
     sides: [f32; 2],

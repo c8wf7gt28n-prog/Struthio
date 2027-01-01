@@ -35,8 +35,8 @@ fn cue(priority: u8) -> Cue {
 }
 
 impl Cue {
-    /// The cue sheet, the most important first. The nine sounds of the old game
-    /// keep their priorities, and its flap the rest it took between two beats.
+    /// The cue sheet, the most important first. The nine sounds from the old
+    /// game keep their priorities, and the flap its rest between two beats.
     pub fn of(sound: Sound) -> Cue {
         match sound {
             Sound::RoundClear => cue(10).protected().on_the_beat(),

@@ -16,7 +16,7 @@ pub struct Speaker {
     /// changed to headphones for instance.
     broken: Arc<AtomicBool>,
     on: bool,
-    /// When it was last told to play; none since it was turned on.
+    /// When it was last told to play, if it has been since it was turned on.
     tried: Option<Instant>,
 }
 

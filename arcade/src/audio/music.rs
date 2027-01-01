@@ -151,8 +151,8 @@ struct Dip {
     release_ms: u16,
 }
 
-/// The dip an event calls for, if any, as the old game made them. Its curve
-/// went down to `depth`, and the music followed it half the way.
+/// The dip an event calls for, if any. The numbers are the old game's: it
+/// named a `depth`, and its music went half the way down to it.
 fn dip_under(event: &Event, now_ms: f64) -> Option<Dip> {
     let (depth, attack_ms, hold_ms, release_ms) = match *event {
         Event::Ring { .. } | Event::GoldRing => (0.82, 6, 12, 110),

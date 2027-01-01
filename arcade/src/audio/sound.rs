@@ -1,6 +1,6 @@
 //! The instrument: every sound the game can make, written as a few notes for
-//! the voices and synthesised once, before the first frame. The nine effects
-//! of the old game keep their recipes; the phrases for the menus and the ends
+//! the voices and synthesised once, before the first frame. Nine effects are
+//! the old game's, with their recipes; the phrases for the menus and the ends
 //! of a run are new, played on the same voices in the key of the music.
 use super::note::{Note, SAMPLE_RATE, note, samples};
 use super::voice::{
@@ -153,8 +153,8 @@ impl Sound {
     }
 }
 
-/// The loudest voice, finished at this gain, still leaves headroom below 1;
-/// `Play` brings each sound down to its place in the mix.
+/// The loudest sound, finished at this gain, still leaves headroom below 1;
+/// `Play` brings each down to its place in the mix.
 const FINISH_GAIN: f64 = 2.5;
 /// The old mixer's filter against a standing offset: each sample keeps this
 /// much of the one before.

@@ -1,7 +1,7 @@
 //! The sounds, synthesised, and when to play them.
 //!
 //! There are two halves. The `Instrument` makes every `Sound` of the game
-//! once, at start-up, on the voices of the old game's synthesiser, and teaches
+//! once, at start-up, in the manner of the old game's synthesiser, and teaches
 //! them to the host. The `Director` then decides what is heard: it listens to
 //! each tick of the rules and to the `Moment`s the session tells it about, and
 //! leaves `Request::Play` and `Request::Music` for the host. It pans a sound
@@ -38,9 +38,10 @@
 //! let mut state = State::new(7);
 //! director.moment(Moment::RunStart);
 //!
-//! // Every frame: the time first, then each `Signal::MusicAt`, then each tick.
-//! director.clock(16.7);
+//! // Every frame: where the music is, if it plays, then the time, then each
+//! // tick.
 //! director.music_at(5.0);
+//! director.clock(16.7);
 //! let events = step(&mut state, &Input::default());
 //! director.hear(&events, &state);
 //! requests.extend(director.requests());

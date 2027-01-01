@@ -71,7 +71,7 @@ impl Moment {
 }
 
 /// `Play`'s gain for a sound at the loudest volume. At the usual volume it is
-/// what the old game's effects bus, master gain and limiter came to.
+/// about what the old game's effects bus, master gain and limiter came to.
 const SOUND_FULL_GAIN: f32 = 0.24;
 /// How long the music takes to follow its volume.
 const VOLUME_GLIDE_MS: u16 = 100;
@@ -157,8 +157,8 @@ impl Director {
     }
 
     /// Tells the time, on the session's steady millisecond clock. Call it
-    /// once a frame, before anything else: dips in the music end and sounds
-    /// held for the beat are let go by this clock, on every screen.
+    /// once a frame, before its ticks: dips in the music end and sounds held
+    /// for the beat are let go by this clock, on every screen.
     pub fn clock(&mut self, now_ms: f64) {
         if now_ms.is_finite() && now_ms > self.now_ms {
             self.now_ms = now_ms;

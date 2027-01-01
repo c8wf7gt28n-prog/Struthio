@@ -1,8 +1,7 @@
 //! The instrument's voices. A voice is a wave or a hiss, softened by a one-pole
 //! filter and shaped by an envelope: a quick attack, a decay towards a
 //! sustained level while the note is held, and a release once it is let go.
-//! These are the old game's seven voices, number for number, and three new
-//! ones.
+//! Seven of the ten are the old game's, number for number; three are new.
 
 /// How one kind of note sounds.
 #[derive(Clone, Copy)]
@@ -11,7 +10,7 @@ pub(super) struct Voice {
     /// How much of each new sample the low-pass filter lets in: 1 is wide open.
     pub openness: f64,
     pub attack_samples: f64,
-    /// The time the decay takes to fall to 1/e of the way to `sustain`.
+    /// The time the decay takes until only 1/e of the way to `sustain` is left.
     pub decay_samples: f64,
     /// The level a held note settles at, 0 to 1. At 0 the note is a pluck.
     pub sustain: f64,
