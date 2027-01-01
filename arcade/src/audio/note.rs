@@ -7,13 +7,6 @@ use std::f64::consts::TAU;
 /// Samples a second, in every sound the instrument makes.
 pub const SAMPLE_RATE: u32 = 48_000;
 
-/// A sliding pitch is moved once in this many samples.
-const GLIDE_STRIDE_SAMPLES: usize = 32;
-/// An envelope below this is silence, and the note is over.
-const SILENCE: f64 = 0.0005;
-/// The hiss draws new noise eight times a cycle of the note it is played at.
-const HISS_DRAWS_A_CYCLE: f64 = 8.0;
-
 /// One note of a sound's recipe.
 pub(super) struct Note {
     pub voice: Voice,
@@ -31,6 +24,9 @@ pub(super) fn note(voice: Voice, midi: i32, held_ms: u32) -> Note {
     Note { voice, midi, starts_ms: 0, held_ms, level: 1.0 }
 }
 
+/// A sliding pitch is moved once in this many samples.
+const GLIDE_STRIDE_SAMPLES: usize = 32;
+
 impl Note {
     pub fn starting(self, starts_ms: u32) -> Note {
         Note { starts_ms, ..self }
@@ -43,12 +39,14 @@ impl Note {
     /// Adds the note to `mix`, which grows to hold as much of it as rings. A
     /// hiss is drawn with `dice`.
     pub fn sing(&self, dice: &mut u32, mix: &mut Vec<f64>) {
-        let (voice, held) = (&self.voice, samples(self.held_ms));
-        let start = samples(self.starts_ms);
+        let (start, held) = (samples(self.starts_ms), samples(self.held_ms));
         mix.resize(mix.len().max(start), 0.0);
 
+        let voice = &self.voice;
         let first_step = hertz(self.midi) / f64::from(SAMPLE_RATE);
-        let (mut step, mut tone, mut softened) = (0.0, Tone::default(), 0.0);
+        let mut step = first_step;
+        let mut tone = Tone::default();
+        let mut softened = 0.0;
         for (t, loudness) in voice.envelope(held).enumerate() {
             if t.is_multiple_of(GLIDE_STRIDE_SAMPLES) {
                 let along = (t as f64 / held as f64).min(1.0);
@@ -64,7 +62,8 @@ impl Note {
     }
 }
 
-const fn samples(ms: u32) -> usize {
+/// How many samples a time is.
+pub(super) const fn samples(ms: u32) -> usize {
     ms as usize * SAMPLE_RATE as usize / 1000
 }
 
@@ -79,16 +78,19 @@ pub(super) fn interval(semitones: f64) -> f64 {
     2f64.powf(semitones / 12.0)
 }
 
+/// An envelope below this is silence, and the note is over.
+const SILENCE: f64 = 0.0005;
+
 impl Voice {
     /// How loud a note is at each sample: held for so many of them, then let
     /// go, until it is silent.
     fn envelope(&self, held: usize) -> impl Iterator<Item = f64> {
-        let let_go = self.level_held(held as f64);
-        let fading =
-            move |t| let_go * (-f64::from(t) / self.release_samples).exp();
-        (0..held)
-            .map(|t| self.level_held(t as f64))
-            .chain((0_u32..).map(fading).take_while(|level| *level >= SILENCE))
+        let holding = (0..held).map(|t| self.level_held(t as f64));
+        let last = self.level_held(held as f64);
+        let fading = (0..)
+            .map(move |t| last * (-f64::from(t) / self.release_samples).exp())
+            .take_while(|level| *level >= SILENCE);
+        holding.chain(fading)
     }
 
     /// How loud it is `t` samples after the strike, while it is held.
@@ -112,6 +114,9 @@ struct Tone {
     hiss_level: Option<f64>,
 }
 
+/// The hiss draws new noise eight times a cycle of the note it is played at.
+const HISS_DRAWS_A_CYCLE: f64 = 8.0;
+
 impl Tone {
     /// The wave where it is now, -1 to 1. Then it moves on by a `step`.
     fn next(&mut self, wave: Wave, step: f64, dice: &mut u32) -> f64 {
@@ -132,6 +137,7 @@ impl Tone {
             self.hiss_phase = self.hiss_phase.fract();
             self.hiss_level = None;
         }
+        // The dice throw anything up to 2^32, and the level is from -1 to 1.
         let draw = || f64::from(rng::next(dice)) / 2f64.powi(31) - 1.0;
         *self.hiss_level.get_or_insert_with(draw)
     }

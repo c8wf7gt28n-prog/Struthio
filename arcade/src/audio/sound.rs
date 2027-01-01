@@ -2,7 +2,7 @@
 //! the voices and synthesised once, before the first frame. The nine effects
 //! of the old game keep their recipes; the phrases for the menus and the ends
 //! of a run are new, played on the same voices in the key of the music.
-use super::note::{Note, SAMPLE_RATE, note};
+use super::note::{Note, SAMPLE_RATE, note, samples};
 use super::voice::{
     CHIME, CLASH, DEATH, FLAP, PLINK, RING, SHUTTER, STING, THUD, WIN, fraction,
 };
@@ -142,7 +142,10 @@ impl Sound {
 
     /// The sound as mono samples, `SAMPLE_RATE` a second, between -1 and 1.
     fn synthesise(self) -> Vec<f32> {
-        let (mut dice, mut mix) = (rng::seed(0), Vec::new());
+        // The seed of the old instrument, and anew for each sound, so that it
+        // is the same every time.
+        let mut dice = rng::seed(0);
+        let mut mix = Vec::new();
         for note in self.recipe() {
             note.sing(&mut dice, &mut mix);
         }
@@ -156,8 +159,8 @@ const FINISH_GAIN: f64 = 2.5;
 /// The old mixer's filter against a standing offset: each sample keeps this
 /// much of the one before.
 const OFFSET_BLOCK_KEEP: f64 = fraction(32_604);
-/// Every sound is faded to nothing over this long after its last note.
-const TAIL_SAMPLES: usize = SAMPLE_RATE as usize / 100;
+/// Every sound is faded to nothing in the ten milliseconds after its last note.
+const TAIL_SAMPLES: usize = samples(10);
 
 /// Finishes a mix as the old mixer did, without its standing offset, and fades
 /// the last of it to nothing so that the sound cannot end on a click.
@@ -199,12 +202,14 @@ impl Instrument {
 
     /// What teaches a host every sound: one `Request::Learn` each.
     pub fn lessons(self) -> Vec<Request> {
-        let lesson = |(sound, samples): (Sound, Vec<f32>)| Request::Learn {
-            sound: sound.id(),
-            rate: SAMPLE_RATE,
-            samples,
-        };
-        Sound::ALL.into_iter().zip(self.sounds).map(lesson).collect()
+        let sounds = Sound::ALL.into_iter().zip(self.sounds);
+        sounds
+            .map(|(sound, samples)| Request::Learn {
+                sound: sound.id(),
+                rate: SAMPLE_RATE,
+                samples,
+            })
+            .collect()
     }
 }
 

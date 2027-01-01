@@ -34,14 +34,15 @@ pub(super) enum Wave {
     Hiss,
 }
 
+/// A row of the table below. These are its columns, in the old game's units:
+/// samples, semitones, and fractions as `fraction` reads them.
 const fn voice(
     wave: Wave,
     openness: i32,
-    envelope: [i32; 4],
+    [attack, decay, sustain, release]: [i32; 4],
     gain: i32,
     glide_semitones: i32,
 ) -> Voice {
-    let [attack, decay, sustain, release] = envelope;
     Voice {
         wave,
         openness: fraction(openness),
