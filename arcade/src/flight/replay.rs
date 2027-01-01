@@ -14,7 +14,8 @@ const LEAD_TICKS: f64 = 20.0;
 const TAIL_TICKS: f64 = 16.0;
 /// The slowest a replay flies: about a third of full speed.
 const SLOWEST: f64 = 0.34;
-/// How sharply it slows: the slowest speed is held for the middle of the slow stretch.
+/// How sharply it slows: the slowest speed is held for the middle of the slow
+/// stretch.
 const EASE_STEEPNESS: f64 = 2.2;
 
 /// The last seconds of a recorded run, flying again.
@@ -30,7 +31,8 @@ pub struct Replay {
     /// The first tick replayed, and the next one to fly.
     first: usize,
     next: usize,
-    /// Slow motion in hand: how much of the last tick flown the clock has paid for, never more than all of it.
+    /// Slow motion in hand: how much of the last tick flown the clock has paid
+    /// for, never more than all of it.
     paid: f64,
     steps: usize,
 }
@@ -51,9 +53,19 @@ impl Replay {
     /// `None`: nothing is on record.
     pub fn last(recorder: &Recorder, ticks: usize) -> Option<Replay> {
         let span = ticks.min(LONGEST_REPLAY_TICKS);
-        let first = recorder.ticks().saturating_sub(span).max(recorder.earliest_tick()?);
+        let first = recorder
+            .ticks()
+            .saturating_sub(span)
+            .max(recorder.earliest_tick()?);
         let state = recorder.state_before(first)?;
-        Some(Replay { recorder: recorder.clone(), state, first, next: first, paid: 1.0, steps: 0 })
+        Some(Replay {
+            recorder: recorder.clone(),
+            state,
+            first,
+            next: first,
+            paid: 1.0,
+            steps: 0,
+        })
     }
 
     /// Lets one tick of the clock pass. At full speed that flies one tick of
@@ -76,7 +88,8 @@ impl Replay {
         &self.state
     }
 
-    /// How far the replay's moment is from the tick before last to the last one flown, 0 to 1.
+    /// How far the replay's moment is from the tick before last to the last one
+    /// flown, 0 to 1.
     pub fn share(&self) -> f64 {
         self.paid
     }
@@ -84,11 +97,16 @@ impl Replay {
     /// How far along the replay is, from 0 to 1.
     pub fn progress(&self) -> f32 {
         let ticks = self.recorder.ticks() - self.first;
-        if ticks == 0 { 1.0 } else { (self.next - self.first) as f32 / ticks as f32 }
+        if ticks == 0 {
+            1.0
+        } else {
+            (self.next - self.first) as f32 / ticks as f32
+        }
     }
 
     /// How fast the replay is flying now: 1 is full speed, and near a big
-    /// moment it eases down to about a third. Effects and sounds can keep time with it.
+    /// moment it eases down to about a third. Effects and sounds can keep time
+    /// with it.
     pub fn speed(&self) -> f64 {
         speed_near(self.recorder.big_moments(), self.next)
     }
@@ -120,7 +138,11 @@ fn speed_near(big_moments: &[usize], tick: usize) -> f64 {
         if !(-TAIL_TICKS..=LEAD_TICKS).contains(&ticks_until) {
             return 1.0;
         }
-        let nearness = if ticks_until >= 0.0 { 1.0 - ticks_until / LEAD_TICKS } else { 1.0 + ticks_until / TAIL_TICKS };
+        let nearness = if ticks_until >= 0.0 {
+            1.0 - ticks_until / LEAD_TICKS
+        } else {
+            1.0 + ticks_until / TAIL_TICKS
+        };
         1.0 - (1.0 - SLOWEST) * (nearness * EASE_STEEPNESS).min(1.0)
     };
     big_moments.iter().map(slowed_by).fold(1.0, f64::min)
@@ -175,13 +197,19 @@ mod tests {
             (&[90, 100, 110], 127, 1.0),
         ];
         for (big_moments, tick, speed) in old_game {
-            assert_eq!(speed_near(big_moments, tick), speed, "{big_moments:?} at {tick}");
+            assert_eq!(
+                speed_near(big_moments, tick),
+                speed,
+                "{big_moments:?} at {tick}"
+            );
         }
     }
 
     #[test]
     fn overlapping_moments_never_stop_the_replay() {
-        let slowest = (0..300).map(|tick| speed_near(&[90, 100, 110], tick)).fold(1.0, f64::min);
+        let slowest = (0..300)
+            .map(|tick| speed_near(&[90, 100, 110], tick))
+            .fold(1.0, f64::min);
         assert!(slowest > 0.3);
     }
 
@@ -189,7 +217,8 @@ mod tests {
     fn a_replay_shows_exactly_the_states_the_run_passed_through() {
         for seed in [5, 77, 2024] {
             let (passed, recorder) = a_whole_run(seed);
-            let mut replay = Replay::last(&recorder, LONGEST_REPLAY_TICKS).expect("ticks are on record");
+            let mut replay = Replay::last(&recorder, LONGEST_REPLAY_TICKS)
+                .expect("ticks are on record");
             let first = recorder.ticks().saturating_sub(LONGEST_REPLAY_TICKS);
             let mut tick = first;
             assert_eq!(replay.state(), &passed[tick]);
@@ -198,7 +227,11 @@ mod tests {
                 let events = replay.step();
                 assert_eq!(events.is_some(), replay.state() != &before);
                 tick += usize::from(events.is_some());
-                assert_eq!(replay.state(), &passed[tick], "seed {seed}, tick {tick}");
+                assert_eq!(
+                    replay.state(),
+                    &passed[tick],
+                    "seed {seed}, tick {tick}"
+                );
             }
             assert_eq!(tick, recorder.ticks());
             assert_eq!(replay.state().shell, Shell::GameOver);
@@ -213,7 +246,8 @@ mod tests {
         for input in wander(5).take(LONGEST_REPLAY_TICKS) {
             happened.extend(recorder.step(&mut state, &input));
         }
-        let mut replay = Replay::last(&recorder, usize::MAX).expect("ticks are on record");
+        let mut replay =
+            Replay::last(&recorder, usize::MAX).expect("ticks are on record");
         let mut replayed = Vec::new();
         while !replay.finished() {
             replayed.extend(replay.step().into_iter().flatten());
@@ -225,24 +259,32 @@ mod tests {
     #[test]
     fn a_replay_slows_into_the_fatal_moment_and_never_stalls() {
         let (_, recorder) = a_whole_run(77);
-        let mut replay = Replay::last(&recorder, 600).expect("ticks are on record");
+        let mut replay =
+            Replay::last(&recorder, 600).expect("ticks are on record");
         let (mut steps, mut last_progress) = (0, 0.0);
         while !replay.finished() {
             replay.step();
             steps += 1;
-            assert!(replay.progress() >= last_progress && steps < 3 * 600, "it always moves on");
+            assert!(
+                replay.progress() >= last_progress && steps < 3 * 600,
+                "it always moves on"
+            );
             last_progress = replay.progress();
             if !replay.finished() {
                 assert!((0.3..=1.0).contains(&replay.speed()));
             }
         }
-        assert!(steps > 600 + 30, "the last ticks, at a third of the speed, took {steps} steps for 600 ticks");
+        assert!(
+            steps > 600 + 30,
+            "the last ticks, at a third of the speed, took {steps} steps for 600 ticks"
+        );
     }
 
     #[test]
     fn a_short_run_is_replayed_from_its_first_tick() {
         let (state, recorder) = flown(3, 250);
-        let mut replay = Replay::last(&recorder, LONGEST_REPLAY_TICKS).expect("ticks are on record");
+        let mut replay = Replay::last(&recorder, LONGEST_REPLAY_TICKS)
+            .expect("ticks are on record");
         assert_eq!(replay.state(), &State::new(3));
         assert_eq!(replay.progress(), 0.0);
         (0..2000).for_each(|_| drop(replay.step()));
@@ -253,8 +295,12 @@ mod tests {
     #[test]
     fn no_replay_is_longer_than_the_longest() {
         let (_, recorder) = flown(3, 5 * SNAPSHOT_TICKS - 1);
-        let replay = Replay::last(&recorder, usize::MAX).expect("ticks are on record");
-        assert_eq!(replay.state().tick as usize, recorder.ticks() - LONGEST_REPLAY_TICKS);
+        let replay =
+            Replay::last(&recorder, usize::MAX).expect("ticks are on record");
+        assert_eq!(
+            replay.state().tick as usize,
+            recorder.ticks() - LONGEST_REPLAY_TICKS
+        );
     }
 
     #[test]
@@ -265,7 +311,8 @@ mod tests {
     #[test]
     fn a_replay_is_open_to_a_take_over_after_half_a_second_and_until_it_ends() {
         let (_, recorder) = flown(3, 250);
-        let mut replay = Replay::last(&recorder, 100).expect("ticks are on record");
+        let mut replay =
+            Replay::last(&recorder, 100).expect("ticks are on record");
         for _ in 0..TAKE_OVER_GUARD_STEPS {
             assert!(!replay.open_to_take_over());
             replay.step();
@@ -281,8 +328,13 @@ mod tests {
     fn a_take_over_at_any_tick_hands_back_the_run_as_it_was_then() {
         let (passed, recorder) = a_whole_run(2024);
         let first = recorder.ticks().saturating_sub(LONGEST_REPLAY_TICKS);
-        for tick in (first..=recorder.ticks()).step_by(41).chain([first + 1, recorder.ticks() - 1, recorder.ticks()]) {
-            let mut replay = Replay::last(&recorder, LONGEST_REPLAY_TICKS).expect("ticks are on record");
+        for tick in (first..=recorder.ticks()).step_by(41).chain([
+            first + 1,
+            recorder.ticks() - 1,
+            recorder.ticks(),
+        ]) {
+            let mut replay = Replay::last(&recorder, LONGEST_REPLAY_TICKS)
+                .expect("ticks are on record");
             while replay.state().tick < passed[tick].tick {
                 replay.step();
             }
@@ -296,12 +348,16 @@ mod tests {
     #[test]
     fn a_second_chance_flown_the_same_way_is_the_same_run_and_replays_again() {
         let (passed, recorder) = a_whole_run(77);
-        let inputs: Vec<_> = recorder.flight().expect("whole").inputs().collect();
+        let inputs: Vec<_> =
+            recorder.flight().expect("whole").inputs().collect();
         let end = passed.last().expect("the run has states");
         let ticks = recorder.ticks();
-        for back in [1, 31, SNAPSHOT_TICKS, SNAPSHOT_TICKS + 250, LONGEST_REPLAY_TICKS] {
+        for back in
+            [1, 31, SNAPSHOT_TICKS, SNAPSHOT_TICKS + 250, LONGEST_REPLAY_TICKS]
+        {
             let taken_at = ticks.saturating_sub(back);
-            let mut replay = Replay::last(&recorder, LONGEST_REPLAY_TICKS).expect("ticks are on record");
+            let mut replay = Replay::last(&recorder, LONGEST_REPLAY_TICKS)
+                .expect("ticks are on record");
             while replay.state().tick < passed[taken_at].tick {
                 replay.step();
             }
@@ -311,11 +367,13 @@ mod tests {
             }
             assert_eq!(&state, end, "taken over {back} ticks from the end");
 
-            let practice = recorder.flight().expect("still recorded from the seed");
+            let practice =
+                recorder.flight().expect("still recorded from the seed");
             assert!(!practice.summary().ranked);
             assert!(practice.inputs().eq(inputs.iter().copied()));
 
-            let mut again = Replay::last(&recorder, LONGEST_REPLAY_TICKS).expect("ticks are on record");
+            let mut again = Replay::last(&recorder, LONGEST_REPLAY_TICKS)
+                .expect("ticks are on record");
             while !again.finished() {
                 again.step();
             }
@@ -327,7 +385,8 @@ mod tests {
     fn replaying_changes_nothing_in_the_recording() {
         let (_, recorder) = a_whole_run(5);
         let before = recorder.flight();
-        let mut replay = Replay::last(&recorder, 900).expect("ticks are on record");
+        let mut replay =
+            Replay::last(&recorder, 900).expect("ticks are on record");
         (0..500).for_each(|_| drop(replay.step()));
         drop(replay.take_over());
         assert_eq!(recorder.flight(), before);

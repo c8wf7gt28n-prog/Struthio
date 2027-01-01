@@ -58,7 +58,8 @@ fn rising_straight_up_beats_a_rival_six_pixels_higher() {
 }
 
 #[test]
-fn rising_straight_up_beats_a_rival_nine_pixels_higher_with_the_boxes_just_touching() {
+fn rising_straight_up_beats_a_rival_nine_pixels_higher_with_the_boxes_just_touching()
+ {
     assert_eq!(contact(0, -400, 9), Outcome::Win);
 }
 
@@ -82,8 +83,12 @@ fn every_contact_ends_as_the_old_rules_ended_it() {
     let mut contacts = 0;
     for row in include_str!("golden/joust.txt").lines() {
         let mut words = row.split(' ');
-        let mut number =
-            || words.next().and_then(|word| word.parse::<i64>().ok()).expect("a row opens with two speeds");
+        let mut number = || {
+            words
+                .next()
+                .and_then(|word| word.parse::<i64>().ok())
+                .expect("a row opens with two speeds")
+        };
         let (vx, vy) = (number(), number());
         let outcomes = words.next().expect("and then has its outcomes");
         for (rival_above_px, letter) in (-12..).zip(outcomes.chars()) {

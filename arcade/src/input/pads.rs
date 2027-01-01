@@ -5,7 +5,8 @@
 //! unplugged.
 use std::collections::BTreeMap;
 
-/// Any of these buttons flaps: the four face buttons, the bumpers and the triggers.
+/// Any of these buttons flaps: the four face buttons, the bumpers and the
+/// triggers.
 const FLAP_BUTTONS: u32 = 0x00ff;
 /// Select and Start on a pad with the standard layout.
 const START_BUTTONS_STANDARD: u32 = 0x0300;
@@ -25,7 +26,8 @@ const AXIS_CENTRED: f64 = 0.25;
 const AXIS_STUCK_POLLS: u32 = 45;
 /// A hat rests outside the range of a stick; an axis seen out here is a hat.
 const HAT_IDLE: f64 = 1.05;
-/// A hat reading this far past the end of the range still counts as a direction.
+/// A hat reading this far past the end of the range still counts as a
+/// direction.
 const HAT_RANGE: f64 = 1.001;
 
 /// What the controllers say, one pad or all of them together.
@@ -91,7 +93,8 @@ impl Pad {
         for (axis, &value) in self.axes.iter_mut().zip(axes) {
             axis.watch(f64::from(value));
         }
-        let stick = |index: usize| match (self.axes.get(index), axes.get(index)) {
+        let stick = |index: usize| match (self.axes.get(index), axes.get(index))
+        {
             (Some(axis), Some(&value)) if axis.is_stick() => f64::from(value),
             _ => 0.0,
         };
@@ -103,7 +106,11 @@ impl Pad {
             up: y < -AXIS_ON || pressed(DPAD_UP),
             down: y > AXIS_ON || pressed(DPAD_DOWN),
             flap: pressed(FLAP_BUTTONS),
-            start: pressed(if standard { START_BUTTONS_STANDARD } else { START_BUTTONS_RAW }),
+            start: pressed(if standard {
+                START_BUTTONS_STANDARD
+            } else {
+                START_BUTTONS_RAW
+            }),
         };
         for (axis, &value) in self.axes.iter().zip(axes) {
             if axis.hat {
@@ -139,7 +146,13 @@ pub struct Pads {
 impl Pads {
     /// Takes one pad's numbers as they read now, and returns what all the
     /// pads say together.
-    pub fn read(&mut self, index: u8, standard: bool, buttons: u32, axes: &[f32]) -> Reading {
+    pub fn read(
+        &mut self,
+        index: u8,
+        standard: bool,
+        buttons: u32,
+        axes: &[f32],
+    ) -> Reading {
         self.plugged.entry(index).or_default().read(standard, buttons, axes);
         self.together()
     }
@@ -152,7 +165,9 @@ impl Pads {
     }
 
     fn together(&self) -> Reading {
-        self.plugged.values().fold(Reading::default(), |all, pad| all.or(pad.reading))
+        self.plugged
+            .values()
+            .fold(Reading::default(), |all, pad| all.or(pad.reading))
     }
 }
 
@@ -166,22 +181,34 @@ mod tests {
     fn a_stick_points_once_it_is_past_half_way() {
         let mut pads = Pads::default();
         assert_eq!(pads.read(0, true, 0, &[0.5, -0.5]), Reading::default());
-        assert_eq!(pads.read(0, true, 0, &[0.51, -0.51]), Reading { right: true, up: true, ..Reading::default() });
-        assert_eq!(pads.read(0, true, 0, &[-0.9, 0.9]), Reading { left: true, down: true, ..Reading::default() });
+        assert_eq!(
+            pads.read(0, true, 0, &[0.51, -0.51]),
+            Reading { right: true, up: true, ..Reading::default() }
+        );
+        assert_eq!(
+            pads.read(0, true, 0, &[-0.9, 0.9]),
+            Reading { left: true, down: true, ..Reading::default() }
+        );
     }
 
     #[test]
     fn the_four_d_pad_buttons_point() {
         let mut pads = Pads::default();
         let reading = pads.read(0, false, DPAD_UP | DPAD_RIGHT, &RESTING);
-        assert_eq!(reading, Reading { up: true, right: true, ..Reading::default() });
+        assert_eq!(
+            reading,
+            Reading { up: true, right: true, ..Reading::default() }
+        );
     }
 
     #[test]
     fn face_buttons_bumpers_and_triggers_flap() {
         for button in 0..8 {
             let mut pads = Pads::default();
-            assert!(pads.read(0, true, 1 << button, &RESTING).flap, "button {button}");
+            assert!(
+                pads.read(0, true, 1 << button, &RESTING).flap,
+                "button {button}"
+            );
         }
         assert!(!Pads::default().read(0, true, !FLAP_BUTTONS, &RESTING).flap);
     }
@@ -189,7 +216,13 @@ mod tests {
     #[test]
     fn start_is_two_buttons_on_a_standard_pad_and_four_on_any_other() {
         let starts = |standard: bool| -> Vec<u32> {
-            (0..32).filter(|&button| Pads::default().read(0, standard, 1 << button, &RESTING).start).collect()
+            (0..32)
+                .filter(|&button| {
+                    Pads::default()
+                        .read(0, standard, 1 << button, &RESTING)
+                        .start
+                })
+                .collect()
         };
         assert_eq!(starts(true), [8, 9]);
         assert_eq!(starts(false), [8, 9, 10, 11]);
@@ -199,12 +232,21 @@ mod tests {
     fn an_axis_that_never_centred_is_ignored_after_45_polls() {
         let mut pads = Pads::default();
         for poll in 1..=45 {
-            assert!(pads.read(0, true, 0, &[1.0, 0.0]).right, "poll {poll} is still believed");
+            assert!(
+                pads.read(0, true, 0, &[1.0, 0.0]).right,
+                "poll {poll} is still believed"
+            );
         }
         assert!(!pads.read(0, true, 0, &[1.0, 0.0]).right, "poll 46 is not");
-        assert!(!pads.read(0, true, 0, &[-1.0, 0.0]).left, "and nor is anything it says later");
+        assert!(
+            !pads.read(0, true, 0, &[-1.0, 0.0]).left,
+            "and nor is anything it says later"
+        );
         pads.read(0, true, 0, &[0.1, 0.0]);
-        assert!(pads.read(0, true, 0, &[-1.0, 0.0]).left, "until it is seen at rest");
+        assert!(
+            pads.read(0, true, 0, &[-1.0, 0.0]).left,
+            "until it is seen at rest"
+        );
     }
 
     #[test]
@@ -233,7 +275,11 @@ mod tests {
         ];
         for (value, [up, right, down, left]) in ways {
             let reading = pads.read(0, false, 0, &[0.0, 0.0, 0.0, value]);
-            assert_eq!(reading, Reading { up, right, down, left, ..Reading::default() }, "hat at {value}");
+            assert_eq!(
+                reading,
+                Reading { up, right, down, left, ..Reading::default() },
+                "hat at {value}"
+            );
         }
         assert_eq!(pads.read(0, false, 0, &idle), Reading::default());
     }
@@ -242,7 +288,10 @@ mod tests {
     fn a_hat_on_the_first_axis_is_not_read_as_a_stick() {
         let mut pads = Pads::default();
         pads.read(0, false, 0, &[3.0, 0.0]);
-        assert_eq!(pads.read(0, false, 0, &[-1.0, 0.0]), Reading { up: true, ..Reading::default() });
+        assert_eq!(
+            pads.read(0, false, 0, &[-1.0, 0.0]),
+            Reading { up: true, ..Reading::default() }
+        );
     }
 
     #[test]
@@ -250,8 +299,14 @@ mod tests {
         let mut pads = Pads::default();
         pads.read(0, true, 1, &RESTING);
         let both = pads.read(3, true, DPAD_LEFT, &RESTING);
-        assert_eq!(both, Reading { flap: true, left: true, ..Reading::default() });
-        assert_eq!(pads.unplug(0), Reading { left: true, ..Reading::default() });
+        assert_eq!(
+            both,
+            Reading { flap: true, left: true, ..Reading::default() }
+        );
+        assert_eq!(
+            pads.unplug(0),
+            Reading { left: true, ..Reading::default() }
+        );
         assert_eq!(pads.unplug(3), Reading::default());
     }
 

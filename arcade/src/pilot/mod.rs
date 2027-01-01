@@ -111,7 +111,8 @@ const UNSTUCK_TICKS: i64 = 200;
 const WANDER_TICKS: std::ops::Range<u32> = 50..110;
 /// Getting nearer by less than this many pixels is not progress.
 const PROGRESS_PX: i64 = 2;
-/// Standing over an aim that is below: this long (ticks) walking off the island.
+/// Standing over an aim that is below: this long (ticks) walking off the
+/// island.
 const STEP_OFF_TICKS: i64 = 40;
 const STEP_OFF_BELOW_PX: i64 = 8;
 const STEP_OFF_ACROSS_PX: i64 = 30;
@@ -153,13 +154,26 @@ struct Meeting {
 }
 
 impl Meeting {
-    fn foreseen(me: Spot, player: &Body, seen: Spot, rival: &Body) -> Option<Meeting> {
+    fn foreseen(
+        me: Spot,
+        player: &Body,
+        seen: Spot,
+        rival: &Body,
+    ) -> Option<Meeting> {
         let (across, below) = (me.across(seen), me.below(seen));
         let closing = [rival.vx - player.vx, rival.vy - player.vy];
         (0..=FORESIGHT_TICKS).find_map(|in_ticks| {
-            let [across, below] = [across + closing[0] * in_ticks / 256, below + closing[1] * in_ticks / 256];
-            let touching = across.abs() <= TOUCH_ACROSS_PX && below.abs() <= TOUCH_HEIGHT_PX;
-            touching.then_some(Meeting { in_ticks, rival_higher_px: -below, rival_across_px: across })
+            let [across, below] = [
+                across + closing[0] * in_ticks / 256,
+                below + closing[1] * in_ticks / 256,
+            ];
+            let touching = across.abs() <= TOUCH_ACROSS_PX
+                && below.abs() <= TOUCH_HEIGHT_PX;
+            touching.then_some(Meeting {
+                in_ticks,
+                rival_higher_px: -below,
+                rival_across_px: across,
+            })
         })
     }
 }
@@ -220,7 +234,10 @@ impl Pilot {
     /// The pilot's input for the tick about to be played from `state`.
     pub fn fly(&mut self, state: &State) -> Input {
         let player = &state.player;
-        if state.shell != Shell::Play || !player.active() || state.climb.hold > 0 {
+        if state.shell != Shell::Play
+            || !player.active()
+            || state.climb.hold > 0
+        {
             return Input::default();
         }
         // Lava underfoot is felt, not thought about.
@@ -240,12 +257,15 @@ impl Pilot {
         i64::from(rng::next(&mut self.chance) % below.max(1))
     }
 
-    // ---- the eyes -------------------------------------------------------------------
+    // ---- the eyes
+    // -------------------------------------------------------------------
 
     fn look(&mut self, state: &State) {
         let reaction = self.habits.reaction_ticks;
         let wandering = self.draw(100) < i64::from(self.habits.lapses_percent);
-        self.looks_in = reaction + self.draw(reaction as u32 / 2) + if wandering { LAPSE_LOOKS * reaction } else { 0 };
+        self.looks_in = reaction
+            + self.draw(reaction as u32 / 2)
+            + if wandering { LAPSE_LOOKS * reaction } else { 0 };
         let me = Spot::of(&state.player.body);
         let quest = sight::quest(state, me);
         self.follow_progress(quest, me);
@@ -267,7 +287,8 @@ impl Pilot {
         let progress = &mut self.progress;
         let elapsed = std::mem::take(&mut self.looked_ago);
         if progress.quest != quest {
-            *progress = Progress { quest, nearest_px: distance, stalled_ticks: 0 };
+            *progress =
+                Progress { quest, nearest_px: distance, stalled_ticks: 0 };
         } else if distance < progress.nearest_px - PROGRESS_PX {
             (progress.nearest_px, progress.stalled_ticks) = (distance, 0);
         } else {
@@ -275,9 +296,14 @@ impl Pilot {
         }
         if self.progress.stalled_ticks > STUCK_TICKS && self.detour.is_none() {
             let side = if self.draw(2) == 0 { Side::Left } else { Side::Right };
-            let ticks = i64::from(WANDER_TICKS.start) + self.draw(WANDER_TICKS.end - WANDER_TICKS.start);
+            let ticks = i64::from(WANDER_TICKS.start)
+                + self.draw(WANDER_TICKS.end - WANDER_TICKS.start);
             self.detour = Some(Detour { side, ticks });
-            self.progress = Progress { quest, nearest_px: distance, stalled_ticks: UNSTUCK_TICKS };
+            self.progress = Progress {
+                quest,
+                nearest_px: distance,
+                stalled_ticks: UNSTUCK_TICKS,
+            };
         }
     }
 
@@ -288,50 +314,87 @@ impl Pilot {
             .filter(|actor| actor.life == Life::Mounted)
             .map(|actor| (self.judge(actor), actor))
             .collect();
-        let exposed = state.player.invulnerable <= SAFE_SHIMMER_TICKS && state.player.wing >= WINDED;
+        let exposed = state.player.invulnerable <= SAFE_SHIMMER_TICKS
+            && state.player.wing >= WINDED;
         if exposed && let Some(plan) = self.beware(state, me, &rivals) {
             return plan;
         }
         if self.resting {
             let climb = (state.player.wing - WINDED).max(0) * CLIMB_PX_A_BEAT;
-            return Plan { purpose: Purpose::Rest, aim: sight::perch(state, me, quest.spot, climb), ..Plan::default() };
+            return Plan {
+                purpose: Purpose::Rest,
+                aim: sight::perch(state, me, quest.spot, climb),
+                ..Plan::default()
+            };
         }
         let ring = Plan { aim: quest.spot, ..Plan::default() };
-        if self.progress.stalled_ticks > PATIENCE_TICKS || me.distance(quest.spot) < RING_IN_HAND_PX {
+        if self.progress.stalled_ticks > PATIENCE_TICKS
+            || me.distance(quest.spot) < RING_IN_HAND_PX
+        {
             return ring;
         }
-        let diving = state.player.grounded.is_none() && state.player.body.vy < FAST_FALL;
-        let strikes = rivals.iter().filter_map(|(seen, rival)| strike(me, *seen, rival, diving));
+        let diving =
+            state.player.grounded.is_none() && state.player.body.vy < FAST_FALL;
+        let strikes = rivals
+            .iter()
+            .filter_map(|(seen, rival)| strike(me, *seen, rival, diving));
         let eggs = state.actors.iter().filter_map(|actor| fetch(me, actor));
-        strikes.chain(eggs).min_by_key(|plan| me.distance(plan.aim)).unwrap_or(ring)
+        strikes
+            .chain(eggs)
+            .min_by_key(|plan| me.distance(plan.aim))
+            .unwrap_or(ring)
     }
 
     /// Where a rival seems to be: its height is easy to get wrong.
     fn judge(&mut self, rival: &Actor) -> Spot {
         let wrong = self.habits.misjudgement_px;
-        Spot::of(&rival.body).moved(0, self.draw(2 * wrong + 1) - i64::from(wrong))
+        Spot::of(&rival.body)
+            .moved(0, self.draw(2 * wrong + 1) - i64::from(wrong))
     }
 
     /// What to do about the first joust coming that is not surely won.
-    fn beware(&self, state: &State, me: Spot, rivals: &[(Spot, &Actor)]) -> Option<Plan> {
+    fn beware(
+        &self,
+        state: &State,
+        me: Spot,
+        rivals: &[(Spot, &Actor)],
+    ) -> Option<Plan> {
         let player = &state.player.body;
-        let meetings = rivals.iter().filter_map(|(seen, rival)| Meeting::foreseen(me, player, *seen, &rival.body));
-        let unsure = |meeting: &Meeting| meeting.rival_higher_px > -SURE_HEIGHT_PX;
-        let danger = meetings.filter(unsure).min_by_key(|meeting| meeting.in_ticks)?;
-        Some(if self.habits.uppercuts && !sight::roofed(state, me, UPPERCUT_HEADROOM_PX) {
-            Plan { purpose: Purpose::Uppercut, aim: me, ..Plan::default() }
-        } else {
-            let away = if danger.rival_across_px > 0 { -GIVE_WAY_PX } else { GIVE_WAY_PX };
-            Plan { purpose: Purpose::GiveWay, aim: me.moved(away, 0), ..Plan::default() }
-        })
+        let meetings = rivals.iter().filter_map(|(seen, rival)| {
+            Meeting::foreseen(me, player, *seen, &rival.body)
+        });
+        let unsure =
+            |meeting: &Meeting| meeting.rival_higher_px > -SURE_HEIGHT_PX;
+        let danger =
+            meetings.filter(unsure).min_by_key(|meeting| meeting.in_ticks)?;
+        Some(
+            if self.habits.uppercuts
+                && !sight::roofed(state, me, UPPERCUT_HEADROOM_PX)
+            {
+                Plan { purpose: Purpose::Uppercut, aim: me, ..Plan::default() }
+            } else {
+                let away = if danger.rival_across_px > 0 {
+                    -GIVE_WAY_PX
+                } else {
+                    GIVE_WAY_PX
+                };
+                Plan {
+                    purpose: Purpose::GiveWay,
+                    aim: me.moved(away, 0),
+                    ..Plan::default()
+                }
+            },
+        )
     }
 
-    // ---- the hands ------------------------------------------------------------------
+    // ---- the hands
+    // ------------------------------------------------------------------
 
     fn hands(&mut self, state: &State) -> Input {
         let player = &state.player;
         let me = Spot::of(&player.body);
-        let (across, below) = (me.across(self.plan.aim), me.below(self.plan.aim));
+        let (across, below) =
+            (me.across(self.plan.aim), me.below(self.plan.aim));
         let stick = self.stick_for(player, across, below);
         let beat = self.beat_for(player, below);
         let kind = match stick {
@@ -351,11 +414,14 @@ impl Pilot {
     /// Where the stick goes this tick, with the aim that far across and below.
     fn stick_for(&mut self, player: &Player, across: i64, below: i64) -> i64 {
         let grounded = player.grounded.is_some();
-        let over_the_aim = grounded && below > STEP_OFF_BELOW_PX && across.abs() < STEP_OFF_ACROSS_PX;
+        let over_the_aim = grounded
+            && below > STEP_OFF_BELOW_PX
+            && across.abs() < STEP_OFF_ACROSS_PX;
         if self.plan.purpose == Purpose::Rest {
             self.detour = None;
         } else if over_the_aim && self.detour.is_none() {
-            self.detour = Some(Detour { side: Side::of(across), ticks: STEP_OFF_TICKS });
+            self.detour =
+                Some(Detour { side: Side::of(across), ticks: STEP_OFF_TICKS });
         }
         let wanted = match (self.plan.purpose, self.detour, self.plan.round) {
             (Purpose::Uppercut, ..) => return self.let_go(),
@@ -373,8 +439,10 @@ impl Pilot {
     fn beat_for(&mut self, player: &Player, below: i64) -> bool {
         let (grounded, falling) = (player.grounded.is_some(), player.body.vy);
         let detouring = self.detour.is_some_and(|detour| detour.ticks > 0);
-        self.detour =
-            self.detour.map(|detour| Detour { ticks: detour.ticks - 1, ..detour }).filter(|detour| detour.ticks > 0);
+        self.detour = self
+            .detour
+            .map(|detour| Detour { ticks: detour.ticks - 1, ..detour })
+            .filter(|detour| detour.ticks > 0);
         self.beats_in -= 1;
         let wants_beat = match self.plan.purpose {
             Purpose::Uppercut => {
@@ -386,15 +454,21 @@ impl Pilot {
             Purpose::GiveWay => falling > -SIDESTEP_SPEED,
             Purpose::Rest if grounded => false,
             _ => {
-                let climb_speed = if below < -LONG_CLIMB_PX { LONG_CLIMB_SPEED } else { CLIMB_SPEED };
+                let climb_speed = if below < -LONG_CLIMB_PX {
+                    LONG_CLIMB_SPEED
+                } else {
+                    CLIMB_SPEED
+                };
                 (below < -NEAR_ENOUGH_PX && falling > -climb_speed)
-                    || ((1..JUST_BELOW_PX).contains(&below) && falling > FAST_FALL)
+                    || ((1..JUST_BELOW_PX).contains(&below)
+                        && falling > FAST_FALL)
                     || (detouring && !grounded && falling > DETOUR_FALL)
             }
         };
         let beat = wants_beat && self.beats_in <= 0;
         if beat {
-            self.beats_in = FLAP_COOLDOWN + self.draw(self.habits.late_ticks + 1);
+            self.beats_in =
+                FLAP_COOLDOWN + self.draw(self.habits.late_ticks + 1);
         }
         beat
     }
@@ -405,7 +479,8 @@ impl Pilot {
         self.stick
     }
 
-    /// Moves the stick to where it is wanted, unless it was moved only just now.
+    /// Moves the stick to where it is wanted, unless it was moved only just
+    /// now.
     fn steer(&mut self, wanted: i64) -> i64 {
         self.grip -= 1;
         if wanted != self.stick && self.grip <= 0 {
@@ -420,7 +495,9 @@ impl Pilot {
 /// a dart, if the pilot is free to dive and the rival is in the dart's cone.
 fn strike(me: Spot, seen: Spot, rival: &Actor, diving: bool) -> Option<Plan> {
     let (across, below) = (me.across(seen), me.below(seen));
-    if across.abs() > STRIKE_ACROSS_PX || !(-STRIKE_ABOVE_PX..=STRIKE_BELOW_PX).contains(&below) {
+    if across.abs() > STRIKE_ACROSS_PX
+        || !(-STRIKE_ABOVE_PX..=STRIKE_BELOW_PX).contains(&below)
+    {
         return None;
     }
     if below < SURE_HEIGHT_PX {
@@ -430,9 +507,14 @@ fn strike(me: Spot, seen: Spot, rival: &Actor, diving: bool) -> Option<Plan> {
             ..Plan::default()
         });
     }
-    let lead = (rival.body.vx.clamp(-MAX_AIR_SPEED, MAX_AIR_SPEED) * LEAD_TICKS).div_euclid(256);
+    let lead = (rival.body.vx.clamp(-MAX_AIR_SPEED, MAX_AIR_SPEED)
+        * LEAD_TICKS)
+        .div_euclid(256);
     // The rules' own dart: it finds a rival in the cone below, on one side.
-    let in_cone = diving && DIVE_BELOW_PX.contains(&below) && across != 0 && across.abs() <= below;
+    let in_cone = diving
+        && DIVE_BELOW_PX.contains(&below)
+        && across != 0
+        && across.abs() <= below;
     Some(Plan {
         purpose: Purpose::Strike,
         aim: seen.moved(lead, -STRIKE_HEIGHT_PX),
@@ -444,8 +526,10 @@ fn strike(me: Spot, seen: Spot, rival: &Actor, diving: bool) -> Option<Plan> {
 /// The plan to fetch an egg, or to be there when a falling rider becomes one.
 fn fetch(me: Spot, actor: &Actor) -> Option<Plan> {
     let egg = Spot::of(&actor.body);
-    let near = me.across(egg).abs() <= EGG_ACROSS_PX && me.below(egg).abs() <= EGG_HEIGHT_PX;
-    (matches!(actor.life, Life::Egg | Life::Dismounted) && near).then_some(Plan { aim: egg, ..Plan::default() })
+    let near = me.across(egg).abs() <= EGG_ACROSS_PX
+        && me.below(egg).abs() <= EGG_HEIGHT_PX;
+    (matches!(actor.life, Life::Egg | Life::Dismounted) && near)
+        .then_some(Plan { aim: egg, ..Plan::default() })
 }
 
 #[cfg(test)]
@@ -462,7 +546,8 @@ mod tests {
     fn facing_a_rival(offset: [i64; 2], speed: [i64; 2]) -> State {
         let mut state = State::new(5);
         state.climb.go = true;
-        state.player.body = Body { x: OPEN_SKY[0], y: OPEN_SKY[1], vx: 0, vy: 0 };
+        state.player.body =
+            Body { x: OPEN_SKY[0], y: OPEN_SKY[1], vx: 0, vy: 0 };
         state.actors.push(Actor {
             id: 1,
             kind: Kind::Rival,
@@ -492,7 +577,8 @@ mod tests {
     }
 
     fn flown(skill: Skill, seed: u32, ticks: i64) -> (State, Vec<Input>) {
-        let (mut state, mut pilot) = (State::new(seed), Pilot::new(skill, seed));
+        let (mut state, mut pilot) =
+            (State::new(seed), Pilot::new(skill, seed));
         let mut fly = || {
             let input = pilot.fly(&state);
             step(&mut state, &input);
@@ -505,9 +591,14 @@ mod tests {
     #[test]
     fn the_same_pilot_shown_the_same_states_flies_the_same_flight() {
         for skill in Skill::ALL {
-            let (first, second) = (flown(skill, 9, 3000), flown(skill, 9, 3000));
+            let (first, second) =
+                (flown(skill, 9, 3000), flown(skill, 9, 3000));
             assert_eq!(first, second);
-            assert_ne!(first.1, flown(skill, 10, 3000).1, "another seed is another flight");
+            assert_ne!(
+                first.1,
+                flown(skill, 10, 3000).1,
+                "another seed is another flight"
+            );
         }
     }
 
@@ -516,7 +607,11 @@ mod tests {
         let mut pilot = Pilot::new(Skill::Expert, 1);
         let mut state = State::new(1);
         state.player.invulnerable = 200;
-        assert_eq!(pilot.fly(&state), Input::default(), "out of sight after a death");
+        assert_eq!(
+            pilot.fly(&state),
+            Input::default(),
+            "out of sight after a death"
+        );
         state.player.invulnerable = 0;
         state.shell = Shell::GameOver;
         assert_eq!(pilot.fly(&state), Input::default(), "the game is over");
@@ -526,7 +621,11 @@ mod tests {
     fn every_skill_has_a_ring_within_half_a_minute() {
         for skill in Skill::ALL {
             let (state, _) = flown(skill, 4, 1800);
-            assert!(state.climb.ring_mask != 0 || state.climb.round > 1, "the {} pilot has no ring", skill.name());
+            assert!(
+                state.climb.ring_mask != 0 || state.climb.round > 1,
+                "the {} pilot has no ring",
+                skill.name()
+            );
         }
     }
 
@@ -535,7 +634,10 @@ mod tests {
         let mut state = State::new(1);
         state.player.lava = Lava::Sink;
         for skill in Skill::ALL {
-            assert_eq!(Pilot::new(skill, 1).fly(&state).flap, Some(Flap::Straight));
+            assert_eq!(
+                Pilot::new(skill, 1).fly(&state).flap,
+                Some(Flap::Straight)
+            );
         }
     }
 
@@ -544,8 +646,16 @@ mod tests {
         let state = facing_a_rival([10, -30], [0, 500]);
         for seed in 1..20 {
             let inputs = watched(Skill::Clumsy, seed, &state);
-            assert!(inputs.iter().any(|input| input.left && input.flap == Some(Flap::Left)), "seed {seed} stayed");
-            assert!(!inputs.iter().any(|input| input.right), "seed {seed} flew under the rival");
+            assert!(
+                inputs
+                    .iter()
+                    .any(|input| input.left && input.flap == Some(Flap::Left)),
+                "seed {seed} stayed"
+            );
+            assert!(
+                !inputs.iter().any(|input| input.right),
+                "seed {seed} flew under the rival"
+            );
         }
     }
 
@@ -556,8 +666,15 @@ mod tests {
         for seed in 1..20 {
             let skill = Skill::ALL[1 + seed as usize % 3];
             let inputs = watched(skill, seed, &state);
-            let first = inputs.iter().find(|input| *input != &Input::default()).expect("it does something");
-            assert_eq!(*first, Input { flap: Some(Flap::Straight), ..Input::default() }, "seed {seed}");
+            let first = inputs
+                .iter()
+                .find(|input| *input != &Input::default())
+                .expect("it does something");
+            assert_eq!(
+                *first,
+                Input { flap: Some(Flap::Straight), ..Input::default() },
+                "seed {seed}"
+            );
         }
     }
 
@@ -566,8 +683,16 @@ mod tests {
         let state = facing_a_rival([45, 18], [0, 0]);
         for skill in Skill::ALL {
             let inputs = watched(skill, 3, &state);
-            assert!(inputs.iter().any(|input| input.right), "the {} pilot did not close in", skill.name());
-            assert!(!inputs.iter().any(|input| input.left), "the {} pilot turned away", skill.name());
+            assert!(
+                inputs.iter().any(|input| input.right),
+                "the {} pilot did not close in",
+                skill.name()
+            );
+            assert!(
+                !inputs.iter().any(|input| input.left),
+                "the {} pilot turned away",
+                skill.name()
+            );
         }
     }
 
@@ -583,7 +708,10 @@ mod tests {
     fn a_rival_in_the_cone_below_gets_a_dart() {
         let state = facing_a_rival([20, 30], [0, 0]);
         let inputs = watched(Skill::Expert, 3, &state);
-        assert_eq!(inputs.iter().find_map(|input| input.dart), Some(Side::Right));
+        assert_eq!(
+            inputs.iter().find_map(|input| input.dart),
+            Some(Side::Right)
+        );
     }
 
     #[test]
@@ -591,13 +719,20 @@ mod tests {
         let mut state = facing_a_rival([-40, 30], [0, 0]);
         (state.actors[0].kind, state.actors[0].life) = (Kind::Egg, Life::Egg);
         let inputs = watched(Skill::Keen, 3, &state);
-        assert!(inputs.iter().any(|input| input.left) && !inputs.iter().any(|input| input.right));
-        assert!(inputs.iter().all(|input| input.flap.is_none()), "the egg is below: no climbing");
+        assert!(
+            inputs.iter().any(|input| input.left)
+                && !inputs.iter().any(|input| input.right)
+        );
+        assert!(
+            inputs.iter().all(|input| input.flap.is_none()),
+            "the egg is below: no climbing"
+        );
     }
 
     #[test]
     fn tired_it_stands_until_its_wings_are_fresh() {
-        let (mut state, mut pilot) = (State::new(2), Pilot::new(Skill::Steady, 2));
+        let (mut state, mut pilot) =
+            (State::new(2), Pilot::new(Skill::Steady, 2));
         state.player.wing = TIRED - 1;
         let mut rested_at = None;
         for tick in 0..400 {
@@ -616,7 +751,8 @@ mod tests {
     fn more_skill_scores_more() {
         let total = |skill: Skill| -> i64 {
             let run = |seed: u32| {
-                let (mut state, mut pilot) = (State::new(seed), Pilot::new(skill, seed));
+                let (mut state, mut pilot) =
+                    (State::new(seed), Pilot::new(skill, seed));
                 while state.shell == Shell::Play && state.tick < 60_000 {
                     let input = pilot.fly(&state);
                     step(&mut state, &input);

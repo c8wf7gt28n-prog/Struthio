@@ -20,7 +20,8 @@ use std::fmt::Write;
 
 /// Longer text than this is not read. A saved run is about twelve kilobytes.
 const TEXT_LIMIT_BYTES: usize = 256 * 1024;
-/// Lists and objects nested deeper than this are not read. A saved run nests five deep.
+/// Lists and objects nested deeper than this are not read. A saved run nests
+/// five deep.
 const DEPTH_LIMIT: usize = 16;
 /// The largest whole number the old game's JavaScript holds exactly, and so
 /// the largest a save may carry (and the smallest, negated).
@@ -46,7 +47,8 @@ pub enum Flaw {
     TooLong,
     /// Nested deeper than `DEPTH_LIMIT`.
     TooDeep,
-    /// A fraction, an exponent, a minus zero or a number beyond `LARGEST_NUMBER`.
+    /// A fraction, an exponent, a minus zero or a number beyond
+    /// `LARGEST_NUMBER`.
     NotWhole,
     /// An object names the same key twice.
     Repeated,
@@ -68,7 +70,12 @@ impl Json {
 
     /// An object from its fields, in the order given.
     pub fn object<const N: usize>(fields: [(&str, Json); N]) -> Json {
-        Json::Object(fields.into_iter().map(|(key, value)| (key.to_string(), value)).collect())
+        Json::Object(
+            fields
+                .into_iter()
+                .map(|(key, value)| (key.to_string(), value))
+                .collect(),
+        )
     }
 
     /// The value as text, fields in the order they are held: what
@@ -110,14 +117,21 @@ impl Json {
 
     /// One field of an object, by its key.
     pub fn field(&self, key: &str) -> Option<&Json> {
-        self.object_fields()?.iter().find(|(name, _)| name == key).map(|(_, value)| value)
+        self.object_fields()?
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value)
     }
 
     fn write(&self, out: &mut String, order: Order) {
         match self {
             Json::Null => out.push_str("null"),
-            Json::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
-            Json::Number(value) => write!(out, "{value}").expect("writing to a string"),
+            Json::Bool(value) => {
+                out.push_str(if *value { "true" } else { "false" })
+            }
+            Json::Number(value) => {
+                write!(out, "{value}").expect("writing to a string")
+            }
             Json::Text(value) => write_text(out, value),
             Json::List(items) => {
                 out.push('[');
@@ -132,7 +146,8 @@ impl Json {
             Json::Object(fields) => {
                 let mut fields: Vec<&(String, Json)> = fields.iter().collect();
                 if order == Order::Sorted {
-                    // Rust compares text by code point, which is the order the old game sorts in.
+                    // Rust compares text by code point, which is the order the
+                    // old game sorts in.
                     fields.sort_by(|a, b| a.0.cmp(&b.0));
                 }
                 out.push('{');
@@ -168,7 +183,10 @@ fn write_text(out: &mut String, text: &str) {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            control if control < ' ' => write!(out, "\\u{:04x}", control as u32).expect("writing to a string"),
+            control if control < ' ' => {
+                write!(out, "\\u{:04x}", control as u32)
+                    .expect("writing to a string")
+            }
             plain => out.push(plain),
         }
     }
@@ -194,7 +212,11 @@ impl Reader<'_> {
 
     /// Steps over `word` if it is next.
     fn take(&mut self, word: &str) -> bool {
-        let found = self.text.as_bytes().get(self.at..).is_some_and(|rest| rest.starts_with(word.as_bytes()));
+        let found = self
+            .text
+            .as_bytes()
+            .get(self.at..)
+            .is_some_and(|rest| rest.starts_with(word.as_bytes()));
         if found {
             self.at += word.len();
         }
@@ -273,7 +295,8 @@ impl Reader<'_> {
             }
             self.at += 1;
         }
-        let digits = self.text.as_bytes().get(start..self.at).unwrap_or_default();
+        let digits =
+            self.text.as_bytes().get(start..self.at).unwrap_or_default();
         match (digits, self.peek()) {
             ([], _) | ([b'0', _, ..], _) => Err(Flaw::Malformed),
             (_, Some(b'.' | b'e' | b'E')) => Err(Flaw::NotWhole),
@@ -290,8 +313,11 @@ impl Reader<'_> {
             while !matches!(self.peek(), None | Some(b'"' | b'\\' | 0..0x20)) {
                 self.at += 1;
             }
-            // The run ends at an ASCII byte or the end, so both ends are character boundaries.
-            out.push_str(self.text.get(run_start..self.at).ok_or(Flaw::Malformed)?);
+            // The run ends at an ASCII byte or the end, so both ends are
+            // character boundaries.
+            out.push_str(
+                self.text.get(run_start..self.at).ok_or(Flaw::Malformed)?,
+            );
             if self.take("\"") {
                 return Ok(out);
             }
@@ -318,7 +344,8 @@ impl Reader<'_> {
         })
     }
 
-    /// A `\u` escape, or the two that make a pair, the `\u` of the first already read.
+    /// A `\u` escape, or the two that make a pair, the `\u` of the first
+    /// already read.
     fn escaped_character(&mut self) -> Result<char, Flaw> {
         let first = self.four_hex()?;
         let code = match first {
@@ -338,7 +365,10 @@ impl Reader<'_> {
     fn four_hex(&mut self) -> Result<u32, Flaw> {
         let mut code = 0;
         for _ in 0..4 {
-            let digit = self.peek().and_then(|byte| char::from(byte).to_digit(16)).ok_or(Flaw::Malformed)?;
+            let digit = self
+                .peek()
+                .and_then(|byte| char::from(byte).to_digit(16))
+                .ok_or(Flaw::Malformed)?;
             code = code << 4 | digit;
             self.at += 1;
         }
@@ -352,9 +382,24 @@ mod tests {
 
     #[test]
     fn every_kind_of_value_is_read() {
-        let value = Json::read(" { \"a\" : [ 1 , -2 , true , false , null ] , \"b\" : \"c\" } ").unwrap();
-        let list = [Json::Number(1), Json::Number(-2), Json::Bool(true), Json::Bool(false), Json::Null];
-        assert_eq!(value, Json::object([("a", Json::List(list.to_vec())), ("b", Json::Text("c".into()))]));
+        let value = Json::read(
+            " { \"a\" : [ 1 , -2 , true , false , null ] , \"b\" : \"c\" } ",
+        )
+        .unwrap();
+        let list = [
+            Json::Number(1),
+            Json::Number(-2),
+            Json::Bool(true),
+            Json::Bool(false),
+            Json::Null,
+        ];
+        assert_eq!(
+            value,
+            Json::object([
+                ("a", Json::List(list.to_vec())),
+                ("b", Json::Text("c".into()))
+            ])
+        );
         assert_eq!(Json::read("[]"), Ok(Json::List(vec![])));
         assert_eq!(Json::read("{}"), Ok(Json::Object(vec![])));
         assert_eq!(Json::read("0"), Ok(Json::Number(0)));
@@ -363,7 +408,13 @@ mod tests {
     #[test]
     fn what_is_written_is_read_back_the_same() {
         let text = "quote \" slash \\ solidus / tab \t line \n bell \u{7} delete \u{7f} é 月 🌙";
-        let value = Json::object([(text, Json::List(vec![Json::Text(text.into()), Json::Number(-LARGEST_NUMBER)]))]);
+        let value = Json::object([(
+            text,
+            Json::List(vec![
+                Json::Text(text.into()),
+                Json::Number(-LARGEST_NUMBER),
+            ]),
+        )]);
         assert_eq!(Json::read(&value.written()), Ok(value.clone()));
         assert_eq!(Json::read(&value.canonical()), Ok(value));
     }
@@ -372,32 +423,58 @@ mod tests {
     fn text_is_escaped_as_the_old_game_escaped_it() {
         // JSON.stringify("\" \\ / \b \f \n \r \t \u0001 \u001f \u007f é 🌙")
         let text = "\" \\ / \u{8} \u{c} \n \r \t \u{1} \u{1f} \u{7f} é 🌙";
-        let expected = r#""\" \\ / \b \f \n \r \t \u0001 \u001f "#.to_string() + "\u{7f} é 🌙\"";
+        let expected = r#""\" \\ / \b \f \n \r \t \u0001 \u001f "#.to_string()
+            + "\u{7f} é 🌙\"";
         assert_eq!(Json::Text(text.into()).written(), expected);
     }
 
     #[test]
     fn escapes_are_read_and_pairs_are_joined() {
-        assert_eq!(Json::read(r#""\u0041\u00e9\uD83C\uDF19\/""#), Ok(Json::Text("Aé🌙/".into())));
-        for half in [r#""\uD83C""#, r#""\uDF19""#, r#""\uD83C\u0041""#, r#""\uD83Cx""#] {
+        assert_eq!(
+            Json::read(r#""\u0041\u00e9\uD83C\uDF19\/""#),
+            Ok(Json::Text("Aé🌙/".into()))
+        );
+        for half in
+            [r#""\uD83C""#, r#""\uDF19""#, r#""\uD83C\u0041""#, r#""\uD83Cx""#]
+        {
             assert_eq!(Json::read(half), Err(Flaw::Malformed), "{half}");
         }
     }
 
     #[test]
     fn canonical_text_sorts_keys_at_every_depth_and_written_text_does_not() {
-        let value = Json::read(r#"{"b":{"z":1,"a":2},"a":[{"d":1,"c":2}],"B":0}"#).unwrap();
-        assert_eq!(value.written(), r#"{"b":{"z":1,"a":2},"a":[{"d":1,"c":2}],"B":0}"#);
-        assert_eq!(value.canonical(), r#"{"B":0,"a":[{"c":2,"d":1}],"b":{"a":2,"z":1}}"#);
+        let value =
+            Json::read(r#"{"b":{"z":1,"a":2},"a":[{"d":1,"c":2}],"B":0}"#)
+                .unwrap();
+        assert_eq!(
+            value.written(),
+            r#"{"b":{"z":1,"a":2},"a":[{"d":1,"c":2}],"B":0}"#
+        );
+        assert_eq!(
+            value.canonical(),
+            r#"{"B":0,"a":[{"c":2,"d":1}],"b":{"a":2,"z":1}}"#
+        );
     }
 
     #[test]
     fn only_whole_numbers_the_old_game_could_hold_are_read() {
-        assert_eq!(Json::read("9007199254740991"), Ok(Json::Number(LARGEST_NUMBER)));
-        assert_eq!(Json::read("-9007199254740991"), Ok(Json::Number(-LARGEST_NUMBER)));
-        for text in
-            ["9007199254740992", "-9007199254740992", "1.0", "1e3", "2E2", "-0", "123456789012345678901234567890"]
-        {
+        assert_eq!(
+            Json::read("9007199254740991"),
+            Ok(Json::Number(LARGEST_NUMBER))
+        );
+        assert_eq!(
+            Json::read("-9007199254740991"),
+            Ok(Json::Number(-LARGEST_NUMBER))
+        );
+        for text in [
+            "9007199254740992",
+            "-9007199254740992",
+            "1.0",
+            "1e3",
+            "2E2",
+            "-0",
+            "123456789012345678901234567890",
+        ] {
             assert_eq!(Json::read(text), Err(Flaw::NotWhole), "{text}");
         }
         for text in ["01", "-", "+1", "-a", ".5", "1 2", "0x10"] {
@@ -446,23 +523,37 @@ mod tests {
         assert!(Json::read(&nested(DEPTH_LIMIT)).is_ok());
         assert_eq!(Json::read(&nested(DEPTH_LIMIT + 1)), Err(Flaw::TooDeep));
         assert_eq!(Json::read(&"[".repeat(100_000)), Err(Flaw::TooDeep));
-        assert_eq!(Json::read(&"{\"a\":".repeat(DEPTH_LIMIT + 1)), Err(Flaw::TooDeep));
+        assert_eq!(
+            Json::read(&"{\"a\":".repeat(DEPTH_LIMIT + 1)),
+            Err(Flaw::TooDeep)
+        );
     }
 
     #[test]
     fn text_is_read_to_the_size_limit_and_no_longer() {
         let padded = |length: usize| format!("{}1", " ".repeat(length - 1));
         assert_eq!(Json::read(&padded(TEXT_LIMIT_BYTES)), Ok(Json::Number(1)));
-        assert_eq!(Json::read(&padded(TEXT_LIMIT_BYTES + 1)), Err(Flaw::TooLong));
+        assert_eq!(
+            Json::read(&padded(TEXT_LIMIT_BYTES + 1)),
+            Err(Flaw::TooLong)
+        );
     }
 
     #[test]
     fn no_cut_of_any_text_panics_the_reader() {
-        let text = r#"{"é月🌙":["\uD83C\uDF19\n",-12,true,null,{"k":"v"}]," ":false}"#;
+        let text =
+            r#"{"é月🌙":["\uD83C\uDF19\n",-12,true,null,{"k":"v"}]," ":false}"#;
         let whole = Json::read(text).unwrap();
         for (end, _) in text.char_indices() {
-            assert!(Json::read(&text[..end]).is_err(), "the first {end} bytes were read as a value");
-            for start in text.char_indices().map(|(start, _)| start).filter(|start| *start <= end) {
+            assert!(
+                Json::read(&text[..end]).is_err(),
+                "the first {end} bytes were read as a value"
+            );
+            for start in text
+                .char_indices()
+                .map(|(start, _)| start)
+                .filter(|start| *start <= end)
+            {
                 // Any slice at all: some are values, none may panic.
                 let _ = Json::read(&text[start..end]);
             }

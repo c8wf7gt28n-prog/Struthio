@@ -1,8 +1,10 @@
-//! The paint the rings are made of: a canvas that takes colour a layer at a time.
+//! The paint the rings are made of: a canvas that takes colour a layer at a
+//! time.
 //!
-//! The old game painted its rings this way when it loaded, and the arithmetic here is the old game's, rounding and
-//! all: a canvas holds colour that is not yet multiplied by its alpha, in bytes, and becomes a `Surface` only when
-//! the picture is finished.
+//! The old game painted its rings this way when it loaded, and the arithmetic
+//! here is the old game's, rounding and all: a canvas holds colour that is not
+//! yet multiplied by its alpha, in bytes, and becomes a `Surface` only when the
+//! picture is finished.
 use crate::gfx::Surface;
 
 /// Red, green and blue, each 0 to 255.
@@ -15,7 +17,9 @@ pub const fn colour(hex: u32) -> Colour {
 
 /// A colour between two: `from` at 0, `to` at 1.
 pub fn mix(from: Colour, to: Colour, along: f64) -> Colour {
-    std::array::from_fn(|channel| from[channel] + (to[channel] - from[channel]) * along)
+    std::array::from_fn(|channel| {
+        from[channel] + (to[channel] - from[channel]) * along
+    })
 }
 
 /// 0 below `from`, 1 beyond `to`, and an eased slope between; `from` may be
@@ -43,7 +47,8 @@ const FAINTEST: f64 = 0.004;
 pub struct Canvas {
     width: usize,
     height: usize,
-    /// Red, green, blue and alpha for each pixel, the colour not yet multiplied by the alpha.
+    /// Red, green, blue and alpha for each pixel, the colour not yet multiplied
+    /// by the alpha.
     rgba: Vec<u8>,
 }
 
@@ -59,9 +64,13 @@ impl Canvas {
     }
 
     /// The centre of every pixel, row after row.
-    pub fn pixel_centres(&self) -> impl Iterator<Item = (usize, usize, f64, f64)> + use<> {
+    pub fn pixel_centres(
+        &self,
+    ) -> impl Iterator<Item = (usize, usize, f64, f64)> + use<> {
         let (width, height) = (self.width, self.height);
-        (0..height).flat_map(move |y| (0..width).map(move |x| (x, y, x as f64 + 0.5, y as f64 + 0.5)))
+        (0..height).flat_map(move |y| {
+            (0..width).map(move |x| (x, y, x as f64 + 0.5, y as f64 + 0.5))
+        })
     }
 
     /// Lays a colour over one pixel, as opaque as `opacity` says: 0 to 1.
@@ -74,7 +83,8 @@ impl Canvas {
         let (beneath, paint) = (f64::from(pixel[3]) / 255.0, opacity.min(1.0));
         let alpha = paint + beneath * (1.0 - paint);
         for channel in 0..3 {
-            let blended = colour[channel] * paint + f64::from(pixel[channel]) * beneath * (1.0 - paint);
+            let blended = colour[channel] * paint
+                + f64::from(pixel[channel]) * beneath * (1.0 - paint);
             pixel[channel] = byte(blended / alpha.max(1e-6));
         }
         pixel[3] = byte(alpha * 255.0);

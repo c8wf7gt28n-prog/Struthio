@@ -20,7 +20,8 @@ pub enum Skill {
 }
 
 impl Skill {
-    pub const ALL: [Skill; 4] = [Skill::Clumsy, Skill::Steady, Skill::Keen, Skill::Expert];
+    pub const ALL: [Skill; 4] =
+        [Skill::Clumsy, Skill::Steady, Skill::Keen, Skill::Expert];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -72,6 +73,20 @@ static HABITS: [Habits; 4] = [
         lapses_percent: 12,
         uppercuts: true,
     },
-    Habits { reaction_ticks: 10, late_ticks: 2, grip_ticks: 5, misjudgement_px: 3, lapses_percent: 5, uppercuts: true },
-    Habits { reaction_ticks: 7, late_ticks: 1, grip_ticks: 3, misjudgement_px: 1, lapses_percent: 1, uppercuts: true },
+    Habits {
+        reaction_ticks: 10,
+        late_ticks: 2,
+        grip_ticks: 5,
+        misjudgement_px: 3,
+        lapses_percent: 5,
+        uppercuts: true,
+    },
+    Habits {
+        reaction_ticks: 7,
+        late_ticks: 1,
+        grip_ticks: 3,
+        misjudgement_px: 1,
+        lapses_percent: 1,
+        uppercuts: true,
+    },
 ];

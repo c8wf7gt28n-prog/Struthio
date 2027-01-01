@@ -1,25 +1,39 @@
 //! The app and its window, as iOS starts them, hides them and shows them again.
 use super::stage::Stage;
 use objc2::rc::{Allocated, Retained};
-use objc2::{ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
-use objc2_ui_kit::{
-    UIApplication, UIApplicationDelegate, UIRectEdge, UIResponder, UIScene, UISceneConnectionOptions, UISceneDelegate,
-    UISceneSession, UIViewController, UIWindow, UIWindowScene, UIWindowSceneDelegate,
+
+use objc2::{
+    ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class,
+    msg_send,
 };
+
+use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
+
+use objc2_ui_kit::{
+    UIApplication, UIApplicationDelegate, UIRectEdge, UIResponder, UIScene,
+    UISceneConnectionOptions, UISceneDelegate, UISceneSession,
+    UIViewController, UIWindow, UIWindowScene, UIWindowSceneDelegate,
+};
+
 use std::cell::RefCell;
 
 /// Runs the app. iOS never lets it return.
 pub fn run() -> ! {
-    let main_thread = MainThreadMarker::new().expect("a program starts on its main thread");
+    let main_thread =
+        MainThreadMarker::new().expect("a program starts on its main thread");
     // `Info.plist` names this class, and iOS looks for it by its name.
     let _ = Scene::class();
-    UIApplication::main(None, Some(&NSString::from_class(App::class())), main_thread)
+    UIApplication::main(
+        None,
+        Some(&NSString::from_class(App::class())),
+        main_thread,
+    )
 }
 
 define_class!(
     /// The app has nothing to do itself: its one scene does it all.
-    // SAFETY: a responder asks nothing of its subclasses, and this one has no `Drop`.
+    // SAFETY: a responder asks nothing of its subclasses, and this one has no
+    // `Drop`.
     #[unsafe(super(UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "StruthioApp"]
@@ -39,7 +53,8 @@ struct Show {
 }
 
 define_class!(
-    // SAFETY: a responder asks nothing of its subclasses, and this one has no `Drop`.
+    // SAFETY: a responder asks nothing of its subclasses, and this one has no
+    // `Drop`.
     #[unsafe(super(UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "StruthioScene"]
@@ -109,8 +124,10 @@ define_class!(
 
 impl Scene {
     fn with_the_stage(&self, act: impl FnOnce(&Stage)) {
-        // iOS may call again before it returns from a call: nothing is borrowed meanwhile.
-        let stage = self.ivars().borrow().as_ref().map(|show| show.stage.clone());
+        // iOS may call again before it returns from a call: nothing is borrowed
+        // meanwhile.
+        let stage =
+            self.ivars().borrow().as_ref().map(|show| show.stage.clone());
         if let Some(stage) = stage {
             act(&stage);
         }
@@ -119,7 +136,8 @@ impl Scene {
 
 define_class!(
     /// What the game wants of the screen: all of it.
-    // SAFETY: the methods below are there to be overridden, and this class has no `Drop`.
+    // SAFETY: the methods below are there to be overridden, and this class has
+    // no `Drop`.
     #[unsafe(super(UIViewController, UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "StruthioController"]
@@ -131,8 +149,9 @@ define_class!(
             true
         }
 
-        /// The thumbs work near the lower edge, where a swipe would leave the game: that now takes two. (An indicator
-        /// that hides by itself looks better, but where it does so iOS no longer asks about the edges.)
+        /// The thumbs work near the lower edge, where a swipe would leave the
+        /// game: that now takes two. (An indicator that hides by itself looks
+        /// better, but where it does so iOS no longer asks about the edges.)
         #[unsafe(method(preferredScreenEdgesDeferringSystemGestures))]
         fn edges_for_the_game(&self) -> UIRectEdge {
             UIRectEdge::All

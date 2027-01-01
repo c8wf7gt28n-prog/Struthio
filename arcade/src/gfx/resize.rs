@@ -1,5 +1,5 @@
-//! A picture made larger or smaller: for fitting art to the frame once, when it is loaded. Sprites are never resized
-//! as they are drawn.
+//! A picture made larger or smaller: for fitting art to the frame once, when it
+//! is loaded. Sprites are never resized as they are drawn.
 use super::surface::{pack, unpack};
 use super::{Pixel, Surface};
 
@@ -10,19 +10,24 @@ impl Surface {
     /// The same picture `width` by `height`: each new pixel is the average of
     /// the part of the old picture it covers.
     pub fn resized(&self, width: usize, height: usize) -> Surface {
-        if width == 0 || height == 0 || self.width() == 0 || self.height() == 0 {
+        if width == 0 || height == 0 || self.width() == 0 || self.height() == 0
+        {
             return Surface::new(width, height);
         }
         let across = covers(self.width(), width);
         let down = covers(self.height(), height);
         // Squeeze each row sideways, then blend the squeezed rows downwards.
-        let squeezed: Vec<Vec<Lights>> = self.rows().map(|row| squeeze(row, &across)).collect();
+        let squeezed: Vec<Vec<Lights>> =
+            self.rows().map(|row| squeeze(row, &across)).collect();
         let mut resized = Surface::new(width, height);
         let mut blended = vec![[0.0; 4]; width];
         for (row, cover) in resized.rows_mut().zip(&down) {
             blended.fill([0.0; 4]);
             for &(y, share) in cover {
-                blended.iter_mut().zip(&squeezed[y]).for_each(|(sum, lights)| add(sum, lights, share));
+                blended
+                    .iter_mut()
+                    .zip(&squeezed[y])
+                    .for_each(|(sum, lights)| add(sum, lights, share));
             }
             for (pixel, sum) in row.iter_mut().zip(&blended) {
                 let [r, g, b, a] = sum.map(|light| (light + 0.5) as u8);
@@ -41,9 +46,12 @@ fn covers(from: usize, to: usize) -> Vec<Vec<(usize, f32)>> {
     (0..to)
         .map(|new| {
             let (start, end) = (new as f32 * step, (new + 1) as f32 * step);
-            let last = ((end.ceil() as usize).max(start as usize + 1)).min(from);
+            let last =
+                ((end.ceil() as usize).max(start as usize + 1)).min(from);
             (start as usize..last)
-                .map(|old| (old, ((old + 1) as f32).min(end) - (old as f32).max(start)))
+                .map(|old| {
+                    (old, ((old + 1) as f32).min(end) - (old as f32).max(start))
+                })
                 .map(|(old, part)| (old, part / step))
                 .collect()
         })
@@ -54,7 +62,9 @@ fn covers(from: usize, to: usize) -> Vec<Vec<(usize, f32)>> {
 fn squeeze(row: &[Pixel], covers: &[Vec<(usize, f32)>]) -> Vec<Lights> {
     let blended = |cover: &Vec<(usize, f32)>| {
         let mut sum = [0.0; 4];
-        cover.iter().for_each(|&(x, share)| add(&mut sum, &unpack(row[x]).map(f32::from), share));
+        cover.iter().for_each(|&(x, share)| {
+            add(&mut sum, &unpack(row[x]).map(f32::from), share)
+        });
         sum
     };
     covers.iter().map(blended).collect()

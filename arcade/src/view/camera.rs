@@ -50,7 +50,8 @@ const SUMMIT_HOLD: i64 = 165 * PIXEL;
 /// Each tick the camera closes this share of the gap to where it wants to be...
 const EASE_NUMERATOR: i64 = 4;
 const EASE_DENOMINATOR: i64 = 25;
-/// ...but never less than a row of the frame, nor more than twenty pixels of the rules.
+/// ...but never less than a row of the frame, nor more than twenty pixels of
+/// the rules.
 const EASE_STEPS: RangeInclusive<i64> = PIXEL / DOWN..=20 * PIXEL;
 
 /// What is on screen: the tower from the height `top` down to `top + SCREEN`.
@@ -67,16 +68,22 @@ impl View {
         View { top: (feet(state) - middle).clamp(SUMMIT_TOP, FLOOR_TOP) }
     }
 
-    /// The same view where the ground may lie so many rows lower on the screen than the camera puts it, because the
-    /// picture goes on beneath the playfield. On the first screen of the tower it is raised, by less with every row,
-    /// until it is what it was: more of the tower is in sight for it, and nothing jumps.
+    /// The same view where the ground may lie so many rows lower on the screen
+    /// than the camera puts it, because the picture goes on beneath the
+    /// playfield. On the first screen of the tower it is raised, by less with
+    /// every row, until it is what it was: more of the tower is in sight for
+    /// it, and nothing jumps.
     pub fn with_room_below(self, rows: i64) -> View {
         let near_the_ground = (SCREEN - (FLOOR_TOP - self.top)).max(0);
         let most = rows * PIXEL / DOWN;
-        View { top: self.top - most * near_the_ground / SCREEN * near_the_ground / SCREEN }
+        View {
+            top: self.top
+                - most * near_the_ground / SCREEN * near_the_ground / SCREEN,
+        }
     }
 
-    /// The row of the playfield, 0 at its top edge, on which a height of the world is drawn.
+    /// The row of the playfield, 0 at its top edge, on which a height of the
+    /// world is drawn.
     pub fn row(&self, y: i64) -> i64 {
         ((y - self.top) * DOWN).div_euclid(PIXEL)
     }
@@ -84,7 +91,8 @@ impl View {
     /// How far up the tower the view is: 0 at the grid floor, 1 at the moon.
     /// The backdrop scrolls by this.
     pub fn altitude(&self) -> f64 {
-        ((FLOOR_TOP - self.top) as f64 / (FLOOR_TOP - SUMMIT_TOP) as f64).clamp(0.0, 1.0)
+        ((FLOOR_TOP - self.top) as f64 / (FLOOR_TOP - SUMMIT_TOP) as f64)
+            .clamp(0.0, 1.0)
     }
 }
 
@@ -98,7 +106,8 @@ fn feet(state: &State) -> i64 {
     steady::player(state)[1] + BIRD.bottom * PIXEL
 }
 
-/// Follows the player up and down the tower, a step each tick. One camera watches one run.
+/// Follows the player up and down the tower, a step each tick. One camera
+/// watches one run.
 #[derive(Clone, Debug)]
 pub struct Camera {
     view: View,
@@ -114,7 +123,8 @@ impl Camera {
         self.view
     }
 
-    /// A tick has passed, leaving `state`: the camera moves with it, and gives its view.
+    /// A tick has passed, leaving `state`: the camera moves with it, and gives
+    /// its view.
     pub fn follow(&mut self, state: &State) -> View {
         let (feet, in_sight) = (feet(state), state.player.active());
         let top = self.view.top;
@@ -123,7 +133,8 @@ impl Camera {
         } else if feet - SUMMIT_TOP < SUMMIT_HOLD {
             SUMMIT_TOP
         } else {
-            top.clamp(feet - DEAD_ZONE.end(), feet - DEAD_ZONE.start()).clamp(SUMMIT_TOP, FLOOR_TOP)
+            top.clamp(feet - DEAD_ZONE.end(), feet - DEAD_ZONE.start())
+                .clamp(SUMMIT_TOP, FLOOR_TOP)
         };
         let mut top = eased(top, wanted);
         if in_sight {
@@ -137,7 +148,9 @@ impl Camera {
 /// One tick nearer to `wanted`.
 fn eased(top: i64, wanted: i64) -> i64 {
     let gap = (wanted - top).abs();
-    let step = (gap * EASE_NUMERATOR / EASE_DENOMINATOR).clamp(*EASE_STEPS.start(), *EASE_STEPS.end()).min(gap);
+    let step = (gap * EASE_NUMERATOR / EASE_DENOMINATOR)
+        .clamp(*EASE_STEPS.start(), *EASE_STEPS.end())
+        .min(gap);
     top + (wanted - top).signum() * step
 }
 
@@ -147,15 +160,22 @@ mod tests {
     use crate::sim::rules::{RESPAWN_HIDDEN, SHIMMER};
     use crate::sim::tower::GROUND_Y;
 
-    /// A state with the player's feet at a height, given in pixels of the rules.
+    /// A state with the player's feet at a height, given in pixels of the
+    /// rules.
     fn with_feet_at(height: i64) -> State {
         let mut state = State::new(1);
         state.player.body.y = (height - BIRD.bottom) * PIXEL;
         state
     }
 
-    /// The top of the view, in pixels, at each of `ticks` ticks with the feet moving `rise` pixels up in each.
-    fn followed(camera: &mut Camera, state: &mut State, ticks: usize, rise: i64) -> Vec<f64> {
+    /// The top of the view, in pixels, at each of `ticks` ticks with the feet
+    /// moving `rise` pixels up in each.
+    fn followed(
+        camera: &mut Camera,
+        state: &mut State,
+        ticks: usize,
+        rise: i64,
+    ) -> Vec<f64> {
         let tick = |_| {
             state.player.body.y -= rise * PIXEL;
             camera.follow(state).top as f64 / PIXEL as f64
@@ -168,22 +188,39 @@ mod tests {
         let mut state = with_feet_at(0);
         let mut camera = Camera::on(&state);
         let resting = camera.view();
-        assert_eq!(resting.top, -110 * PIXEL, "it starts with the feet in the middle of the band");
+        assert_eq!(
+            resting.top,
+            -110 * PIXEL,
+            "it starts with the feet in the middle of the band"
+        );
         for height in [35, -35, 20, 0] {
             state.player.body.y = (height - BIRD.bottom) * PIXEL;
-            assert_eq!(camera.follow(&state), resting, "with the feet at {height}");
+            assert_eq!(
+                camera.follow(&state),
+                resting,
+                "with the feet at {height}"
+            );
         }
     }
 
     #[test]
-    fn it_eases_after_feet_that_leave_the_band_and_settles_with_them_on_its_edge() {
+    fn it_eases_after_feet_that_leave_the_band_and_settles_with_them_on_its_edge()
+     {
         let mut state = with_feet_at(0);
         let mut camera = Camera::on(&state);
         followed(&mut camera, &mut state, 1, 85);
         let tops = followed(&mut camera, &mut state, 60, 0);
-        let steps: Vec<f64> = tops.windows(2).map(|pair| pair[0] - pair[1]).collect();
-        assert!(steps.is_sorted_by(|now, next| now >= next), "it slows all the way: {steps:?}");
-        assert_eq!(tops.last(), Some(&-160.0), "50 pixels higher, the feet on the edge of the band");
+        let steps: Vec<f64> =
+            tops.windows(2).map(|pair| pair[0] - pair[1]).collect();
+        assert!(
+            steps.is_sorted_by(|now, next| now >= next),
+            "it slows all the way: {steps:?}"
+        );
+        assert_eq!(
+            tops.last(),
+            Some(&-160.0),
+            "50 pixels higher, the feet on the edge of the band"
+        );
     }
 
     #[test]
@@ -192,15 +229,26 @@ mod tests {
         let mut camera = Camera::on(&state);
         followed(&mut camera, &mut state, 80, 2);
         let tops = followed(&mut camera, &mut state, 80, 2);
-        assert!(tops.windows(2).all(|pair| (pair[0] - pair[1] - 2.0).abs() < 0.05), "{tops:?}");
+        assert!(
+            tops.windows(2).all(|pair| (pair[0] - pair[1] - 2.0).abs() < 0.05),
+            "{tops:?}"
+        );
     }
 
     #[test]
     fn the_feet_never_leave_the_screen() {
         let mut state = with_feet_at(0);
         let mut camera = Camera::on(&state);
-        assert_eq!(followed(&mut camera, &mut state, 1, 300), [-320.0], "a leap up is kept 20 pixels from the top");
-        assert_eq!(followed(&mut camera, &mut state, 1, -450), [-38.0], "and a plunge 188 pixels from it");
+        assert_eq!(
+            followed(&mut camera, &mut state, 1, 300),
+            [-320.0],
+            "a leap up is kept 20 pixels from the top"
+        );
+        assert_eq!(
+            followed(&mut camera, &mut state, 1, -450),
+            [-38.0],
+            "and a plunge 188 pixels from it"
+        );
     }
 
     #[test]
@@ -211,7 +259,10 @@ mod tests {
         assert!(camera.view().top > SUMMIT_TOP);
         let tops = followed(&mut camera, &mut state, 1, 1);
         let more = followed(&mut camera, &mut state, 60, 0);
-        assert!(tops.iter().chain(&more).is_sorted_by(|now, next| now >= next), "it only climbs: {more:?}");
+        assert!(
+            tops.iter().chain(&more).is_sorted_by(|now, next| now >= next),
+            "it only climbs: {more:?}"
+        );
         assert_eq!(camera.view().top, SUMMIT_TOP);
     }
 
@@ -222,26 +273,53 @@ mod tests {
         state.player.body.y += 200 * PIXEL;
         state.player.invulnerable = RESPAWN_HIDDEN + SHIMMER;
         let tops = followed(&mut camera, &mut state, 80, 0);
-        assert_eq!(tops[0], -90.0, "it sets off at its fastest, 20 pixels a tick");
-        assert_eq!(tops.last(), Some(&90.0), "and comes to rest with the feet mid-band");
+        assert_eq!(
+            tops[0], -90.0,
+            "it sets off at its fastest, 20 pixels a tick"
+        );
+        assert_eq!(
+            tops.last(),
+            Some(&90.0),
+            "and comes to rest with the feet mid-band"
+        );
     }
 
     #[test]
-    fn with_room_below_the_ground_lies_lower_and_the_tower_above_the_first_screen_as_it_did() {
-        let seen = |rise: i64| View { top: FLOOR_TOP - rise }.with_room_below(120);
+    fn with_room_below_the_ground_lies_lower_and_the_tower_above_the_first_screen_as_it_did()
+     {
+        let seen =
+            |rise: i64| View { top: FLOOR_TOP - rise }.with_room_below(120);
         assert_eq!(seen(0).row(GROUND_Y * PIXEL), 1008 + 120);
-        assert!([SCREEN, SCREEN + 1, 5 * SCREEN].iter().all(|rise| seen(*rise).top == FLOOR_TOP - rise));
-        let tops: Vec<i64> = (0..=SCREEN).step_by(64).map(|rise| seen(rise).top).collect();
+        assert!(
+            [SCREEN, SCREEN + 1, 5 * SCREEN]
+                .iter()
+                .all(|rise| seen(*rise).top == FLOOR_TOP - rise)
+        );
+        let tops: Vec<i64> =
+            (0..=SCREEN).step_by(64).map(|rise| seen(rise).top).collect();
         let steps = tops.windows(2).map(|pair| pair[0] - pair[1]);
-        assert!(steps.clone().all(|step| (48..=65).contains(&step)), "a climb is never lost, and nothing jumps");
-        assert_eq!(View { top: FLOOR_TOP }.with_room_below(0), View { top: FLOOR_TOP });
+        assert!(
+            steps.clone().all(|step| (48..=65).contains(&step)),
+            "a climb is never lost, and nothing jumps"
+        );
+        assert_eq!(
+            View { top: FLOOR_TOP }.with_room_below(0),
+            View { top: FLOOR_TOP }
+        );
     }
 
     #[test]
     fn the_world_is_drawn_six_rows_to_the_pixel_and_three_columns() {
         let view = View { top: -500 * PIXEL };
-        assert_eq!([336, 0, -500, -1176].map(|y| view.row(y * PIXEL)), [5016, 3000, 0, -4056]);
-        assert_eq!([0, 42, 43, 86, 128, 255].map(|y| view.row(y) - 3000), [0, 0, 1, 2, 3, 5], "to the frame pixel");
+        assert_eq!(
+            [336, 0, -500, -1176].map(|y| view.row(y * PIXEL)),
+            [5016, 3000, 0, -4056]
+        );
+        assert_eq!(
+            [0, 42, 43, 86, 128, 255].map(|y| view.row(y) - 3000),
+            [0, 0, 1, 2, 3, 5],
+            "to the frame pixel"
+        );
         assert_eq!([0, 85, 86, 171, 256].map(column), [0, 0, 1, 2, 3]);
         assert_eq!(View { top: FLOOR_TOP }.altitude(), 0.0);
         assert_eq!(View { top: SUMMIT_TOP }.altitude(), 1.0);

@@ -1,5 +1,6 @@
-//! The game running in an app. The phone's own part of the app tells the shell what happened and when to draw; the
-//! shell passes it on to the game and carries out what the game asks for.
+//! The game running in an app. The phone's own part of the app tells the shell
+//! what happened and when to draw; the shell passes it on to the game and
+//! carries out what the game asks for.
 use crate::calendar::today;
 use crate::shelf::Shelf;
 use crate::sound::{Mixer, Sound};
@@ -9,7 +10,8 @@ use struthio::game::Struthio;
 use struthio::gfx::Surface;
 use struthio::host::{Extra, Frame, Game, Request, Signal};
 
-/// What a phone can do for the game beyond showing its pictures and playing its sounds.
+/// What a phone can do for the game beyond showing its pictures and playing its
+/// sounds.
 pub trait Phone {
     /// Shakes itself in the player's hand, for about so long.
     fn buzz(&self, ms: u16);
@@ -43,12 +45,18 @@ pub struct Shell<P> {
 }
 
 impl<P: Phone> Shell<P> {
-    /// The game as it starts, with what it remembers from the last time in `folder`, and the mixer for the
-    /// loudspeaker. `calm` is for a player who asked the phone for less motion.
+    /// The game as it starts, with what it remembers from the last time in
+    /// `folder`, and the mixer for the loudspeaker. `calm` is for a player who
+    /// asked the phone for less motion.
     pub fn open(folder: &Path, calm: bool, phone: P) -> (Shell<P>, Mixer) {
-        let shelf = Shelf::open(folder).inspect_err(|error| eprintln!("nothing can be remembered: {error}")).ok();
+        let shelf = Shelf::open(folder)
+            .inspect_err(|error| {
+                eprintln!("nothing can be remembered: {error}")
+            })
+            .ok();
         let (sound, mixer) = Sound::new();
-        let mut shell = Shell { game: Struthio::new(), shelf, sound, phone, picture: None };
+        let mut shell =
+            Shell { game: Struthio::new(), shelf, sound, phone, picture: None };
         shell.tell_the_start(calm);
         (shell, mixer)
     }
@@ -60,7 +68,9 @@ impl<P: Phone> Shell<P> {
             self.tell(flag("calm", "1"));
         }
         match self.shelf.as_ref().map(Shelf::everything) {
-            Some(kept) => kept.into_iter().for_each(|(key, value)| self.tell(Signal::Stored { key, value })),
+            Some(kept) => kept.into_iter().for_each(|(key, value)| {
+                self.tell(Signal::Stored { key, value })
+            }),
             None => self.tell(Signal::Forgetful),
         }
         self.tell(Signal::Entropy(RandomState::new().hash_one(0) as u32));
@@ -74,7 +84,8 @@ impl<P: Phone> Shell<P> {
         self.game.signal(signal);
     }
 
-    /// One turn of the app's loop, at `now_ms` on any steady clock. If there is a new picture, `show` gets it.
+    /// One turn of the app's loop, at `now_ms` on any steady clock. If there is
+    /// a new picture, `show` gets it.
     pub fn turn(&mut self, now_ms: f64, show: impl FnOnce(Frame<'_>)) {
         if let Some(at) = self.sound.music_at() {
             self.tell(Signal::MusicAt(at));
@@ -85,7 +96,8 @@ impl<P: Phone> Shell<P> {
         self.obey();
     }
 
-    /// The player is looking elsewhere, and the phone may close the app without another word: the run is saved now.
+    /// The player is looking elsewhere, and the phone may close the app without
+    /// another word: the run is saved now.
     pub fn look_away(&mut self) {
         self.tell(Signal::Focus(false));
         self.obey();
@@ -105,18 +117,26 @@ impl<P: Phone> Shell<P> {
     fn obey(&mut self) {
         for request in self.game.requests() {
             match request {
-                Request::Learn { sound, rate, samples } => self.sound.learn(sound, rate, samples),
-                Request::Play { sound, gain, pan, pitch } => self.sound.play(sound, gain, pan, pitch),
+                Request::Learn { sound, rate, samples } => {
+                    self.sound.learn(sound, rate, samples)
+                }
+                Request::Play { sound, gain, pan, pitch } => {
+                    self.sound.play(sound, gain, pan, pitch)
+                }
                 Request::Music(music) => self.sound.music(music),
                 Request::Store { key, value } => self.store(key, &value),
                 Request::Forget { key } => {
-                    if let Some(Err(error)) = self.shelf.as_ref().map(|shelf| shelf.forget(&key)) {
+                    if let Some(Err(error)) =
+                        self.shelf.as_ref().map(|shelf| shelf.forget(&key))
+                    {
                         eprintln!("{key} is still there: {error}");
                     }
                 }
                 Request::Buzz { ms } => self.phone.buzz(ms),
                 Request::Announce(words) => self.phone.announce(&words),
-                Request::Picture { name, picture } => self.picture = Some((name, picture)),
+                Request::Picture { name, picture } => {
+                    self.picture = Some((name, picture))
+                }
                 Request::KeepPicture => {
                     if let Some((name, picture)) = &self.picture {
                         self.phone.offer(name, picture);

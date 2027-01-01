@@ -9,8 +9,9 @@ use std::sync::mpsc::Receiver;
 /// Sounds that can play at once. One more cuts off the oldest.
 const MOST_VOICES: usize = 32;
 
-/// The game's sounds go through the compressor; the music does not. Nothing here waits, and nothing asks for memory
-/// or gives it back once it plays: the thread that calls `fill` has a few thousandths of a second.
+/// The game's sounds go through the compressor; the music does not. Nothing
+/// here waits, and nothing asks for memory or gives it back once it plays: the
+/// thread that calls `fill` has a few thousandths of a second.
 pub struct Mixer {
     orders: Receiver<Order>,
     voices: Vec<Voice>,
@@ -22,7 +23,13 @@ pub struct Mixer {
 impl Mixer {
     pub(super) fn new(orders: Receiver<Order>, place: Arc<Place>) -> Mixer {
         let voices = Vec::with_capacity(MOST_VOICES);
-        Mixer { orders, voices, compressor: Compressor::new(), music: Player::new(), place }
+        Mixer {
+            orders,
+            voices,
+            compressor: Compressor::new(),
+            music: Player::new(),
+            place,
+        }
     }
 
     /// The next samples, `RATE` a second: left, right, left, right.
@@ -58,8 +65,14 @@ impl Mixer {
                     self.voices.remove(0);
                 }
                 // As loud in the middle as at either side.
-                let (right, left) = ((pan.clamp(-1.0, 1.0) + 1.0) / 2.0 * FRAC_PI_2).sin_cos();
-                self.voices.push(Voice { samples, place: 0.0, speed, sides: [left * gain, right * gain] });
+                let (right, left) =
+                    ((pan.clamp(-1.0, 1.0) + 1.0) / 2.0 * FRAC_PI_2).sin_cos();
+                self.voices.push(Voice {
+                    samples,
+                    place: 0.0,
+                    speed,
+                    sides: [left * gain, right * gain],
+                });
             }
         }
     }

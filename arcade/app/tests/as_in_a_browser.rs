@@ -1,16 +1,19 @@
-//! The app sounds as the page does. A browser played the same sounds at the same moments through the nodes that
-//! `struthio.js` wires up (in an OfflineAudioContext, 48,000 samples a second); below is how loud each side of it was
-//! in every 25th of a second.
+//! The app sounds as the page does. A browser played the same sounds at the
+//! same moments through the nodes that `struthio.js` wires up (in an
+//! OfflineAudioContext, 48,000 samples a second); below is how loud each side
+//! of it was in every 25th of a second.
 use struthio::audio::Instrument;
 use struthio::host::{Music, Request};
 use struthio_app::sound::{Mixer, Sound};
 
-/// A browser hands out its samples in blocks of so many, and starts sounds only between two of them.
+/// A browser hands out its samples in blocks of so many, and starts sounds only
+/// between two of them.
 const BLOCK: usize = 128;
 /// Blocks in a 25th of a second.
 const WINDOW: usize = 15;
 
-/// Sounds as they were played: the block before which each began, its number, gain, pan and pitch.
+/// Sounds as they were played: the block before which each began, its number,
+/// gain, pan and pitch.
 const CALLS: [(usize, u16, f32, f32, f32); 8] = [
     (0, 0, 0.9, 0.0, 1.0),
     (40, 2, 0.8, -0.7, 1.0),
@@ -22,8 +25,10 @@ const CALLS: [(usize, u16, f32, f32, f32); 8] = [
     (300, 9, 0.7, -0.3, 1.26),
 ];
 
-/// The first two windows are left out: a browser starts with its compressor clamped down and swallows the first sound.
+/// The first two windows are left out: a browser starts with its compressor
+/// clamped down and swallows the first sound.
 const SOUNDS_FROM: usize = 3;
+
 const SOUNDS: [[f32; 2]; 35] = [
     [0.2847, 0.0684],
     [0.2319, 0.0557],
@@ -62,7 +67,8 @@ const SOUNDS: [[f32; 2]; 35] = [
     [0.0126, 0.0086],
 ];
 
-/// The music from its start, loud and bright; from the 26th window on muffled and softer; from the 51st loud again.
+/// The music from its start, loud and bright; from the 26th window on muffled
+/// and softer; from the 51st loud again.
 const MUSIC: [[f32; 2]; 75] = [
     [0.0514, 0.0516],
     [0.0658, 0.0639],
@@ -142,7 +148,11 @@ const MUSIC: [[f32; 2]; 75] = [
 ];
 
 /// How loud each side is in each window, `act` being called before every block.
-fn loudness(mixer: &mut Mixer, windows: usize, mut act: impl FnMut(usize)) -> Vec<[f32; 2]> {
+fn loudness(
+    mixer: &mut Mixer,
+    windows: usize,
+    mut act: impl FnMut(usize),
+) -> Vec<[f32; 2]> {
     let window = |window: usize| {
         let mut power = [0.0_f64; 2];
         for block in 0..WINDOW {
@@ -163,7 +173,10 @@ fn compare(ours: &[[f32; 2]], browser: &[[f32; 2]]) {
     for (window, (ours, browser)) in ours.iter().zip(browser).enumerate() {
         for side in 0..2 {
             let off = (ours[side] - browser[side]).abs();
-            assert!(off < 0.0001 + 0.002 * browser[side], "window {window}: {ours:?}, and in a browser {browser:?}");
+            assert!(
+                off < 0.0001 + 0.002 * browser[side],
+                "window {window}: {ours:?}, and in a browser {browser:?}"
+            );
         }
     }
 }
@@ -172,11 +185,15 @@ fn compare(ours: &[[f32; 2]], browser: &[[f32; 2]]) {
 fn the_sounds() {
     let (mut sound, mut mixer) = Sound::new();
     for lesson in Instrument::build().lessons() {
-        let Request::Learn { sound: id, rate, samples } = lesson else { panic!("not a lesson") };
+        let Request::Learn { sound: id, rate, samples } = lesson else {
+            panic!("not a lesson")
+        };
         sound.learn(id, rate, samples);
     }
     let ours = loudness(&mut mixer, SOUNDS_FROM + SOUNDS.len(), |block| {
-        for (_, id, gain, pan, pitch) in CALLS.into_iter().filter(|call| call.0 == block) {
+        for (_, id, gain, pan, pitch) in
+            CALLS.into_iter().filter(|call| call.0 == block)
+        {
             sound.play(id, gain, pan, pitch);
         }
     });
@@ -187,9 +204,24 @@ fn the_sounds() {
 fn the_music() {
     let (mut sound, mut mixer) = Sound::new();
     let ours = loudness(&mut mixer, MUSIC.len(), |block| match block {
-        0 => sound.music(Music { playing: true, gain: 0.5, brightness: 1.0, glide_ms: 0 }),
-        375 => sound.music(Music { playing: true, gain: 0.3, brightness: 0.35, glide_ms: 300 }),
-        750 => sound.music(Music { playing: true, gain: 0.6, brightness: 1.0, glide_ms: 120 }),
+        0 => sound.music(Music {
+            playing: true,
+            gain: 0.5,
+            brightness: 1.0,
+            glide_ms: 0,
+        }),
+        375 => sound.music(Music {
+            playing: true,
+            gain: 0.3,
+            brightness: 0.35,
+            glide_ms: 300,
+        }),
+        750 => sound.music(Music {
+            playing: true,
+            gain: 0.6,
+            brightness: 1.0,
+            glide_ms: 120,
+        }),
         _ => {}
     });
     compare(&ours, &MUSIC);

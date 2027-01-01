@@ -63,7 +63,8 @@ pub const WIDTH: usize = 768;
 pub const PLAYFIELD_ROWS: usize = 1152;
 /// How many rows a frame may show beneath the playfield.
 pub const MOST_ROWS_BELOW: usize = 400;
-/// How many rows of the rear plate were painted: the last is the foot of the tower.
+/// How many rows of the rear plate were painted: the last is the foot of the
+/// tower.
 const PAINTED_ROWS: usize = 2 * PLAYFIELD_ROWS;
 /// How many it has.
 const PLATE_ROWS: usize = PAINTED_ROWS + MOST_ROWS_BELOW;
@@ -124,8 +125,9 @@ pub struct Backdrop {
     pillars: Pillars,
 }
 
-/// The rear plate and everything alive in it. It is most of the work of loading a backdrop, so whoever has something
-/// to show for it meanwhile may load it first, by itself.
+/// The rear plate and everything alive in it. It is most of the work of loading
+/// a backdrop, so whoever has something to show for it meanwhile may load it
+/// first, by itself.
 pub struct Rear {
     night: Night,
     moon: Moon,
@@ -135,9 +137,13 @@ pub struct Rear {
 impl Rear {
     /// Decodes and grades the plate, and finds everything in it that moves.
     pub fn load() -> Rear {
-        let mut painting = painted(include_bytes!("../../../art/background-rear.webp"), PAINTED_ROWS);
+        let mut painting = painted(
+            include_bytes!("../../../art/background-rear.webp"),
+            PAINTED_ROWS,
+        );
         let moon = Moon::lift(&mut painting);
-        let mut plate = grade::grade(&going_on(&painting), PAINTED_ROWS, &grade::REAR);
+        let mut plate =
+            grade::grade(&going_on(&painting), PAINTED_ROWS, &grade::REAR);
         let sky = Sky::new(&plate);
         air::lay_over(&mut plate);
         Rear { night: Night::new(&plate), moon, sky }
@@ -145,8 +151,15 @@ impl Rear {
 
     /// The whole backdrop: loads the near plate too, and stands it in front.
     pub fn with_pillars(self) -> Backdrop {
-        let painting = painted(include_bytes!("../../../art/background-near.webp"), pillars::PAINTED_ROWS);
-        let plate = grade::grade(&going_on(&painting), pillars::PAINTED_ROWS, &grade::NEAR);
+        let painting = painted(
+            include_bytes!("../../../art/background-near.webp"),
+            pillars::PAINTED_ROWS,
+        );
+        let plate = grade::grade(
+            &going_on(&painting),
+            pillars::PAINTED_ROWS,
+            &grade::NEAR,
+        );
         Backdrop { rear: self, pillars: Pillars::new(&plate) }
     }
 }
@@ -169,13 +182,25 @@ impl Backdrop {
     ///
     /// The frame must be `WIDTH` wide.
     pub fn draw(&mut self, frame: &mut Surface, top: usize, moment: &Moment) {
-        assert_eq!(frame.width(), WIDTH, "the backdrop is painted for a frame {WIDTH} wide");
+        assert_eq!(
+            frame.width(),
+            WIDTH,
+            "the backdrop is painted for a frame {WIDTH} wide"
+        );
         let shown = frame.height().min(top + PLAYFIELD_ROWS + MOST_ROWS_BELOW);
         let rows = &mut frame.pixels_mut()[..shown * WIDTH];
         // Whatever the host's clock says, the backdrop has an answer.
-        let ticks = if moment.seconds.is_finite() { moment.seconds * TICKS_PER_SECOND } else { 0.0 };
+        let ticks = if moment.seconds.is_finite() {
+            moment.seconds * TICKS_PER_SECOND
+        } else {
+            0.0
+        };
         let alive = moment.motion == Motion::Full;
-        let climb = if moment.climb.is_finite() { moment.climb.clamp(0.0, 1.0) } else { 1.0 };
+        let climb = if moment.climb.is_finite() {
+            moment.climb.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
         let rest = 1.0 - climb;
 
         let night_top = plate_top(rest, PAINTED_ROWS, top);
@@ -183,7 +208,11 @@ impl Backdrop {
         if alive {
             self.rear.sky.draw(rows, night_top, ticks, moment.beat);
         }
-        self.rear.moon.draw(&mut rows[top.min(shown) * WIDTH..], climb, moment.moon_turn);
+        self.rear.moon.draw(
+            &mut rows[top.min(shown) * WIDTH..],
+            climb,
+            moment.moon_turn,
+        );
         let pillars_top = plate_top(rest, pillars::PAINTED_ROWS, top);
         self.pillars.draw(rows, pillars_top, ticks, moment.beat, alive);
     }
@@ -192,14 +221,19 @@ impl Backdrop {
 /// Decodes a plate, which the build promises has as many rows as it must have.
 fn painted(webp: &[u8], rows: usize) -> Surface {
     let plate = decode(webp);
-    assert_eq!((plate.width(), plate.height()), (WIDTH, rows), "the plate is {WIDTH} by {rows}");
+    assert_eq!(
+        (plate.width(), plate.height()),
+        (WIDTH, rows),
+        "the plate is {WIDTH} by {rows}"
+    );
     plate
 }
 
-/// A plate that goes on beneath its last row, with that row over and over, for as far as a frame may show. The grade
-/// lets it sink into the dark there.
+/// A plate that goes on beneath its last row, with that row over and over, for
+/// as far as a frame may show. The grade lets it sink into the dark there.
 fn going_on(plate: &Surface) -> Surface {
-    let mut longer = Surface::new(plate.width(), plate.height() + MOST_ROWS_BELOW);
+    let mut longer =
+        Surface::new(plate.width(), plate.height() + MOST_ROWS_BELOW);
     let last = plate.row(plate.height() - 1);
     for (to, from) in longer.rows_mut().zip(plate.rows().chain(repeat(last))) {
         to.copy_from_slice(from);
@@ -207,11 +241,13 @@ fn going_on(plate: &Surface) -> Surface {
     longer
 }
 
-/// The first row on show of a plate with so many `painted` rows, when `rest` of the climb is still to come and the
-/// playfield begins on row `top` of the frame. At the summit the plate's first row is the frame's; at the floor its
+/// The first row on show of a plate with so many `painted` rows, when `rest` of
+/// the climb is still to come and the playfield begins on row `top` of the
+/// frame. At the summit the plate's first row is the frame's; at the floor its
 /// last painted row is the playfield's.
 fn plate_top(rest: f64, painted: usize, top: usize) -> usize {
-    (rest * (painted - PLAYFIELD_ROWS).saturating_sub(top) as f64).round() as usize
+    (rest * (painted - PLAYFIELD_ROWS).saturating_sub(top) as f64).round()
+        as usize
 }
 
 #[cfg(test)]
@@ -226,36 +262,49 @@ mod tests {
     /// What the frames hold before a draw: not a colour the backdrop makes.
     const UNTOUCHED: u32 = 0x1234_5678;
 
-    /// One backdrop for every test: it takes a while to load, and what was drawn before must not matter to it.
+    /// One backdrop for every test: it takes a while to load, and what was
+    /// drawn before must not matter to it.
     fn backdrop() -> MutexGuard<'static, Backdrop> {
-        static BACKDROP: LazyLock<Mutex<Backdrop>> = LazyLock::new(|| Mutex::new(Backdrop::load()));
+        static BACKDROP: LazyLock<Mutex<Backdrop>> =
+            LazyLock::new(|| Mutex::new(Backdrop::load()));
         BACKDROP.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn drawn(moment: &Moment) -> Surface {
-        let mut frame = Surface::filled(WIDTH, ABOVE + PLAYFIELD_ROWS + BELOW, UNTOUCHED);
+        let mut frame =
+            Surface::filled(WIDTH, ABOVE + PLAYFIELD_ROWS + BELOW, UNTOUCHED);
         backdrop().draw(&mut frame, ABOVE, moment);
         frame
     }
 
     fn moments() -> impl Iterator<Item = Moment> {
-        let climbs = [0.0, 0.0004, 0.13, 0.25, 0.5, 0.7, 0.75, 0.9, 0.9996, 1.0];
+        let climbs =
+            [0.0, 0.0004, 0.13, 0.25, 0.5, 0.7, 0.75, 0.9, 0.9996, 1.0];
         let times = [0.0, 0.4, 3.1, 7.6, 61.0, 4000.5];
-        climbs.into_iter().zip(times.into_iter().cycle()).map(|(climb, seconds)| Moment {
-            climb,
-            seconds,
-            moon_turn: seconds as f32 / 50.0,
-            beat: (seconds as f32).fract(),
-            motion: Motion::Full,
-        })
+        climbs.into_iter().zip(times.into_iter().cycle()).map(
+            |(climb, seconds)| Moment {
+                climb,
+                seconds,
+                moon_turn: seconds as f32 / 50.0,
+                beat: (seconds as f32).fract(),
+                motion: Motion::Full,
+            },
+        )
     }
 
     #[test]
-    fn every_pixel_of_the_frame_is_written_and_solid_all_the_way_up_the_tower() {
+    fn every_pixel_of_the_frame_is_written_and_solid_all_the_way_up_the_tower()
+    {
         for moment in moments() {
             let frame = drawn(&moment);
-            assert!(frame.pixels().iter().all(|&pixel| pixel != UNTOUCHED), "a pixel was missed at {moment:?}");
-            assert!(frame.pixels().iter().all(|&pixel| unpack(pixel)[3] == 255), "one is not solid at {moment:?}");
+            assert!(
+                frame.pixels().iter().all(|&pixel| pixel != UNTOUCHED),
+                "a pixel was missed at {moment:?}"
+            );
+            assert!(
+                frame.pixels().iter().all(|&pixel| unpack(pixel)[3] == 255),
+                "one is not solid at {moment:?}"
+            );
         }
     }
 
@@ -265,7 +314,10 @@ mod tests {
         let mut frame = Surface::filled(WIDTH, deepest + 3, UNTOUCHED);
         backdrop().draw(&mut frame, 5, &Moment::default());
         let (night, beneath) = frame.pixels().split_at(deepest * WIDTH);
-        assert!(night.iter().all(|&pixel| pixel != UNTOUCHED) && beneath.iter().all(|&pixel| pixel == UNTOUCHED));
+        assert!(
+            night.iter().all(|&pixel| pixel != UNTOUCHED)
+                && beneath.iter().all(|&pixel| pixel == UNTOUCHED)
+        );
     }
 
     #[test]
@@ -279,12 +331,29 @@ mod tests {
     fn a_climb_or_a_clock_that_makes_no_sense_still_draws_the_tower() {
         let floor = drawn(&Moment::default());
         let summit = drawn(&Moment { climb: 1.0, ..Moment::default() });
-        assert_eq!(drawn(&Moment { climb: -3.0, ..Moment::default() }), floor, "below the floor is the floor");
-        assert_eq!(drawn(&Moment { climb: 9.0, ..Moment::default() }), summit, "above the summit is the summit");
-        assert_eq!(drawn(&Moment { climb: f64::NAN, ..Moment::default() }), summit);
+        assert_eq!(
+            drawn(&Moment { climb: -3.0, ..Moment::default() }),
+            floor,
+            "below the floor is the floor"
+        );
+        assert_eq!(
+            drawn(&Moment { climb: 9.0, ..Moment::default() }),
+            summit,
+            "above the summit is the summit"
+        );
+        assert_eq!(
+            drawn(&Moment { climb: f64::NAN, ..Moment::default() }),
+            summit
+        );
         for seconds in [f64::NAN, f64::INFINITY, -1e300, 1e300, -5.0] {
             for beat in [f32::NAN, f32::INFINITY, -2.0, 7.0] {
-                let frame = drawn(&Moment { climb: 0.9, seconds, moon_turn: beat, beat, motion: Motion::Full });
+                let frame = drawn(&Moment {
+                    climb: 0.9,
+                    seconds,
+                    moon_turn: beat,
+                    beat,
+                    motion: Motion::Full,
+                });
                 assert!(frame.pixels().iter().all(|&pixel| pixel >> 24 == 255));
             }
         }
@@ -294,20 +363,40 @@ mod tests {
     fn a_frame_too_short_for_the_playfield_gets_the_rows_that_fit() {
         let whole = drawn(&Moment { climb: 0.5, ..Moment::default() });
         let mut short = Surface::filled(WIDTH, ABOVE + 300, UNTOUCHED);
-        backdrop().draw(&mut short, ABOVE, &Moment { climb: 0.5, ..Moment::default() });
+        backdrop().draw(
+            &mut short,
+            ABOVE,
+            &Moment { climb: 0.5, ..Moment::default() },
+        );
         assert_eq!(short.pixels(), &whole.pixels()[..(ABOVE + 300) * WIDTH]);
-        backdrop().draw(&mut Surface::filled(WIDTH, 3, UNTOUCHED), 1200, &Moment::default());
+        backdrop().draw(
+            &mut Surface::filled(WIDTH, 3, UNTOUCHED),
+            1200,
+            &Moment::default(),
+        );
     }
 
     #[test]
     fn the_plates_slide_from_the_foot_of_the_tower_to_its_summit() {
-        // A playfield with nothing above it shows the rows that the old game showed.
-        assert_eq!([1.0, 0.25, 0.0].map(|rest| plate_top(rest, 2304, 0)), [1152, 288, 0]);
+        // A playfield with nothing above it shows the rows that the old game
+        // showed.
+        assert_eq!(
+            [1.0, 0.25, 0.0].map(|rest| plate_top(rest, 2304, 0)),
+            [1152, 288, 0]
+        );
         assert_eq!(plate_top(1.0 - 1000.0 / 2688.0, 2304, 0), 723);
         for painted in [PAINTED_ROWS, pillars::PAINTED_ROWS] {
-            let last_of_the_playfield = plate_top(1.0, painted, 112) + 112 + PLAYFIELD_ROWS;
-            assert_eq!(last_of_the_playfield, painted, "at the foot the playfield ends with the painting");
-            assert_eq!(plate_top(0.0, painted, 112), 0, "and at the summit both begin with the frame");
+            let last_of_the_playfield =
+                plate_top(1.0, painted, 112) + 112 + PLAYFIELD_ROWS;
+            assert_eq!(
+                last_of_the_playfield, painted,
+                "at the foot the playfield ends with the painting"
+            );
+            assert_eq!(
+                plate_top(0.0, painted, 112),
+                0,
+                "and at the summit both begin with the frame"
+            );
         }
     }
 
@@ -320,7 +409,14 @@ mod tests {
 
     #[test]
     fn with_motion_reduced_the_clock_changes_nothing_but_the_moon() {
-        let still = |seconds: f64| drawn(&Moment { climb: 0.3, seconds, motion: Motion::Reduced, ..Moment::default() });
+        let still = |seconds: f64| {
+            drawn(&Moment {
+                climb: 0.3,
+                seconds,
+                motion: Motion::Reduced,
+                ..Moment::default()
+            })
+        };
         assert_eq!(still(0.0), still(33.3), "and that keeps its own time");
     }
 }

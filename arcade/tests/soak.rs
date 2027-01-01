@@ -9,17 +9,23 @@ use struthio::save;
 use struthio::sim::event::Event;
 use struthio::sim::rules::BIRD;
 use struthio::sim::state::{Body, Shell};
-use struthio::sim::tower::{DESPAWN_DISTANCE, GROUND_Y, ISLANDS, RING_SETS, TOP_Y};
+
+use struthio::sim::tower::{
+    DESPAWN_DISTANCE, GROUND_Y, ISLANDS, RING_SETS, TOP_Y,
+};
+
 use struthio::sim::{State, digest, step};
 use struthio::view::camera::{Camera, FLOOR_TOP, SCREEN, SUMMIT_TOP};
 
-/// Flights are saved at every checkpoint the rules ask for, and this often besides.
+/// Flights are saved at every checkpoint the rules ask for, and this often
+/// besides.
 const SAVE_EVERY_TICKS: i64 = 997;
 /// After a death the player is out of sight until this much shimmer is left.
 const IN_SIGHT_BELOW_TICKS: i64 = 90;
 /// Subpixels to a pixel of the rules.
 const PIXEL: i64 = 256;
-/// The player's feet are never shown nearer to the top of the screen than this, in pixels of the rules.
+/// The player's feet are never shown nearer to the top of the screen than this,
+/// in pixels of the rules.
 const HIGHEST_FEET: i64 = 15;
 /// A bird is drawn from this many pixels above its feet to this many below.
 const BIRD_ABOVE_FEET: i64 = 15;
@@ -59,7 +65,8 @@ fn fly(flight: &Flight) -> Log {
     let mut state = State::new(flight.seed);
     let mut pilot = Pilot::new(flight.skill, flight.seed * 31 + 1);
     let mut camera = Camera::on(&state);
-    let mut log = Log { chain: digest::chain_start(flight.seed), ..Log::default() };
+    let mut log =
+        Log { chain: digest::chain_start(flight.seed), ..Log::default() };
     for tick in 0..flight.longest_ticks {
         if flight.shielded {
             state.lives = state.lives.max(3);
@@ -69,17 +76,24 @@ fn fly(flight: &Flight) -> Log {
         let events = step(&mut state, &input);
         log.ticks = tick + 1;
         if flight.chained {
-            log.chain = digest::chain_next(&log.chain, &digest::tick_digest(&state, &events));
+            log.chain = digest::chain_next(
+                &log.chain,
+                &digest::tick_digest(&state, &events),
+            );
         }
         if state.shell == Shell::GameOver {
             log.game_over = true;
             break;
         }
         check_tick(&state, &events, &mut camera, &mut log);
-        if tick % SAVE_EVERY_TICKS == 0 || events.iter().any(|event| matches!(event, Event::Checkpoint(_))) {
+        if tick % SAVE_EVERY_TICKS == 0
+            || events.iter().any(|event| matches!(event, Event::Checkpoint(_)))
+        {
             log.saves += 1;
-            if save::run::read(&save::run::write(&state)).as_ref() != Ok(&state) {
-                log.broken.insert("a saved run did not read back as it was".into());
+            if save::run::read(&save::run::write(&state)).as_ref() != Ok(&state)
+            {
+                log.broken
+                    .insert("a saved run did not read back as it was".into());
             }
         }
         if log.rounds >= flight.rounds {
@@ -90,27 +104,43 @@ fn fly(flight: &Flight) -> Log {
 }
 
 /// Every promise the tower makes about one tick.
-fn check_tick(state: &State, events: &[Event], camera: &mut Camera, log: &mut Log) {
+fn check_tick(
+    state: &State,
+    events: &[Event],
+    camera: &mut Camera,
+    log: &mut Log,
+) {
     let mut broke = |what: String| log.broken.insert(what);
     let view = camera.follow(state);
     let on_screen = |body: &Body, above: i64, below: i64| {
         let feet = body.y + BIRD.bottom * PIXEL;
-        feet + below * PIXEL >= view.top && feet - above * PIXEL <= view.top + SCREEN
+        feet + below * PIXEL >= view.top
+            && feet - above * PIXEL <= view.top + SCREEN
     };
     let in_sight = state.player.invulnerable <= IN_SIGHT_BELOW_TICKS;
     if in_sight && !on_screen(&state.player.body, 0, -HIGHEST_FEET) {
-        broke(format!("the player's feet left the screen (round {})", state.climb.round));
+        broke(format!(
+            "the player's feet left the screen (round {})",
+            state.climb.round
+        ));
     }
     if !(SUMMIT_TOP..=FLOOR_TOP).contains(&view.top) {
         broke("the camera left the tower".into());
     }
-    let cleared = events.iter().any(|event| matches!(event, Event::RoundClear { .. }));
+    let cleared =
+        events.iter().any(|event| matches!(event, Event::RoundClear { .. }));
     for event in events {
         match *event {
             Event::Spawn { actor, .. } => {
                 log.arrivals += 1;
                 match state.actors.iter().find(|rival| rival.id == actor) {
-                    Some(rival) if on_screen(&rival.body, BIRD_ABOVE_FEET, BIRD_BELOW_FEET) => {
+                    Some(rival)
+                        if on_screen(
+                            &rival.body,
+                            BIRD_ABOVE_FEET,
+                            BIRD_BELOW_FEET,
+                        ) =>
+                    {
                         broke("a rival arrived on screen".into());
                     }
                     None if !cleared => {
@@ -128,7 +158,10 @@ fn check_tick(state: &State, events: &[Event], camera: &mut Camera, log: &mut Lo
             Event::RoundStart { round } => {
                 log.rounds += 1;
                 if round != log.rounds + 1 {
-                    broke(format!("round {round} followed round {}", log.rounds));
+                    broke(format!(
+                        "round {round} followed round {}",
+                        log.rounds
+                    ));
                 }
                 if !state.actors.is_empty() {
                     broke("rivals survived the change of round".into());
@@ -136,7 +169,10 @@ fn check_tick(state: &State, events: &[Event], camera: &mut Camera, log: &mut Lo
                 if state.climb.ring_mask != 0 {
                     broke("a round began with rings already taken".into());
                 }
-                if !std::ptr::eq(state.rules().rings, &RING_SETS[(round as usize - 1) % RING_SETS.len()]) {
+                if !std::ptr::eq(
+                    state.rules().rings,
+                    &RING_SETS[(round as usize - 1) % RING_SETS.len()],
+                ) {
                     broke(format!("round {round} hung the wrong rings"));
                 }
             }
@@ -150,7 +186,9 @@ fn check_tick(state: &State, events: &[Event], camera: &mut Camera, log: &mut Lo
     if state.actors.len() as i64 > rules.cap {
         broke(format!("more than {} rivals and eggs at once", rules.cap));
     }
-    if state.actors.iter().any(|actor| (actor.body.y - state.player.body.y).abs() > DESPAWN_DISTANCE * 256) {
+    if state.actors.iter().any(|actor| {
+        (actor.body.y - state.player.body.y).abs() > DESPAWN_DISTANCE * 256
+    }) {
         broke("a rival was kept beyond the retiring distance".into());
     }
     if !((TOP_Y - 20) * 256..=GROUND_Y * 256).contains(&state.player.body.y) {
@@ -171,7 +209,8 @@ const TWELVE_ROUNDS: Flight = Flight {
     chained: false,
 };
 
-/// Checks the flight's log, and shows it to whoever runs the tests with `--nocapture`.
+/// Checks the flight's log, and shows it to whoever runs the tests with
+/// `--nocapture`.
 fn assert_sound(flight: &Flight, log: &Log) {
     println!(
         "{} (seed {}, {}): {} ticks, {} rounds, {} rings, {} deaths, {} arrivals, {} saves",
@@ -185,34 +224,66 @@ fn assert_sound(flight: &Flight, log: &Log) {
         log.arrivals,
         log.saves
     );
-    assert!(log.broken.is_empty(), "{} (seed {}): {:#?}", flight.name, flight.seed, log.broken);
+    assert!(
+        log.broken.is_empty(),
+        "{} (seed {}): {:#?}",
+        flight.name,
+        flight.seed,
+        log.broken
+    );
 }
 
 #[test]
 fn the_tower_is_eight_screens_of_islands_each_with_its_own_name() {
     assert_eq!(TOP_Y, 360 - 8 * 192);
-    let names: BTreeSet<&str> = ISLANDS.iter().map(|island| island.id).collect();
+    let names: BTreeSet<&str> =
+        ISLANDS.iter().map(|island| island.id).collect();
     assert_eq!(names.len(), ISLANDS.len());
     for island in &ISLANDS {
-        assert!((TOP_Y + 40..=GROUND_Y).contains(&island.rect[1]), "{} is outside the tower", island.id);
+        assert!(
+            (TOP_Y + 40..=GROUND_Y).contains(&island.rect[1]),
+            "{} is outside the tower",
+            island.id
+        );
     }
 }
 
 #[test]
 fn pilots_climb_twelve_rounds_with_every_promise_kept() {
-    for (seed, skill) in [(11, Skill::Expert), (202, Skill::Keen), (3003, Skill::Steady)] {
+    for (seed, skill) in
+        [(11, Skill::Expert), (202, Skill::Keen), (3003, Skill::Steady)]
+    {
         let flight = Flight { seed, skill, ..TWELVE_ROUNDS };
         let log = fly(&flight);
         assert_sound(&flight, &log);
-        assert_eq!(log.rounds, 12, "the {} pilot of seed {seed} climbed too slowly: {} ticks", skill.name(), log.ticks);
-        assert_eq!((log.rings, log.gold_rings), (72, 12), "six rings and a gold one each round");
-        assert!(log.arrivals > 100 && log.saves > 24, "rivals came all the way, and every checkpoint was saved");
+        assert_eq!(
+            log.rounds,
+            12,
+            "the {} pilot of seed {seed} climbed too slowly: {} ticks",
+            skill.name(),
+            log.ticks
+        );
+        assert_eq!(
+            (log.rings, log.gold_rings),
+            (72, 12),
+            "six rings and a gold one each round"
+        );
+        assert!(
+            log.arrivals > 100 && log.saves > 24,
+            "rivals came all the way, and every checkpoint was saved"
+        );
     }
 }
 
 #[test]
 fn even_a_clumsy_pilot_gets_up_the_tower() {
-    let flight = Flight { name: "three clumsy rounds", seed: 58, skill: Skill::Clumsy, rounds: 3, ..TWELVE_ROUNDS };
+    let flight = Flight {
+        name: "three clumsy rounds",
+        seed: 58,
+        skill: Skill::Clumsy,
+        rounds: 3,
+        ..TWELVE_ROUNDS
+    };
     let log = fly(&flight);
     assert_sound(&flight, &log);
     assert_eq!(log.rounds, 3, "it climbed too slowly: {} ticks", log.ticks);
@@ -220,7 +291,13 @@ fn even_a_clumsy_pilot_gets_up_the_tower() {
 
 #[test]
 fn the_same_seed_flown_twice_gives_the_same_digest_chain() {
-    let flight = Flight { name: "two rounds", rounds: 2, longest_ticks: 60_000, chained: true, ..TWELVE_ROUNDS };
+    let flight = Flight {
+        name: "two rounds",
+        rounds: 2,
+        longest_ticks: 60_000,
+        chained: true,
+        ..TWELVE_ROUNDS
+    };
     let (first, second) = (fly(&flight), fly(&flight));
     assert_sound(&flight, &first);
     assert_eq!(first.rounds, 2);
@@ -240,6 +317,10 @@ fn a_mortal_flight_ends_in_game_over() {
     };
     let log = fly(&flight);
     assert_sound(&flight, &log);
-    assert!(log.game_over, "still flying after {} ticks and {} deaths", log.ticks, log.deaths);
+    assert!(
+        log.game_over,
+        "still flying after {} ticks and {} deaths",
+        log.ticks, log.deaths
+    );
     assert!(log.deaths >= 11, "a run begins with eleven lives");
 }

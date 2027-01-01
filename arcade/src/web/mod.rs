@@ -34,7 +34,8 @@ struct Page {
     picture: Picture,
 }
 
-/// Where the last picture is in memory, how large it is, and how much of it is new.
+/// Where the last picture is in memory, how large it is, and how much of it is
+/// new.
 #[derive(Clone, Copy, Default)]
 struct Picture {
     at: usize,
@@ -61,7 +62,9 @@ fn with_game<T: Default>(act: impl FnOnce(&mut Page, &mut Struthio) -> T) -> T {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn struthio_start() {
-    std::panic::set_hook(Box::new(|panic| TROUBLE.with_borrow_mut(|trouble| *trouble = panic.to_string())));
+    std::panic::set_hook(Box::new(|panic| {
+        TROUBLE.with_borrow_mut(|trouble| *trouble = panic.to_string())
+    }));
     PAGE.with_borrow_mut(|page| page.game = Some(Struthio::new()));
 }
 
@@ -78,7 +81,9 @@ pub extern "C" fn struthio_inbox(len: u32) -> *mut u8 {
 pub extern "C" fn struthio_signals(len: u32) {
     with_game(|page, game| {
         let written = &page.inbox[..page.inbox.len().min(len as usize)];
-        wire::signals(written).into_iter().for_each(|signal| game.signal(signal));
+        wire::signals(written)
+            .into_iter()
+            .for_each(|signal| game.signal(signal));
     });
 }
 
@@ -87,7 +92,12 @@ pub extern "C" fn struthio_frame(now_ms: f64) -> u32 {
     with_game(|page, game| match game.frame(now_ms) {
         Some(Frame { picture, fresh_rows }) => {
             let at = picture.pixels().as_ptr() as usize;
-            page.picture = Picture { at, width: picture.width(), height: picture.height(), fresh_rows };
+            page.picture = Picture {
+                at,
+                width: picture.width(),
+                height: picture.height(),
+                fresh_rows,
+            };
             1
         }
         None => 0,

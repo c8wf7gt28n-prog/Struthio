@@ -38,9 +38,13 @@ fn fly(skill: Skill, seed: u32) -> Flight {
         beats += usize::from(input.flap.is_some());
         stick = (input.left, input.right);
         let events = step(&mut state, &input);
-        let count = |wanted: fn(&Event) -> bool| events.iter().filter(|event| wanted(event)).count();
+        let count = |wanted: fn(&Event) -> bool| {
+            events.iter().filter(|event| wanted(event)).count()
+        };
         unseated += count(|event| matches!(event, Event::JoustWin { .. }));
-        rings += count(|event| matches!(event, Event::Ring { .. } | Event::GoldRing));
+        rings += count(|event| {
+            matches!(event, Event::Ring { .. } | Event::GoldRing)
+        });
         eggs += count(|event| matches!(event, Event::EggTaken { .. }));
     }
     let seconds = state.tick as f64 / TICKS_A_SECOND;
@@ -59,7 +63,9 @@ fn fly(skill: Skill, seed: u32) -> Flight {
 }
 
 fn main() {
-    println!("skill    seed  minutes  ended      round    score  deaths  unseated  rings  eggs  stick/s  beats/s");
+    println!(
+        "skill    seed  minutes  ended      round    score  deaths  unseated  rings  eggs  stick/s  beats/s"
+    );
     for skill in Skill::ALL {
         for seed in SEEDS {
             let flight = fly(skill, seed);

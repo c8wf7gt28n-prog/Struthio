@@ -1,8 +1,11 @@
-//! What the phone does for the game beyond showing and sounding, and what it says about itself.
+//! What the phone does for the game beyond showing and sounding, and what it
+//! says about itself.
 use super::java::{
-    Activity, AudioManager, Collections, ContentValues, Downloads, GlobalSettings, Images, Intent, Rect, Uri,
-    VibrationEffect, Vibrator, WindowInsetsType,
+    Activity, AudioManager, Collections, ContentValues, Downloads,
+    GlobalSettings, Images, Intent, Rect, Uri, VibrationEffect, Vibrator,
+    WindowInsetsType,
 };
+
 use crate::room::Room;
 use crate::shell::Phone;
 use android_activity::AndroidApp;
@@ -10,7 +13,11 @@ use jni::objects::{JCharSequence, JObject};
 use jni::sys::{jint, jobject};
 use jni::{Env, JavaVM, errors};
 use ndk::asset::Asset;
-use ndk::bitmap::{Bitmap, BitmapCompressError, BitmapCompressFormat, BitmapFormat, BitmapInfo};
+
+use ndk::bitmap::{
+    Bitmap, BitmapCompressError, BitmapCompressFormat, BitmapFormat, BitmapInfo,
+};
+
 use ndk::data_space::DataSpace;
 use std::error::Error;
 use std::ffi::CStr;
@@ -21,12 +28,14 @@ use std::thread;
 use struthio::gfx::Surface;
 use struthio::host::Extra;
 
-/// `VibrationEffect.EFFECT_TICK` and `EFFECT_CLICK`: what a phone's maker found to feel like one.
+/// `VibrationEffect.EFFECT_TICK` and `EFFECT_CLICK`: what a phone's maker found
+/// to feel like one.
 const TICK: jint = 2;
 const CLICK: jint = 0;
 /// `VibrationEffect.DEFAULT_AMPLITUDE`.
 const AS_USUAL: jint = -1;
-/// `WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`: they come for a moment, and lie over the game.
+/// `WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`: they come
+/// for a moment, and lie over the game.
 const COME_WHEN_ASKED: jint = 2;
 /// `Intent.FLAG_GRANT_READ_URI_PERMISSION`.
 const MAY_BE_READ: jint = 1;
@@ -60,21 +69,37 @@ impl Device {
         .unwrap_or(false)
     }
 
-    /// The width and height of the window, and the part of it that no camera looks out of. At the foot that goes to
-    /// the edge.
+    /// The width and height of the window, and the part of it that no camera
+    /// looks out of. At the foot that goes to the edge.
     pub fn window(&self) -> Option<(f64, f64, Room)> {
         self.ask("how large the window is", |env, activity| {
-            let metrics = activity.get_window_manager(env)?.get_current_window_metrics(env)?;
+            let metrics = activity
+                .get_window_manager(env)?
+                .get_current_window_metrics(env)?;
             let bounds = metrics.get_bounds(env)?;
-            let (width, height) = (f64::from(bounds.width(env)?), f64::from(bounds.height(env)?));
+            let (width, height) =
+                (f64::from(bounds.width(env)?), f64::from(bounds.height(env)?));
             let camera = WindowInsetsType::display_cutout(env)?;
-            let edges = metrics.get_window_insets(env)?.get_insets(env, camera)?;
-            let [left, top, right] = [edges.left(env)?, edges.top(env)?, edges.right(env)?].map(f64::from);
-            Ok((width, height, Room { x: left, y: top, width: width - left - right, height: height - top }))
+            let edges =
+                metrics.get_window_insets(env)?.get_insets(env, camera)?;
+            let [left, top, right] =
+                [edges.left(env)?, edges.top(env)?, edges.right(env)?]
+                    .map(f64::from);
+            Ok((
+                width,
+                height,
+                Room {
+                    x: left,
+                    y: top,
+                    width: width - left - right,
+                    height: height - top,
+                },
+            ))
         })
     }
 
-    /// Hides the system's bars, and has a thumb that comes in from the edge beat a wing and not leave the game.
+    /// Hides the system's bars, and has a thumb that comes in from the edge
+    /// beat a wing and not leave the game.
     pub fn fill_the_screen(&self) {
         self.tell("to leave the screen to the game", |env, activity| {
             let window = activity.get_window(env)?;
@@ -91,8 +116,13 @@ impl Device {
         });
     }
 
-    /// Puts a file among the player's own, and offers to send it to somebody or to open it.
-    fn keep(&self, about: &About<'_>, write: impl FnOnce(&mut File) -> io::Result<()>) -> Result<(), Box<dyn Error>> {
+    /// Puts a file among the player's own, and offers to send it to somebody or
+    /// to open it.
+    fn keep(
+        &self,
+        about: &About<'_>,
+        write: impl FnOnce(&mut File) -> io::Result<()>,
+    ) -> Result<(), Box<dyn Error>> {
         self.with_activity(|env, activity| {
             let (uri, mut file) = new_file(env, activity, about)?;
             write(&mut file)?;
@@ -107,15 +137,26 @@ impl Device {
     }
 
     /// Asks Android something, on this thread.
-    fn ask<T>(&self, what: &str, ask: impl FnOnce(&mut Env<'_>, &Activity<'_>) -> errors::Result<T>) -> Option<T> {
-        self.with_activity(ask).inspect_err(|error| eprintln!("Android does not say {what}: {error}")).ok()
+    fn ask<T>(
+        &self,
+        what: &str,
+        ask: impl FnOnce(&mut Env<'_>, &Activity<'_>) -> errors::Result<T>,
+    ) -> Option<T> {
+        self.with_activity(ask)
+            .inspect_err(|error| {
+                eprintln!("Android does not say {what}: {error}")
+            })
+            .ok()
     }
 
-    /// Tells Android something, on the thread that windows live on, in a moment.
+    /// Tells Android something, on the thread that windows live on, in a
+    /// moment.
     fn tell(
         &self,
         what: &'static str,
-        tell: impl FnOnce(&mut Env<'_>, &Activity<'_>) -> errors::Result<()> + Send + 'static,
+        tell: impl FnOnce(&mut Env<'_>, &Activity<'_>) -> errors::Result<()>
+        + Send
+        + 'static,
     ) {
         let device = self.clone();
         self.app.run_on_java_main_thread(Box::new(move || {
@@ -133,7 +174,8 @@ impl Device {
         let java = unsafe { JavaVM::from_raw(self.app.vm_as_ptr().cast()) };
         java.attach_current_thread(|env| {
             let activity = self.app.activity_as_ptr() as jobject;
-            // SAFETY: that is what it is, and the app keeps it for as long as anybody keeps the app.
+            // SAFETY: that is what it is, and the app keeps it for as long as
+            // anybody keeps the app.
             let activity = unsafe { env.as_cast_raw::<Activity>(&activity)? };
             act(env, &activity)
         })
@@ -146,7 +188,9 @@ impl Phone for Device {
             let effect = match ms {
                 0..=10 => VibrationEffect::create_predefined(env, TICK)?,
                 11..=30 => VibrationEffect::create_predefined(env, CLICK)?,
-                _ => VibrationEffect::create_one_shot(env, ms.into(), AS_USUAL)?,
+                _ => {
+                    VibrationEffect::create_one_shot(env, ms.into(), AS_USUAL)?
+                }
             };
             let vibrator = service(env, activity, "vibrator")?;
             Vibrator::cast_local(env, vibrator)?.vibrate(env, effect)
@@ -157,16 +201,25 @@ impl Phone for Device {
         let words = words.to_string();
         self.tell("to say something", move |env, activity| {
             let words = env.new_string(words)?;
-            activity.get_window(env)?.get_decor_view(env)?.announce_for_accessibility(env, words)
+            activity
+                .get_window(env)?
+                .get_decor_view(env)?
+                .announce_for_accessibility(env, words)
         });
     }
 
     fn offer(&self, name: &str, picture: &Surface) {
-        let (device, name, picture) = (self.clone(), name.to_string(), picture.clone());
+        let (device, name, picture) =
+            (self.clone(), name.to_string(), picture.clone());
         thread::spawn(move || {
-            let about = About { name: &name, kind: "image/png", folder: Folder::Pictures };
-            let kept =
-                png_of(&picture).map_err(Into::into).and_then(|png| device.keep(&about, |file| file.write_all(&png)));
+            let about = About {
+                name: &name,
+                kind: "image/png",
+                folder: Folder::Pictures,
+            };
+            let kept = png_of(&picture).map_err(Into::into).and_then(|png| {
+                device.keep(&about, |file| file.write_all(&png))
+            });
             if let Err(error) = kept {
                 eprintln!("the picture could not be kept: {error}");
             }
@@ -174,7 +227,9 @@ impl Phone for Device {
     }
 
     fn has_extras(&self) -> bool {
-        [Extra::Book, Extra::Stencil].into_iter().all(|extra| self.packed(extra).is_some())
+        [Extra::Book, Extra::Stencil]
+            .into_iter()
+            .all(|extra| self.packed(extra).is_some())
     }
 
     fn hand_over(&self, extra: Extra) {
@@ -183,18 +238,26 @@ impl Phone for Device {
             let Some(mut packed) = device.packed(extra) else { return };
             let (name, _, kind) = packed_as(extra);
             let about = About { name, kind, folder: Folder::Downloads };
-            if let Err(error) = device.keep(&about, |file| io::copy(&mut packed, file).map(drop)) {
+            if let Err(error) = device
+                .keep(&about, |file| io::copy(&mut packed, file).map(drop))
+            {
                 eprintln!("{name} could not be kept: {error}");
             }
         });
     }
 
     fn leave(&self) {
-        self.ask("goodbye", |env, activity| activity.move_task_to_back(env, true));
+        self.ask("goodbye", |env, activity| {
+            activity.move_task_to_back(env, true)
+        });
     }
 }
 
-fn service<'local>(env: &mut Env<'local>, activity: &Activity<'_>, name: &str) -> errors::Result<JObject<'local>> {
+fn service<'local>(
+    env: &mut Env<'local>,
+    activity: &Activity<'_>,
+    name: &str,
+) -> errors::Result<JObject<'local>> {
     let name = env.new_string(name)?;
     activity.get_system_service(env, name)
 }
@@ -206,18 +269,26 @@ enum Folder {
     Downloads,
 }
 
-/// A file for the player: its name, what Android calls its kind, and where it goes.
+/// A file for the player: its name, what Android calls its kind, and where it
+/// goes.
 struct About<'a> {
     name: &'a str,
     kind: &'a str,
     folder: Folder,
 }
 
-/// What an extra is called among the player's files, where `common.sh` packed it in the app, and its kind.
+/// What an extra is called among the player's files, where `common.sh` packed
+/// it in the app, and its kind.
 fn packed_as(extra: Extra) -> (&'static str, &'static CStr, &'static str) {
     match extra {
-        Extra::Book => ("STRUTHIO The Source Code.pdf", c"book.pdf", "application/pdf"),
-        Extra::Stencil => ("STRUTHIO Make your own stencil.zip", c"stencil.zip", "application/zip"),
+        Extra::Book => {
+            ("STRUTHIO The Source Code.pdf", c"book.pdf", "application/pdf")
+        }
+        Extra::Stencil => (
+            "STRUTHIO Make your own stencil.zip",
+            c"stencil.zip",
+            "application/zip",
+        ),
     }
 }
 
@@ -232,7 +303,11 @@ fn new_file<'local>(
         Folder::Downloads => "Download/STRUTHIO",
     };
     let values = ContentValues::new(env)?;
-    for (key, value) in [("_display_name", about.name), ("mime_type", about.kind), ("relative_path", path)] {
+    for (key, value) in [
+        ("_display_name", about.name),
+        ("mime_type", about.kind),
+        ("relative_path", path),
+    ] {
         let (key, value) = (env.new_string(key)?, env.new_string(value)?);
         values.put(env, key, value)?;
     }
@@ -243,13 +318,20 @@ fn new_file<'local>(
     };
     let uri = resolver.insert(env, folder, values)?;
     let to_write = env.new_string("w")?;
-    let file = resolver.open_file_descriptor(env, &uri, to_write)?.detach_fd(env)?;
+    let file =
+        resolver.open_file_descriptor(env, &uri, to_write)?.detach_fd(env)?;
     // SAFETY: Java has let go of the file.
     Ok((uri, unsafe { File::from_raw_fd(file) }))
 }
 
-/// Shows the player whom, and with which of their apps, they can send the file to.
-fn offer_to_send(env: &mut Env<'_>, activity: &Activity<'_>, file: &Uri<'_>, kind: &str) -> errors::Result<()> {
+/// Shows the player whom, and with which of their apps, they can send the file
+/// to.
+fn offer_to_send(
+    env: &mut Env<'_>,
+    activity: &Activity<'_>,
+    file: &Uri<'_>,
+    kind: &str,
+) -> errors::Result<()> {
     let send = env.new_string("android.intent.action.SEND")?;
     let kind = env.new_string(kind)?;
     let stream = env.new_string("android.intent.extra.STREAM")?;
@@ -263,7 +345,8 @@ fn offer_to_send(env: &mut Env<'_>, activity: &Activity<'_>, file: &Uri<'_>, kin
 
 fn png_of(picture: &Surface) -> Result<Vec<u8>, BitmapCompressError> {
     let (width, height) = (picture.width() as u32, picture.height() as u32);
-    let info = BitmapInfo::new(width, height, width * 4, BitmapFormat::RGBA_8888);
+    let info =
+        BitmapInfo::new(width, height, width * 4, BitmapFormat::RGBA_8888);
     let mut png = Vec::new();
     let write = |bytes: &[u8]| {
         png.extend_from_slice(bytes);
@@ -271,6 +354,15 @@ fn png_of(picture: &Surface) -> Result<Vec<u8>, BitmapCompressError> {
     };
     let pixels = picture.pixels().as_ptr().cast();
     // SAFETY: there are as many pixels as `info` says.
-    unsafe { Bitmap::compress_raw(&info, DataSpace::Srgb, pixels, BitmapCompressFormat::Png, 100, write)? };
+    unsafe {
+        Bitmap::compress_raw(
+            &info,
+            DataSpace::Srgb,
+            pixels,
+            BitmapCompressFormat::Png,
+            100,
+            write,
+        )?
+    };
     Ok(png)
 }

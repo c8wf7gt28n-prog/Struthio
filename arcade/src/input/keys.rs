@@ -1,6 +1,7 @@
 //! The keyboard: which key is which wing in flight, and which way it moves a
 //! menu. Keys are known by their `KeyboardEvent.code`, the place on the board
-//! and not the letter printed there, so WASD is the same cluster on every layout.
+//! and not the letter printed there, so WASD is the same cluster on every
+//! layout.
 use super::Move;
 use crate::sim::state::Side;
 
@@ -41,7 +42,9 @@ const KEYS_THAT_SWALLOW_RELEASES: [&str; 2] = ["MetaLeft", "MetaRight"];
 
 /// The key with this code, if the game has a use for it.
 pub fn named(code: &str) -> Option<Key> {
-    KEYS.iter().find(|(name, ..)| *name == code).map(|&(_, in_flight, in_menu)| Key { in_flight, in_menu })
+    KEYS.iter()
+        .find(|(name, ..)| *name == code)
+        .map(|&(_, in_flight, in_menu)| Key { in_flight, in_menu })
 }
 
 /// Whether releasing this key must release every other.
@@ -55,9 +58,12 @@ mod tests {
 
     #[test]
     fn the_arrows_and_wasd_are_the_same_keys() {
-        for (arrow, letter) in
-            [("ArrowLeft", "KeyA"), ("ArrowRight", "KeyD"), ("ArrowUp", "KeyW"), ("ArrowDown", "KeyS")]
-        {
+        for (arrow, letter) in [
+            ("ArrowLeft", "KeyA"),
+            ("ArrowRight", "KeyD"),
+            ("ArrowUp", "KeyW"),
+            ("ArrowDown", "KeyS"),
+        ] {
             assert!(named(arrow).is_some(), "{arrow}");
             assert_eq!(named(arrow), named(letter), "{arrow} and {letter}");
         }

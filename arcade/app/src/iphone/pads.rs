@@ -1,5 +1,8 @@
 //! Game controllers: before every picture, each is asked how it stands.
-use objc2_game_controller::{GCController, GCControllerButtonInput, GCExtendedGamepad};
+use objc2_game_controller::{
+    GCController, GCControllerButtonInput, GCExtendedGamepad,
+};
+
 use struthio::host::Signal;
 
 /// The controllers that are connected.
@@ -11,9 +14,11 @@ pub struct Pads {
 
 impl Pads {
     pub fn ask(&mut self, mut tell: impl FnMut(Signal)) {
-        // SAFETY: the list, and what is on it, may be read on the main thread, where a view lives.
-        let pads =
-            unsafe { GCController::controllers() }.into_iter().filter_map(|pad| unsafe { pad.extendedGamepad() });
+        // SAFETY: the list, and what is on it, may be read on the main thread,
+        // where a view lives.
+        let pads = unsafe { GCController::controllers() }
+            .into_iter()
+            .filter_map(|pad| unsafe { pad.extendedGamepad() });
         let mut count = 0;
         for pad in pads {
             tell(standing(count, &pad));
@@ -24,7 +29,8 @@ impl Pads {
     }
 }
 
-/// How a controller stands. The place of a button in the list is the number that the game knows it by.
+/// How a controller stands. The place of a button in the list is the number
+/// that the game knows it by.
 fn standing(index: u8, pad: &GCExtendedGamepad) -> Signal {
     // SAFETY: as above.
     unsafe {
@@ -51,7 +57,11 @@ fn standing(index: u8, pad: &GCExtendedGamepad) -> Signal {
         Signal::Pad {
             index,
             standard: true,
-            buttons: buttons.iter().enumerate().map(|(number, down)| u32::from(*down) << number).sum(),
+            buttons: buttons
+                .iter()
+                .enumerate()
+                .map(|(number, down)| u32::from(*down) << number)
+                .sum(),
             // The game counts downwards, as a picture does.
             axes: vec![stick.xAxis().value(), -stick.yAxis().value()],
         }

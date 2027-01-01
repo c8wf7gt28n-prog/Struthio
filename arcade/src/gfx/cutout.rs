@@ -66,8 +66,16 @@ impl Cutout {
     /// # Panics
     /// If the picture is wider than any frame: 65,535 pixels.
     pub fn of(picture: &Surface) -> Cutout {
-        assert!(picture.width() <= usize::from(u16::MAX), "a cutout is no wider than 65535 pixels");
-        let mut cutout = Cutout { width: picture.width(), starts: vec![0], runs: Vec::new(), paint: Vec::new() };
+        assert!(
+            picture.width() <= usize::from(u16::MAX),
+            "a cutout is no wider than 65535 pixels"
+        );
+        let mut cutout = Cutout {
+            width: picture.width(),
+            starts: vec![0],
+            runs: Vec::new(),
+            paint: Vec::new(),
+        };
         for row in picture.rows() {
             let first = cutout.runs.len();
             outline(row, &mut cutout.runs);
@@ -97,7 +105,9 @@ impl Cutout {
 
     /// The bytes it takes in memory.
     pub fn bytes(&self) -> usize {
-        size_of_val(&*self.paint) + size_of_val(&*self.runs) + size_of_val(&*self.starts)
+        size_of_val(&*self.paint)
+            + size_of_val(&*self.runs)
+            + size_of_val(&*self.starts)
     }
 
     /// The picture it was cut from.
@@ -111,27 +121,57 @@ impl Cutout {
         picture
     }
 
-    /// Paints one row anew after the same row of `model`, the cutout this one is a copy of. The brush is given each
-    /// painted stretch: the column it starts in, its paint on the model, and its paint here, of which it may change
-    /// any colour but no alpha, for the outline stays as it was found.
-    pub fn repaint(&mut self, row: usize, model: &Cutout, mut brush: impl FnMut(usize, &[Pixel], &mut [Pixel])) {
-        for run in &self.runs[self.starts[row] as usize..self.starts[row + 1] as usize] {
-            brush(run.columns().start, &model.paint[run.paint()], &mut self.paint[run.paint()]);
+    /// Paints one row anew after the same row of `model`, the cutout this one
+    /// is a copy of. The brush is given each painted stretch: the column it
+    /// starts in, its paint on the model, and its paint here, of which it may
+    /// change any colour but no alpha, for the outline stays as it was found.
+    pub fn repaint(
+        &mut self,
+        row: usize,
+        model: &Cutout,
+        mut brush: impl FnMut(usize, &[Pixel], &mut [Pixel]),
+    ) {
+        for run in
+            &self.runs[self.starts[row] as usize..self.starts[row + 1] as usize]
+        {
+            brush(
+                run.columns().start,
+                &model.paint[run.paint()],
+                &mut self.paint[run.paint()],
+            );
         }
     }
 
     /// Lays `columns` of one row on `onto`, which is as long as they are many.
-    pub fn lay_row(&self, row: usize, columns: Range<usize>, how: Stamp, onto: &mut [Pixel]) {
+    pub fn lay_row(
+        &self,
+        row: usize,
+        columns: Range<usize>,
+        how: Stamp,
+        onto: &mut [Pixel],
+    ) {
         for run in self.runs_of(row) {
-            let shown = run.columns().start.max(columns.start)..run.columns().end.min(columns.end);
+            let shown = run.columns().start.max(columns.start)
+                ..run.columns().end.min(columns.end);
             if shown.is_empty() {
                 continue;
             }
-            let from = &self.paint[run.paint()][shown.start - run.columns().start..][..shown.len()];
-            let across = if how.mirror { columns.end - shown.end } else { shown.start - columns.start };
-            // Nothing shows through solid paint, so it may as well take the place of what it is laid over.
-            let hides = run.solid && how.blend == Blend::Over && how.tint >> 24 == 255;
-            let how = if hides { Stamp { blend: Blend::Replace, ..how } } else { how };
+            let from = &self.paint[run.paint()]
+                [shown.start - run.columns().start..][..shown.len()];
+            let across = if how.mirror {
+                columns.end - shown.end
+            } else {
+                shown.start - columns.start
+            };
+            // Nothing shows through solid paint, so it may as well take the
+            // place of what it is laid over.
+            let hides =
+                run.solid && how.blend == Blend::Over && how.tint >> 24 == 255;
+            let how = if hides {
+                Stamp { blend: Blend::Replace, ..how }
+            } else {
+                how
+            };
             stamp::lay(&mut onto[across..][..shown.len()], from, how);
         }
     }
@@ -142,20 +182,34 @@ impl Cutout {
 }
 
 impl Surface {
-    /// Lays a cutout with its top-left corner at (`x`, `y`). Only what falls inside `within` is drawn. A cutout is paint
-    /// and nothing else: it goes over what is there or adds its light to it, and cannot clear what lies around it.
-    pub fn lay(&mut self, cutout: &Cutout, x: i32, y: i32, how: Stamp, within: Rect) {
-        debug_assert!(how.blend != Blend::Replace, "a cutout is laid over what is there, or as light");
+    /// Lays a cutout with its top-left corner at (`x`, `y`). Only what falls
+    /// inside `within` is drawn. A cutout is paint and nothing else: it goes
+    /// over what is there or adds its light to it, and cannot clear what lies
+    /// around it.
+    pub fn lay(
+        &mut self,
+        cutout: &Cutout,
+        x: i32,
+        y: i32,
+        how: Stamp,
+        within: Rect,
+    ) {
+        debug_assert!(
+            how.blend != Blend::Replace,
+            "a cutout is laid over what is there, or as light"
+        );
         let whole = cutout.bounds().moved(x, y);
         let seen = whole.intersection(within).intersection(Rect::of(self));
         if seen.is_empty() {
             return;
         }
         // A mirrored picture shows its far columns first.
-        let first = if how.mirror { whole.right() - seen.right() } else { seen.x - x };
+        let first =
+            if how.mirror { whole.right() - seen.right() } else { seen.x - x };
         let columns = first as usize..(first + seen.w) as usize;
         for line in seen.y..seen.bottom() {
-            let onto = &mut self.row_mut(line as usize)[seen.x as usize..seen.right() as usize];
+            let onto = &mut self.row_mut(line as usize)
+                [seen.x as usize..seen.right() as usize];
             cutout.lay_row((line - y) as usize, columns.clone(), how, onto);
         }
     }
@@ -170,11 +224,21 @@ fn outline(row: &[Pixel], runs: &mut Vec<Run>) {
         let solid = kind(run[0]) == Kind::Solid && run.len() >= SHORTEST_SOLID;
         if kind(run[0]) != Kind::Clear {
             match runs[first..].last_mut() {
-                // Soft paint joins the soft paint before it, across a narrow gap if need be.
-                Some(last) if !last.solid && !solid && from - usize::from(last.to) < NARROWEST_GAP => {
+                // Soft paint joins the soft paint before it, across a narrow
+                // gap if need be.
+                Some(last)
+                    if !last.solid
+                        && !solid
+                        && from - usize::from(last.to) < NARROWEST_GAP =>
+                {
                     last.to = to as u16;
                 }
-                _ => runs.push(Run { paint: 0, from: from as u16, to: to as u16, solid }),
+                _ => runs.push(Run {
+                    paint: 0,
+                    from: from as u16,
+                    to: to as u16,
+                    solid,
+                }),
             }
         }
         from = to;
@@ -201,7 +265,8 @@ mod tests {
     use super::*;
     use crate::gfx::colour::{WHITE, rgb, rgba};
 
-    /// A picture with every kind of run in it: bare rows, thin and thick paint, soft edges, narrow gaps.
+    /// A picture with every kind of run in it: bare rows, thin and thick paint,
+    /// soft edges, narrow gaps.
     fn leaf() -> Surface {
         let mut leaf = Surface::new(40, 9);
         for (y, row) in leaf.rows_mut().enumerate().skip(1) {
@@ -229,9 +294,23 @@ mod tests {
     fn a_cutout_is_laid_exactly_as_its_picture_is_stamped() {
         let cutout = Cutout::of(&leaf());
         let dyed = Stamp::OVER.tinted(0xFFC040, 255);
-        for how in [Stamp::OVER, dyed, Stamp::OVER.faded(90), Stamp::LIGHT.tinted(0x9FE8FF, 190)] {
+        for how in [
+            Stamp::OVER,
+            dyed,
+            Stamp::OVER.faded(90),
+            Stamp::LIGHT.tinted(0x9FE8FF, 190),
+        ] {
             for how in [how, how.mirrored(true)] {
-                for (x, y) in [(3, 5), (-13, -4), (50, 14), (0, 0), (-39, 3), (63, 19), (-90, 0), (0, 99)] {
+                for (x, y) in [
+                    (3, 5),
+                    (-13, -4),
+                    (50, 14),
+                    (0, 0),
+                    (-39, 3),
+                    (63, 19),
+                    (-90, 0),
+                    (0, 99),
+                ] {
                     let (mut laid, mut stamped) = (sky(), sky());
                     let whole = Rect::of(&laid);
                     laid.lay(&cutout, x, y, how, whole);
@@ -246,12 +325,20 @@ mod tests {
     fn nothing_is_laid_outside_the_window() {
         let cutout = Cutout::of(&Surface::filled(40, 9, WHITE));
         let window = Rect::new(8, 6, 20, 5);
-        for how in [Stamp::OVER, Stamp::OVER.mirrored(true), Stamp::LIGHT.mirrored(true)] {
+        for how in [
+            Stamp::OVER,
+            Stamp::OVER.mirrored(true),
+            Stamp::LIGHT.mirrored(true),
+        ] {
             let mut frame = sky();
             frame.lay(&cutout, 2, 4, how, window);
             for (y, row) in frame.rows().enumerate() {
                 for (x, pixel) in row.iter().enumerate() {
-                    assert_eq!(*pixel == WHITE, window.contains(x as i32, y as i32), "{how:?} at {x}, {y}");
+                    assert_eq!(
+                        *pixel == WHITE,
+                        window.contains(x as i32, y as i32),
+                        "{how:?} at {x}, {y}"
+                    );
                 }
             }
         }
@@ -259,7 +346,8 @@ mod tests {
 
     #[test]
     fn the_picture_is_there_again_whenever_it_is_wanted() {
-        for picture in [leaf(), sky(), Surface::new(12, 3), Surface::new(0, 0)] {
+        for picture in [leaf(), sky(), Surface::new(12, 3), Surface::new(0, 0)]
+        {
             let cutout = Cutout::of(&picture);
             assert_eq!(cutout.picture(), picture);
             assert_eq!(cutout.bounds(), Rect::of(&picture));
@@ -283,8 +371,16 @@ mod tests {
         row.fill(Rect::new(6, 0, 20, 1), rgb(0xFFFFFF));
         row.fill(Rect::new(26, 0, 2, 1), rgba(0xFFFFFF, 90));
         row.fill(Rect::new(30, 0, 1, 1), rgb(0xFFFFFF));
-        let runs: Vec<_> = Cutout::of(&row).runs.iter().map(|run| (run.from, run.to, run.solid)).collect();
-        assert_eq!(runs, [(4, 6, false), (6, 26, true), (26, 31, false)], "a speck of solid joins the edge beside it");
+        let runs: Vec<_> = Cutout::of(&row)
+            .runs
+            .iter()
+            .map(|run| (run.from, run.to, run.solid))
+            .collect();
+        assert_eq!(
+            runs,
+            [(4, 6, false), (6, 26, true), (26, 31, false)],
+            "a speck of solid joins the edge beside it"
+        );
     }
 
     #[test]
@@ -293,16 +389,31 @@ mod tests {
         let model = Cutout::of(&leaf());
         let mut cutout = model.clone();
         cutout.repaint(4, &model, |from, before, paint| {
-            for (at, (pixel, before)) in paint.iter_mut().zip(before).enumerate() {
-                assert_eq!(*before, leaf().at(from + at, 4), "the brush is told where it is");
+            for (at, (pixel, before)) in
+                paint.iter_mut().zip(before).enumerate()
+            {
+                assert_eq!(
+                    *before,
+                    leaf().at(from + at, 4),
+                    "the brush is told where it is"
+                );
                 if *before >> 24 == 255 {
                     *pixel = FRESH;
                 }
             }
         });
-        for (y, (row, before)) in cutout.picture().rows().zip(leaf().rows()).enumerate() {
-            let painted = |pixel: Pixel| if y == 4 && pixel >> 24 == 255 { FRESH } else { pixel };
-            assert!(row.iter().zip(before).all(|(now, before)| *now == painted(*before)), "row {y}");
+        for (y, (row, before)) in
+            cutout.picture().rows().zip(leaf().rows()).enumerate()
+        {
+            let painted = |pixel: Pixel| {
+                if y == 4 && pixel >> 24 == 255 { FRESH } else { pixel }
+            };
+            assert!(
+                row.iter()
+                    .zip(before)
+                    .all(|(now, before)| *now == painted(*before)),
+                "row {y}"
+            );
         }
     }
 }

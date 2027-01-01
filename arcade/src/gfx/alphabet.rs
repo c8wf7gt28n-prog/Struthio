@@ -1,14 +1,19 @@
 //! The alphabet of the box, as skeletons.
 //!
-//! On the cover HOME VIDEO GAME stands in heavy capitals and ARCADE ADVENTURE below it in light ones, and both are
-//! one alphabet: round backs, round shoulders, ends cut off flat. A letter is therefore kept as the way a pen goes,
-//! and [`Pen`](super::pen::Pen) draws it as heavy and as large as it is wanted.
+//! On the cover HOME VIDEO GAME stands in heavy capitals and ARCADE ADVENTURE
+//! below it in light ones, and both are one alphabet: round backs, round
+//! shoulders, ends cut off flat. A letter is therefore kept as the way a pen
+//! goes, and [`Pen`](super::pen::Pen) draws it as heavy and as large as it is
+//! wanted.
 //!
-//! The middle of the pen goes from 0 at the top of a letter to [`FOOT`] at its foot, and from 0 to the letter's width
-//! across. Where it goes on beyond that, the stroke is cut off where the letter ends. A curve lies inside the corner it
-//! rounds, and the sharper the corner, the further: the peak of an A is given well above the top, to be level with it.
+//! The middle of the pen goes from 0 at the top of a letter to [`FOOT`] at its
+//! foot, and from 0 to the letter's width across. Where it goes on beyond that,
+//! the stroke is cut off where the letter ends. A curve lies inside the corner
+//! it rounds, and the sharper the corner, the further: the peak of an A is
+//! given well above the top, to be level with it.
 
-/// How far down the middle of the pen goes. The unit of all these numbers is a sixteenth of that way.
+/// How far down the middle of the pen goes. The unit of all these numbers is a
+/// sixteenth of that way.
 pub const FOOT: f32 = 16.0;
 
 /// A place the pen passes, and how round it turns there.
@@ -172,7 +177,8 @@ pub const LETTERS: [(char, Letter); 51] = [
     ('…', letter(12.0, &[STOP, &[at(6.0, 16.0)], &[at(12.0, 16.0)]])),
 ];
 
-/// Where a character stands among the letters. A small letter is written as its capital.
+/// Where a character stands among the letters. A small letter is written as its
+/// capital.
 pub fn place_of(character: char) -> Option<usize> {
     let capital = character.to_ascii_uppercase();
     LETTERS.iter().position(|(own, _)| *own == capital)
@@ -190,8 +196,9 @@ enum Side {
     Other,
 }
 
-/// How much further apart than others two letters stand to look evenly spaced, in units of the skeleton. Two upright
-/// strokes need the most room between them, and where one letter leaves room the other one is let in.
+/// How much further apart than others two letters stand to look evenly spaced,
+/// in units of the skeleton. Two upright strokes need the most room between
+/// them, and where one letter leaves room the other one is let in.
 pub fn apart(left: char, right: char) -> f32 {
     use Side::*;
     let own = |side| match side {
@@ -202,13 +209,15 @@ pub fn apart(left: char, right: char) -> f32 {
     };
     let ends = match left.to_ascii_uppercase() {
         'H' | 'I' | 'J' | 'M' | 'N' | 'U' => Upright,
-        'B' | 'C' | 'D' | 'E' | 'G' | 'K' | 'O' | 'Q' | 'R' | 'S' | 'X' | 'Z' => Round,
+        'B' | 'C' | 'D' | 'E' | 'G' | 'K' | 'O' | 'Q' | 'R' | 'S' | 'X'
+        | 'Z' => Round,
         'A' | 'L' => RoomAbove,
         'F' | 'P' | 'T' | 'V' | 'W' | 'Y' => RoomBelow,
         _ => Other,
     };
     let begins = match right.to_ascii_uppercase() {
-        'B' | 'D' | 'F' | 'H' | 'I' | 'K' | 'L' | 'M' | 'N' | 'P' | 'R' | 'U' => Upright,
+        'B' | 'D' | 'F' | 'H' | 'I' | 'K' | 'L' | 'M' | 'N' | 'P' | 'R'
+        | 'U' => Upright,
         'C' | 'E' | 'G' | 'O' | 'Q' | 'S' | 'X' | 'Z' => Round,
         'A' | 'J' => RoomAbove,
         'T' | 'V' | 'W' | 'Y' => RoomBelow,
@@ -226,7 +235,10 @@ mod tests {
 
     #[test]
     fn no_character_is_drawn_twice() {
-        assert!((0..LETTERS.len()).all(|place| place_of(LETTERS[place].0) == Some(place)));
+        assert!(
+            (0..LETTERS.len())
+                .all(|place| place_of(LETTERS[place].0) == Some(place))
+        );
         assert_eq!((place_of('r'), place_of('@')), (place_of('R'), None));
     }
 
@@ -235,11 +247,18 @@ mod tests {
         for (character, letter) in &LETTERS {
             for stroke in letter.strokes {
                 for pair in stroke.windows(2) {
-                    let [across, down] = [0, 1].map(|axis| (pair[1].at[axis] - pair[0].at[axis]).abs());
-                    // Between two square turns a curve takes as much of the way as its radius.
+                    let [across, down] = [0, 1].map(|axis| {
+                        (pair[1].at[axis] - pair[0].at[axis]).abs()
+                    });
+                    // Between two square turns a curve takes as much of the way
+                    // as its radius.
                     if across.min(down) == 0.0 {
                         let taken = pair[0].radius + pair[1].radius;
-                        assert!(taken <= across + down + 0.01, "{character}: {taken} of {}", across + down);
+                        assert!(
+                            taken <= across + down + 0.01,
+                            "{character}: {taken} of {}",
+                            across + down
+                        );
                     }
                 }
             }
@@ -248,18 +267,32 @@ mod tests {
 
     #[test]
     fn all_figures_take_the_same_room() {
-        let widths: Vec<f32> = ('0'..='9').filter_map(place_of).map(|place| LETTERS[place].1.width).collect();
+        let widths: Vec<f32> = ('0'..='9')
+            .filter_map(place_of)
+            .map(|place| LETTERS[place].1.width)
+            .collect();
         assert_eq!(widths, [11.0; 10]);
-        for (left, right) in ('0'..='9').flat_map(|left| ('0'..='9').map(move |right| (left, right))) {
-            assert_eq!([apart(left, right), apart(left, 'A') - apart('0', 'A')], [0.0; 2]);
+        for (left, right) in ('0'..='9')
+            .flat_map(|left| ('0'..='9').map(move |right| (left, right)))
+        {
+            assert_eq!(
+                [apart(left, right), apart(left, 'A') - apart('0', 'A')],
+                [0.0; 2]
+            );
         }
     }
 
     #[test]
     fn letters_that_leave_room_for_each_other_stand_closer() {
-        assert!(apart('H', 'I') > apart('O', 'C'), "two upright strokes need more room than two round ones");
+        assert!(
+            apart('H', 'I') > apart('O', 'C'),
+            "two upright strokes need more room than two round ones"
+        );
         for (left, right) in [('A', 'V'), ('L', 'T'), ('T', 'A'), ('p', 'a')] {
-            assert!(apart(left, right) < apart('O', 'C') - 1.0, "{left}{right}");
+            assert!(
+                apart(left, right) < apart('O', 'C') - 1.0,
+                "{left}{right}"
+            );
         }
     }
 }

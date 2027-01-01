@@ -1,8 +1,10 @@
-//! Everything heard: the game's sounds and its music, mixed into one stream of samples.
+//! Everything heard: the game's sounds and its music, mixed into one stream of
+//! samples.
 //!
-//! There are two ends. `Sound` is the game's: it learns the sounds, passes on what is to be played, and knows where
-//! the music is. `Mixer` is the loudspeaker's: a thread that must never wait asks it for the next samples. Orders go
-//! from one to the other, and nothing else is shared but the time.
+//! There are two ends. `Sound` is the game's: it learns the sounds, passes on
+//! what is to be played, and knows where the music is. `Mixer` is the
+//! loudspeaker's: a thread that must never wait asks it for the next samples.
+//! Orders go from one to the other, and nothing else is shared but the time.
 //!
 //! ```
 //! use struthio_app::sound::{Sound, RATE};
@@ -29,10 +31,12 @@ use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 use struthio::host::Music;
 
-/// Samples a second, of each side. The game makes its sounds at this rate, and nearly every phone plays at it.
+/// Samples a second, of each side. The game makes its sounds at this rate, and
+/// nearly every phone plays at it.
 pub const RATE: u32 = struthio::audio::SAMPLE_RATE;
 
-/// Orders that can wait for the loudspeaker. Were there ever more, the latest would go unheard.
+/// Orders that can wait for the loudspeaker. Were there ever more, the latest
+/// would go unheard.
 const MOST_ORDERS: usize = 64;
 
 /// What the game's end tells the loudspeaker's.
@@ -55,7 +59,16 @@ impl Sound {
         let (orders, taken) = sync_channel(MOST_ORDERS);
         let place = Arc::new(Place::default());
         let mixer = Mixer::new(taken, place.clone());
-        (Sound { learnt: HashMap::new(), orders, place, music: None, gives_way: false }, mixer)
+        (
+            Sound {
+                learnt: HashMap::new(),
+                orders,
+                place,
+                music: None,
+                gives_way: false,
+            },
+            mixer,
+        )
     }
 
     /// Keeps a sound, `rate` samples a second, for `play`.
@@ -66,17 +79,26 @@ impl Sound {
     pub fn play(&self, id: u16, gain: f32, pan: f32, pitch: f32) {
         if let Some((rate, samples)) = self.learnt.get(&id) {
             let speed = f64::from(pitch) * f64::from(*rate) / f64::from(RATE);
-            self.order(Order::Play { samples: samples.clone(), speed, gain, pan });
+            self.order(Order::Play {
+                samples: samples.clone(),
+                speed,
+                gain,
+                pan,
+            });
         }
     }
 
     /// How the music is to sound from now on.
     pub fn music(&mut self, wanted: Music) {
         self.music = Some(wanted);
-        self.order(Order::Music(Music { playing: wanted.playing && !self.gives_way, ..wanted }));
+        self.order(Order::Music(Music {
+            playing: wanted.playing && !self.gives_way,
+            ..wanted
+        }));
     }
 
-    /// Whether the player listens to music of their own. The game's is not played over it.
+    /// Whether the player listens to music of their own. The game's is not
+    /// played over it.
     pub fn give_way(&mut self, to_theirs: bool) {
         self.gives_way = to_theirs;
         if let Some(wanted) = self.music {
@@ -84,18 +106,21 @@ impl Sound {
         }
     }
 
-    /// Milliseconds from the start of the music to where it is now, while it plays.
+    /// Milliseconds from the start of the music to where it is now, while it
+    /// plays.
     pub fn music_at(&self) -> Option<f64> {
         self.place.now()
     }
 
     fn order(&self, order: Order) {
-        // The loudspeaker may be gone or far behind: the game goes on without it.
+        // The loudspeaker may be gone or far behind: the game goes on without
+        // it.
         let _ = self.orders.try_send(order);
     }
 }
 
-/// Where the music is, as both ends know it: when its first sample was played, or would have been.
+/// Where the music is, as both ends know it: when its first sample was played,
+/// or would have been.
 struct Place(AtomicI64);
 
 impl Default for Place {
@@ -114,13 +139,17 @@ impl Place {
 
     /// The music is at this sample now; or it is not playing.
     fn set(&self, sample: Option<u64>) {
-        let began = |sample: u64| Place::nanoseconds() - (sample * 1_000_000_000 / u64::from(RATE)) as i64;
+        let began = |sample: u64| {
+            Place::nanoseconds()
+                - (sample * 1_000_000_000 / u64::from(RATE)) as i64
+        };
         self.0.store(sample.map_or(Place::NOWHERE, began), Ordering::Relaxed);
     }
 
     fn now(&self) -> Option<f64> {
         let began = self.0.load(Ordering::Relaxed);
-        (began != Place::NOWHERE).then(|| (Place::nanoseconds() - began) as f64 / 1e6)
+        (began != Place::NOWHERE)
+            .then(|| (Place::nanoseconds() - began) as f64 / 1e6)
     }
 }
 

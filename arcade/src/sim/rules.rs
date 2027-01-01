@@ -75,6 +75,7 @@ pub struct Bounds {
     pub top: i64,
     pub bottom: i64,
 }
+
 pub const BIRD: Bounds = Bounds { left: 8, right: 21, top: 14, bottom: 25 };
 pub const RIDER: Bounds = Bounds { left: 11, right: 17, top: 15, bottom: 25 };
 pub const EGG: Bounds = Bounds { left: 11, right: 18, top: 17, bottom: 25 };

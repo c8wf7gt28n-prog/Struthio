@@ -16,12 +16,14 @@ use crate::view::world::{Shot, World};
 
 /// Whatever arrives as a run begins is in its place after so many ticks.
 const ARRIVAL_TICKS: usize = 60;
-/// How long the cabinet buzzes in the hand when the bird lands, in milliseconds.
+/// How long the cabinet buzzes in the hand when the bird lands, in
+/// milliseconds.
 const LANDING_BUZZ_MS: u16 = 6;
 
 /// Who a tick of the show is for.
 pub enum Audience<'a> {
-    /// The player flies. What their hand should feel is left here, if they want to feel it.
+    /// The player flies. What their hand should feel is left here, if they want
+    /// to feel it.
     Player(Option<&'a mut Vec<Request>>),
     /// The player watches.
     Onlooker,
@@ -56,7 +58,8 @@ impl Show {
         }
     }
 
-    /// A run, or a replay of one, begins at `state`: nothing is left in the air.
+    /// A run, or a replay of one, begins at `state`: nothing is left in the
+    /// air.
     pub fn begin(&mut self, state: &State) {
         self.world.begin();
         self.hud.begin(state);
@@ -66,13 +69,16 @@ impl Show {
         self.aloft = false;
     }
 
-    /// A run is taken up in the middle, at `state`: whatever would arrive with a new one is there.
+    /// A run is taken up in the middle, at `state`: whatever would arrive with
+    /// a new one is there.
     pub fn take_up(&mut self, state: &State) {
         self.begin(state);
-        (0..ARRIVAL_TICKS).for_each(|_| self.tick(state, &[], 0.0, 1.0, Audience::EmptyRoom));
+        (0..ARRIVAL_TICKS)
+            .for_each(|_| self.tick(state, &[], 0.0, 1.0, Audience::EmptyRoom));
     }
 
-    /// Dresses the player's bird in feathers of these colours: those it wears, and those it loses.
+    /// Dresses the player's bird in feathers of these colours: those it wears,
+    /// and those it loses.
     pub fn dress_player(&mut self, feathers: &Feathers) {
         self.world.dress_player(feathers);
         self.effects.dress_player(feathers);
@@ -83,12 +89,20 @@ impl Show {
     }
 
     /// A tick has passed, or in slow motion the `pace` of one, leaving `state`.
-    pub fn tick(&mut self, state: &State, events: &[Event], beat: f32, pace: f64, audience: Audience) {
+    pub fn tick(
+        &mut self,
+        state: &State,
+        events: &[Event],
+        beat: f32,
+        pace: f64,
+        audience: Audience,
+    ) {
         self.world.tick(state, events, beat, pace);
         self.hud.tick(state, events);
         self.effects.tick(pace as f32);
         self.effects.take_in(events, state);
-        let (present, standing) = (state.player.active(), state.player.grounded.is_some());
+        let (present, standing) =
+            (state.player.active(), state.player.grounded.is_some());
         if present && !self.present {
             self.effects.arrive(state);
         }
@@ -109,15 +123,32 @@ impl Show {
             self.to_follow = news.next_back().or(self.to_follow.take());
         }
         if let Audience::Player(Some(buzzes)) = audience {
-            let longest = events.iter().map(buzz_ms).max().unwrap_or(0).max(if landed { LANDING_BUZZ_MS } else { 0 });
-            buzzes.extend((longest > 0).then_some(Request::Buzz { ms: longest }));
+            let longest = events
+                .iter()
+                .map(buzz_ms)
+                .max()
+                .unwrap_or(0)
+                .max(if landed { LANDING_BUZZ_MS } else { 0 });
+            buzzes
+                .extend((longest > 0).then_some(Request::Buzz { ms: longest }));
         }
     }
 
-    /// Draws the world of `state` and everything in the air over it, jolted and lit as the player allows.
-    pub fn draw(&mut self, frame: &mut Surface, state: &State, shot: &Shot, settings: &Settings) {
+    /// Draws the world of `state` and everything in the air over it, jolted and
+    /// lit as the player allows.
+    pub fn draw(
+        &mut self,
+        frame: &mut Surface,
+        state: &State,
+        shot: &Shot,
+        settings: &Settings,
+    ) {
         self.world.draw(frame, state, shot);
-        self.effects.draw(frame, shot, shot.lively && !settings.reduced_flashing);
+        self.effects.draw(
+            frame,
+            shot,
+            shot.lively && !settings.reduced_flashing,
+        );
         if settings.shake && shot.lively {
             let [across, down] = self.effects.jolt();
             if (across, down) != (0, 0) {
@@ -162,9 +193,14 @@ mod tests {
     #[test]
     fn the_last_ring_names_its_makers_and_then_says_where_the_gold_one_is() {
         let (mut show, state) = (show(), State::new(7));
-        let last = [Event::Ring { order: 1, count: 6 }, Event::GoldRingOpen { round: 1 }];
+        let last = [
+            Event::Ring { order: 1, count: 6 },
+            Event::GoldRingOpen { round: 1 },
+        ];
         show.tick(&state, &last, 0.0, 1.0, Audience::Player(None));
-        let words = |show: &Show| show.banner.as_ref().map(|banner| banner.words().to_string());
+        let words = |show: &Show| {
+            show.banner.as_ref().map(|banner| banner.words().to_string())
+        };
         assert_eq!(words(&show).as_deref(), Some("JOHN NEWCOMER"));
         let mut told = vec![words(&show)];
         for _ in 0..400 {
@@ -172,7 +208,10 @@ mod tests {
             told.push(words(&show));
         }
         told.dedup();
-        assert_eq!(told[1].as_deref(), Some("6/6 · DOC'S GOLD RING IS AT THE MOON"));
+        assert_eq!(
+            told[1].as_deref(),
+            Some("6/6 · DOC'S GOLD RING IS AT THE MOON")
+        );
         assert_eq!(told[2..], [None]);
     }
 
@@ -184,17 +223,38 @@ mod tests {
 
     fn shot_of(places: &Places, lively: bool) -> Shot<'_> {
         let (beat, playfield) = (if lively { 0.5 } else { 0.0 }, PLAYFIELD);
-        Shot { places, share: 1.0, ghost: None, playfield, beat, lively, scanlines: false }
+        Shot {
+            places,
+            share: 1.0,
+            ghost: None,
+            playfield,
+            beat,
+            lively,
+            scanlines: false,
+        }
     }
 
-    /// The moon never stands still. True if nothing else has moved from one picture to the next: the places where they
-    /// differ lie no further apart than the moon is wide.
-    fn only_the_moon_moved(show: &Show, before: &Surface, after: &Surface) -> bool {
-        let places = (0..before.height()).flat_map(|y| (0..before.width()).map(move |x| [x, y]));
-        let moved: Vec<[usize; 2]> = places.filter(|&[x, y]| before.at(x, y) != after.at(x, y)).collect();
+    /// The moon never stands still. True if nothing else has moved from one
+    /// picture to the next: the places where they differ lie no further apart
+    /// than the moon is wide.
+    fn only_the_moon_moved(
+        show: &Show,
+        before: &Surface,
+        after: &Surface,
+    ) -> bool {
+        let places = (0..before.height())
+            .flat_map(|y| (0..before.width()).map(move |x| [x, y]));
+        let moved: Vec<[usize; 2]> = places
+            .filter(|&[x, y]| before.at(x, y) != after.at(x, y))
+            .collect();
         [0, 1].into_iter().all(|way| {
-            let (least, most) = (moved.iter().map(|at| at[way]).min(), moved.iter().map(|at| at[way]).max());
-            most.zip(least).is_none_or(|(most, least)| most - least < show.world.moon().width())
+            let (least, most) = (
+                moved.iter().map(|at| at[way]).min(),
+                moved.iter().map(|at| at[way]).max(),
+            );
+            most.zip(least).is_none_or(|(most, least)| {
+                most - least < show.world.moon().width()
+            })
         })
     }
 
@@ -204,14 +264,24 @@ mod tests {
         let places = Places::of(&state, None, Camera::on(&state).view());
         let picture = |show: &mut Show| {
             let mut frame = Surface::filled(768, 1600, BLACK);
-            show.draw(&mut frame, &state, &shot_of(&places, false), &Settings::default());
+            show.draw(
+                &mut frame,
+                &state,
+                &shot_of(&places, false),
+                &Settings::default(),
+            );
             frame
         };
         show.take_up(&state);
         let taken_up = picture(&mut show);
-        (0..ARRIVAL_TICKS).for_each(|_| show.tick(&state, &[], 0.0, 1.0, Audience::EmptyRoom));
+        (0..ARRIVAL_TICKS).for_each(|_| {
+            show.tick(&state, &[], 0.0, 1.0, Audience::EmptyRoom)
+        });
         let later = picture(&mut show);
-        assert!(only_the_moon_moved(&show, &taken_up, &later), "something was still on its way");
+        assert!(
+            only_the_moon_moved(&show, &taken_up, &later),
+            "something was still on its way"
+        );
         show.begin(&state);
         assert!(later != picture(&mut show), "with a new run its rings arrive");
     }
@@ -219,7 +289,8 @@ mod tests {
     /// A frame is drawn over the last one, of which nothing may be left.
     #[test]
     fn the_show_covers_whatever_was_on_the_frame_before() {
-        let (mut show, mut state, mut pilot) = (show(), State::new(11), Pilot::new(Skill::Clumsy, 11));
+        let (mut show, mut state, mut pilot) =
+            (show(), State::new(11), Pilot::new(Skill::Clumsy, 11));
         let mut camera = Camera::on(&state);
         for _ in 0..2400 {
             let input = pilot.fly(&state);
@@ -233,10 +304,19 @@ mod tests {
             let places = Places::of(&state, None, view);
             let [over_black, over_white] = [BLACK, WHITE].map(|before| {
                 let mut frame = Surface::filled(768, 1600, before);
-                show.draw(&mut frame, &state, &shot_of(&places, true), &Settings::default());
+                show.draw(
+                    &mut frame,
+                    &state,
+                    &shot_of(&places, true),
+                    &Settings::default(),
+                );
                 frame
             });
-            assert!(over_black == over_white, "tick {}: what was there before shows through", state.tick);
+            assert!(
+                over_black == over_white,
+                "tick {}: what was there before shows through",
+                state.tick
+            );
         }
     }
 }

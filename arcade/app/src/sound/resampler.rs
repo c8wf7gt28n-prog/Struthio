@@ -1,18 +1,22 @@
-//! From one sample rate to another: where a new sample falls between two old ones, it gets the value that a perfect
-//! low-pass filter would have drawn there, or as good as.
+//! From one sample rate to another: where a new sample falls between two old
+//! ones, it gets the value that a perfect low-pass filter would have drawn
+//! there, or as good as.
 
 /// Old samples on either side of a new one that have a say in it.
 const REACH: usize = 16;
 const TAPS: usize = 2 * REACH;
-/// The highest pitch kept, as a share of the highest the old rate can hold: the filter needs a little room to close.
+/// The highest pitch kept, as a share of the highest the old rate can hold: the
+/// filter needs a little room to close.
 const KEPT: f64 = 0.94;
 
 pub struct Resampler {
-    /// How much each of the old samples counts, for every place between two of them that a new one can fall on.
+    /// How much each of the old samples counts, for every place between two of
+    /// them that a new one can fall on.
     weights: Vec<[f32; TAPS]>,
     /// The last old samples of both sides, the oldest first.
     heard: [[f32; 2]; TAPS],
-    /// Where the next new sample falls, in places from the middle of `heard`, and how many places apart new ones are.
+    /// Where the next new sample falls, in places from the middle of `heard`,
+    /// and how many places apart new ones are.
     place: usize,
     apart: usize,
 }
@@ -21,8 +25,12 @@ impl Resampler {
     pub fn new(from: u32, to: u32) -> Resampler {
         let common = greatest_common_divisor(from, to);
         let places = (to / common) as usize;
-        let weights =
-            (0..places).map(|place| weights(place as f64 / places as f64, f64::from(to.min(from)) / f64::from(from)));
+        let weights = (0..places).map(|place| {
+            weights(
+                place as f64 / places as f64,
+                f64::from(to.min(from)) / f64::from(from),
+            )
+        });
         Resampler {
             weights: weights.collect(),
             heard: [[0.0; 2]; TAPS],
@@ -48,7 +56,8 @@ impl Resampler {
     }
 }
 
-/// The weights for a new sample that falls `after` the old one in the middle, 0 to 1 of the way to the next.
+/// The weights for a new sample that falls `after` the old one in the middle, 0
+/// to 1 of the way to the next.
 fn weights(after: f64, narrower: f64) -> [f32; TAPS] {
     let raw: [f64; TAPS] = std::array::from_fn(|n| {
         let away = n as f64 - (REACH as f64 - 1.0) - after;
@@ -89,9 +98,11 @@ mod tests {
     use super::*;
     use std::f64::consts::TAU;
 
-    /// A second of a tone, taken from one rate to the other, and how far it is from the same tone made at the other.
+    /// A second of a tone, taken from one rate to the other, and how far it is
+    /// from the same tone made at the other.
     fn farthest_off(hertz: f64, from: u32, to: u32) -> f64 {
-        let tone = |n: f64, rate: u32| (TAU * hertz * n / f64::from(rate)).sin();
+        let tone =
+            |n: f64, rate: u32| (TAU * hertz * n / f64::from(rate)).sin();
         let (mut resampler, mut taken) = (Resampler::new(from, to), 0.0);
         let mut old = || {
             taken += 1.0;
@@ -110,7 +121,10 @@ mod tests {
             let off = farthest_off(hertz, 44_100, 48_000);
             assert!(off < 0.002, "{hertz} Hz is off by {off}");
         }
-        assert!(farthest_off(3_000.0, 48_000, 44_100) < 0.002, "and on the way back");
+        assert!(
+            farthest_off(3_000.0, 48_000, 44_100) < 0.002,
+            "and on the way back"
+        );
     }
 
     #[test]
@@ -121,9 +135,13 @@ mod tests {
     #[test]
     fn a_steady_level_stays_exactly_as_it_is() {
         let mut resampler = Resampler::new(44_100, 48_000);
-        let settled = (0..500).map(|_| resampler.next(|| [0.25, -0.5])).skip(100);
+        let settled =
+            (0..500).map(|_| resampler.next(|| [0.25, -0.5])).skip(100);
         for [left, right] in settled {
-            assert!((left - 0.25).abs() < 1e-6 && (right + 0.5).abs() < 1e-6, "{left} {right}");
+            assert!(
+                (left - 0.25).abs() < 1e-6 && (right + 0.5).abs() < 1e-6,
+                "{left} {right}"
+            );
         }
     }
 }

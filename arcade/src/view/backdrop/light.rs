@@ -20,14 +20,21 @@ pub(super) fn glow_of(colour: [u8; 3], share: f32) -> Pixel {
     if share <= 0.0 {
         return 0;
     }
-    let [red, green, blue] = colour.map(|channel| (f32::from(channel) * share + 0.5) as u8);
-    if red.max(green).max(blue) < FAINTEST_GLOW { 0 } else { pack(red, green, blue, 0) }
+    let [red, green, blue] =
+        colour.map(|channel| (f32::from(channel) * share + 0.5) as u8);
+    if red.max(green).max(blue) < FAINTEST_GLOW {
+        0
+    } else {
+        pack(red, green, blue, 0)
+    }
 }
 
-/// A solid pixel with `gain` 256ths of a glow added, each channel stopping at white.
+/// A solid pixel with `gain` 256ths of a glow added, each channel stopping at
+/// white.
 pub(super) fn lift(pixel: Pixel, glow: Pixel, gain: u32) -> Pixel {
     let red_blue = (pixel & PAIR) + ((((glow & PAIR) * gain) >> 8) & PAIR);
-    let green_alpha = ((pixel >> 8) & PAIR) + (((((glow >> 8) & PAIR) * gain) >> 8) & PAIR);
+    let green_alpha =
+        ((pixel >> 8) & PAIR) + (((((glow >> 8) & PAIR) * gain) >> 8) & PAIR);
     stopped(red_blue) | stopped(green_alpha) << 8
 }
 
@@ -35,14 +42,20 @@ pub(super) fn lift(pixel: Pixel, glow: Pixel, gain: u32) -> Pixel {
 /// more than the pixel has in any channel.
 pub(super) fn dim(pixel: Pixel, glow: Pixel, gain: u32) -> Pixel {
     let red_blue = (pixel & PAIR) - ((((glow & PAIR) * gain) >> 8) & PAIR);
-    let green_alpha = ((pixel >> 8) & PAIR) - (((((glow >> 8) & PAIR) * gain) >> 8) & PAIR);
+    let green_alpha =
+        ((pixel >> 8) & PAIR) - (((((glow >> 8) & PAIR) * gain) >> 8) & PAIR);
     red_blue | green_alpha << 8
 }
 
 /// A solid pixel with light added, each channel stopping at white.
 pub(super) fn lit(pixel: Pixel, light: [u8; 3]) -> Pixel {
     let [red, green, blue, _] = unpack(pixel);
-    pack(red.saturating_add(light[0]), green.saturating_add(light[1]), blue.saturating_add(light[2]), 255)
+    pack(
+        red.saturating_add(light[0]),
+        green.saturating_add(light[1]),
+        blue.saturating_add(light[2]),
+        255,
+    )
 }
 
 #[cfg(test)]
@@ -55,7 +68,10 @@ mod tests {
         let glow = glow_of([100, 200, 40], 1.0);
         assert_eq!(lift(opaque(10, 20, 30), glow, 0), opaque(10, 20, 30));
         assert_eq!(lift(opaque(10, 20, 30), glow, 128), opaque(60, 120, 50));
-        assert_eq!(lift(opaque(200, 100, 250), glow, FULL_GAIN), opaque(255, 255, 255));
+        assert_eq!(
+            lift(opaque(200, 100, 250), glow, FULL_GAIN),
+            opaque(255, 255, 255)
+        );
     }
 
     #[test]

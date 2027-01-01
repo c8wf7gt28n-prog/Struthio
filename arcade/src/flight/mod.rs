@@ -98,7 +98,12 @@ impl Flight {
     }
 
     pub fn summary(&self) -> Summary {
-        Summary { score: self.score, round: self.round, ticks: self.inputs.len(), ranked: self.ranked }
+        Summary {
+            score: self.score,
+            round: self.round,
+            ticks: self.inputs.len(),
+            ranked: self.ranked,
+        }
     }
 
     /// The flight as text, for storage: see `flight::read` for the way back.
@@ -154,7 +159,8 @@ mod tests {
         }
     }
 
-    /// A careless flier: random wings, darts and rests, as the old game's flight tests flew.
+    /// A careless flier: random wings, darts and rests, as the old game's
+    /// flight tests flew.
     pub fn wander(seed: u32) -> impl Iterator<Item = Input> {
         let mut dice = Dice::new(seed);
         let mut heading = 0;
@@ -162,10 +168,19 @@ mod tests {
             if dice.below(100) < 4 {
                 heading = dice.below(3) as i32 - 1;
             }
-            let kind = [Flap::Left, Flap::Straight, Flap::Right][(heading + 1) as usize];
+            let kind = [Flap::Left, Flap::Straight, Flap::Right]
+                [(heading + 1) as usize];
             let flap = (dice.below(100) < 9).then_some(kind);
-            let dart = (dice.below(1000) < 12).then(|| if dice.below(2) == 0 { Side::Left } else { Side::Right });
-            Some(Input { left: heading < 0, right: heading > 0, flap, chord: false, dart })
+            let dart = (dice.below(1000) < 12).then(|| {
+                if dice.below(2) == 0 { Side::Left } else { Side::Right }
+            });
+            Some(Input {
+                left: heading < 0,
+                right: heading > 0,
+                flap,
+                chord: false,
+                dart,
+            })
         })
     }
 
@@ -186,13 +201,19 @@ mod tests {
     fn the_higher_score_is_the_best_flight() {
         assert!(summary(500, true).beats(Some(summary(400, true))));
         assert!(!summary(400, true).beats(Some(summary(500, true))));
-        assert!(!summary(500, true).beats(Some(summary(500, true))), "a tie leaves the record where it was");
+        assert!(
+            !summary(500, true).beats(Some(summary(500, true))),
+            "a tie leaves the record where it was"
+        );
     }
 
     #[test]
     fn the_first_flight_to_score_is_the_best() {
         assert!(summary(250, true).beats(None));
-        assert!(!summary(0, true).beats(None), "a run that scored nothing is no record");
+        assert!(
+            !summary(0, true).beats(None),
+            "a run that scored nothing is no record"
+        );
     }
 
     #[test]

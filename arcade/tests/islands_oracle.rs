@@ -14,7 +14,13 @@ struct Old {
     depth: usize,
 }
 
-const fn old(id: &'static str, look: usize, mirror: bool, decoration: usize, depth: usize) -> Old {
+const fn old(
+    id: &'static str,
+    look: usize,
+    mirror: bool,
+    decoration: usize,
+    depth: usize,
+) -> Old {
     Old { id, look, mirror, decoration, depth }
 }
 
@@ -72,7 +78,10 @@ const OLD: [Old; 43] = [
 #[test]
 fn every_island_wears_the_master_the_old_game_gave_it() {
     for (island, old) in ISLANDS.iter().zip(&OLD) {
-        assert_eq!((island.id, island.look, island.mirror), (old.id, old.look, old.mirror));
+        assert_eq!(
+            (island.id, island.look, island.mirror),
+            (old.id, old.look, old.mirror)
+        );
     }
 }
 
@@ -83,7 +92,15 @@ fn every_island_is_cut_as_the_old_game_cut_it() {
         let art = islands.art(number);
         let decoration = art.offset[1].unsigned_abs() as usize;
         let depth = art.cutout.height() - decoration;
-        assert!(decoration.abs_diff(old.decoration) <= ROWS_APART, "{}: {decoration} rows of decoration", old.id);
-        assert!(depth.abs_diff(old.depth) <= ROWS_APART, "{}: {depth} rows of body", old.id);
+        assert!(
+            decoration.abs_diff(old.decoration) <= ROWS_APART,
+            "{}: {decoration} rows of decoration",
+            old.id
+        );
+        assert!(
+            depth.abs_diff(old.depth) <= ROWS_APART,
+            "{}: {depth} rows of body",
+            old.id
+        );
     }
 }

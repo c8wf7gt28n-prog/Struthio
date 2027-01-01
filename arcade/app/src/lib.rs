@@ -1,5 +1,6 @@
-//! STRUTHIO as an app of its own. There is no browser in it and no graphics API: the game draws every pixel, and the
-//! app shows the picture, plays the sounds and keeps the saves with what the phone itself offers.
+//! STRUTHIO as an app of its own. There is no browser in it and no graphics
+//! API: the game draws every pixel, and the app shows the picture, plays the
+//! sounds and keeps the saves with what the phone itself offers.
 //!
 //! | module    | what it is                                                                        |
 //! |-----------|-----------------------------------------------------------------------------------|
@@ -14,7 +15,8 @@
 //! | `iphone`  | the app as iOS runs it                                                             |
 //! | `android` | the app as Android runs it                                                         |
 //!
-//! All but the last three are plain Rust, the same on every phone, and tested without one.
+//! All but the last three are plain Rust, the same on every phone, and tested
+//! without one.
 #[cfg(target_os = "android")]
 pub mod android;
 pub mod calendar;

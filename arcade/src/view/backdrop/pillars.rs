@@ -30,7 +30,8 @@ const GLINT_LIGHT: f32 = 0.9;
 const SHIMMER_TICKS: f32 = 480.0;
 const SHIMMER_ROWS: f32 = 1350.0;
 const SHIMMER_LIGHT: f32 = 0.22;
-/// How much of a glint all of the gold shows as the music's beat lands, in 256ths.
+/// How much of a glint all of the gold shows as the music's beat lands, in
+/// 256ths.
 const GLINT_ON_THE_BEAT: f32 = 100.0;
 
 /// One whole cycle, as the glints count along a row: the sum wraps by itself.
@@ -66,10 +67,19 @@ impl Pillars {
         let mut plate = Surface::new(WIDTH, graded.len() / WIDTH);
         for (pixel, point) in plate.pixels_mut().iter_mut().zip(graded) {
             let [red, green, blue] = point.colour;
-            *pixel = premultiply(red, green, blue, if point.alpha >= STONE { 255 } else { point.alpha });
+            *pixel = premultiply(
+                red,
+                green,
+                blue,
+                if point.alpha >= STONE { 255 } else { point.alpha },
+            );
         }
         let glint = (0..GLINT_STEPS)
-            .map(|step| (hump((step as f32 + 0.5) / GLINT_STEPS as f32).powi(12) * FULL_GAIN as f32).round() as u16)
+            .map(|step| {
+                (hump((step as f32 + 0.5) / GLINT_STEPS as f32).powi(12)
+                    * FULL_GAIN as f32)
+                    .round() as u16
+            })
             .collect();
         Pillars {
             plate: Lit::new(Cutout::of(&plate)),
@@ -81,10 +91,23 @@ impl Pillars {
 
     /// Lays the pillars over `rows`, which already hold the night, showing
     /// the plate from row `top` down. With `alive` false nothing glints.
-    pub fn draw(&mut self, rows: &mut [Pixel], top: usize, ticks: f64, beat: f32, alive: bool) {
-        for (out, row) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().zip(top..) {
+    pub fn draw(
+        &mut self,
+        rows: &mut [Pixel],
+        top: usize,
+        ticks: f64,
+        beat: f32,
+        alive: bool,
+    ) {
+        for (out, row) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().zip(top..)
+        {
             if alive {
-                self.plate.at(row, ticks).lay_row(row, 0..WIDTH, Stamp::OVER, out);
+                self.plate.at(row, ticks).lay_row(
+                    row,
+                    0..WIDTH,
+                    Stamp::OVER,
+                    out,
+                );
                 self.glint(out, row, ticks, beat);
                 self.shimmer(out, row, ticks);
             } else {
@@ -95,13 +118,19 @@ impl Pillars {
 
     /// Adds the gold glints to one drawn row.
     fn glint(&self, out: &mut [Pixel], row: usize, ticks: f64, beat: f32) {
-        let cycles_in = (row as f32 + 0.5) * GLINT_CYCLES_PER_ROW + GLINT_FIRST_COLUMN * GLINT_CYCLES_PER_COLUMN as f32;
-        let at_left = (f64::from(phase(ticks, GLINT_TICKS, cycles_in)) * CYCLE) as u32;
+        let cycles_in = (row as f32 + 0.5) * GLINT_CYCLES_PER_ROW
+            + GLINT_FIRST_COLUMN * GLINT_CYCLES_PER_COLUMN as f32;
+        let at_left =
+            (f64::from(phase(ticks, GLINT_TICKS, cycles_in)) * CYCLE) as u32;
         let per_column = (GLINT_CYCLES_PER_COLUMN * CYCLE) as u32;
         let on_the_beat = (GLINT_ON_THE_BEAT * beat.clamp(0.0, 1.0)) as u32;
         for spark in self.gold.of(row) {
             let along = at_left.wrapping_add(u32::from(spark.x) * per_column);
-            let gain = on_the_beat + u32::from(self.glint[(along >> (u32::BITS - GLINT_STEP_BITS)) as usize]);
+            let gain = on_the_beat
+                + u32::from(
+                    self.glint
+                        [(along >> (u32::BITS - GLINT_STEP_BITS)) as usize],
+                );
             if gain > 0 {
                 let pixel = &mut out[spark.x as usize];
                 *pixel = lift(*pixel, spark.glow, gain);
@@ -111,7 +140,8 @@ impl Pillars {
 
     /// Adds the cyan shimmer to one drawn row.
     fn shimmer(&self, out: &mut [Pixel], row: usize, ticks: f64) {
-        let along = phase(ticks, SHIMMER_TICKS, (row as f32 + 0.5) / SHIMMER_ROWS);
+        let along =
+            phase(ticks, SHIMMER_TICKS, (row as f32 + 0.5) / SHIMMER_ROWS);
         let gain = (hump(along).powi(10) * FULL_GAIN as f32).round() as u32;
         if gain > 0 {
             for spark in self.cyan.of(row) {
@@ -125,7 +155,11 @@ impl Pillars {
 /// How much a point is the gold of a vine, 0 to 1.
 fn goldness(point: &Graded) -> f32 {
     let [red, green, blue] = point.old_unit();
-    if green >= blue && point.peak() >= 0.35 { ((red - blue - 0.20) * 3.0).clamp(0.0, 1.0) } else { 0.0 }
+    if green >= blue && point.peak() >= 0.35 {
+        ((red - blue - 0.20) * 3.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
 }
 
 /// How much a point is the cyan of a pillar's edge, 0 to 1.
@@ -140,8 +174,13 @@ impl Sparks {
     fn find(graded: &[Graded], share: impl Fn(&Graded) -> f32) -> Sparks {
         let mut found = Sparks { starts: vec![0], sparks: Vec::new() };
         for row in graded.as_chunks::<WIDTH>().0 {
-            for (x, point) in row.iter().enumerate().filter(|(_, point)| point.alpha > 0) {
-                let glow = glow_of(point.colour, share(point) * f32::from(point.alpha) / 255.0);
+            for (x, point) in
+                row.iter().enumerate().filter(|(_, point)| point.alpha > 0)
+            {
+                let glow = glow_of(
+                    point.colour,
+                    share(point) * f32::from(point.alpha) / 255.0,
+                );
                 if glow != 0 {
                     found.sparks.push(Spark { x: x as u16, glow });
                 }
@@ -172,14 +211,25 @@ mod tests {
 
     /// Pillars of gold in the first hundred columns and of stone in the rest.
     fn gilded() -> Pillars {
-        let gold = Graded { old: [230, 180, 60], colour: [200, 160, 50], alpha: 255 };
-        let stone = Graded { old: [40, 40, 44], colour: [40, 40, 44], alpha: 255 };
+        let gold =
+            Graded { old: [230, 180, 60], colour: [200, 160, 50], alpha: 255 };
+        let stone =
+            Graded { old: [40, 40, 44], colour: [40, 40, 44], alpha: 255 };
         let columns = (0..WIDTH * PAINTED_ROWS).map(|index| index % WIDTH);
-        Pillars::new(&columns.map(|column| if column < 100 { gold } else { stone }).collect::<Vec<_>>())
+        Pillars::new(
+            &columns
+                .map(|column| if column < 100 { gold } else { stone })
+                .collect::<Vec<_>>(),
+        )
     }
 
-    /// The same 300 rows as they are drawn, and as the tide alone would light them.
-    fn drawn_and_lit(pillars: &mut Pillars, ticks: f64, beat: f32) -> [Vec<Pixel>; 2] {
+    /// The same 300 rows as they are drawn, and as the tide alone would light
+    /// them.
+    fn drawn_and_lit(
+        pillars: &mut Pillars,
+        ticks: f64,
+        beat: f32,
+    ) -> [Vec<Pixel>; 2] {
         const TOP: usize = 900;
         let mut drawn = vec![0xff00_0000; WIDTH * 300];
         pillars.draw(&mut drawn, TOP, ticks, beat, true);
@@ -196,9 +246,13 @@ mod tests {
         let mut glinted = false;
         for tick in (0..GLINT_TICKS as u32).step_by(20) {
             let [drawn, lit] = drawn_and_lit(&mut pillars, tick.into(), 0.0);
-            assert!(drawn.iter().zip(&lit).all(|(drawn, lit)| drawn >= lit), "a glint only adds light");
-            let stone =
-                |rows: &[Pixel]| -> Vec<Pixel> { rows.chunks(WIDTH).flat_map(|row| row[100..].to_vec()).collect() };
+            assert!(
+                drawn.iter().zip(&lit).all(|(drawn, lit)| drawn >= lit),
+                "a glint only adds light"
+            );
+            let stone = |rows: &[Pixel]| -> Vec<Pixel> {
+                rows.chunks(WIDTH).flat_map(|row| row[100..].to_vec()).collect()
+            };
             assert_eq!(stone(&drawn), stone(&lit));
             glinted |= drawn != lit;
         }
@@ -209,7 +263,12 @@ mod tests {
     fn all_of_the_gold_shines_on_the_beat() {
         let mut pillars = gilded();
         let [drawn, lit] = drawn_and_lit(&mut pillars, 40.0, 1.0);
-        assert!(drawn.chunks(WIDTH).zip(lit.chunks(WIDTH)).all(|(drawn, lit)| (0..100).all(|x| drawn[x] > lit[x])));
+        assert!(
+            drawn
+                .chunks(WIDTH)
+                .zip(lit.chunks(WIDTH))
+                .all(|(drawn, lit)| (0..100).all(|x| drawn[x] > lit[x]))
+        );
     }
 
     #[test]
@@ -217,6 +276,9 @@ mod tests {
         let mut pillars = gilded();
         let mut rows = vec![0; WIDTH * 300];
         pillars.draw(&mut rows, 900, 40.0, 1.0, false);
-        assert!(rows.chunks(WIDTH).all(|row| row[0] == 0xff32_a0c8 && row[100] == 0xff2c_2828));
+        assert!(
+            rows.chunks(WIDTH)
+                .all(|row| row[0] == 0xff32_a0c8 && row[100] == 0xff2c_2828)
+        );
     }
 }

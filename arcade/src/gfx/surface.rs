@@ -25,7 +25,8 @@ pub const fn opaque(red: u8, green: u8, blue: u8) -> Pixel {
 
 /// A pixel from a colour and how much of it there is, as image files store it.
 pub const fn premultiply(red: u8, green: u8, blue: u8, alpha: u8) -> Pixel {
-    /// The nearest whole number to `channel * alpha / 255`, with no division in it.
+    /// The nearest whole number to `channel * alpha / 255`, with no division in
+    /// it.
     const fn scale(channel: u8, alpha: u8) -> u8 {
         let product = channel as u32 * alpha as u32 + 128;
         ((product + (product >> 8)) >> 8) as u8
@@ -33,13 +34,17 @@ pub const fn premultiply(red: u8, green: u8, blue: u8, alpha: u8) -> Pixel {
     pack(scale(red, alpha), scale(green, alpha), scale(blue, alpha), alpha)
 }
 
-/// A pixel as image files store it: red, green, blue, alpha, the colour divided back out of the alpha.
+/// A pixel as image files store it: red, green, blue, alpha, the colour divided
+/// back out of the alpha.
 pub fn straight(pixel: Pixel) -> [u8; 4] {
     let [red, green, blue, alpha] = unpack(pixel);
     if alpha == 0 || alpha == 255 {
         return [red, green, blue, alpha];
     }
-    let divided = |channel: u8| ((u32::from(channel) * 255 + u32::from(alpha) / 2) / u32::from(alpha)).min(255) as u8;
+    let divided = |channel: u8| {
+        ((u32::from(channel) * 255 + u32::from(alpha) / 2) / u32::from(alpha))
+            .min(255) as u8
+    };
     [divided(red), divided(green), divided(blue), alpha]
 }
 
@@ -66,12 +71,19 @@ impl Surface {
     /// the colour not yet multiplied by the alpha. Panics if there are not four
     /// for each pixel.
     pub fn from_rgba(width: usize, height: usize, rgba: &[u8]) -> Surface {
-        assert_eq!(rgba.len(), width * height * 4, "a {width} by {height} picture is {} bytes", width * height * 4);
+        assert_eq!(
+            rgba.len(),
+            width * height * 4,
+            "a {width} by {height} picture is {} bytes",
+            width * height * 4
+        );
         let pixels = rgba
             .as_chunks::<4>()
             .0
             .iter()
-            .map(|&[red, green, blue, alpha]| premultiply(red, green, blue, alpha))
+            .map(|&[red, green, blue, alpha]| {
+                premultiply(red, green, blue, alpha)
+            })
             .collect();
         Surface { width, height, pixels }
     }
@@ -79,8 +91,18 @@ impl Surface {
     /// A solid surface from red, green, blue bytes. Panics if there are not
     /// three for each pixel.
     pub fn from_rgb(width: usize, height: usize, rgb: &[u8]) -> Surface {
-        assert_eq!(rgb.len(), width * height * 3, "a {width} by {height} picture is {} bytes", width * height * 3);
-        let pixels = rgb.as_chunks::<3>().0.iter().map(|&[red, green, blue]| opaque(red, green, blue)).collect();
+        assert_eq!(
+            rgb.len(),
+            width * height * 3,
+            "a {width} by {height} picture is {} bytes",
+            width * height * 3
+        );
+        let pixels = rgb
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|&[red, green, blue]| opaque(red, green, blue))
+            .collect();
         Surface { width, height, pixels }
     }
 
@@ -141,20 +163,32 @@ mod tests {
 
     #[test]
     fn file_bytes_survive_the_round_trip() {
-        let rgba = [255, 128, 0, 255, 10, 20, 30, 0, 200, 100, 50, 128, 0, 0, 0, 255];
+        let rgba =
+            [255, 128, 0, 255, 10, 20, 30, 0, 200, 100, 50, 128, 0, 0, 0, 255];
         let surface = Surface::from_rgba(2, 2, &rgba);
         assert_eq!(surface.at(0, 0), opaque(255, 128, 0));
         assert_eq!(surface.at(1, 0), CLEAR, "colour under no alpha is dropped");
         let back = surface.to_rgba();
         assert_eq!(&back[..4], &rgba[..4]);
-        assert_eq!(&back[8..12], &[199, 100, 50, 128], "half-seen colour comes back within one step");
+        assert_eq!(
+            &back[8..12],
+            &[199, 100, 50, 128],
+            "half-seen colour comes back within one step"
+        );
     }
 
     #[test]
     fn colour_is_multiplied_by_its_alpha_to_the_nearest_step() {
-        for (channel, alpha) in (0..=255u8).flat_map(|channel| (0..=255u8).map(move |alpha| (channel, alpha))) {
-            let nearest = (f64::from(channel) * f64::from(alpha) / 255.0).round() as u8;
-            assert_eq!(premultiply(channel, 0, 0, alpha), pack(nearest, 0, 0, alpha), "{channel} by {alpha}");
+        for (channel, alpha) in (0..=255u8)
+            .flat_map(|channel| (0..=255u8).map(move |alpha| (channel, alpha)))
+        {
+            let nearest =
+                (f64::from(channel) * f64::from(alpha) / 255.0).round() as u8;
+            assert_eq!(
+                premultiply(channel, 0, 0, alpha),
+                pack(nearest, 0, 0, alpha),
+                "{channel} by {alpha}"
+            );
         }
     }
 
@@ -163,6 +197,9 @@ mod tests {
         let mut surface = Surface::new(3, 2);
         surface.row_mut(1)[2] = opaque(1, 2, 3);
         assert_eq!(surface.rows().len(), 2);
-        assert_eq!(surface.rows().last().unwrap(), &[CLEAR, CLEAR, opaque(1, 2, 3)]);
+        assert_eq!(
+            surface.rows().last().unwrap(),
+            &[CLEAR, CLEAR, opaque(1, 2, 3)]
+        );
     }
 }

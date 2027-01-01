@@ -27,26 +27,32 @@ use crate::view::world::World;
 const CURTAIN_LIFT: u8 = 17;
 /// How far it falls as the shutter closes on a photograph.
 const CURTAIN_BLINK: u8 = 170;
-/// When the last bird has fallen its feathers settle for this many ticks, at this pace, before the card comes.
+/// When the last bird has fallen its feathers settle for this many ticks, at
+/// this pace, before the card comes.
 const SETTLING_TICKS: u32 = 48;
 const SETTLING_PACE: f64 = 0.4;
-/// The end of a run comes under busy thumbs: for this many ticks its card takes no moves.
+/// The end of a run comes under busy thumbs: for this many ticks its card takes
+/// no moves.
 const HUSH_TICKS: u64 = 24;
 /// A run shorter than this has nothing to show: no climb, no photograph.
 const SHORTEST_SHOWN_TICKS: usize = 5 * 60;
-/// The name of whom the game is made for is shown for this many ticks, unless the player goes on before.
+/// The name of whom the game is made for is shown for this many ticks, unless
+/// the player goes on before.
 const MADE_FOR_TICKS: u64 = 4 * 60;
-/// When nobody has touched the title for this long, the cabinet plays to itself.
+/// When nobody has touched the title for this long, the cabinet plays to
+/// itself.
 const IDLE_TICKS: u64 = 20 * 60;
 
 /// Everything that exists once the art is loaded.
 pub struct Arcade {
     show: Show,
     deck: Deck,
-    /// The stone that the HUD and the deck are cut from, whenever they change their colours.
+    /// The stone that the HUD and the deck are cut from, whenever they change
+    /// their colours.
     title: Title,
     climb: Climb,
-    /// The run on the cabinet. Before the first START it is one that nobody flies.
+    /// The run on the cabinet. Before the first START it is one that nobody
+    /// flies.
     run: Run,
     screen: Screen,
     /// The screen that the records, the settings and the photograph go back to.
@@ -61,24 +67,33 @@ pub struct Arcade {
     demo: Option<Demo>,
     ending: Ending,
     logbook: Logbook,
-    /// How much the logbook had left to do when the player began to wait for it, and for what.
+    /// How much the logbook had left to do when the player began to wait for
+    /// it, and for what.
     waited_for: (Awaited, usize),
     /// Ticks since switching on: the clock of the menus.
     age: u64,
-    /// The clock when this screen opened, and when the player last did something on it.
+    /// The clock when this screen opened, and when the player last did
+    /// something on it.
     opened: u64,
     touched: u64,
     /// Ticks since the last bird of this run fell.
     settled: u32,
     /// How dark the curtain is: a screen opens from black.
     curtain: u8,
-    /// The next picture is wanted at once: the player did something, or the frame changed.
+    /// The next picture is wanted at once: the player did something, or the
+    /// frame changed.
     stirred: bool,
 }
 
 impl Arcade {
-    /// Switches on: teaches the host the game's sounds and takes up what the cabinet remembers.
-    pub fn new(world: World, title: Title, instrument: &Instrument, cabinet: &mut Cabinet) -> Arcade {
+    /// Switches on: teaches the host the game's sounds and takes up what the
+    /// cabinet remembers.
+    pub fn new(
+        world: World,
+        title: Title,
+        instrument: &Instrument,
+        cabinet: &mut Cabinet,
+    ) -> Arcade {
         cabinet.requests.extend(instrument.lessons());
         let plumage = cabinet.memory.settings().plumage;
         let hud = Hud::new(plumage, world.rings());
@@ -119,7 +134,8 @@ impl Arcade {
         self.show.director.clock(now_ms);
     }
 
-    /// Something happened outside. True if that is all there is to it: the controls need not hear of it.
+    /// Something happened outside. True if that is all there is to it: the
+    /// controls need not hear of it.
     pub fn hear(&mut self, signal: &Signal, cabinet: &mut Cabinet) -> bool {
         match signal {
             Signal::MusicAt(at_ms) => self.show.director.music_at(*at_ms),
@@ -139,11 +155,14 @@ impl Arcade {
                 self.chosen = 0;
                 self.stir();
             }
-            Signal::Key { code, down: true, repeat: false } if cabinet.at_desk() && input::is_wing_key(code) => {
+            Signal::Key { code, down: true, repeat: false }
+                if cabinet.at_desk() && input::is_wing_key(code) =>
+            {
                 self.press_wing(cabinet);
             }
             Signal::Pointer { phase: Phase::Down, x, y, .. }
-                if hud::pause_spot(&cabinet.layout).contains(*x as i32, *y as i32) =>
+                if hud::pause_spot(&cabinet.layout)
+                    .contains(*x as i32, *y as i32) =>
             {
                 return self.press_pause(cabinet);
             }
@@ -164,7 +183,8 @@ impl Arcade {
         }
     }
 
-    /// A finger pressed where the HUD says to pause. True if that meant something.
+    /// A finger pressed where the HUD says to pause. True if that meant
+    /// something.
     fn press_pause(&mut self, cabinet: &mut Cabinet) -> bool {
         match self.screen {
             Screen::Flying => self.pause(cabinet),
@@ -174,9 +194,12 @@ impl Arcade {
         true
     }
 
-    /// At the desk a wing key takes up the run that waits for it, and is then its first beat.
+    /// At the desk a wing key takes up the run that waits for it, and is then
+    /// its first beat.
     fn press_wing(&mut self, cabinet: &mut Cabinet) {
-        if matches!(self.screen, Screen::Ready | Screen::Paused) && self.chosen == 0 {
+        if matches!(self.screen, Screen::Ready | Screen::Paused)
+            && self.chosen == 0
+        {
             self.perform(Act::Resume, cabinet);
         }
     }
@@ -209,7 +232,9 @@ impl Arcade {
     /// A quiet moment before the title.
     fn dedicate(&mut self, cabinet: &mut Cabinet) {
         self.logbook.read_on(false);
-        if !cabinet.controls.moves().is_empty() || self.age - self.opened > MADE_FOR_TICKS {
+        if !cabinet.controls.moves().is_empty()
+            || self.age - self.opened > MADE_FOR_TICKS
+        {
             self.curtain = 255;
             self.open(Screen::Title, cabinet);
         }
@@ -232,8 +257,18 @@ impl Arcade {
     fn fly_tick(&mut self, input: &Input, cabinet: &mut Cabinet) {
         let events = self.run.fly(input);
         let beat = self.beat();
-        let buzzes = cabinet.memory.settings().vibration.then_some(&mut cabinet.requests);
-        self.show.tick(&self.run.state, &events, beat, 1.0, Audience::Player(buzzes));
+        let buzzes = cabinet
+            .memory
+            .settings()
+            .vibration
+            .then_some(&mut cabinet.requests);
+        self.show.tick(
+            &self.run.state,
+            &events,
+            beat,
+            1.0,
+            Audience::Player(buzzes),
+        );
         if events.iter().any(|event| matches!(event, Event::PlayerDeath(_))) {
             cabinet.controls.let_go();
         }
@@ -242,7 +277,8 @@ impl Arcade {
         }
     }
 
-    /// The last bird has fallen. Nothing flies any more, but its feathers settle before the card comes.
+    /// The last bird has fallen. Nothing flies any more, but its feathers
+    /// settle before the card comes.
     fn settle(&mut self, cabinet: &mut Cabinet) {
         self.settled += 1;
         if self.settled > SETTLING_TICKS {
@@ -250,10 +286,17 @@ impl Arcade {
         }
         self.run.rest();
         let beat = self.beat();
-        self.show.tick(&self.run.state, &[], beat, SETTLING_PACE, Audience::Onlooker);
+        self.show.tick(
+            &self.run.state,
+            &[],
+            beat,
+            SETTLING_PACE,
+            Audience::Onlooker,
+        );
     }
 
-    /// A run that counts for nothing is never saved: it would be continued as if it did.
+    /// A run that counts for nothing is never saved: it would be continued as
+    /// if it did.
     fn remember_run(&self, cabinet: &mut Cabinet) {
         if self.run.standing.counts() {
             let flight = self.run.flight().map(|flight| flight.to_text());
@@ -276,7 +319,11 @@ impl Arcade {
             Ending::Practice
         } else {
             let daily = self.run.tower == Tower::Daily;
-            let stood = cabinet.memory.record(Entry::of(&self.run.state, &cabinet.seeds.today, daily));
+            let stood = cabinet.memory.record(Entry::of(
+                &self.run.state,
+                &cabinet.seeds.today,
+                daily,
+            ));
             self.logbook.enter(&self.run, &mut cabinet.memory);
             if !self.run.over() {
                 cabinet.memory.clear_run();
@@ -293,11 +340,16 @@ impl Arcade {
         self.open(Screen::Over, cabinet);
     }
 
-    /// LAST FLIGHT: the replay runs on until it ends, is skipped, or the player takes the wings back.
+    /// LAST FLIGHT: the replay runs on until it ends, is skipped, or the player
+    /// takes the wings back.
     fn watch(&mut self, cabinet: &mut Cabinet) {
         let moves = cabinet.controls.moves();
-        let skipped = moves.iter().any(|made| matches!(made, Move::Back | Move::Pause | Move::Down));
-        let flapped = moves.iter().any(|made| !matches!(made, Move::Back | Move::Pause | Move::Down));
+        let skipped = moves
+            .iter()
+            .any(|made| matches!(made, Move::Back | Move::Pause | Move::Down));
+        let flapped = moves
+            .iter()
+            .any(|made| !matches!(made, Move::Back | Move::Pause | Move::Down));
         let beat = self.beat();
         let Some(film) = &mut self.film else { return self.end_film(cabinet) };
         if flapped && film.open_to_take_over() {
@@ -307,7 +359,13 @@ impl Arcade {
             return self.end_film(cabinet);
         }
         let events = film.roll();
-        self.show.tick(film.state(), &events, beat, film.pace(), Audience::Onlooker);
+        self.show.tick(
+            film.state(),
+            &events,
+            beat,
+            film.pace(),
+            Audience::Onlooker,
+        );
     }
 
     /// Nobody is there: the cabinet begins a run of its own.
@@ -328,7 +386,13 @@ impl Arcade {
             Some(demo) if !somebody_came && !demo.over(&self.run.state) => {
                 let input = demo.fly(&self.run.state);
                 let events = self.run.fly(&input);
-                self.show.tick(&self.run.state, &events, beat, 1.0, Audience::EmptyRoom);
+                self.show.tick(
+                    &self.run.state,
+                    &events,
+                    beat,
+                    1.0,
+                    Audience::EmptyRoom,
+                );
             }
             _ => {
                 self.demo = None;
@@ -344,7 +408,8 @@ impl Arcade {
         self.open(Screen::Over, cabinet);
     }
 
-    /// The player flapped in LAST FLIGHT: the run goes on from that moment, for practice.
+    /// The player flapped in LAST FLIGHT: the run goes on from that moment, for
+    /// practice.
     fn take_over(&mut self, cabinet: &mut Cabinet) {
         let Some(film) = self.film.take() else { return };
         self.run = Run::second_chance(film.take_over(), self.run.tower);
@@ -352,7 +417,10 @@ impl Arcade {
         self.show.director.moment(Moment::RunStart);
         self.open(Screen::Flying, cabinet);
         // The beat that took the wings back is the first of the second chance.
-        self.fly_tick(&Input { flap: Some(Flap::Straight), ..Input::default() }, cabinet);
+        self.fly_tick(
+            &Input { flap: Some(Flap::Straight), ..Input::default() },
+            cabinet,
+        );
         self.show.announce(words::second_chance());
     }
 
@@ -363,11 +431,17 @@ impl Arcade {
         self.curtain = 255;
         self.came_from = self.screen;
         self.open(Screen::Photo, cabinet);
-        self.darkroom = Some(Darkroom::of(&self.run, self.ending, &cabinet.seeds.today, theme));
+        self.darkroom = Some(Darkroom::of(
+            &self.run,
+            self.ending,
+            &cabinet.seeds.today,
+            theme,
+        ));
     }
 
-    /// The photograph develops: the light of the flight climbs, or falls all at once if the player will not wait,
-    /// and the host is given a print to keep. Then its card is a menu like any other.
+    /// The photograph develops: the light of the flight climbs, or falls all at
+    /// once if the player will not wait, and the host is given a print to keep.
+    /// Then its card is a menu like any other.
     fn develop(&mut self, cabinet: &mut Cabinet) {
         let Some(darkroom) = &mut self.darkroom else { return };
         let flight = &self.run.profile;
@@ -381,7 +455,10 @@ impl Arcade {
             // There is nothing to be seen yet.
             self.curtain = 255;
         } else if !darkroom.exposed(flight) {
-            darkroom.expose(flight, hurried).into_iter().for_each(|ring| self.show.director.chime(ring));
+            darkroom
+                .expose(flight, hurried)
+                .into_iter()
+                .for_each(|ring| self.show.director.chime(ring));
             if darkroom.exposed(flight) {
                 self.show.director.moment(Moment::Shutter);
                 self.curtain = CURTAIN_BLINK;
@@ -412,25 +489,45 @@ impl Arcade {
                 Move::Back | Move::Pause => menu.back,
                 Move::Tap { x, y } => {
                     let (x, y) = (x as i32, y as i32);
-                    let tapped = menu.card.choice_at(self.card_area(&cabinet.layout), x, y);
+                    let tapped = menu.card.choice_at(
+                        self.card_area(&cabinet.layout),
+                        x,
+                        y,
+                    );
                     self.chosen = tapped.unwrap_or(self.chosen);
-                    // A thumb on the resting wings wants to fly, and that is what the first choice does.
-                    let flapped = self.wings_rest(cabinet) && cabinet.layout.deck.contains(x, y);
-                    tapped.or(flapped.then_some(0)).map(|choice| menu.acts[choice])
+                    // A thumb on the resting wings wants to fly, and that is
+                    // what the first choice does.
+                    let flapped = self.wings_rest(cabinet)
+                        && cabinet.layout.deck.contains(x, y);
+                    tapped
+                        .or(flapped.then_some(0))
+                        .map(|choice| menu.acts[choice])
                 }
             };
             if let Some(act) = act {
                 return self.perform(act, cabinet);
             }
         }
-        if self.screen == Screen::Title && self.age - self.touched > IDLE_TICKS && !cabinet.calm {
+        if self.screen == Screen::Title
+            && self.age - self.touched > IDLE_TICKS
+            && !cabinet.calm
+        {
             self.begin_demo(cabinet);
         }
     }
 
-    /// The player steps `across` or `down` a menu: from choice to choice, or through what a setting can be.
-    fn step_choice(&mut self, menu: &Menu, across: i32, down: i32, cabinet: &mut Cabinet) -> Option<Act> {
-        if let (Some(Act::Turn(setting)), true) = (menu.acts.get(self.chosen), across != 0) {
+    /// The player steps `across` or `down` a menu: from choice to choice, or
+    /// through what a setting can be.
+    fn step_choice(
+        &mut self,
+        menu: &Menu,
+        across: i32,
+        down: i32,
+        cabinet: &mut Cabinet,
+    ) -> Option<Act> {
+        if let (Some(Act::Turn(setting)), true) =
+            (menu.acts.get(self.chosen), across != 0)
+        {
             self.turn(*setting, across > 0, cabinet);
             return None;
         }
@@ -449,7 +546,11 @@ impl Arcade {
             Act::Continue => self.wait_for(Awaited::Run, cabinet),
             Act::Resume => {
                 let begun = self.run.state.tick > 0;
-                self.show.director.moment(if begun { Moment::Resume } else { Moment::RunStart });
+                self.show.director.moment(if begun {
+                    Moment::Resume
+                } else {
+                    Moment::RunStart
+                });
                 self.open(Screen::Flying, cabinet);
             }
             Act::EndRun => {
@@ -471,7 +572,8 @@ impl Arcade {
                 self.show.director.moment(Moment::Accept);
                 self.open(Screen::Thanks, cabinet);
             }
-            // The thanks lie behind the records, which still know where the player came from.
+            // The thanks lie behind the records, which still know where the
+            // player came from.
             Act::ToRecords if self.screen == Screen::Thanks => {
                 self.show.director.moment(Moment::Back);
                 self.open(Screen::Records, cabinet);
@@ -480,7 +582,8 @@ impl Arcade {
                 self.show.director.moment(Moment::Accept);
                 self.open(Screen::Extras, cabinet);
             }
-            // The extras lie behind the settings, which still know where the player came from.
+            // The extras lie behind the settings, which still know where the
+            // player came from.
             Act::ToSettings if self.screen == Screen::Extras => {
                 self.show.director.moment(Moment::Back);
                 self.open(Screen::Settings, cabinet);
@@ -488,7 +591,14 @@ impl Arcade {
             Act::ToRecords | Act::ToSettings => {
                 self.came_from = self.screen;
                 self.show.director.moment(Moment::Accept);
-                self.open(if act == Act::ToRecords { Screen::Records } else { Screen::Settings }, cabinet);
+                self.open(
+                    if act == Act::ToRecords {
+                        Screen::Records
+                    } else {
+                        Screen::Settings
+                    },
+                    cabinet,
+                );
             }
             Act::HandOver(extra) => {
                 self.show.director.moment(Moment::Accept);
@@ -503,14 +613,19 @@ impl Arcade {
                 };
                 self.open(self.came_from, cabinet);
                 let menu = self.screen.menu(&self.facts(cabinet));
-                self.chosen = menu.and_then(|menu| menu.acts.iter().position(|act| *act == came_by)).unwrap_or(0);
+                self.chosen = menu
+                    .and_then(|menu| {
+                        menu.acts.iter().position(|act| *act == came_by)
+                    })
+                    .unwrap_or(0);
             }
             Act::Leave => cabinet.requests.push(Request::Leave),
             Act::Turn(setting) => self.turn(setting, true, cabinet),
         }
     }
 
-    /// The player is to have what an earlier visit left: at once if it has been flown again by now, which it mostly has.
+    /// The player is to have what an earlier visit left: at once if it has been
+    /// flown again by now, which it mostly has.
     fn wait_for(&mut self, awaited: Awaited, cabinet: &mut Cabinet) {
         let work = self.logbook.work_left(awaited);
         if work > 0 {
@@ -524,7 +639,8 @@ impl Arcade {
         }
     }
 
-    /// The player waits, and whatever they press meanwhile is not meant for what comes next.
+    /// The player waits, and whatever they press meanwhile is not meant for
+    /// what comes next.
     fn wait(&mut self, cabinet: &mut Cabinet) {
         drop(cabinet.controls.moves());
         self.logbook.read_on(true);
@@ -534,9 +650,12 @@ impl Arcade {
         }
     }
 
-    /// The run that was left is taken up. It waits, as a paused one does, for thumbs that have yet to find the wings.
+    /// The run that was left is taken up. It waits, as a paused one does, for
+    /// thumbs that have yet to find the wings.
     fn come_back(&mut self, cabinet: &mut Cabinet) {
-        let Some(run) = self.logbook.take_up() else { return self.begin_on(Tower::Fresh, cabinet) };
+        let Some(run) = self.logbook.take_up() else {
+            return self.begin_on(Tower::Fresh, cabinet);
+        };
         self.put_on(run, cabinet);
         self.show.take_up(&self.run.state);
         self.show.director.moment(Moment::Pause);
@@ -600,7 +719,11 @@ impl Arcade {
         self.chosen = 0;
         self.stirred = true;
         self.darkroom = None;
-        cabinet.controls.set_mode(if screen == Screen::Flying { Mode::Flying } else { Mode::Menu });
+        cabinet.controls.set_mode(if screen == Screen::Flying {
+            Mode::Flying
+        } else {
+            Mode::Menu
+        });
         self.read_out(cabinet);
     }
 
@@ -608,10 +731,18 @@ impl Arcade {
     fn read_out(&self, cabinet: &mut Cabinet) {
         if self.screen == Screen::MadeFor {
             let card = screen::made_for();
-            let words: Vec<String> = [card.heading.clone()].into_iter().chain(card.words()).collect();
+            let words: Vec<String> = [card.heading.clone()]
+                .into_iter()
+                .chain(card.words())
+                .collect();
             cabinet.requests.push(Request::Announce(words.join(". ")));
-        } else if let Some(Menu { card, .. }) = self.screen.menu(&self.facts(cabinet)) {
-            let words: Vec<String> = [self.screen.name(&card).to_string()].into_iter().chain(card.words()).collect();
+        } else if let Some(Menu { card, .. }) =
+            self.screen.menu(&self.facts(cabinet))
+        {
+            let words: Vec<String> = [self.screen.name(&card).to_string()]
+                .into_iter()
+                .chain(card.words())
+                .collect();
             cabinet.requests.push(Request::Announce(words.join(". ")));
         }
     }
@@ -626,7 +757,10 @@ impl Arcade {
             daily: self.run.tower == Tower::Daily,
             keys: !cabinet.touched(),
             desk: cabinet.at_desk(),
-            saved_round: cabinet.memory.run_to_continue().map(|saved| saved.climb.round),
+            saved_round: cabinet
+                .memory
+                .run_to_continue()
+                .map(|saved| saved.climb.round),
             last_flight: self.run.state.tick > 0,
             flown: self.run.profile.ticks() >= SHORTEST_SHOWN_TICKS,
             keeps_pictures: cabinet.keeps_pictures,
@@ -634,13 +768,19 @@ impl Arcade {
             forgetful: cabinet.memory.is_forgetful(),
             at_risk: cabinet.memory.run_at_risk(),
             settings: cabinet.memory.settings(),
-            table: if self.screen == Screen::Records { records.table().to_vec() } else { Vec::new() },
+            table: if self.screen == Screen::Records {
+                records.table().to_vec()
+            } else {
+                Vec::new()
+            },
         }
     }
 
     /// The wings are under the player's thumbs, but a card is up and they rest.
     fn wings_rest(&self, cabinet: &Cabinet) -> bool {
-        matches!(self.screen, Screen::Paused | Screen::Over) && cabinet.touched() && cabinet.layout.has_deck()
+        matches!(self.screen, Screen::Paused | Screen::Over)
+            && cabinet.touched()
+            && cabinet.layout.has_deck()
     }
 
     /// The music's beat, which the lights of every screen keep time with.

@@ -1,5 +1,5 @@
-//! The app's loop. It sleeps until Android has something to say: that a finger is down, that the player has gone, or
-//! that it is time for the next picture.
+//! The app's loop. It sleeps until Android has something to say: that a finger
+//! is down, that the player has gone, or that it is time for the next picture.
 use super::beat::{self, Beat};
 use super::device::Device;
 use super::keys;
@@ -8,14 +8,19 @@ use super::window::Window;
 use crate::pace::{self, Pace};
 use crate::shell::Shell;
 use crate::speaker::Speaker;
-use android_activity::input::{InputEvent, KeyAction, KeyEvent, MotionAction, MotionEvent, Pointer, ToolType};
+
+use android_activity::input::{
+    InputEvent, KeyAction, KeyEvent, MotionAction, MotionEvent, Pointer,
+    ToolType,
+};
+
 use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
 use std::path::PathBuf;
 use std::time::Instant;
 use struthio::host::{Phase, Signal, Tool};
 
-/// On a phone that is spared, a picture never follows another sooner than this, in nanoseconds: some screens beat
-/// faster than they were asked to.
+/// On a phone that is spared, a picture never follows another sooner than this,
+/// in nanoseconds: some screens beat faster than they were asked to.
 const SPARING: i64 = 10_000_000;
 
 pub struct Stage {
@@ -37,8 +42,11 @@ pub struct Stage {
 impl Stage {
     pub fn new(app: AndroidApp) -> Stage {
         let device = Device::new(app.clone());
-        let saves = app.internal_data_path().unwrap_or_else(|| PathBuf::from("/nowhere"));
-        let (shell, mixer) = Shell::open(&saves, device.is_calm(), device.clone());
+        let saves = app
+            .internal_data_path()
+            .unwrap_or_else(|| PathBuf::from("/nowhere"));
+        let (shell, mixer) =
+            Shell::open(&saves, device.is_calm(), device.clone());
         Stage {
             app,
             device,
@@ -79,11 +87,15 @@ impl Stage {
             | MainEvent::WindowResized { .. }
             | MainEvent::ContentRectChanged { .. }
             | MainEvent::ConfigChanged { .. } => self.look_at_the_window(),
-            // Android shows the window as soon as there is something in it, and waits for that.
+            // Android shows the window as soon as there is something in it, and
+            // waits for that.
             MainEvent::RedrawNeeded { .. } => self.draw(beat::now()),
             MainEvent::TerminateWindow { .. } => self.window = None,
-            // The player has been away, and may have put on music of their own meanwhile.
-            MainEvent::Resume { .. } => self.shell.give_way(self.device.hears_music()),
+            // The player has been away, and may have put on music of their own
+            // meanwhile.
+            MainEvent::Resume { .. } => {
+                self.shell.give_way(self.device.hears_music())
+            }
             MainEvent::GainedFocus => {
                 self.device.fill_the_screen();
                 self.shell.look_back();
@@ -99,10 +111,12 @@ impl Stage {
     }
 
     fn look_at_the_window(&mut self) {
-        self.window = self.app.native_window().zip(self.device.window()).map(|(native, (width, height, room))| {
-            self.shell.tell(room.signal());
-            Window::new(native, width, height, room)
-        });
+        self.window = self.app.native_window().zip(self.device.window()).map(
+            |(native, (width, height, room))| {
+                self.shell.tell(room.signal());
+                Window::new(native, width, height, room)
+            },
+        );
         if let Some(window) = &self.window {
             window.ask_for(self.pictures);
         }
@@ -132,8 +146,14 @@ impl Stage {
         let app = self.app.clone();
         let Ok(mut events) = app.input_events_iter() else { return };
         while events.next(|event| match event {
-            InputEvent::MotionEvent(event) if event.source().is_pointer_class() => self.tell_the_fingers(event),
-            InputEvent::MotionEvent(event) if event.source().is_joystick_class() => {
+            InputEvent::MotionEvent(event)
+                if event.source().is_pointer_class() =>
+            {
+                self.tell_the_fingers(event)
+            }
+            InputEvent::MotionEvent(event)
+                if event.source().is_joystick_class() =>
+            {
                 self.shell.tell(self.pads.steer(event));
                 InputStatus::Handled
             }
@@ -151,30 +171,48 @@ impl Stage {
             _ => return InputStatus::Unhandled,
         };
         match phase {
-            Phase::Down | Phase::Up => self.tell_the_finger(&event.pointer_at_index(event.pointer_index()), phase),
-            Phase::Move | Phase::Cancel => event.pointers().for_each(|pointer| self.tell_the_finger(&pointer, phase)),
+            Phase::Down | Phase::Up => self.tell_the_finger(
+                &event.pointer_at_index(event.pointer_index()),
+                phase,
+            ),
+            Phase::Move | Phase::Cancel => event
+                .pointers()
+                .for_each(|pointer| self.tell_the_finger(&pointer, phase)),
         }
         InputStatus::Handled
     }
 
     fn tell_the_finger(&mut self, pointer: &Pointer<'_>, phase: Phase) {
         let Some(window) = &self.window else { return };
-        let (x, y) = window.place().on_picture(pointer.x().into(), pointer.y().into());
+        let (x, y) =
+            window.place().on_picture(pointer.x().into(), pointer.y().into());
         let tool = match pointer.tool_type() {
             ToolType::Mouse => Tool::Mouse,
             ToolType::Stylus | ToolType::Eraser => Tool::Pen,
             _ => Tool::Finger,
         };
-        self.shell.tell(Signal::Pointer { id: pointer.pointer_id() as u32, phase, tool, x, y });
+        self.shell.tell(Signal::Pointer {
+            id: pointer.pointer_id() as u32,
+            phase,
+            tool,
+            x,
+            y,
+        });
     }
 
     /// The keys that the game does not know are for Android.
     fn tell_the_key(&mut self, event: &KeyEvent<'_>) -> InputStatus {
         let key = || {
             let code = keys::name_of(event.key_code())?.to_string();
-            Some(Signal::Key { code, down: event.action() == KeyAction::Down, repeat: event.repeat_count() > 0 })
+            Some(Signal::Key {
+                code,
+                down: event.action() == KeyAction::Down,
+                repeat: event.repeat_count() > 0,
+            })
         };
-        let Some(signal) = self.pads.press(event).or_else(key) else { return InputStatus::Unhandled };
+        let Some(signal) = self.pads.press(event).or_else(key) else {
+            return InputStatus::Unhandled;
+        };
         self.shell.tell(signal);
         InputStatus::Handled
     }

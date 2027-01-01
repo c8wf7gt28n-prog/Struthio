@@ -1,9 +1,11 @@
-//! What the game remembers, each thing in a file of its own in the folder the phone gives the app.
+//! What the game remembers, each thing in a file of its own in the folder the
+//! phone gives the app.
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-/// A file on its way to replace another has this at the end of its name. No key of the game ends like that.
+/// A file on its way to replace another has this at the end of its name. No key
+/// of the game ends like that.
 const UNFINISHED: &str = ".unfinished";
 
 pub struct Shelf {
@@ -11,7 +13,8 @@ pub struct Shelf {
 }
 
 impl Shelf {
-    /// The shelf in this folder, made if it is not there yet. An error if nothing can be kept in it.
+    /// The shelf in this folder, made if it is not there yet. An error if
+    /// nothing can be kept in it.
     pub fn open(folder: &Path) -> io::Result<Shelf> {
         fs::create_dir_all(folder)?;
         let shelf = Shelf { folder: folder.to_path_buf() };
@@ -27,14 +30,18 @@ impl Shelf {
             .filter_map(|file| {
                 let path = file.ok()?.path();
                 let key = path.file_name()?.to_str()?.to_string();
-                Some((self.place(&key).ok().map(|_| key)?, fs::read_to_string(path).ok()?))
+                Some((
+                    self.place(&key).ok().map(|_| key)?,
+                    fs::read_to_string(path).ok()?,
+                ))
             })
             .collect();
         kept.sort();
         kept
     }
 
-    /// Keeps `value` under `key`. Whatever happens on the way, there is always either the old value or the new one.
+    /// Keeps `value` under `key`. Whatever happens on the way, there is always
+    /// either the old value or the new one.
     pub fn store(&self, key: &str, value: &str) -> io::Result<()> {
         let place = self.place(key)?;
         let unfinished = self.folder.join(format!("{key}{UNFINISHED}"));
@@ -50,13 +57,23 @@ impl Shelf {
         }
     }
 
-    /// The file for a key. Keys are the game's own, plain words with dots between them, and so good names for files.
+    /// The file for a key. Keys are the game's own, plain words with dots
+    /// between them, and so good names for files.
     fn place(&self, key: &str) -> io::Result<PathBuf> {
-        let plain = key.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte));
-        if plain && !key.is_empty() && !key.starts_with('.') && !key.ends_with(UNFINISHED) {
+        let plain = key
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte));
+        if plain
+            && !key.is_empty()
+            && !key.starts_with('.')
+            && !key.ends_with(UNFINISHED)
+        {
             Ok(self.folder.join(key))
         } else {
-            Err(io::Error::new(ErrorKind::InvalidInput, format!("{key:?} is no key")))
+            Err(io::Error::new(
+                ErrorKind::InvalidInput,
+                format!("{key:?} is no key"),
+            ))
         }
     }
 }
@@ -67,13 +84,16 @@ mod tests {
 
     /// A folder of this test's own that is not there yet.
     fn folder(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("struthio-shelf-{}-{name}", std::process::id()));
+        let folder = std::env::temp_dir()
+            .join(format!("struthio-shelf-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         folder
     }
 
     fn pairs(all: &[(&str, &str)]) -> Vec<(String, String)> {
-        all.iter().map(|(key, value)| (key.to_string(), value.to_string())).collect()
+        all.iter()
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect()
     }
 
     #[test]
@@ -85,7 +105,10 @@ mod tests {
         shelf.store("struthio.arcade.v1.run.A", "über den Wolken").unwrap();
         shelf.store("struthio.arcade.v1.records", "20000").unwrap();
         let again = Shelf::open(&folder).unwrap();
-        let both = [("struthio.arcade.v1.records", "20000"), ("struthio.arcade.v1.run.A", "über den Wolken")];
+        let both = [
+            ("struthio.arcade.v1.records", "20000"),
+            ("struthio.arcade.v1.run.A", "über den Wolken"),
+        ];
         assert_eq!(again.everything(), pairs(&both));
         again.forget("struthio.arcade.v1.records").unwrap();
         again.forget("struthio.arcade.v1.records").unwrap();
@@ -100,7 +123,11 @@ mod tests {
         shelf.store("run", "whole").unwrap();
         fs::write(folder.join("run.unfinished"), "ha").unwrap();
         fs::write(folder.join("flight"), [0xFF, 0xFE]).unwrap();
-        assert_eq!(shelf.everything(), pairs(&[("run", "whole")]), "nor one that is not text");
+        assert_eq!(
+            shelf.everything(),
+            pairs(&[("run", "whole")]),
+            "nor one that is not text"
+        );
         shelf.store("run", "whole again").unwrap();
         assert!(!folder.join("run.unfinished").exists());
         fs::remove_dir_all(folder).unwrap();
@@ -110,8 +137,20 @@ mod tests {
     fn a_key_never_leads_out_of_the_folder() {
         let folder = folder("keys");
         let shelf = Shelf::open(&folder).unwrap();
-        for key in ["", "..", "../records", "a/b", ".hidden", "with space", "x.unfinished"] {
-            assert_eq!(shelf.store(key, "").unwrap_err().kind(), ErrorKind::InvalidInput, "{key}");
+        for key in [
+            "",
+            "..",
+            "../records",
+            "a/b",
+            ".hidden",
+            "with space",
+            "x.unfinished",
+        ] {
+            assert_eq!(
+                shelf.store(key, "").unwrap_err().kind(),
+                ErrorKind::InvalidInput,
+                "{key}"
+            );
         }
         fs::remove_dir_all(folder).unwrap();
     }

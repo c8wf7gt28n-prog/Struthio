@@ -20,8 +20,17 @@
 use super::json::{Json, LARGEST_NUMBER};
 use crate::sim::digest::{sha256_hex, state_json};
 use crate::sim::physics::platform_at;
-use crate::sim::rules::{EXTRA_LIFE_EVERY, FIRST_EXTRA_LIFE, FLAP_COOLDOWN, LAVA_Y_PX, MAX_LIVES, WING_MAX};
-use crate::sim::state::{Actor, Body, Class, Climb, Ghost, Kind, Lava, Life, Platform, Player, Shell, State, VERSION};
+
+use crate::sim::rules::{
+    EXTRA_LIFE_EVERY, FIRST_EXTRA_LIFE, FLAP_COOLDOWN, LAVA_Y_PX, MAX_LIVES,
+    WING_MAX,
+};
+
+use crate::sim::state::{
+    Actor, Body, Class, Climb, Ghost, Kind, Lava, Life, Platform, Player,
+    Shell, State, VERSION,
+};
+
 use crate::sim::tower::{ISLAND_COUNT, ISLANDS, Motion};
 use std::ops::RangeInclusive;
 
@@ -48,7 +57,9 @@ pub enum Rejected {
 pub fn write(state: &State) -> String {
     let payload = state_json(state);
     let checksum = sha256_hex(canonical_record(UNSIGNED, &payload).as_bytes());
-    format!(r#"{{"format":"{FORMAT}","version":{FORMAT_VERSION},"payload":{payload},"checksum":"{checksum}"}}"#)
+    format!(
+        r#"{{"format":"{FORMAT}","version":{FORMAT_VERSION},"payload":{payload},"checksum":"{checksum}"}}"#
+    )
 }
 
 /// The run that stored text holds.
@@ -62,21 +73,27 @@ pub fn read(text: &str) -> Result<State, Rejected> {
     if format != Some(FORMAT) || version != Some(FORMAT_VERSION) {
         return Err(Rejected::UnknownFormat);
     }
-    let (state, payload, checksum) = record_parts(&record).ok_or(Rejected::Schema)?;
+    let (state, payload, checksum) =
+        record_parts(&record).ok_or(Rejected::Schema)?;
     // The sum is over the payload as it was stored, which an earlier build
     // may have written with fewer fields than this one writes.
-    if sha256_hex(canonical_record(UNSIGNED, &payload.canonical()).as_bytes()) != checksum {
+    if sha256_hex(canonical_record(UNSIGNED, &payload.canonical()).as_bytes())
+        != checksum
+    {
         return Err(Rejected::Checksum);
     }
     Ok(state)
 }
 
 /// The checksum a record carries while its own checksum is being taken.
-const UNSIGNED: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+const UNSIGNED: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
 
 /// The text the checksum is taken over: the record with its keys sorted.
 fn canonical_record(checksum: &str, payload: &str) -> String {
-    format!(r#"{{"checksum":"{checksum}","format":"{FORMAT}","payload":{payload},"version":{FORMAT_VERSION}}}"#)
+    format!(
+        r#"{{"checksum":"{checksum}","format":"{FORMAT}","payload":{payload},"version":{FORMAT_VERSION}}}"#
+    )
 }
 
 /// The state a record holds, the payload it was read from, and the checksum
@@ -88,8 +105,8 @@ fn record_parts(record: &Json) -> Option<(State, &Json, &str)> {
     let payload = fields.field("payload")?;
     let checksum = fields.field("checksum")?.text()?;
     fields.end()?;
-    let well_formed =
-        checksum.len() == UNSIGNED.len() && checksum.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    let well_formed = checksum.len() == UNSIGNED.len()
+        && checksum.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
     well_formed.then_some((state(payload)?, payload, checksum))
 }
 
@@ -124,7 +141,10 @@ fn state(payload: &Json) -> Option<State> {
         event_serial: sim.number("eventSerial", COUNT)?,
         score: sim.number("score", COUNT)?,
         lives: sim.number("lives", 0..=MAX_LIVES)?,
-        rng: u32::try_from(rng.number("gameplayState", 0..=i64::from(u32::MAX))?).ok()?,
+        rng: u32::try_from(
+            rng.number("gameplayState", 0..=i64::from(u32::MAX))?,
+        )
+        .ok()?,
         player: player(fields.field("player")?)?,
         climb: climb(fields.field("tower")?)?,
         egg_chain: run.number("eggChain", COUNT)?,
@@ -148,8 +168,11 @@ fn state(payload: &Json) -> Option<State> {
 /// for hours.
 fn extra_lives_are_settled(state: &State) -> bool {
     let earned = state.score / EXTRA_LIFE_EVERY + 1;
-    let next_at =
-        if state.life_bands == 0 { FIRST_EXTRA_LIFE } else { EXTRA_LIFE_EVERY * state.life_bands.min(earned) };
+    let next_at = if state.life_bands == 0 {
+        FIRST_EXTRA_LIFE
+    } else {
+        EXTRA_LIFE_EVERY * state.life_bands.min(earned)
+    };
     state.life_bands <= earned && state.score < next_at
 }
 
@@ -170,7 +193,9 @@ fn player(json: &Json) -> Option<Player> {
     let mut fields = Fields::of(json)?;
     let grounded = match fields.field("groundedPlatformId")? {
         Json::Null => None,
-        Json::Text(id) => Some(ISLANDS.iter().position(|island| island.id == id)?),
+        Json::Text(id) => {
+            Some(ISLANDS.iter().position(|island| island.id == id)?)
+        }
         _ => return None,
     };
     let player = Player {
@@ -194,12 +219,20 @@ fn climb(json: &Json) -> Option<Climb> {
         round: fields.number("round", ORDINAL)?,
         ring_mask: fields.number("ringMask", 0..=EVERY_RING)?,
         kills: fields.number("kills", COUNT)?,
-        check: usize::try_from(fields.number("check", 0..=ISLAND_COUNT as i64 - 1)?).ok()?,
+        check: usize::try_from(
+            fields.number("check", 0..=ISLAND_COUNT as i64 - 1)?,
+        )
+        .ok()?,
         go: fields.bool("go")?,
         hold: fields.number("hold", 0..=LONGEST_HOLD)?,
         cooldown: fields.number("cooldown", 0..=LONGEST_COOLDOWN)?,
-        // Builds before the mercy rule saved none, and played as if it were nought.
-        mercy: if fields.has("mercy") { fields.number("mercy", 0..=MOST_MERCY)? } else { 0 },
+        // Builds before the mercy rule saved none, and played as if it were
+        // nought.
+        mercy: if fields.has("mercy") {
+            fields.number("mercy", 0..=MOST_MERCY)?
+        } else {
+            0
+        },
     };
     fields.end()?;
     Some(climb)
@@ -224,7 +257,11 @@ fn actor(json: &Json) -> Option<Actor> {
         phase: fields.number("phase", COUNT)?,
         timer: fields.number("timer", COUNT)?,
         rng_draws: fields.number("rngDraws", COUNT)?,
-        awarded: if fields.has("joustAwarded") { Some(fields.bool("joustAwarded")?) } else { None },
+        awarded: if fields.has("joustAwarded") {
+            Some(fields.bool("joustAwarded")?)
+        } else {
+            None
+        },
     };
     fields.end()?;
     Some(actor)
@@ -236,23 +273,30 @@ fn actor(json: &Json) -> Option<Actor> {
 fn platforms(world: &Json) -> Option<[Platform; ISLAND_COUNT]> {
     let mut fields = Fields::of(world)?;
     fields.number("lavaY", LAVA_Y_PX * 256..=LAVA_Y_PX * 256)?;
-    let list = fields.field("platforms")?.list().filter(|list| list.len() == ISLAND_COUNT)?;
+    let list = fields
+        .field("platforms")?
+        .list()
+        .filter(|list| list.len() == ISLAND_COUNT)?;
     fields.end()?;
     let mut platforms = [Platform { tick: 0, rect: [0; 4] }; ISLAND_COUNT];
-    for ((platform, json), island) in platforms.iter_mut().zip(list).zip(&ISLANDS) {
+    for ((platform, json), island) in
+        platforms.iter_mut().zip(list).zip(&ISLANDS)
+    {
         let mut fields = Fields::of(json)?;
         let motion = match island.motion {
             Motion::Still => "STATIC",
             Motion::Drift { .. } => "DRIFT_X_SOFT",
             Motion::Bob { .. } => "BOB_Y_SOFT",
         };
-        let named = fields.field("id")?.text()? == island.id && fields.field("phase")?.text()? == motion;
+        let named = fields.field("id")?.text()? == island.id
+            && fields.field("phase")?.text()? == motion;
         let solid = fields.bool("collidable")?;
         let tick = fields.number("tick", COUNT)?;
         let rect = fields.field("rect")?.list()?;
         fields.end()?;
         *platform = platform_at(island, tick);
-        let in_place = platform.tick == tick && rect.iter().map(Json::number).eq(platform.rect.map(Some));
+        let in_place = platform.tick == tick
+            && rect.iter().map(Json::number).eq(platform.rect.map(Some));
         if !(named && solid && in_place) {
             return None;
         }
@@ -296,7 +340,11 @@ impl<'a> Fields<'a> {
         self.field(key)?.bool()
     }
 
-    fn named<T>(&mut self, key: &str, from_name: fn(&str) -> Option<T>) -> Option<T> {
+    fn named<T>(
+        &mut self,
+        key: &str,
+        from_name: fn(&str) -> Option<T>,
+    ) -> Option<T> {
         from_name(self.field(key)?.text()?)
     }
 
@@ -314,8 +362,17 @@ mod tests {
     fn flown(seed: u32, ticks: i64) -> State {
         let mut state = State::new(seed);
         for tick in 0..ticks {
-            let flap = (tick % 9 == 0).then_some(crate::sim::state::Flap::Straight);
-            step(&mut state, &Input { left: tick % 90 < 30, right: tick % 90 > 60, flap, ..Input::default() });
+            let flap =
+                (tick % 9 == 0).then_some(crate::sim::state::Flap::Straight);
+            step(
+                &mut state,
+                &Input {
+                    left: tick % 90 < 30,
+                    right: tick % 90 > 60,
+                    flap,
+                    ..Input::default()
+                },
+            );
         }
         state
     }
@@ -326,7 +383,8 @@ mod tests {
         let payload = state_json(state);
         assert!(payload.contains(from), "{from} is not in the save");
         let payload = payload.replacen(from, to, 1);
-        let checksum = sha256_hex(canonical_record(UNSIGNED, &payload).as_bytes());
+        let checksum =
+            sha256_hex(canonical_record(UNSIGNED, &payload).as_bytes());
         canonical_record(&checksum, &payload)
     }
 
@@ -343,7 +401,12 @@ mod tests {
         let text = write(&State::new(1));
         assert!(text.starts_with(r#"{"format":"struthio-arcade-save","version":1,"payload":{"actors":[],"player":{"#));
         let record = Json::read(&text).unwrap();
-        let keys: Vec<&str> = record.object_fields().unwrap().iter().map(|(key, _)| key.as_str()).collect();
+        let keys: Vec<&str> = record
+            .object_fields()
+            .unwrap()
+            .iter()
+            .map(|(key, _)| key.as_str())
+            .collect();
         assert_eq!(keys, ["format", "version", "payload", "checksum"]);
     }
 
@@ -353,23 +416,51 @@ mod tests {
         let text = write(&state);
         assert_eq!(read("not json"), Err(Rejected::Parse));
         assert_eq!(read("7"), Err(Rejected::Parse));
-        assert_eq!(read("[1]"), Err(Rejected::UnknownFormat), "to the old game a list was an object of no format");
-        assert_eq!(read(&text[..text.len() / 2]), Err(Rejected::Parse));
-        assert_eq!(read(&text.replace("struthio-arcade-save", "struthio-save")), Err(Rejected::UnknownFormat));
         assert_eq!(
-            read(&text.replace("\"version\":1,\"payload\"", "\"version\":2,\"payload\"")),
+            read("[1]"),
+            Err(Rejected::UnknownFormat),
+            "to the old game a list was an object of no format"
+        );
+        assert_eq!(read(&text[..text.len() / 2]), Err(Rejected::Parse));
+        assert_eq!(
+            read(&text.replace("struthio-arcade-save", "struthio-save")),
             Err(Rejected::UnknownFormat)
         );
-        assert_eq!(read(r#"{"format":"struthio-arcade-save","version":1,"payload":{}}"#), Err(Rejected::Schema));
-        assert_eq!(read(&text.replace("\"lives\":11", "\"lives\":12")), Err(Rejected::Schema));
-        assert_eq!(read(&text.replace("\"lives\":11", "\"lives\":10")), Err(Rejected::Checksum));
-        assert_eq!(read(&text.replace("\"checksum\":\"", "\"checksum\":\"0")), Err(Rejected::Schema));
+        assert_eq!(
+            read(&text.replace(
+                "\"version\":1,\"payload\"",
+                "\"version\":2,\"payload\""
+            )),
+            Err(Rejected::UnknownFormat)
+        );
+        assert_eq!(
+            read(
+                r#"{"format":"struthio-arcade-save","version":1,"payload":{}}"#
+            ),
+            Err(Rejected::Schema)
+        );
+        assert_eq!(
+            read(&text.replace("\"lives\":11", "\"lives\":12")),
+            Err(Rejected::Schema)
+        );
+        assert_eq!(
+            read(&text.replace("\"lives\":11", "\"lives\":10")),
+            Err(Rejected::Checksum)
+        );
+        assert_eq!(
+            read(&text.replace("\"checksum\":\"", "\"checksum\":\"0")),
+            Err(Rejected::Schema)
+        );
     }
 
     #[test]
     fn a_forged_checksum_does_not_get_an_impossible_state_past_the_reader() {
         let state = flown(5, 700);
-        assert_eq!(read(&forged(&state, "\"lives\":11", "\"lives\":11")), Ok(state.clone()), "the forger's tools work");
+        assert_eq!(
+            read(&forged(&state, "\"lives\":11", "\"lives\":11")),
+            Ok(state.clone()),
+            "the forger's tools work"
+        );
         let impossible = [
             ("\"check\":0", "\"check\":43"),
             ("\"check\":0", "\"check\":-1"),
@@ -393,7 +484,10 @@ mod tests {
             ("\"collidable\":true", "\"collidable\":false"),
             ("\"rect\":[0,336,256,16]", "\"rect\":[0,336,256,17]"),
             ("\"rect\":[0,336,256,16]", "\"rect\":[0,336,256]"),
-            ("\"rect\":[0,336,256,16],\"tick\":0", "\"rect\":[0,336,256,16],\"tick\":1"),
+            (
+                "\"rect\":[0,336,256,16],\"tick\":0",
+                "\"rect\":[0,336,256,16],\"tick\":1",
+            ),
             ("\"clean\":true", "\"clean\":1"),
             ("\"score\":0", "\"score\":30000"),
             ("\"score\":0", "\"score\":9007199254740991"),
@@ -404,7 +498,11 @@ mod tests {
             ("\"actors\":[", "\"stranger\":0,\"actors\":["),
         ];
         for (from, to) in impossible {
-            assert_eq!(read(&forged(&state, from, to)), Err(Rejected::Schema), "{from} became {to}");
+            assert_eq!(
+                read(&forged(&state, from, to)),
+                Err(Rejected::Schema),
+                "{from} became {to}"
+            );
         }
     }
 
@@ -421,9 +519,15 @@ mod tests {
     #[test]
     fn a_save_from_before_the_newer_fields_is_read_with_their_defaults() {
         let state = flown(5, 700);
-        assert_eq!(read(&forged(&state, "\"mercy\":0,", "")), Ok(state.clone()));
+        assert_eq!(
+            read(&forged(&state, "\"mercy\":0,", "")),
+            Ok(state.clone())
+        );
         let mut unawarded = state.clone();
         unawarded.actors[0].awarded = None;
-        assert_eq!(read(&forged(&state, "\"joustAwarded\":false,", "")), Ok(unawarded));
+        assert_eq!(
+            read(&forged(&state, "\"joustAwarded\":false,", "")),
+            Ok(unawarded)
+        );
     }
 }

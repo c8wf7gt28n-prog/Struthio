@@ -1,10 +1,12 @@
-//! The riders, shown: every pose of each livery on a dark ground, and a film strip of the player over a stretch of the
-//! recorded climb.
+//! The riders, shown: every pose of each livery on a dark ground, and a film
+//! strip of the player over a stretch of the recorded climb.
 //!
 //!     cargo run --release --example riders_show -- <directory>
 //!
-//! writes riders_player.png, riders_bounder.png, riders_hunter.png, riders_shadow.png and riders_gait.png there, and
-//! says how long the riders took to load, how long a picture takes to make, and how much memory they all hold.
+//! writes riders_player.png, riders_bounder.png, riders_hunter.png,
+//! riders_shadow.png and riders_gait.png there, and says how long the riders
+//! took to load, how long a picture takes to make, and how much memory they all
+//! hold.
 use std::path::Path;
 use std::time::Instant;
 use struthio::art::riders::{Gait, Livery, Picture, Pose, Riders};
@@ -41,13 +43,22 @@ fn main() {
     let riders = Riders::load();
     let load_ms = started.elapsed().as_secs_f64() * 1000.0;
     let started = Instant::now();
-    let pictures = Livery::ALL.into_iter().flat_map(|livery| Pose::all().map(move |pose| (livery, pose)));
-    let bytes: usize = pictures.map(|(livery, pose)| riders.picture(livery, pose).cutout().bytes()).sum();
-    let each_ms = started.elapsed().as_secs_f64() * 1000.0 / (Livery::ALL.len() * Pose::COUNT) as f64;
-    println!("loaded in {load_ms:.1} ms; {each_ms:.2} ms to a picture; {:.1} MB in all", bytes as f64 / 1048576.0);
+    let pictures = Livery::ALL
+        .into_iter()
+        .flat_map(|livery| Pose::all().map(move |pose| (livery, pose)));
+    let bytes: usize = pictures
+        .map(|(livery, pose)| riders.picture(livery, pose).cutout().bytes())
+        .sum();
+    let each_ms = started.elapsed().as_secs_f64() * 1000.0
+        / (Livery::ALL.len() * Pose::COUNT) as f64;
+    println!(
+        "loaded in {load_ms:.1} ms; {each_ms:.2} ms to a picture; {:.1} MB in all",
+        bytes as f64 / 1048576.0
+    );
 
     for livery in Livery::ALL {
-        let name = format!("riders_{}.png", format!("{livery:?}").to_lowercase());
+        let name =
+            format!("riders_{}.png", format!("{livery:?}").to_lowercase());
         write(&directory.join(name), &every_pose(&riders, livery));
     }
     write(&directory.join("riders_gait.png"), &film_strip(&riders));
@@ -68,7 +79,12 @@ fn feet(number: usize) -> (i32, i32) {
 fn every_pose(riders: &Riders, livery: Livery) -> Surface {
     let mut page = page_of(Pose::COUNT);
     for pose in Pose::all() {
-        lay(&mut page, riders.picture(livery, pose), feet(pose.number()), Side::Right);
+        lay(
+            &mut page,
+            riders.picture(livery, pose),
+            feet(pose.number()),
+            Side::Right,
+        );
     }
     page
 }
@@ -86,7 +102,10 @@ fn film_strip(riders: &Riders) -> Surface {
         state.player.invulnerable = state.player.invulnerable.max(2);
         step(&mut state, &Input::from_byte(*byte));
         gait.watch(&state, false);
-        let Some(picture) = tick.checked_sub(STRIP_FROM_TICK).filter(|since| since % STRIP_EVERY_TICKS == 0) else {
+        let Some(picture) = tick
+            .checked_sub(STRIP_FROM_TICK)
+            .filter(|since| since % STRIP_EVERY_TICKS == 0)
+        else {
             continue;
         };
         let (x, y) = feet(picture / STRIP_EVERY_TICKS);
@@ -94,20 +113,37 @@ fn film_strip(riders: &Riders) -> Surface {
             page.fill(Rect::new(x - 48, y, 96, GROUND_ROWS), GROUND);
         }
         if let Some(pose) = gait.player() {
-            lay(&mut page, riders.picture(Livery::Player, pose), (x, y), Side::of(state.player.facing));
+            lay(
+                &mut page,
+                riders.picture(Livery::Player, pose),
+                (x, y),
+                Side::of(state.player.facing),
+            );
         }
     }
     page
 }
 
 /// Draws a rider with the middle of its feet at a point of the page.
-fn lay(page: &mut Surface, picture: &Picture, standing: (i32, i32), facing: Side) {
+fn lay(
+    page: &mut Surface,
+    picture: &Picture,
+    standing: (i32, i32),
+    facing: Side,
+) {
     let (left, top) = picture.corner(standing, facing);
     let whole = Rect::of(page);
-    page.lay(picture.cutout(), left, top, Stamp::OVER.mirrored(facing == Side::Left), whole);
+    page.lay(
+        picture.cutout(),
+        left,
+        top,
+        Stamp::OVER.mirrored(facing == Side::Left),
+        whole,
+    );
 }
 
 fn write(path: &Path, picture: &Surface) {
-    std::fs::write(path, png::encode(picture)).expect("the picture could not be written");
+    std::fs::write(path, png::encode(picture))
+        .expect("the picture could not be written");
     println!("{}", path.display());
 }

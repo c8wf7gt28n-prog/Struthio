@@ -26,7 +26,8 @@ impl Flight {
             step(&mut state, &Default::default());
         }
         state.actors.clear();
-        state.player.body = Body { x: 128 * 256, y: 200 * 256, vx: SPEED, vy: 0 };
+        state.player.body =
+            Body { x: 128 * 256, y: 200 * 256, vx: SPEED, vy: 0 };
         state.player.grounded = None;
         state.player.facing = 1;
         let mut controls = Controls::with_grace(Device::Touch, grace);
@@ -36,7 +37,10 @@ impl Flight {
 
     fn thumb(&mut self, side: Side, phase: Phase) {
         let (id, x) = if side == Side::Left { (1, 190.0) } else { (2, 578.0) };
-        self.controls.signal(&Signal::Pointer { id, phase, tool: Tool::Finger, x, y: 1000.0 }, self.now_ms);
+        self.controls.signal(
+            &Signal::Pointer { id, phase, tool: Tool::Finger, x, y: 1000.0 },
+            self.now_ms,
+        );
     }
 
     fn tick(&mut self) -> Vec<Event> {
@@ -47,8 +51,9 @@ impl Flight {
         events
     }
 
-    /// One thumb comes down, and the other `lag` ticks later. They lift as far apart, the other way round.
-    /// True if from the second thumb on the bird neither drifts nor turns, for half a second.
+    /// One thumb comes down, and the other `lag` ticks later. They lift as far
+    /// apart, the other way round. True if from the second thumb on the bird
+    /// neither drifts nor turns, for half a second.
     fn press_both(&mut self, first: Side, lag: u32) -> bool {
         self.thumb(first, Phase::Down);
         (0..lag).for_each(|_| drop(self.tick()));
@@ -73,9 +78,18 @@ fn two_thumbs_out_of_time_fly_as_straight_as_two_in_time() {
         assert!(in_time.press_both(first, 0));
         for lag in 1..=6 {
             let mut late = Flight::new(Grace::GIVEN);
-            assert!(late.press_both(first, lag), "{first:?} first, the other {lag} ticks later");
-            assert!(late.highest <= in_time.highest, "and it climbs as high, or higher");
-            assert_eq!(late.state.player.wing, in_time.state.player.wing, "for one beat of its wings");
+            assert!(
+                late.press_both(first, lag),
+                "{first:?} first, the other {lag} ticks later"
+            );
+            assert!(
+                late.highest <= in_time.highest,
+                "and it climbs as high, or higher"
+            );
+            assert_eq!(
+                late.state.player.wing, in_time.state.player.wing,
+                "for one beat of its wings"
+            );
         }
     }
 }
@@ -89,10 +103,15 @@ fn thumbs_further_apart_still_lift_it_straight_up() {
         flight.thumb(first.other(), Phase::Down);
         let events = flight.tick();
         assert!(
-            events.iter().any(|event| matches!(event, Event::Flap(Flap::Straight))),
+            events
+                .iter()
+                .any(|event| matches!(event, Event::Flap(Flap::Straight))),
             "{lag} ticks apart: {events:?}"
         );
-        assert_eq!((flight.state.player.body.vx, flight.state.player.facing), (0, 1));
+        assert_eq!(
+            (flight.state.player.body.vx, flight.state.player.facing),
+            (0, 1)
+        );
     }
 }
 
@@ -109,8 +128,12 @@ fn one_thumb_alone_is_not_kept_waiting() {
     let mut flight = Flight::new(Grace::GIVEN);
     flight.thumb(Side::Left, Phase::Down);
     let events = flight.tick();
-    assert!(events.iter().any(|event| matches!(event, Event::Flap(Flap::Left))));
-    assert!(flight.state.player.body.vx < SPEED && flight.state.player.facing == -1);
+    assert!(
+        events.iter().any(|event| matches!(event, Event::Flap(Flap::Left)))
+    );
+    assert!(
+        flight.state.player.body.vx < SPEED && flight.state.player.facing == -1
+    );
 }
 
 #[test]
@@ -138,10 +161,12 @@ fn taps_from_side_to_side_stay_what_they_are() {
             if tick == 5 {
                 flight.thumb(side, Phase::Up);
             }
-            flown.extend(flight.tick().into_iter().filter_map(|event| match event {
-                Event::Flap(flap) => Some(flap),
-                Event::FlapChord => Some(Flap::Straight),
-                _ => None,
+            flown.extend(flight.tick().into_iter().filter_map(|event| {
+                match event {
+                    Event::Flap(flap) => Some(flap),
+                    Event::FlapChord => Some(Flap::Straight),
+                    _ => None,
+                }
             }));
         }
     }

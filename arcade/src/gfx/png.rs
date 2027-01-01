@@ -58,7 +58,9 @@ fn stored(bytes: &[u8]) -> Vec<u8> {
 
 fn crc32(bytes: &[u8]) -> u32 {
     !bytes.iter().fold(!0u32, |crc, &byte| {
-        (0..8).fold(crc ^ u32::from(byte), |crc, _| if crc & 1 == 1 { crc >> 1 ^ 0xedb8_8320 } else { crc >> 1 })
+        (0..8).fold(crc ^ u32::from(byte), |crc, _| {
+            if crc & 1 == 1 { crc >> 1 ^ 0xedb8_8320 } else { crc >> 1 }
+        })
     })
 }
 
@@ -88,9 +90,11 @@ mod tests {
         assert_eq!(&png[12..16], b"IHDR");
         assert_eq!(&png[16..24], &[0, 0, 1, 44, 0, 0, 0, 250]);
         assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
-        // 250 rows of 1201 bytes need five stored blocks, each with a five-byte header.
+        // 250 rows of 1201 bytes need five stored blocks, each with a five-byte
+        // header.
         let data: usize = 250 * 1201;
-        let idat = u32::from_be_bytes([png[33], png[34], png[35], png[36]]) as usize;
+        let idat =
+            u32::from_be_bytes([png[33], png[34], png[35], png[36]]) as usize;
         assert_eq!(idat, 2 + data + 5 * data.div_ceil(BLOCK) + 4);
     }
 }

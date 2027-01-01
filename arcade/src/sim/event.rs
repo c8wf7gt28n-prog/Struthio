@@ -11,6 +11,7 @@ pub enum Award {
     CleanRound,
     RoundClear { round: i64 },
 }
+
 /// Moments worth saving the run at.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Checkpoint {
@@ -19,6 +20,7 @@ pub enum Checkpoint {
     RoundClear,
     GameOver,
 }
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Death {
     Joust,
@@ -112,9 +114,11 @@ pub enum Value {
     Bool(bool),
     Text(&'static str),
 }
+
 use Value::{Bool, Int, Text};
 
-const RING_IDS: [&str; 6] = ["TWR_R1", "TWR_R2", "TWR_R3", "TWR_R4", "TWR_R5", "TWR_R6"];
+const RING_IDS: [&str; 6] =
+    ["TWR_R1", "TWR_R2", "TWR_R3", "TWR_R4", "TWR_R5", "TWR_R6"];
 
 impl Event {
     /// The event as named fields, for the digest.
@@ -125,14 +129,21 @@ impl Event {
                 fields.extend([("kind", Text(kind)), ("amount", Int(amount))]);
                 ("SCORE_AWARD", fields)
             }
-            Event::ExtraLife { lives } => ("EXTRA_LIFE", vec![("lives", Int(lives))]),
+            Event::ExtraLife { lives } => {
+                ("EXTRA_LIFE", vec![("lives", Int(lives))])
+            }
             Event::Flap(kind) => ("FLAP", vec![("kind", Text(kind.name()))]),
             Event::FlapChord => ("FLAP_CHORD", vec![]),
             Event::Dart(side) => ("DART", vec![("side", Text(side.name()))]),
             Event::LavaContact => ("LAVA_CONTACT", vec![]),
             Event::LavaRescue => ("LAVA_RESCUE", vec![]),
-            Event::JoustClash { a, b } => ("JOUST_CLASH", vec![("a", Int(a)), ("b", Int(b))]),
-            Event::JoustWin { rival, class } => ("JOUST_WIN", vec![("rival", Int(rival)), ("cls", Text(class.name()))]),
+            Event::JoustClash { a, b } => {
+                ("JOUST_CLASH", vec![("a", Int(a)), ("b", Int(b))])
+            }
+            Event::JoustWin { rival, class } => (
+                "JOUST_WIN",
+                vec![("rival", Int(rival)), ("cls", Text(class.name()))],
+            ),
             Event::PlayerDeath(cause) => {
                 let cause = match cause {
                     Death::Joust => "JOUST",
@@ -141,34 +152,81 @@ impl Event {
                 ("PLAYER_DEATH", vec![("cause", Text(cause))])
             }
             Event::RespawnScheduled => ("RESPAWN_SCHEDULED", vec![]),
-            Event::EggTaken { actor, chain } => ("EGG", vec![("actor", Int(actor)), ("chain", Int(chain))]),
+            Event::EggTaken { actor, chain } => {
+                ("EGG", vec![("actor", Int(actor)), ("chain", Int(chain))])
+            }
             Event::Hatch { actor } => ("HATCH", vec![("actor", Int(actor))]),
             Event::Mount { actor } => ("MOUNT", vec![("actor", Int(actor))]),
-            Event::Remount { actor } => ("REMOUNT", vec![("actor", Int(actor))]),
+            Event::Remount { actor } => {
+                ("REMOUNT", vec![("actor", Int(actor))])
+            }
             Event::Spawn { actor, class, ghost, from_above } => {
-                let who = [("actor", Int(actor)), ("cls", Text(class.name())), ("ghost", Text(ghost.name()))];
-                ("SPAWN", [&who[..], &[("fromAbove", Bool(from_above))]].concat())
+                let who = [
+                    ("actor", Int(actor)),
+                    ("cls", Text(class.name())),
+                    ("ghost", Text(ghost.name())),
+                ];
+                (
+                    "SPAWN",
+                    [&who[..], &[("fromAbove", Bool(from_above))]].concat(),
+                )
             }
-            Event::Despawn { actor } => ("DESPAWN", vec![("actor", Int(actor))]),
+            Event::Despawn { actor } => {
+                ("DESPAWN", vec![("actor", Int(actor))])
+            }
             Event::Go { round } => ("TOWER_GO", vec![("round", Int(round))]),
-            Event::Check { island } => ("TOWER_CHECK", vec![("island", Text(ISLANDS[island].id))]),
-            Event::Ring { order, count } => {
-                let ring = [("ringId", Text(RING_IDS[order as usize - 1])), ("order", Int(order))];
-                ("RING", [&ring[..], &[("count", Int(count)), ("total", Int(6))]].concat())
+            Event::Check { island } => {
+                ("TOWER_CHECK", vec![("island", Text(ISLANDS[island].id))])
             }
-            Event::GoldRingOpen { round } => ("GOLD_RING_OPEN", vec![("round", Int(round))]),
+            Event::Ring { order, count } => {
+                let ring = [
+                    ("ringId", Text(RING_IDS[order as usize - 1])),
+                    ("order", Int(order)),
+                ];
+                (
+                    "RING",
+                    [&ring[..], &[("count", Int(count)), ("total", Int(6))]]
+                        .concat(),
+                )
+            }
+            Event::GoldRingOpen { round } => {
+                ("GOLD_RING_OPEN", vec![("round", Int(round))])
+            }
             Event::GoldRing => {
-                let ring = [("ringId", Text("TWR_GOLD")), ("order", Int(7)), ("gold", Bool(true))];
-                ("RING", [&ring[..], &[("count", Int(6)), ("total", Int(6))]].concat())
+                let ring = [
+                    ("ringId", Text("TWR_GOLD")),
+                    ("order", Int(7)),
+                    ("gold", Bool(true)),
+                ];
+                (
+                    "RING",
+                    [&ring[..], &[("count", Int(6)), ("total", Int(6))]]
+                        .concat(),
+                )
             }
             Event::Blast { actor, x, y, armed, amount } => {
-                let place = [("actor", Int(actor)), ("x", Int(x)), ("y", Int(y))];
-                ("TOWER_BLAST", [&place[..], &[("armed", Bool(armed)), ("amount", Int(amount))]].concat())
+                let place =
+                    [("actor", Int(actor)), ("x", Int(x)), ("y", Int(y))];
+                (
+                    "TOWER_BLAST",
+                    [
+                        &place[..],
+                        &[("armed", Bool(armed)), ("amount", Int(amount))],
+                    ]
+                    .concat(),
+                )
             }
-            Event::RoundClear { round, blasted, clean } => {
-                ("ROUND_CLEAR", vec![("round", Int(round)), ("blasted", Int(blasted)), ("clean", Bool(clean))])
+            Event::RoundClear { round, blasted, clean } => (
+                "ROUND_CLEAR",
+                vec![
+                    ("round", Int(round)),
+                    ("blasted", Int(blasted)),
+                    ("clean", Bool(clean)),
+                ],
+            ),
+            Event::RoundStart { round } => {
+                ("ROUND_START", vec![("round", Int(round))])
             }
-            Event::RoundStart { round } => ("ROUND_START", vec![("round", Int(round))]),
             Event::GameOver => ("GAMEOVER", vec![]),
             Event::Checkpoint(reason) => {
                 let reason = match reason {
@@ -184,15 +242,23 @@ impl Event {
         fields
     }
 }
+
 impl Award {
     fn fields(&self) -> (&'static str, Vec<(&'static str, Value)>) {
         match *self {
-            Award::Joust { class, tier } => ("JOUST", vec![("cls", Text(class.name())), ("tier", Int(tier))]),
+            Award::Joust { class, tier } => (
+                "JOUST",
+                vec![("cls", Text(class.name())), ("tier", Int(tier))],
+            ),
             Award::Egg { chain } => ("EGG", vec![("chain", Int(chain))]),
             Award::Ring { order } => ("RING", vec![("order", Int(order))]),
-            Award::Blast { class } => ("BLAST", vec![("cls", Text(class.name()))]),
+            Award::Blast { class } => {
+                ("BLAST", vec![("cls", Text(class.name()))])
+            }
             Award::CleanRound => ("SURVIVAL", vec![]),
-            Award::RoundClear { round } => ("ROUND_CLEAR", vec![("round", Int(round))]),
+            Award::RoundClear { round } => {
+                ("ROUND_CLEAR", vec![("round", Int(round))])
+            }
         }
     }
 }

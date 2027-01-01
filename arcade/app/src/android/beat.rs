@@ -1,11 +1,17 @@
-//! The beat of the screen: it strikes once for every picture that the screen can show.
-use ndk_sys::{AChoreographer, AChoreographer_getInstance, AChoreographer_postFrameCallback64};
+//! The beat of the screen: it strikes once for every picture that the screen
+//! can show.
+use ndk_sys::{
+    AChoreographer, AChoreographer_getInstance,
+    AChoreographer_postFrameCallback64,
+};
+
 use std::cell::Cell;
 use std::ffi::c_void;
 use std::ptr;
 
 thread_local! {
-    /// When it struck, in nanoseconds of the phone's steady clock, until somebody asks.
+    /// When it struck, in nanoseconds of the phone's steady clock, until
+    /// somebody asks.
     static STRUCK: Cell<Option<i64>> = const { Cell::new(None) };
 }
 
@@ -17,8 +23,12 @@ pub struct Beat {
 
 impl Beat {
     pub fn new() -> Beat {
-        // SAFETY: the app's thread waits for its events in the way that this needs.
-        Beat { choreographer: unsafe { AChoreographer_getInstance() }, awaited: false }
+        // SAFETY: the app's thread waits for its events in the way that this
+        // needs.
+        Beat {
+            choreographer: unsafe { AChoreographer_getInstance() },
+            awaited: false,
+        }
     }
 
     /// Has it strike once more.
@@ -26,7 +36,13 @@ impl Beat {
         if !self.awaited {
             self.awaited = true;
             // SAFETY: `strike` needs nothing that could be gone by then.
-            unsafe { AChoreographer_postFrameCallback64(self.choreographer, Some(strike), ptr::null_mut()) };
+            unsafe {
+                AChoreographer_postFrameCallback64(
+                    self.choreographer,
+                    Some(strike),
+                    ptr::null_mut(),
+                )
+            };
         }
     }
 

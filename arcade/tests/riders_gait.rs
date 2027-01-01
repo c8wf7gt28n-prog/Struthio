@@ -20,9 +20,10 @@ const HURT_TICKS: i64 = 8;
 const RAGGED_CADENCE: [usize; 10] = [1, 1, 2, 1, 3, 6, 1, 0, 4, 9];
 const WINDOW_TICKS: usize = 600;
 
-/// The number of the drawing the old game's sheet had for a pose. The sheet had one run of drawings for coming down and
-/// for touching down, one for stepping off an edge and for turning round, one for a dive and for a charge, and a quarter
-/// as many for running.
+/// The number of the drawing the old game's sheet had for a pose. The sheet had
+/// one run of drawings for coming down and for touching down, one for stepping
+/// off an edge and for turning round, one for a dive and for a charge, and a
+/// quarter as many for running.
 fn drawing(pose: Pose) -> usize {
     let one = Move::of(pose);
     let (first, poses_to_a_drawing) = match one {
@@ -47,17 +48,25 @@ fn drawing(pose: Pose) -> usize {
     first + (pose.number() - usize::from(one.span().0)) / poses_to_a_drawing
 }
 
-/// How a bird is shown: by its drawing, unless it rises straight up or the old game thought that it did.
+/// How a bird is shown: by its drawing, unless it rises straight up or the old
+/// game thought that it did.
 fn shown(pose: Pose, body: &Body) -> String {
     let climbs_fast = body.vy < -360 && body.vx.abs() < 140;
-    if climbs_fast || Move::of(pose) == Move::VerticalAscent { "^".to_string() } else { drawing(pose).to_string() }
+    if climbs_fast || Move::of(pose) == Move::VerticalAscent {
+        "^".to_string()
+    } else {
+        drawing(pose).to_string()
+    }
 }
 
 /// The poses on show: the player's, then each mounted rival's by its id.
 fn poses(gait: &mut Gait, state: &State, hurt: bool) -> String {
     gait.watch(state, hurt);
-    let mut line = gait.player().map_or("-".to_string(), |pose| shown(pose, &state.player.body));
-    for rival in state.actors.iter().filter(|actor| actor.life == Life::Mounted) {
+    let mut line = gait
+        .player()
+        .map_or("-".to_string(), |pose| shown(pose, &state.player.body));
+    for rival in state.actors.iter().filter(|actor| actor.life == Life::Mounted)
+    {
         let pose = gait.rival(rival.id).expect("a mounted rival has a pose");
         write!(line, " {}:{}", rival.id, shown(pose, &rival.body)).unwrap();
     }
@@ -68,7 +77,13 @@ fn fingerprint(text: &str) -> String {
     sha256_hex(text.as_bytes())[..16].to_string()
 }
 
-fn replay(name: &str, seed: u32, shielded: bool, frames: &[u8], recorded: &str) {
+fn replay(
+    name: &str,
+    seed: u32,
+    shielded: bool,
+    frames: &[u8],
+    recorded: &str,
+) {
     let mut state = State::new(seed);
     let (mut steady, mut ragged) = (Gait::new(), Gait::new());
     let (mut by_the_tick, mut by_the_frame) = (String::new(), String::new());
@@ -91,14 +106,26 @@ fn replay(name: &str, seed: u32, shielded: bool, frames: &[u8], recorded: &str) 
             next_frame += cadence.next().unwrap();
         }
         if (tick + 1) % WINDOW_TICKS == 0 || tick + 1 == frames.len() {
-            let shown = format!("{} {}", fingerprint(&by_the_tick), fingerprint(&by_the_frame));
+            let shown = format!(
+                "{} {}",
+                fingerprint(&by_the_tick),
+                fingerprint(&by_the_frame)
+            );
             let from = tick / WINDOW_TICKS * WINDOW_TICKS;
-            assert_eq!(Some(shown.as_str()), recorded.next(), "{name}: the poses differ in the ticks from {from}");
+            assert_eq!(
+                Some(shown.as_str()),
+                recorded.next(),
+                "{name}: the poses differ in the ticks from {from}"
+            );
             by_the_tick.clear();
             by_the_frame.clear();
         }
     }
-    assert_eq!(recorded.next(), None, "{name}: the recording goes on after the flight");
+    assert_eq!(
+        recorded.next(),
+        None,
+        "{name}: the recording goes on after the flight"
+    );
 }
 
 macro_rules! flights {

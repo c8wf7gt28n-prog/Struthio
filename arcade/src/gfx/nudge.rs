@@ -2,8 +2,9 @@
 use super::Surface;
 
 impl Surface {
-    /// Moves the whole picture by (`dx`, `dy`) pixels. What is pushed off one side comes back on the other, as the
-    /// tower itself wraps; what is pushed off the top or the foot is lost, and the rows left bare repeat their
+    /// Moves the whole picture by (`dx`, `dy`) pixels. What is pushed off one
+    /// side comes back on the other, as the tower itself wraps; what is pushed
+    /// off the top or the foot is lost, and the rows left bare repeat their
     /// neighbour.
     pub fn nudge(&mut self, dx: i32, dy: i32) {
         let (width, height) = (self.width(), self.height());
@@ -21,10 +22,14 @@ impl Surface {
         let kept = pixels.len() - moved;
         if down > 0 {
             pixels.copy_within(..kept, moved);
-            (0..moved).step_by(width).for_each(|bare| pixels.copy_within(moved..moved + width, bare));
+            (0..moved).step_by(width).for_each(|bare| {
+                pixels.copy_within(moved..moved + width, bare)
+            });
         } else if down < 0 {
             pixels.copy_within(moved.., 0);
-            (kept..kept + moved).step_by(width).for_each(|bare| pixels.copy_within(kept - width..kept, bare));
+            (kept..kept + moved)
+                .step_by(width)
+                .for_each(|bare| pixels.copy_within(kept - width..kept, bare));
         }
     }
 }
@@ -37,7 +42,9 @@ mod tests {
     fn numbered(rows: usize) -> Surface {
         let mut picture = Surface::new(3, rows);
         for (y, row) in picture.rows_mut().enumerate() {
-            row.iter_mut().enumerate().for_each(|(x, pixel)| *pixel = (10 * y + x) as u32);
+            row.iter_mut()
+                .enumerate()
+                .for_each(|(x, pixel)| *pixel = (10 * y + x) as u32);
         }
         picture
     }
@@ -65,7 +72,11 @@ mod tests {
     fn a_nudge_further_than_the_picture_does_no_harm() {
         let mut picture = numbered(3);
         picture.nudge(7, 99);
-        assert_eq!(picture.row(2), [2, 0, 1], "every row is the first one, moved across");
+        assert_eq!(
+            picture.row(2),
+            [2, 0, 1],
+            "every row is the first one, moved across"
+        );
         Surface::new(0, 0).nudge(1, 1);
     }
 }

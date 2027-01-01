@@ -69,7 +69,11 @@ mod settings;
 mod slots;
 
 pub use best_flight::FLIGHT_LIMIT_BYTES;
-pub use records::{DATE_LIMIT_CHARACTERS, Records, Run, Standing, TABLE_LENGTH};
+
+pub use records::{
+    DATE_LIMIT_CHARACTERS, Records, Run, Standing, TABLE_LENGTH,
+};
+
 pub use settings::{Plumage, Settings, Volume};
 pub use slots::{Saved, Slot};
 
@@ -85,7 +89,9 @@ const RECORDS_KEY: &str = "struthio.arcade.v1.records";
 const TABLE_KEY: &str = "struthio.arcade.v1.table";
 const SETTINGS_KEY: &str = "struthio.arcade.v1.settings";
 const FLIGHT_KEY: &str = "struthio.arcade.v1.flight";
-const SHARED_KEYS: [&str; 4] = [RECORDS_KEY, TABLE_KEY, SETTINGS_KEY, FLIGHT_KEY];
+
+const SHARED_KEYS: [&str; 4] =
+    [RECORDS_KEY, TABLE_KEY, SETTINGS_KEY, FLIGHT_KEY];
 
 /// Where the game is being played. Each seat has a run in progress of its own.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -103,7 +109,9 @@ impl Seat {
     /// The seat a `desk` flag asks for: the desk when the flag is bare or
     /// says 1, true, on or yes, as the old game read it.
     pub fn from_flag(value: &str) -> Seat {
-        let yes = ["", "1", "true", "on", "yes"].iter().any(|word| value.eq_ignore_ascii_case(word));
+        let yes = ["", "1", "true", "on", "yes"]
+            .iter()
+            .any(|word| value.eq_ignore_ascii_case(word));
         if yes { Seat::Desk } else { Seat::Web }
     }
 
@@ -125,9 +133,12 @@ enum Part {
 }
 
 impl Part {
-    const ALL: [Part; 4] = [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer, Part::Flight];
+    const ALL: [Part; 4] =
+        [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer, Part::Flight];
+
     /// What a saved run cannot do without.
-    const VITAL: [Part; 3] = [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer];
+    const VITAL: [Part; 3] =
+        [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer];
 
     fn name(self) -> &'static str {
         match self {
@@ -168,7 +179,8 @@ impl Memory {
             }
             Signal::Forgetful => self.forgetful = true,
             Signal::NotStored { key } => {
-                self.unsaved |= Part::VITAL.iter().any(|part| self.seat.key(*part) == *key);
+                self.unsaved |=
+                    Part::VITAL.iter().any(|part| self.seat.key(*part) == *key);
             }
             _ => {}
         }
@@ -205,10 +217,10 @@ impl Memory {
         self.kept.get(&self.seat.key(Part::Flight)).map(String::as_str)
     }
 
-    /// Saves the run, and its `flight` from the first tick if that is on record.
-    /// The old game saved at NEW RUN, at every `Event::Checkpoint` and when the
-    /// page was hidden; a finished run is saved too, and is then no longer one
-    /// to continue.
+    /// Saves the run, and its `flight` from the first tick if that is on
+    /// record. The old game saved at NEW RUN, at every `Event::Checkpoint` and
+    /// when the page was hidden; a finished run is saved too, and is then no
+    /// longer one to continue.
     pub fn save_run(&mut self, state: &State, flight: Option<&str>) {
         let text = run::write(state);
         // As the old game did, read the save back before trusting it: a state
@@ -219,7 +231,9 @@ impl Memory {
             return;
         }
         match flight.filter(|flight| flight.len() <= FLIGHT_LIMIT_BYTES) {
-            Some(flight) => self.store(self.seat.key(Part::Flight), flight.to_string()),
+            Some(flight) => {
+                self.store(self.seat.key(Part::Flight), flight.to_string())
+            }
             None => self.forget(&self.seat.key(Part::Flight)),
         }
         let slot = self.saved.next_slot();
@@ -247,7 +261,10 @@ impl Memory {
             self.store(TABLE_KEY.to_string(), self.records.table_text());
         }
         if standing.best {
-            self.store(RECORDS_KEY.to_string(), self.records.old_records_text());
+            self.store(
+                RECORDS_KEY.to_string(),
+                self.records.old_records_text(),
+            );
         }
         standing
     }
@@ -263,7 +280,8 @@ impl Memory {
         }
     }
 
-    /// The best flight on record, exactly as it was given to `keep_best_flight`.
+    /// The best flight on record, exactly as it was given to
+    /// `keep_best_flight`.
     pub fn best_flight(&self) -> Option<&str> {
         best_flight::unsealed(self.kept.get(FLIGHT_KEY)?)
     }
@@ -286,7 +304,8 @@ impl Memory {
         self.forgetful
     }
 
-    /// The run as it was last saved will not outlive the tab: the player should know.
+    /// The run as it was last saved will not outlive the tab: the player should
+    /// know.
     pub fn run_at_risk(&self) -> bool {
         self.unsaved
     }
@@ -299,8 +318,14 @@ impl Memory {
 
     /// Reads again everything that is read from stored text.
     fn recall(&mut self) {
-        let part = |part: Part| self.kept.get(&self.seat.key(part)).map(String::as_str);
-        self.saved = Saved::read(part(Part::Slot(Slot::A)), part(Part::Slot(Slot::B)), part(Part::Pointer));
+        let part = |part: Part| {
+            self.kept.get(&self.seat.key(part)).map(String::as_str)
+        };
+        self.saved = Saved::read(
+            part(Part::Slot(Slot::A)),
+            part(Part::Slot(Slot::B)),
+            part(Part::Pointer),
+        );
         let shared = |key: &str| self.kept.get(key).map(String::as_str);
         self.records = Records::read(shared(RECORDS_KEY), shared(TABLE_KEY));
         self.settings = Settings::read(shared(SETTINGS_KEY));
@@ -308,7 +333,10 @@ impl Memory {
 
     fn store(&mut self, key: String, value: String) {
         if !self.forgetful {
-            self.requests.push(Request::Store { key: key.clone(), value: value.clone() });
+            self.requests.push(Request::Store {
+                key: key.clone(),
+                value: value.clone(),
+            });
         }
         self.kept.insert(key, value);
     }
@@ -322,7 +350,11 @@ impl Memory {
 
 /// Whether a stored key is one the game keeps something under.
 fn is_ours(key: &str) -> bool {
-    let seated = || Seat::BOTH.iter().any(|seat| Part::ALL.iter().any(|part| seat.key(*part) == key));
+    let seated = || {
+        Seat::BOTH
+            .iter()
+            .any(|seat| Part::ALL.iter().any(|part| seat.key(*part) == key))
+    };
     SHARED_KEYS.contains(&key) || seated()
 }
 
@@ -335,7 +367,12 @@ mod tests {
     /// The flight the old game's save tests fly.
     fn input(tick: i64) -> Input {
         let flap = (tick % 9 == 0).then_some(Flap::Straight);
-        Input { left: tick % 90 < 30, right: tick % 90 > 60, flap, ..Input::default() }
+        Input {
+            left: tick % 90 < 30,
+            right: tick % 90 > 60,
+            flap,
+            ..Input::default()
+        }
     }
 
     fn fly(state: &mut State, ticks: std::ops::Range<i64>) {
@@ -364,7 +401,10 @@ mod tests {
             let mut memory = Memory::default();
             memory.sit(seat);
             for (key, value) in &self.0 {
-                memory.hear(&Signal::Stored { key: key.clone(), value: value.clone() });
+                memory.hear(&Signal::Stored {
+                    key: key.clone(),
+                    value: value.clone(),
+                });
             }
             memory
         }
@@ -378,7 +418,8 @@ mod tests {
     const B: &str = "struthio.arcade.v1.run.B";
     const POINTER: &str = "struthio.arcade.v1.run.active";
 
-    /// Two saves of one run, 600 ticks apart, as the old game's save test makes them.
+    /// Two saves of one run, 600 ticks apart, as the old game's save test makes
+    /// them.
     fn two_saves() -> (Storage, State, State) {
         let (mut storage, mut memory) = (Storage::default(), Memory::default());
         let mut state = State::new(5);
@@ -392,40 +433,63 @@ mod tests {
         (storage, first, state)
     }
 
-    // ---- what the old game promised of its saves -----------------------------------------
+    // ---- what the old game promised of its saves
+    // -----------------------------------------
 
     #[test]
     fn saves_alternate_between_the_slots_and_the_latest_is_restored() {
         let (mut storage, mut memory) = (Storage::default(), Memory::default());
-        assert_eq!(memory.saved(), &Saved::default(), "empty storage holds nothing");
+        assert_eq!(
+            memory.saved(),
+            &Saved::default(),
+            "empty storage holds nothing"
+        );
         let mut state = State::new(5);
         fly(&mut state, 0..3000);
         memory.save_run(&state, None);
         storage.carry_out(&mut memory);
-        assert_eq!(storage.key(POINTER), Some("A"), "the first save goes to slot A");
+        assert_eq!(
+            storage.key(POINTER),
+            Some("A"),
+            "the first save goes to slot A"
+        );
         fly(&mut state, 3000..3600);
         memory.save_run(&state, None);
         storage.carry_out(&mut memory);
-        assert_eq!(storage.key(POINTER), Some("B"), "the second save goes to slot B");
-        assert_eq!(storage.visit(Seat::Web).saved().run, Some((state, Slot::B)));
+        assert_eq!(
+            storage.key(POINTER),
+            Some("B"),
+            "the second save goes to slot B"
+        );
+        assert_eq!(
+            storage.visit(Seat::Web).saved().run,
+            Some((state, Slot::B))
+        );
     }
 
     #[test]
     fn a_restored_run_continues_exactly_as_the_run_that_was_saved() {
         let (storage, _, mut flown_on) = two_saves();
-        let mut restored = storage.visit(Seat::Web).run_to_continue().expect("a run to continue").clone();
+        let mut restored = storage
+            .visit(Seat::Web)
+            .run_to_continue()
+            .expect("a run to continue")
+            .clone();
         fly(&mut flown_on, 3600..6000);
         fly(&mut restored, 3600..6000);
-        assert_eq!(digest::state_json(&restored), digest::state_json(&flown_on));
+        assert_eq!(
+            digest::state_json(&restored),
+            digest::state_json(&flown_on)
+        );
     }
 
     #[test]
     fn a_changed_save_fails_its_checksum_and_the_other_slot_is_read() {
         let (mut storage, first, second) = two_saves();
-        let cheat = storage
-            .key(B)
-            .unwrap()
-            .replace(&format!("\"score\":{}", second.score), &format!("\"score\":{}", second.score + 1000));
+        let cheat = storage.key(B).unwrap().replace(
+            &format!("\"score\":{}", second.score),
+            &format!("\"score\":{}", second.score + 1000),
+        );
         assert_ne!(Some(cheat.as_str()), storage.key(B));
         storage.0.insert(B.into(), cheat);
         let saved = storage.visit(Seat::Web).saved().clone();
@@ -437,14 +501,27 @@ mod tests {
     fn junk_in_both_slots_is_refused_and_not_restored() {
         let (mut storage, ..) = two_saves();
         let good = storage.key(B).unwrap().to_string();
-        storage.0.insert(A.into(), r#"{"format":"struthio-arcade-save","version":1,"payload":{}}"#.into());
+        storage.0.insert(
+            A.into(),
+            r#"{"format":"struthio-arcade-save","version":1,"payload":{}}"#
+                .into(),
+        );
         storage.0.insert(B.into(), "not json".into());
         let memory = storage.visit(Seat::Web);
         assert_eq!(memory.saved().run, None);
-        assert_eq!(memory.saved().refused, [Some(run::Rejected::Schema), Some(run::Rejected::Parse)]);
+        assert_eq!(
+            memory.saved().refused,
+            [Some(run::Rejected::Schema), Some(run::Rejected::Parse)]
+        );
         assert_eq!(memory.run_to_continue(), None);
-        storage.0.insert(A.into(), good.replace("struthio-arcade-save", "struthio-save"));
-        assert_eq!(storage.visit(Seat::Web).saved().refused[0], Some(run::Rejected::UnknownFormat));
+        storage.0.insert(
+            A.into(),
+            good.replace("struthio-arcade-save", "struthio-save"),
+        );
+        assert_eq!(
+            storage.visit(Seat::Web).saved().refused[0],
+            Some(run::Rejected::UnknownFormat)
+        );
     }
 
     #[test]
@@ -458,7 +535,8 @@ mod tests {
         assert_eq!(storage.visit(Seat::Web).saved(), &Saved::default());
     }
 
-    // ---- torn writes -------------------------------------------------------------------
+    // ---- torn writes
+    // -------------------------------------------------------------------
 
     #[test]
     fn a_save_cut_off_at_any_request_leaves_a_good_save_behind() {
@@ -469,19 +547,33 @@ mod tests {
         memory.save_run(&third, None);
         let requests = memory.requests();
         assert_eq!(requests.len(), 2, "a save is the slot, then the pointer");
-        let Request::Store { key, value } = &requests[0] else { panic!("the slot is stored first") };
+        let Request::Store { key, value } = &requests[0] else {
+            panic!("the slot is stored first")
+        };
         assert_eq!(key, A, "the slot the pointer does not name");
 
         let mut slot_only = storage.clone();
         slot_only.0.insert(key.clone(), value.clone());
-        assert_eq!(slot_only.visit(Seat::Web).saved().run, Some((second.clone(), Slot::B)), "the pointer never moved");
+        assert_eq!(
+            slot_only.visit(Seat::Web).saved().run,
+            Some((second.clone(), Slot::B)),
+            "the pointer never moved"
+        );
 
         for cut in (0..value.len()).step_by(97) {
             let mut torn = storage.clone();
             torn.0.insert(key.clone(), value[..cut].to_string());
             let saved = torn.visit(Seat::Web).saved().clone();
-            assert_eq!(saved.run, Some((second.clone(), Slot::B)), "slot A cut to {cut} bytes");
-            assert_eq!(saved.next_slot(), Slot::A, "the next save goes over the torn one");
+            assert_eq!(
+                saved.run,
+                Some((second.clone(), Slot::B)),
+                "slot A cut to {cut} bytes"
+            );
+            assert_eq!(
+                saved.next_slot(),
+                Slot::A,
+                "the next save goes over the torn one"
+            );
         }
 
         let mut whole = storage;
@@ -505,7 +597,9 @@ mod tests {
             matches!(&requests[0], Request::Store { key, .. } if key == B),
             "slot A still holds the last good save"
         );
-        assert!(matches!(&requests[1], Request::Store { key, value } if key == POINTER && value == "B"));
+        assert!(
+            matches!(&requests[1], Request::Store { key, value } if key == POINTER && value == "B")
+        );
         assert_eq!(
             memory.saved(),
             &Saved { run: Some((next, Slot::B)), refused: [None, None] },
@@ -513,7 +607,8 @@ mod tests {
         );
     }
 
-    // ---- a run that is over, a host that forgets ---------------------------------------
+    // ---- a run that is over, a host that forgets
+    // ---------------------------------------
 
     #[test]
     fn a_finished_run_is_saved_but_is_not_one_to_continue() {
@@ -535,9 +630,17 @@ mod tests {
         assert!(!memory.run_at_risk(), "nothing has gone unsaved yet");
         let state = State::new(9);
         memory.save_run(&state, None);
-        memory.set_settings(Settings { scanlines: true, ..Settings::default() });
+        memory
+            .set_settings(Settings { scanlines: true, ..Settings::default() });
         assert!(memory.keep_best_flight("a flight"));
-        memory.record(Run { score: 700, round: 1, rivals: 2, deaths: 1, date: "today".into(), daily: false });
+        memory.record(Run {
+            score: 700,
+            round: 1,
+            rivals: 2,
+            deaths: 1,
+            date: "today".into(),
+            daily: false,
+        });
         assert_eq!(memory.requests(), []);
         assert_eq!(memory.run_to_continue(), Some(&state));
         assert!(memory.settings().scanlines);
@@ -547,13 +650,19 @@ mod tests {
     }
 
     #[test]
-    fn a_save_the_host_had_no_room_for_puts_the_run_at_risk_until_the_next_one() {
+    fn a_save_the_host_had_no_room_for_puts_the_run_at_risk_until_the_next_one()
+    {
         let mut memory = Memory::default();
-        let not_stored = |part: &str| Signal::NotStored { key: format!("{NAMESPACE}.{part}") };
+        let not_stored = |part: &str| Signal::NotStored {
+            key: format!("{NAMESPACE}.{part}"),
+        };
         memory.save_run(&State::new(9), Some("a flight"));
         for spared in ["run.flight", "settings", "desk.run.A", "run.C"] {
             memory.hear(&not_stored(spared));
-            assert!(!memory.run_at_risk(), "a run is no worse off without {spared}");
+            assert!(
+                !memory.run_at_risk(),
+                "a run is no worse off without {spared}"
+            );
         }
         for part in ["run.A", "run.B", "run.active"] {
             memory.hear(&not_stored(part));
@@ -572,18 +681,32 @@ mod tests {
             Request::Store { key, .. } => key.strip_prefix(NAMESPACE).unwrap(),
             other => panic!("saving a run asked the host for {other:?}"),
         });
-        // Cut off after any of them, the flight reaches as far as the run or further.
-        assert_eq!(keys.collect::<Vec<_>>(), [".run.flight", ".run.A", ".run.active"]);
+        // Cut off after any of them, the flight reaches as far as the run or
+        // further.
+        assert_eq!(
+            keys.collect::<Vec<_>>(),
+            [".run.flight", ".run.A", ".run.active"]
+        );
 
         memory.save_run(&State::new(9), Some("the way here"));
         storage.carry_out(&mut memory);
-        assert_eq!(storage.visit(Seat::Web).flight_so_far(), Some("the way here"));
+        assert_eq!(
+            storage.visit(Seat::Web).flight_so_far(),
+            Some("the way here")
+        );
         assert_eq!(storage.visit(Seat::Desk).flight_so_far(), None);
         memory.save_run(&State::new(9), None);
         storage.carry_out(&mut memory);
-        assert_eq!(storage.visit(Seat::Web).flight_so_far(), None, "it was not the way to this one");
+        assert_eq!(
+            storage.visit(Seat::Web).flight_so_far(),
+            None,
+            "it was not the way to this one"
+        );
 
-        memory.save_run(&State::new(9), Some(&"x".repeat(FLIGHT_LIMIT_BYTES + 1)));
+        memory.save_run(
+            &State::new(9),
+            Some(&"x".repeat(FLIGHT_LIMIT_BYTES + 1)),
+        );
         assert_eq!(memory.flight_so_far(), None);
         assert!(!memory.run_at_risk());
     }
@@ -602,20 +725,36 @@ mod tests {
         assert!(memory.run_at_risk());
     }
 
-    // ---- records, settings, the best flight --------------------------------------------
+    // ---- records, settings, the best flight
+    // --------------------------------------------
 
     #[test]
     fn records_settings_and_the_best_flight_come_back_on_the_next_visit() {
         let (mut storage, mut memory) = (Storage::default(), Memory::default());
-        let run = Run { score: 4250, round: 2, rivals: 9, deaths: 3, date: "2026-12-25".into(), daily: true };
-        assert_eq!(memory.record(run.clone()), Standing { place: Some(0), best: true });
-        let settings = Settings { sound: Volume::new(7), vibration: false, ..Settings::default() };
+        let run = Run {
+            score: 4250,
+            round: 2,
+            rivals: 9,
+            deaths: 3,
+            date: "2026-12-25".into(),
+            daily: true,
+        };
+        assert_eq!(
+            memory.record(run.clone()),
+            Standing { place: Some(0), best: true }
+        );
+        let settings = Settings {
+            sound: Volume::new(7),
+            vibration: false,
+            ..Settings::default()
+        };
         memory.set_settings(settings);
         let flight = "seed 7\n".to_string() + &"AAEC//8=\n".repeat(5000);
         assert!(memory.keep_best_flight(&flight));
         storage.carry_out(&mut memory);
         let keys: Vec<&str> = storage.0.keys().map(String::as_str).collect();
-        let expected = ["flight", "records", "settings", "table"].map(|name| format!("{NAMESPACE}.{name}"));
+        let expected = ["flight", "records", "settings", "table"]
+            .map(|name| format!("{NAMESPACE}.{name}"));
         assert_eq!(keys, expected);
 
         for seat in Seat::BOTH {
@@ -636,25 +775,46 @@ mod tests {
     }
 
     #[test]
-    fn a_run_outside_the_table_changes_nothing_and_one_below_the_best_leaves_the_old_record_alone() {
+    fn a_run_outside_the_table_changes_nothing_and_one_below_the_best_leaves_the_old_record_alone()
+     {
         let mut memory = Memory::default();
-        let scoring = |score| Run { score, round: 1, rivals: 0, deaths: 0, date: String::new(), daily: false };
+        let scoring = |score| Run {
+            score,
+            round: 1,
+            rivals: 0,
+            deaths: 0,
+            date: String::new(),
+            daily: false,
+        };
         memory.record(scoring(9000));
-        assert_eq!(memory.requests().len(), 2, "the table, and the old game's best");
+        assert_eq!(
+            memory.requests().len(),
+            2,
+            "the table, and the old game's best"
+        );
         memory.record(scoring(8000));
         let requests = memory.requests();
-        assert!(matches!(requests.as_slice(), [Request::Store { key, .. }] if key == TABLE_KEY));
+        assert!(
+            matches!(requests.as_slice(), [Request::Store { key, .. }] if key == TABLE_KEY)
+        );
         memory.record(scoring(0));
         assert_eq!(memory.requests(), []);
     }
 
     #[test]
-    fn a_best_flight_that_comes_back_damaged_is_dropped_and_one_too_long_is_not_kept() {
+    fn a_best_flight_that_comes_back_damaged_is_dropped_and_one_too_long_is_not_kept()
+     {
         let mut memory = Memory::default();
         assert!(memory.keep_best_flight("the first flight"));
-        let Some(Request::Store { key, value }) = memory.requests().pop() else { panic!("the flight is stored") };
+        let Some(Request::Store { key, value }) = memory.requests().pop()
+        else {
+            panic!("the flight is stored")
+        };
         let mut next_visit = Memory::default();
-        next_visit.hear(&Signal::Stored { key: key.clone(), value: value.replace("first", "worst") });
+        next_visit.hear(&Signal::Stored {
+            key: key.clone(),
+            value: value.replace("first", "worst"),
+        });
         assert_eq!(next_visit.best_flight(), None);
         next_visit.hear(&Signal::Stored { key, value });
         assert_eq!(next_visit.best_flight(), Some("the first flight"));
@@ -667,14 +827,23 @@ mod tests {
     #[test]
     fn keys_that_are_not_the_games_are_ignored() {
         let mut memory = Memory::default();
-        for key in ["struthio.arcade.v1.run.C", "struthio.arcade.v2.run.A", "struthio.arcade.reloadedFor", "run.A", ""]
-        {
-            memory.hear(&Signal::Stored { key: key.into(), value: run::write(&State::new(1)) });
+        for key in [
+            "struthio.arcade.v1.run.C",
+            "struthio.arcade.v2.run.A",
+            "struthio.arcade.reloadedFor",
+            "run.A",
+            "",
+        ] {
+            memory.hear(&Signal::Stored {
+                key: key.into(),
+                value: run::write(&State::new(1)),
+            });
         }
         assert_eq!(memory, Memory::default());
     }
 
-    // ---- the desk ----------------------------------------------------------------------
+    // ---- the desk
+    // ----------------------------------------------------------------------
 
     #[test]
     fn the_desk_flag_is_read_as_the_old_game_read_it() {
@@ -690,32 +859,73 @@ mod tests {
     fn the_desk_has_a_run_of_its_own_and_shares_the_records() {
         let (mut storage, _, web_run) = two_saves();
         let mut web = storage.visit(Seat::Web);
-        web.record(Run { score: 4250, round: 2, rivals: 9, deaths: 3, date: "2026-12-25".into(), daily: false });
+        web.record(Run {
+            score: 4250,
+            round: 2,
+            rivals: 9,
+            deaths: 3,
+            date: "2026-12-25".into(),
+            daily: false,
+        });
         storage.carry_out(&mut web);
         let web_before = storage.clone();
 
         let mut desk = storage.visit(Seat::Desk);
-        assert_eq!(desk.saved(), &Saved::default(), "the desk sees no saved run: it starts fresh");
-        assert_eq!(desk.records(), web.records(), "the desk reads the web's records");
+        assert_eq!(
+            desk.saved(),
+            &Saved::default(),
+            "the desk sees no saved run: it starts fresh"
+        );
+        assert_eq!(
+            desk.records(),
+            web.records(),
+            "the desk reads the web's records"
+        );
 
         let mut state = State::new(7);
         for tick in 0..3 {
             step(&mut state, &input(tick));
             desk.save_run(&state, None);
             storage.carry_out(&mut desk);
-            assert_eq!(storage.visit(Seat::Desk).run_to_continue(), Some(&state));
+            assert_eq!(
+                storage.visit(Seat::Desk).run_to_continue(),
+                Some(&state)
+            );
         }
-        assert_eq!(storage.visit(Seat::Web).run_to_continue(), Some(&web_run), "the web run is where it was left");
-        let desk_keys: Vec<&String> = storage.0.keys().filter(|key| !web_before.0.contains_key(*key)).collect();
+        assert_eq!(
+            storage.visit(Seat::Web).run_to_continue(),
+            Some(&web_run),
+            "the web run is where it was left"
+        );
+        let desk_keys: Vec<&String> = storage
+            .0
+            .keys()
+            .filter(|key| !web_before.0.contains_key(*key))
+            .collect();
         assert_eq!(desk_keys.len(), 3);
-        assert!(desk_keys.iter().all(|key| key.starts_with("struthio.arcade.v1.desk.")), "{desk_keys:?}");
+        assert!(
+            desk_keys
+                .iter()
+                .all(|key| key.starts_with("struthio.arcade.v1.desk.")),
+            "{desk_keys:?}"
+        );
 
         let mut desk = storage.visit(Seat::Desk);
         desk.clear_run();
         storage.carry_out(&mut desk);
-        assert_eq!(storage, web_before, "clearing the desk run leaves the web's save and the records untouched");
+        assert_eq!(
+            storage, web_before,
+            "clearing the desk run leaves the web's save and the records untouched"
+        );
 
-        desk.record(Run { score: 9999, round: 4, rivals: 20, deaths: 1, date: "2026-12-26".into(), daily: false });
+        desk.record(Run {
+            score: 9999,
+            round: 4,
+            rivals: 20,
+            deaths: 1,
+            date: "2026-12-26".into(),
+            daily: false,
+        });
         storage.carry_out(&mut desk);
         assert_eq!(
             storage.visit(Seat::Web).records().best().map(|run| run.score),

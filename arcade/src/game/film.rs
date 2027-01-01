@@ -11,7 +11,8 @@ pub struct Film {
     camera: Camera,
     /// Where everything was a tick of the run ago, and where it is now.
     flown: Moving,
-    /// The same by the cabinet's clock: in slow motion several of its ticks pass within one of the run's.
+    /// The same by the cabinet's clock: in slow motion several of its ticks
+    /// pass within one of the run's.
     shown: Moving,
     pace: f64,
 }
@@ -19,11 +20,13 @@ pub struct Film {
 impl Film {
     pub fn of(replay: Replay) -> Film {
         let camera = Camera::on(replay.state());
-        let still = Moving::from(Places::of(replay.state(), None, camera.view()));
+        let still =
+            Moving::from(Places::of(replay.state(), None, camera.view()));
         Film { replay, camera, flown: still.clone(), shown: still, pace: 1.0 }
     }
 
-    /// A tick of the cabinet's clock passes. Says what happened in the run meanwhile.
+    /// A tick of the cabinet's clock passes. Says what happened in the run
+    /// meanwhile.
     pub fn roll(&mut self) -> Vec<Event> {
         self.pace = self.replay.speed();
         let events = self.replay.step();
@@ -35,7 +38,8 @@ impl Film {
         events.unwrap_or_default()
     }
 
-    /// How much of a tick of the run went by at the last tick of the cabinet's clock: 1 at full speed.
+    /// How much of a tick of the run went by at the last tick of the cabinet's
+    /// clock: 1 at full speed.
     pub fn pace(&self) -> f64 {
         self.pace
     }
@@ -44,7 +48,8 @@ impl Film {
         self.replay.state()
     }
 
-    /// Where everything is with a `share`, 0 to 1, of the cabinet's last tick gone.
+    /// Where everything is with a `share`, 0 to 1, of the cabinet's last tick
+    /// gone.
     pub fn places(&self, share: f64) -> Places {
         self.shown.at(share)
     }
@@ -86,7 +91,10 @@ mod tests {
                 break;
             }
         }
-        Film::of(Replay::last(&recorder, LONGEST_REPLAY_TICKS).expect("ticks are on record"))
+        Film::of(
+            Replay::last(&recorder, LONGEST_REPLAY_TICKS)
+                .expect("ticks are on record"),
+        )
     }
 
     #[test]
@@ -97,10 +105,14 @@ mod tests {
             film.roll();
             slowest = slowest.min(film.pace());
             let (before, after) = (film.places(0.0), film.places(1.0));
-            let falling = film.state().player.body.vy.abs() > 200 && film.state().player.active();
+            let falling = film.state().player.body.vy.abs() > 200
+                && film.state().player.active();
             still += usize::from(falling && before.player == after.player);
         }
         assert!(slowest < 0.4, "the film slows into its big moments");
-        assert_eq!(still, 0, "a falling bird is lower in every frame, however slow the film");
+        assert_eq!(
+            still, 0,
+            "a falling bird is lower in every frame, however slow the film"
+        );
     }
 }

@@ -1,6 +1,7 @@
 //! Points on a surface, and the ways between them.
 
-/// A place on a surface, across and down in pixels. The middle of its first pixel is at a half and a half.
+/// A place on a surface, across and down in pixels. The middle of its first
+/// pixel is at a half and a half.
 pub type Point = [f32; 2];
 
 pub(crate) fn dot(a: Point, b: Point) -> f32 {
@@ -24,5 +25,9 @@ pub(crate) fn moved(from: Point, way: Point, by: f32) -> Point {
 pub(crate) fn direction(from: Point, to: Point) -> (Point, f32) {
     let way = [to[0] - from[0], to[1] - from[1]];
     let length = length_of(way);
-    if length > 0.0 { (way.map(|part| part / length), length) } else { ([1.0, 0.0], 0.0) }
+    if length > 0.0 {
+        (way.map(|part| part / length), length)
+    } else {
+        ([1.0, 0.0], 0.0)
+    }
 }

@@ -38,20 +38,23 @@ pub(super) struct Bake {
     pub picture: Surface,
     /// The light of its cyan cores.
     pub glow: Glow,
-    /// The light of its lava where the heat in it is greatest, and of what that lights around it.
+    /// The light of its lava where the heat in it is greatest, and of what that
+    /// lights around it.
     pub lava: Glow,
     /// Columns of the picture to the left of the lip: paint that overhangs.
     pub overhang: usize,
 }
 
-/// What a pixel of an island is: its paint, the light it gives off as a core, and as lava at its hottest.
+/// What a pixel of an island is: its paint, the light it gives off as a core,
+/// and as lava at its hottest.
 struct Baked {
     paint: Pixel,
     core: Pixel,
     heat: Pixel,
 }
 
-/// The colour of lava at its hottest, for each part of red in its paint: the red burns to orange and yellow.
+/// The colour of lava at its hottest, for each part of red in its paint: the
+/// red burns to orange and yellow.
 const HEAT: [f32; 3] = [1.0, 0.66, 0.2];
 /// Lava lights what is around it, as far as this in pixels of the frame...
 const LAVA_LIGHTS: usize = 5;
@@ -70,27 +73,50 @@ type Footprint = Vec<(usize, f32)>;
 /// Bakes `master` so that its lip, the columns `lip`, is `cut.width` frame
 /// pixels wide. The whole master is kept: what is painted outside the lip
 /// becomes the picture's overhang.
-pub(super) fn bake(sheet: &Surface, master: &Master, lip: Range<usize>, cut: Cut, mirror: bool, look: Look) -> Bake {
+pub(super) fn bake(
+    sheet: &Surface,
+    master: &Master,
+    lip: Range<usize>,
+    cut: Cut,
+    mirror: bool,
+    look: Look,
+) -> Bake {
     let step = lip.len() as f64 / cut.width as f64;
     let before = (lip.start as f64 / step).ceil() as usize;
     let after = ((master.width - lip.end) as f64 / step).ceil() as usize;
     let width = before + cut.width + after;
-    let columns = footprints(lip.start as f64 - before as f64 * step, step, width, master.width);
+    let columns = footprints(
+        lip.start as f64 - before as f64 * step,
+        step,
+        width,
+        master.width,
+    );
     let rows = [
         (0..master.cap_top, cut.decoration),
         (master.cap_top..master.cap_top + CAP_ROWS, cut.cap),
         (master.cap_top + CAP_ROWS..master.height, cut.body),
     ]
-    .map(|(band, count)| footprints(band.start as f64, band.len() as f64 / count as f64, count, band.end))
+    .map(|(band, count)| {
+        footprints(
+            band.start as f64,
+            band.len() as f64 / count as f64,
+            count,
+            band.end,
+        )
+    })
     .concat();
 
     let narrowed = narrow(sheet, master, &columns);
-    let [mut picture, mut cores, mut heat] = [(); 3].map(|()| Surface::new(width, rows.len()));
+    let [mut picture, mut cores, mut heat] =
+        [(); 3].map(|()| Surface::new(width, rows.len()));
     let mut colours = vec![[0.0; 4]; width];
     for (y, row) in rows.iter().enumerate() {
         colours.fill([0.0; 4]);
         for &(source, share) in row {
-            colours.iter_mut().zip(&narrowed[source * width..]).for_each(|(sum, colour)| add(sum, *colour, share));
+            colours
+                .iter_mut()
+                .zip(&narrowed[source * width..])
+                .for_each(|(sum, colour)| add(sum, *colour, share));
         }
         for (x, &colour) in colours.iter().enumerate() {
             let baked = finish(colour, look);
@@ -106,16 +132,26 @@ pub(super) fn bake(sheet: &Surface, master: &Master, lip: Range<usize>, cut: Cut
     for light in [&mut cores, &mut heat] {
         light.row_mut(cut.decoration)[lip.clone()].fill(CLEAR);
     }
-    Bake { picture, glow: Glow::of(&cores), lava: Glow::of(&shining(&heat)), overhang }
+    Bake {
+        picture,
+        glow: Glow::of(&cores),
+        lava: Glow::of(&shining(&heat)),
+        overhang,
+    }
 }
 
-/// The light of lava and of what it lights around it: its own, and a share of it spread over its neighbourhood.
+/// The light of lava and of what it lights around it: its own, and a share of
+/// it spread over its neighbourhood.
 fn shining(heat: &Surface) -> Surface {
     let spread = spread(&spread(heat, false), true);
     let mut shining = Surface::new(heat.width(), heat.height());
-    for ((shining, own), spread) in shining.pixels_mut().iter_mut().zip(heat.pixels()).zip(spread.pixels()) {
+    for ((shining, own), spread) in
+        shining.pixels_mut().iter_mut().zip(heat.pixels()).zip(spread.pixels())
+    {
         let (own, spread) = (unpack(*own), unpack(*spread));
-        let light = [0, 1, 2].map(|part| (f32::from(own[part]) + f32::from(spread[part]) * LAVA_LIGHT) as u32);
+        let light = [0, 1, 2].map(|part| {
+            (f32::from(own[part]) + f32::from(spread[part]) * LAVA_LIGHT) as u32
+        });
         if light.iter().any(|part| *part >= FAINTEST_LIGHT) {
             let [red, green, blue] = light.map(|part| part.min(255) as u8);
             *shining = pack(red, green, blue, 0);
@@ -124,23 +160,37 @@ fn shining(heat: &Surface) -> Surface {
     shining
 }
 
-/// Every pixel's light averaged with that of its neighbours as far as lava lights: along its row, or `down` its column.
+/// Every pixel's light averaged with that of its neighbours as far as lava
+/// lights: along its row, or `down` its column.
 fn spread(light: &Surface, down: bool) -> Surface {
-    let (lines, length) = if down { (light.width(), light.height()) } else { (light.height(), light.width()) };
-    let place = |line: usize, along: usize| if down { (line, along) } else { (along, line) };
+    let (lines, length) = if down {
+        (light.width(), light.height())
+    } else {
+        (light.height(), light.width())
+    };
+    let place = |line: usize, along: usize| {
+        if down { (line, along) } else { (along, line) }
+    };
     let mut spread = Surface::new(light.width(), light.height());
-    // The light of a line from its start up to each of its pixels: the light of any stretch is two of these apart.
+    // The light of a line from its start up to each of its pixels: the light of
+    // any stretch is two of these apart.
     let mut so_far = vec![[0u32; 3]; length + 1];
     for line in 0..lines {
         for along in 0..length {
             let (x, y) = place(line, along);
             let colour = unpack(light.at(x, y));
-            so_far[along + 1] = [0, 1, 2].map(|part| so_far[along][part] + u32::from(colour[part]));
+            so_far[along + 1] = [0, 1, 2]
+                .map(|part| so_far[along][part] + u32::from(colour[part]));
         }
         for along in 0..length {
-            let (from, to) = (along.saturating_sub(LAVA_LIGHTS), (along + LAVA_LIGHTS + 1).min(length));
-            let near = [0, 1, 2].map(|part| so_far[to][part] - so_far[from][part]);
-            let [red, green, blue] = near.map(|sum| (sum / (2 * LAVA_LIGHTS as u32 + 1)) as u8);
+            let (from, to) = (
+                along.saturating_sub(LAVA_LIGHTS),
+                (along + LAVA_LIGHTS + 1).min(length),
+            );
+            let near =
+                [0, 1, 2].map(|part| so_far[to][part] - so_far[from][part]);
+            let [red, green, blue] =
+                near.map(|sum| (sum / (2 * LAVA_LIGHTS as u32 + 1)) as u8);
             let (x, y) = place(line, along);
             spread.row_mut(y)[x] = pack(red, green, blue, 0);
         }
@@ -151,7 +201,12 @@ fn spread(light: &Surface, down: bool) -> Surface {
 /// The footprints of `count` pixels in a row, the first starting at `start`
 /// and each `step` long, on a line of source pixels that ends at `limit`.
 /// Whatever part of a footprint lies off the line is counted as empty.
-fn footprints(start: f64, step: f64, count: usize, limit: usize) -> Vec<Footprint> {
+fn footprints(
+    start: f64,
+    step: f64,
+    count: usize,
+    limit: usize,
+) -> Vec<Footprint> {
     /// A sliver thinner than this is rounding, not paint.
     const SLIVER: f64 = 1e-6;
     (0..count)
@@ -159,7 +214,13 @@ fn footprints(start: f64, step: f64, count: usize, limit: usize) -> Vec<Footprin
             let from = (start + pixel as f64 * step).max(0.0);
             let to = (start + (pixel + 1) as f64 * step).min(limit as f64);
             (from.floor() as usize..to.ceil().max(0.0) as usize)
-                .map(|source| (source, (to.min(source as f64 + 1.0) - from.max(source as f64)) / step))
+                .map(|source| {
+                    (
+                        source,
+                        (to.min(source as f64 + 1.0) - from.max(source as f64))
+                            / step,
+                    )
+                })
                 .filter(|&(_, share)| share > SLIVER)
                 .map(|(source, share)| (source, share as f32))
                 .collect()
@@ -168,13 +229,20 @@ fn footprints(start: f64, step: f64, count: usize, limit: usize) -> Vec<Footprin
 }
 
 /// Every row of the master brought to the picture's width.
-fn narrow(sheet: &Surface, master: &Master, columns: &[Footprint]) -> Vec<Colour> {
+fn narrow(
+    sheet: &Surface,
+    master: &Master,
+    columns: &[Footprint],
+) -> Vec<Colour> {
     let mut narrowed = Vec::with_capacity(master.height * columns.len());
     for y in 0..master.height {
-        let row = &sheet.row(master.top + y)[master.left..master.left + master.width];
+        let row =
+            &sheet.row(master.top + y)[master.left..master.left + master.width];
         narrowed.extend(columns.iter().map(|column| {
             let mut colour = [0.0; 4];
-            for &(source, share) in column.iter().filter(|(source, _)| row[*source] != CLEAR) {
+            for &(source, share) in
+                column.iter().filter(|(source, _)| row[*source] != CLEAR)
+            {
                 add(&mut colour, weighed(row[source]), share);
             }
             colour
@@ -194,7 +262,8 @@ fn weighed(pixel: Pixel) -> Colour {
         255 => channel * 255,
         _ => ((channel * 255 + alpha / 2) / alpha).min(255) * alpha,
     };
-    [painted(red), painted(green), painted(blue), alpha].map(|value| value as f32)
+    [painted(red), painted(green), painted(blue), alpha]
+        .map(|value| value as f32)
 }
 
 fn add(sum: &mut Colour, colour: Colour, share: f32) {
@@ -203,7 +272,8 @@ fn add(sum: &mut Colour, colour: Colour, share: f32) {
     }
 }
 
-/// An averaged colour as the game shows it: the pixel of the island's picture, and the light that pixel gives off.
+/// An averaged colour as the game shows it: the pixel of the island's picture,
+/// and the light that pixel gives off.
 fn finish(colour: Colour, look: Look) -> Baked {
     let alpha = rounded(colour[3]);
     if alpha < FAINTEST_ALPHA {
@@ -212,29 +282,39 @@ fn finish(colour: Colour, look: Look) -> Baked {
     let alpha = if alpha >= SOLID_ALPHA { 255.0 } else { alpha };
     // The old game kept its bakes in whole bytes before it coloured them, and
     // the palette is steep enough for the rounding to show.
-    let painted = [0, 1, 2].map(|channel| rounded(colour[channel] / colour[3]).min(255.0) / 255.0);
+    let painted = [0, 1, 2]
+        .map(|channel| rounded(colour[channel] / colour[3]).min(255.0) / 255.0);
     let worn = look.of(island_palette(painted, look));
     let byte = |value: f32| rounded(value * alpha) as u8;
-    let light = |[red, green, blue]: [f32; 3]| pack(byte(red), byte(green), byte(blue), 0);
+    let light = |[red, green, blue]: [f32; 3]| {
+        pack(byte(red), byte(green), byte(blue), 0)
+    };
     Baked {
         paint: pack(byte(worn[0]), byte(worn[1]), byte(worn[2]), alpha as u8),
         core: light(worn.map(|part| part * core(painted))),
-        heat: if is_lava(painted) { light(HEAT.map(|part| part * worn[0])) } else { CLEAR },
+        heat: if is_lava(painted) {
+            light(HEAT.map(|part| part * worn[0]))
+        } else {
+            CLEAR
+        },
     }
 }
 
-/// The nearest whole number to one that is not below nothing. Browsers do this in one step, and `f32::round` in many.
+/// The nearest whole number to one that is not below nothing. Browsers do this
+/// in one step, and `f32::round` in many.
 fn rounded(value: f32) -> f32 {
     (value + 0.5).floor()
 }
 
-/// The hue, in degrees, the crimson tips are turned to: the old game's red, or the one on the box.
+/// The hue, in degrees, the crimson tips are turned to: the old game's red, or
+/// the one on the box.
 const fn tip_hue(look: Look) -> f32 {
     match look {
         Look::Painted => 18.0,
         Look::Shown => 4.0,
     }
 }
+
 /// How much of their saturation the crimson tips give up.
 const RED_SOFTENING: f32 = 0.14;
 /// How far, in degrees, the lemon caps are turned toward gold.
@@ -248,16 +328,27 @@ fn island_palette([red, green, blue]: [f32; 3], look: Look) -> [f32; 3] {
     if spread < 0.0001 || (brightest != red && brightest != green) {
         return [red, green, blue];
     }
-    let hue = if brightest == red { (green - blue) / spread * 60.0 } else { ((blue - red) / spread + 2.0) * 60.0 };
+    let hue = if brightest == red {
+        (green - blue) / spread * 60.0
+    } else {
+        ((blue - red) / spread + 2.0) * 60.0
+    };
     let saturation = spread / brightest;
     let lit = ease(0.10, 0.20, brightest);
-    let crimson = ease(-48.0, -32.0, hue) * (1.0 - ease(20.0, 32.0, hue)) * ease(0.28, 0.45, saturation) * lit;
-    let lemon = ease(34.0, 42.0, hue) * (1.0 - ease(66.0, 76.0, hue)) * ease(0.25, 0.40, saturation) * lit;
+    let crimson = ease(-48.0, -32.0, hue)
+        * (1.0 - ease(20.0, 32.0, hue))
+        * ease(0.28, 0.45, saturation)
+        * lit;
+    let lemon = ease(34.0, 42.0, hue)
+        * (1.0 - ease(66.0, 76.0, hue))
+        * ease(0.25, 0.40, saturation)
+        * lit;
     let hue = hue + (tip_hue(look) - hue) * crimson - GOLD_TURN * lemon;
     let saturation = saturation * (1.0 - RED_SOFTENING * crimson);
     [5.0, 3.0, 1.0].map(|offset| {
         let sector = (offset + (hue + 360.0) / 60.0) % 6.0;
-        brightest - brightest * saturation * sector.min(4.0 - sector).clamp(0.0, 1.0)
+        brightest
+            - brightest * saturation * sector.min(4.0 - sector).clamp(0.0, 1.0)
     })
 }
 
@@ -266,7 +357,12 @@ fn is_lava([red, green, blue]: [f32; 3]) -> bool {
     red > 0.55 && green < 0.40 && red > blue * 1.4
 }
 
-/// How much of a painted colour burns as a core does, 0 to 1: by how cyan it is.
+/// How much of a painted colour burns as a core does, 0 to 1: by how cyan it
+/// is.
 fn core([red, green, blue]: [f32; 3]) -> f32 {
-    if blue >= 0.6 { ((green.min(blue) - red - 0.15) / 0.35).clamp(0.0, 1.0) } else { 0.0 }
+    if blue >= 0.6 {
+        ((green.min(blue) - red - 0.15) / 0.35).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
 }

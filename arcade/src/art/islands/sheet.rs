@@ -37,7 +37,13 @@ pub(super) const MASTERS: [Master; 10] = [
     master(1388, 0, 268, 262, 144),
 ];
 
-const fn master(left: usize, top: usize, width: usize, height: usize, cap_top: usize) -> Master {
+const fn master(
+    left: usize,
+    top: usize,
+    width: usize,
+    height: usize,
+    cap_top: usize,
+) -> Master {
     Master { left, top, width, height, cap_top }
 }
 
@@ -52,11 +58,18 @@ impl Master {
     /// the walkable top and the rows either side of it. An island is as wide
     /// as its lip; whatever is painted beyond it overhangs.
     pub fn lip(&self, sheet: &Surface) -> Range<usize> {
-        let rows = self.cap_top.saturating_sub(1)..=(self.cap_top + 1).min(self.height - 1);
-        let solid = |column: &usize| rows.clone().any(|row| self.alpha(sheet, *column, row) >= SOLID_ALPHA);
+        let rows = self.cap_top.saturating_sub(1)
+            ..=(self.cap_top + 1).min(self.height - 1);
+        let solid = |column: &usize| {
+            rows.clone()
+                .any(|row| self.alpha(sheet, *column, row) >= SOLID_ALPHA)
+        };
         let left = (0..self.width).find(solid).unwrap_or(self.width);
         let right = (0..self.width).rfind(solid).map_or(0, |column| column + 1);
-        assert!(left + NARROWEST_LIP <= right, "every master on the sheet has a lip to stand on");
+        assert!(
+            left + NARROWEST_LIP <= right,
+            "every master on the sheet has a lip to stand on"
+        );
         left..right
     }
 

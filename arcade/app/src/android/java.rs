@@ -1,5 +1,5 @@
-//! The part of Android that only speaks Java: just what the app has to say to it. Every item here is one of Android's
-//! own, under its own name.
+//! The part of Android that only speaks Java: just what the app has to say to
+//! it. Every item here is one of Android's own, under its own name.
 use jni::bind_java_type;
 
 bind_java_type! {

@@ -9,8 +9,8 @@ use crate::sim::State;
 use crate::sim::physics::{WRAP, short_way};
 use crate::sim::tower::ISLAND_COUNT;
 
-/// Nothing flies this far in a tick, across or down, in subpixels: it was put there, as a player is who
-/// comes back to life, and is not shown on the way.
+/// Nothing flies this far in a tick, across or down, in subpixels: it was put
+/// there, as a player is who comes back to life, and is not shown on the way.
 const LEAP: i64 = 16 * 256;
 
 /// Where everything is at one moment.
@@ -26,14 +26,19 @@ pub struct Places {
 }
 
 impl Places {
-    /// Where everything is in `state`, with a ghost's own state beside it, seen from `view`.
+    /// Where everything is in `state`, with a ghost's own state beside it, seen
+    /// from `view`.
     pub fn of(state: &State, ghost: Option<&State>, view: View) -> Places {
         Places {
             view,
             player: steady::player(state),
             ghost: ghost.map(steady::player),
             islands: steady::islands(state),
-            actors: state.actors.iter().map(|actor| (actor.id, steady::actor(state, actor))).collect(),
+            actors: state
+                .actors
+                .iter()
+                .map(|actor| (actor.id, steady::actor(state, actor)))
+                .collect(),
         }
     }
 
@@ -42,15 +47,26 @@ impl Places {
         self.actors.iter().find(|actor| actor.0 == id).map(|actor| actor.1)
     }
 
-    /// Where everything is with a `share`, 0 to 1, of the way gone from here to `next`.
+    /// Where everything is with a `share`, 0 to 1, of the way gone from here to
+    /// `next`.
     pub fn towards(&self, next: &Places, share: f64) -> Places {
-        let went = |from: Option<Spot>, to: Spot| from.map_or(to, |from| on_the_way(from, to, share));
+        let went = |from: Option<Spot>, to: Spot| {
+            from.map_or(to, |from| on_the_way(from, to, share))
+        };
         Places {
-            view: View { top: self.view.top + part(next.view.top - self.view.top, share) },
+            view: View {
+                top: self.view.top + part(next.view.top - self.view.top, share),
+            },
             player: went(Some(self.player), next.player),
             ghost: next.ghost.map(|to| went(self.ghost, to)),
-            islands: std::array::from_fn(|number| went(Some(self.islands[number]), next.islands[number])),
-            actors: next.actors.iter().map(|&(id, to)| (id, went(self.actor(id), to))).collect(),
+            islands: std::array::from_fn(|number| {
+                went(Some(self.islands[number]), next.islands[number])
+            }),
+            actors: next
+                .actors
+                .iter()
+                .map(|&(id, to)| (id, went(self.actor(id), to)))
+                .collect(),
         }
     }
 }
@@ -60,14 +76,18 @@ fn on_the_way(from: Spot, to: Spot, share: f64) -> Spot {
     if step.iter().any(|step| step.abs() > LEAP) {
         return to;
     }
-    [(from[0] + part(step[0], share)).rem_euclid(WRAP), from[1] + part(step[1], share)]
+    [
+        (from[0] + part(step[0], share)).rem_euclid(WRAP),
+        from[1] + part(step[1], share),
+    ]
 }
 
 fn part(step: i64, share: f64) -> i64 {
     (step as f64 * share).round() as i64
 }
 
-/// Everything on the move by the ticks of a clock: where it was at the last one, and where it is now.
+/// Everything on the move by the ticks of a clock: where it was at the last
+/// one, and where it is now.
 #[derive(Clone, Debug)]
 pub struct Moving {
     was: Places,
@@ -111,7 +131,11 @@ mod tests {
             step(&mut state, &Input { flap, ..Input::default() });
             let after = places(&state);
             assert_eq!(before.towards(&after, 1.0), after, "tick {tick}");
-            assert_eq!(before.towards(&after, 0.0).player, before.player, "tick {tick}");
+            assert_eq!(
+                before.towards(&after, 0.0).player,
+                before.player,
+                "tick {tick}"
+            );
             before = after;
         }
     }
@@ -131,9 +155,15 @@ mod tests {
     fn who_was_not_there_a_tick_ago_is_where_it_arrived() {
         let (state, mut later) = (State::new(7), State::new(7));
         while later.actors.is_empty() {
-            step(&mut later, &Input { flap: Some(Flap::Straight), ..Input::default() });
+            step(
+                &mut later,
+                &Input { flap: Some(Flap::Straight), ..Input::default() },
+            );
         }
         let rival = later.actors[0].id;
-        assert_eq!(places(&state).towards(&places(&later), 0.5).actor(rival), places(&later).actor(rival));
+        assert_eq!(
+            places(&state).towards(&places(&later), 0.5).actor(rival),
+            places(&later).actor(rival)
+        );
     }
 }

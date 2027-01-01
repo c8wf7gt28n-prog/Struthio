@@ -1,7 +1,9 @@
-//! Where the game's picture goes on a screen: in the part of it that is free, as large as fits, in the middle.
+//! Where the game's picture goes on a screen: in the part of it that is free,
+//! as large as fits, in the middle.
 use struthio::host::{FRAME_WIDTH, Signal};
 
-/// The part of a screen that the picture may use, in whatever the phone measures it.
+/// The part of a screen that the picture may use, in whatever the phone
+/// measures it.
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 pub struct Room {
     pub x: f64,
@@ -10,7 +12,8 @@ pub struct Room {
     pub height: f64,
 }
 
-/// A picture in its room: its upper left corner, and the size of one of its pixels.
+/// A picture in its room: its upper left corner, and the size of one of its
+/// pixels.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Place {
     pub x: f64,
@@ -21,20 +24,29 @@ pub struct Place {
 impl Room {
     /// What the game is told about it.
     pub fn signal(&self) -> Signal {
-        Signal::Viewport { width: self.width as f32, height: self.height as f32 }
+        Signal::Viewport {
+            width: self.width as f32,
+            height: self.height as f32,
+        }
     }
 
     /// The place of a picture with so many rows.
     pub fn place(&self, rows: usize) -> Place {
         let (width, height) = (FRAME_WIDTH as f64, rows as f64);
         let scale = (self.width / width).min(self.height / height);
-        let middle = |start: f64, room: f64, size: f64| start + (room - size) / 2.0;
-        Place { x: middle(self.x, self.width, width * scale), y: middle(self.y, self.height, height * scale), scale }
+        let middle =
+            |start: f64, room: f64, size: f64| start + (room - size) / 2.0;
+        Place {
+            x: middle(self.x, self.width, width * scale),
+            y: middle(self.y, self.height, height * scale),
+            scale,
+        }
     }
 }
 
 impl Place {
-    /// So many more rows reach from the picture to the upper edge of the screen.
+    /// So many more rows reach from the picture to the upper edge of the
+    /// screen.
     pub fn rows_above(&self) -> usize {
         (self.y / self.scale).ceil().max(0.0) as usize
     }
@@ -51,7 +63,8 @@ mod tests {
 
     #[test]
     fn a_picture_fills_a_room_of_its_shape() {
-        let under_a_camera = Room { x: 0.0, y: 60.0, width: 384.0, height: 800.0 };
+        let under_a_camera =
+            Room { x: 0.0, y: 60.0, width: 384.0, height: 800.0 };
         let place = under_a_camera.place(1600);
         assert_eq!(place, Place { x: 0.0, y: 60.0, scale: 0.5 });
         assert_eq!(place.rows_above(), 120);

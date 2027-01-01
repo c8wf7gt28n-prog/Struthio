@@ -5,9 +5,12 @@
 //! drew, furthest first, each with its left, top, width and height in the old
 //! screen's pixels.
 use struthio::art::props::{EggFrame, Placed, Props};
+
 use struthio::art::rings::{
-    RING_BURST_TICKS, RING_INTRO_TICKS, RingKind, RingPicture, Rings, Spark, SparkSize, Strength,
+    RING_BURST_TICKS, RING_INTRO_TICKS, RingKind, RingPicture, Rings, Spark,
+    SparkSize, Strength,
 };
+
 use struthio::gfx::{Stamp, Surface};
 use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
 
@@ -24,14 +27,16 @@ const NEAR_ENOUGH: f64 = 0.5 + 1e-3;
 /// Where these tests put the rider's cell; the oracle's is at the origin.
 const CELL: (i32, i32) = (300, 400);
 
-/// One moment the oracle recorded: what it was, its three numbers, and what was drawn.
+/// One moment the oracle recorded: what it was, its three numbers, and what was
+/// drawn.
 struct Moment<'a> {
     what: &'a str,
     numbers: [i64; 3],
     drawn: Vec<Drawn<'a>>,
 }
 
-/// One picture the old game drew: its name, and its left, top, width and height.
+/// One picture the old game drew: its name, and its left, top, width and
+/// height.
 struct Drawn<'a> {
     name: &'a str,
     quad: [f64; 4],
@@ -39,16 +44,32 @@ struct Drawn<'a> {
 
 fn moments() -> impl Iterator<Item = Moment<'static>> {
     ORACLE.lines().map(|line| {
-        let (head, drawn) = line.split_once(" :").expect("a moment and what was drawn");
+        let (head, drawn) =
+            line.split_once(" :").expect("a moment and what was drawn");
         let mut head = head.split(' ');
         let what = head.next().expect("what the moment is of");
         let numbers: Vec<i64> = head.map(number).collect();
-        let drawn = drawn.split('|').map(str::trim).filter(|quad| !quad.is_empty()).map(|quad| {
-            let (name, numbers) = quad.split_once(' ').expect("a name and a quad");
-            let numbers: Vec<f64> = numbers.split(' ').map(|number| number.parse().expect("a number")).collect();
-            Drawn { name, quad: numbers.try_into().expect("left, top, width, height") }
-        });
-        Moment { what, numbers: numbers.try_into().expect("three numbers"), drawn: drawn.collect() }
+        let drawn = drawn
+            .split('|')
+            .map(str::trim)
+            .filter(|quad| !quad.is_empty())
+            .map(|quad| {
+                let (name, numbers) =
+                    quad.split_once(' ').expect("a name and a quad");
+                let numbers: Vec<f64> = numbers
+                    .split(' ')
+                    .map(|number| number.parse().expect("a number"))
+                    .collect();
+                Drawn {
+                    name,
+                    quad: numbers.try_into().expect("left, top, width, height"),
+                }
+            });
+        Moment {
+            what,
+            numbers: numbers.try_into().expect("three numbers"),
+            drawn: drawn.collect(),
+        }
     })
 }
 
@@ -62,15 +83,27 @@ fn number(word: &str) -> i64 {
     }
 }
 
-/// The glint in an open egg was a small square of light, and is a star now: only its middle is where it was.
+/// The glint in an open egg was a small square of light, and is a star now:
+/// only its middle is where it was.
 const GLINT: &str = "swatch:ringLight";
 
-/// Asserts that `placed` fills, to the nearest pixel, the old quad moved by `origin`.
-fn assert_fills(placed: &Placed, drawn: &Drawn, origin: (i32, i32), moment: &str) {
+/// Asserts that `placed` fills, to the nearest pixel, the old quad moved by
+/// `origin`.
+fn assert_fills(
+    placed: &Placed,
+    drawn: &Drawn,
+    origin: (i32, i32),
+    moment: &str,
+) {
     let [left, top, width, height] = drawn.quad.map(|old| old * SCALE);
     let onto = placed.onto;
-    let middle = |corner: i32, across: i32| f64::from(corner) + f64::from(across) / 2.0;
-    let larger = if drawn.name == GLINT { [0.0; 2] } else { [f64::from(onto.w) - width, f64::from(onto.h) - height] };
+    let middle =
+        |corner: i32, across: i32| f64::from(corner) + f64::from(across) / 2.0;
+    let larger = if drawn.name == GLINT {
+        [0.0; 2]
+    } else {
+        [f64::from(onto.w) - width, f64::from(onto.h) - height]
+    };
     let apart = [
         middle(onto.x - origin.0, onto.w) - (left + width / 2.0),
         middle(onto.y - origin.1, onto.h) - (top + height / 2.0),
@@ -83,7 +116,11 @@ fn assert_fills(placed: &Placed, drawn: &Drawn, origin: (i32, i32), moment: &str
         drawn.name,
         drawn.quad
     );
-    assert_eq!(placed.how, Stamp::OVER, "{moment}: the old game laid every picture over the last");
+    assert_eq!(
+        placed.how,
+        Stamp::OVER,
+        "{moment}: the old game laid every picture over the last"
+    );
 }
 
 fn ring_picture(name: &str, spark: Spark) -> RingPicture {
@@ -100,12 +137,22 @@ fn ring_picture(name: &str, spark: Spark) -> RingPicture {
     }
 }
 
-fn assert_ring(rings: &Rings, kind: RingKind, placed: &[Placed], moment: &Moment, spark: Spark) {
+fn assert_ring(
+    rings: &Rings,
+    kind: RingKind,
+    placed: &[Placed],
+    moment: &Moment,
+    spark: Spark,
+) {
     let told = format!("{} {:?}", moment.what, moment.numbers);
     assert_eq!(placed.len(), moment.drawn.len(), "{told}: how many pictures");
     for (placed, drawn) in placed.iter().zip(&moment.drawn) {
         let picture = rings.picture(kind, ring_picture(drawn.name, spark));
-        assert!(std::ptr::eq(placed.picture, picture), "{told}: the picture drawn for {}", drawn.name);
+        assert!(
+            std::ptr::eq(placed.picture, picture),
+            "{told}: the picture drawn for {}",
+            drawn.name
+        );
         assert_fills(placed, drawn, (0, 0), &told);
     }
 }
@@ -117,8 +164,18 @@ fn a_ring_to_be_taken_is_drawn_as_the_old_game_drew_it() {
     for moment in moments().filter(|moment| moment.what == "live") {
         let [kind, tick, age] = moment.numbers;
         let kind = RingKind::ALL[kind as usize];
-        let spark = if age < RING_INTRO_TICKS { Spark::Arriving } else { Spark::Orbiting };
-        assert_ring(&rings, kind, &rings.live(kind, CENTRE, tick, age), &moment, spark);
+        let spark = if age < RING_INTRO_TICKS {
+            Spark::Arriving
+        } else {
+            Spark::Orbiting
+        };
+        assert_ring(
+            &rings,
+            kind,
+            &rings.live(kind, CENTRE, tick, age),
+            &moment,
+            spark,
+        );
         seen += 1;
     }
     assert!(seen > 300, "the oracle holds {seen} moments of a live ring");
@@ -131,11 +188,23 @@ fn a_ring_being_taken_bursts_as_the_old_game_burst_it() {
     for moment in moments().filter(|moment| moment.what == "burst") {
         let [kind, _, age] = moment.numbers;
         let kind = RingKind::ALL[kind as usize];
-        assert_ring(&rings, kind, &rings.burst(kind, CENTRE, age), &moment, Spark::Bursting);
+        assert_ring(
+            &rings,
+            kind,
+            &rings.burst(kind, CENTRE, age),
+            &moment,
+            Spark::Bursting,
+        );
         ages.push(age);
     }
-    assert!((0..=RING_BURST_TICKS).all(|age| ages.contains(&age)), "the oracle holds every age of a burst");
-    assert!(rings.burst(RingKind::Gold, CENTRE, -1).is_empty(), "a ring not yet taken has no burst");
+    assert!(
+        (0..=RING_BURST_TICKS).all(|age| ages.contains(&age)),
+        "the oracle holds every age of a burst"
+    );
+    assert!(
+        rings.burst(RingKind::Gold, CENTRE, -1).is_empty(),
+        "a ring not yet taken has no burst"
+    );
 }
 
 #[test]
@@ -143,7 +212,13 @@ fn a_locked_ring_is_drawn_as_the_old_game_would_have_drawn_it() {
     let rings = Rings::load();
     for moment in moments().filter(|moment| moment.what == "locked") {
         let kind = RingKind::ALL[moment.numbers[0] as usize];
-        assert_ring(&rings, kind, &rings.locked(kind, CENTRE), &moment, Spark::Orbiting);
+        assert_ring(
+            &rings,
+            kind,
+            &rings.locked(kind, CENTRE),
+            &moment,
+            Spark::Orbiting,
+        );
     }
 }
 
@@ -151,16 +226,32 @@ fn a_locked_ring_is_drawn_as_the_old_game_would_have_drawn_it() {
 fn a_ring_at_rest_is_never_stretched() {
     let rings = Rings::load();
     for tick in -40..400 {
-        let ring = rings.live(RingKind::Cyan, (97, 1013), tick, RING_INTRO_TICKS);
-        assert!(ring.iter().all(|placed| !placed.is_stretched()), "at tick {tick}");
+        let ring =
+            rings.live(RingKind::Cyan, (97, 1013), tick, RING_INTRO_TICKS);
+        assert!(
+            ring.iter().all(|placed| !placed.is_stretched()),
+            "at tick {tick}"
+        );
     }
-    assert!(rings.live(RingKind::Cyan, (97, 1013), 0, 3).iter().any(Placed::is_stretched), "an arriving ring grows");
+    assert!(
+        rings
+            .live(RingKind::Cyan, (97, 1013), 0, 3)
+            .iter()
+            .any(Placed::is_stretched),
+        "an arriving ring grows"
+    );
 }
 
 #[test]
 fn a_ring_whose_arrival_has_not_begun_is_simply_there() {
     let rings = Rings::load();
-    let onto = |age| rings.live(RingKind::Gold, CENTRE, 50, age).iter().map(|placed| placed.onto).collect::<Vec<_>>();
+    let onto = |age| {
+        rings
+            .live(RingKind::Gold, CENTRE, 50, age)
+            .iter()
+            .map(|placed| placed.onto)
+            .collect::<Vec<_>>()
+    };
     assert_eq!(onto(-7), onto(RING_INTRO_TICKS));
 }
 
@@ -181,8 +272,9 @@ fn actor(life: Life, id: i64, timer: i64) -> Actor {
     }
 }
 
-/// The picture the old game's name for it means. The old game had one pair
-/// of tilted eggs; an egg about to hatch now rocks in a pair that keeps its cracks.
+/// The picture the old game's name for it means. The old game had one pair of
+/// tilted eggs; an egg about to hatch now rocks in a pair that keeps its
+/// cracks.
 fn prop<'a>(props: &'a Props, name: &str, life: Life) -> &'a Surface {
     match (name, life) {
         ("egg:INTACT", _) => props.egg(EggFrame::Whole),
@@ -195,29 +287,44 @@ fn prop<'a>(props: &'a Props, name: &str, life: Life) -> &'a Surface {
         ("egg:TILT_R", _) => props.egg(EggFrame::TiltRight),
         (GLINT, _) => props.glint(),
         _ => match name.split_once(':') {
-            Some(("shimmer", flicker)) => props.shimmer(flicker.parse().expect("a flicker")),
+            Some(("shimmer", flicker)) => {
+                props.shimmer(flicker.parse().expect("a flicker"))
+            }
             _ => panic!("the oracle drew {name}"),
         },
     }
 }
 
-/// Checks every moment the oracle recorded of actors living the life `what`, and returns how many there were.
+/// Checks every moment the oracle recorded of actors living the life `what`,
+/// and returns how many there were.
 fn assert_life(what: &str, life: Life) -> usize {
     let props = Props::load();
     let moments = moments().filter(|moment| moment.what == what);
     moments
         .map(|moment| {
             let [id, timer, tick] = moment.numbers;
-            let told = format!("{what} {id}, {timer} ticks left, at tick {tick}");
+            let told =
+                format!("{what} {id}, {timer} ticks left, at tick {tick}");
             let placed = props.shown_for(&actor(life, id, timer), CELL, tick);
-            assert_eq!(placed.len(), moment.drawn.len(), "{told}: how many pictures");
+            assert_eq!(
+                placed.len(),
+                moment.drawn.len(),
+                "{told}: how many pictures"
+            );
             for (placed, drawn) in placed.iter().zip(&moment.drawn) {
                 assert!(
-                    std::ptr::eq(placed.picture, prop(&props, drawn.name, life)),
+                    std::ptr::eq(
+                        placed.picture,
+                        prop(&props, drawn.name, life)
+                    ),
                     "{told}: the picture for {}",
                     drawn.name
                 );
-                assert!(!placed.is_stretched(), "{told}: {} is stretched", drawn.name);
+                assert!(
+                    !placed.is_stretched(),
+                    "{told}: {} is stretched",
+                    drawn.name
+                );
                 assert_fills(placed, drawn, CELL, &told);
             }
         })
@@ -226,14 +333,23 @@ fn assert_life(what: &str, life: Life) -> usize {
 
 #[test]
 fn an_egg_cracks_and_rocks_through_its_whole_life_as_it_did() {
-    assert_eq!(assert_life("EGG", Life::Egg), 361 + 151, "a first round's egg and a late round's, tick by tick");
+    assert_eq!(
+        assert_life("EGG", Life::Egg),
+        361 + 151,
+        "a first round's egg and a late round's, tick by tick"
+    );
 }
 
 #[test]
 fn a_hatching_egg_stands_open_with_a_glint_rising_in_it() {
     assert_eq!(assert_life("HATCHING", Life::Hatching), 2 * 61);
     let props = Props::load();
-    let glints = |timer| props.shown_for(&actor(Life::Hatching, 1, timer), CELL, 2).get(1).map(|glint| glint.onto.y);
+    let glints = |timer| {
+        props
+            .shown_for(&actor(Life::Hatching, 1, timer), CELL, 2)
+            .get(1)
+            .map(|glint| glint.onto.y)
+    };
     assert_eq!(glints(40), None, "too early for the glint");
     assert!(glints(30) > glints(1), "the glint rises as the hatching ends");
 }
@@ -251,5 +367,9 @@ fn a_rider_arrives_and_remounts_in_a_shimmer_that_blinks_out() {
 
 #[test]
 fn a_mounted_rival_has_no_prop() {
-    assert!(Props::load().shown_for(&actor(Life::Mounted, 3, 0), CELL, 9).is_empty());
+    assert!(
+        Props::load()
+            .shown_for(&actor(Life::Mounted, 3, 0), CELL, 9)
+            .is_empty()
+    );
 }

@@ -21,7 +21,11 @@ pub struct Ghost {
 impl Ghost {
     /// The ghost of `flight`, on the ground where every run begins.
     pub fn of(flight: &Flight) -> Ghost {
-        Ghost { state: State::new(flight.seed), inputs: flight.inputs.clone(), flown: 0 }
+        Ghost {
+            state: State::new(flight.seed),
+            inputs: flight.inputs.clone(),
+            flown: 0,
+        }
     }
 
     /// Flies the ghost's next tick. Once the flight is over this does nothing.
@@ -72,7 +76,10 @@ mod tests {
             step(&mut state, &inputs.next().expect("the flier never stops"));
             passed.push(state.clone());
         }
-        let flight = flown(seed, passed.len() - 1).1.flight().expect("recorded from its first tick");
+        let flight = flown(seed, passed.len() - 1)
+            .1
+            .flight()
+            .expect("recorded from its first tick");
         (passed, flight)
     }
 
@@ -97,8 +104,15 @@ mod tests {
         // The live run outlives it by a long way.
         (0..5000).for_each(|_| ghost.step());
         assert!(ghost.finished());
-        assert_eq!((ghost.state(), ghost.bird(), ghost.ticks_flown()), (None, None, ticks));
-        assert_eq!(Some(&ghost.state), passed.last(), "it stopped where the recorded run stopped");
+        assert_eq!(
+            (ghost.state(), ghost.bird(), ghost.ticks_flown()),
+            (None, None, ticks)
+        );
+        assert_eq!(
+            Some(&ghost.state),
+            passed.last(),
+            "it stopped where the recorded run stopped"
+        );
     }
 
     #[test]
@@ -121,8 +135,11 @@ mod tests {
         let (alone, _) = a_whole_run(77);
         let mut ghost = Ghost::of(&best);
         let mut live = State::new(77);
-        // The live run dies its deaths and ends; the ghost flies on to its own end.
-        for (tick, input) in wander(77).take(passed.len().max(alone.len())).enumerate() {
+        // The live run dies its deaths and ends; the ghost flies on to its own
+        // end.
+        for (tick, input) in
+            wander(77).take(passed.len().max(alone.len())).enumerate()
+        {
             assert_eq!(ghost.state(), passed[..passed.len() - 1].get(tick));
             if live.shell != Shell::GameOver {
                 assert_eq!(live, alone[tick]);
@@ -144,6 +161,9 @@ mod tests {
             seen += usize::from(ghost.bird().is_some());
             ghost.step();
         }
-        assert!(seen > 0 && seen < best.summary().ticks, "the run had deaths, and a bird between them");
+        assert!(
+            seen > 0 && seen < best.summary().ticks,
+            "the run had deaths, and a bird between them"
+        );
     }
 }

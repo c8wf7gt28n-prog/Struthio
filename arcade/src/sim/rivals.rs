@@ -1,4 +1,5 @@
-//! How rivals fly: every class has its nerve, every ghost its idea of where to go.
+//! How rivals fly: every class has its nerve, every ghost its idea of where to
+//! go.
 use super::physics::short_way;
 use super::rng;
 use super::rules::*;
@@ -20,6 +21,7 @@ pub struct Plan {
     wants_flap: bool,
     dir: i64,
 }
+
 impl Plan {
     pub fn unpack(phase: i64) -> Plan {
         Plan {
@@ -29,13 +31,17 @@ impl Plan {
             dir: [0, -1, 1, 0][(phase & 3) as usize],
         }
     }
+
     fn pack(self) -> i64 {
         let dir = match self.dir {
             -1 => 1,
             1 => 2,
             _ => 0,
         };
-        (self.window << 7) | (self.flap_cooldown << 3) | (i64::from(self.wants_flap) << 2) | dir
+        (self.window << 7)
+            | (self.flap_cooldown << 3)
+            | (i64::from(self.wants_flap) << 2)
+            | dir
     }
 }
 
@@ -96,7 +102,8 @@ fn decide(state: &mut State, index: usize) -> Plan {
     }
     // Never into the lava.
     wants_flap |= actor.body.y + 25 * 256 > (LAVA_Y_PX - 24) * 256;
-    let window = if hunting { 4 } else { (patience + (5 - actor.tier) * 3).max(4) };
+    let window =
+        if hunting { 4 } else { (patience + (5 - actor.tier) * 3).max(4) };
     Plan { window, flap_cooldown: 0, wants_flap, dir }
 }
 
@@ -109,7 +116,8 @@ fn target(ghost: Ghost, me: &Body, player: &Body, centre_y: i64) -> (i64, i64) {
         Ghost::Pinky => ahead,
         Ghost::Inky => (2 * CENTRE_X - ahead.0, 2 * centre_y - ahead.1),
         Ghost::Clyde => {
-            let near = short_way(me.x, player.x).abs() <= SHY_RADIUS && (player.y - me.y).abs() <= SHY_RADIUS;
+            let near = short_way(me.x, player.x).abs() <= SHY_RADIUS
+                && (player.y - me.y).abs() <= SHY_RADIUS;
             if !near {
                 return (player.x, player.y);
             }

@@ -31,7 +31,8 @@ pub struct Beat {
 }
 
 impl Beat {
-    const BOTH_WINGS: Beat = Beat { kind: Flap::Straight, chord: true, late: false };
+    const BOTH_WINGS: Beat =
+        Beat { kind: Flap::Straight, chord: true, late: false };
 
     const fn of(side: Side) -> Beat {
         let kind = match side {
@@ -73,11 +74,21 @@ impl Beats {
     /// One wing was pressed at `now_ms`; `other_held` says that the other one
     /// is down. If that was pressed inside the chord window, its beat is
     /// straightened rather than followed by a second one, and this is true.
-    pub fn wing(&mut self, side: Side, now_ms: f64, other_held: bool, grace: &Grace) -> bool {
+    pub fn wing(
+        &mut self,
+        side: Side,
+        now_ms: f64,
+        other_held: bool,
+        grace: &Grace,
+    ) -> bool {
         let window = if other_held { grace.chord_ms } else { CHORD_WINDOW_MS };
-        let first = self.lone_wing.take().filter(|first| first.side != side && now_ms - first.at_ms <= window);
+        let first = self.lone_wing.take().filter(|first| {
+            first.side != side && now_ms - first.at_ms <= window
+        });
         match first {
-            Some(first) => self.straighten(Beat::of(first.side), grace.late_wing),
+            Some(first) => {
+                self.straighten(Beat::of(first.side), grace.late_wing)
+            }
             None => {
                 self.lone_wing = Some(LoneWing { side, at_ms: now_ms });
                 self.flap(Beat::of(side));
@@ -164,7 +175,9 @@ mod tests {
     const GIVEN: &Grace = &Grace::GIVEN;
 
     fn flown(beats: &mut Beats) -> Vec<(Flap, bool)> {
-        std::iter::from_fn(|| beats.next_flap(true)).map(|beat| (beat.kind, beat.chord)).collect()
+        std::iter::from_fn(|| beats.next_flap(true))
+            .map(|beat| (beat.kind, beat.chord))
+            .collect()
     }
 
     #[test]
@@ -180,7 +193,10 @@ mod tests {
         let mut beats = Beats::default();
         beats.wing(Side::Left, 1000.0, false, GIVEN);
         beats.wing(Side::Right, 1100.5, false, GIVEN);
-        assert_eq!(flown(&mut beats), [(Flap::Left, false), (Flap::Right, false)]);
+        assert_eq!(
+            flown(&mut beats),
+            [(Flap::Left, false), (Flap::Right, false)]
+        );
     }
 
     #[test]
@@ -201,7 +217,11 @@ mod tests {
         assert_eq!(flown(&mut beats), [(Flap::Right, false)]);
         assert!(beats.wing(Side::Left, 50.0, true, GIVEN));
         let straightened = Beat { late: true, ..Beat::BOTH_WINGS };
-        assert_eq!(beats.next_flap(false), Some(straightened), "though the wings are still coming down");
+        assert_eq!(
+            beats.next_flap(false),
+            Some(straightened),
+            "though the wings are still coming down"
+        );
         assert_eq!(beats.next_flap(false), None);
     }
 
@@ -221,7 +241,10 @@ mod tests {
         beats.wing(Side::Left, 0.0, false, GIVEN);
         beats.wing(Side::Right, 10.0, false, GIVEN);
         beats.wing(Side::Left, 20.0, false, GIVEN);
-        assert_eq!(flown(&mut beats), [(Flap::Straight, true), (Flap::Left, false)]);
+        assert_eq!(
+            flown(&mut beats),
+            [(Flap::Straight, true), (Flap::Left, false)]
+        );
     }
 
     #[test]
@@ -229,7 +252,10 @@ mod tests {
         let mut beats = Beats::default();
         beats.wing(Side::Left, 0.0, false, GIVEN);
         beats.wing(Side::Left, 10.0, false, GIVEN);
-        assert_eq!(flown(&mut beats), [(Flap::Left, false), (Flap::Left, false)]);
+        assert_eq!(
+            flown(&mut beats),
+            [(Flap::Left, false), (Flap::Left, false)]
+        );
     }
 
     #[test]
@@ -249,11 +275,19 @@ mod tests {
         for _ in 0..7 {
             assert_eq!(beats.next_flap(false), None);
         }
-        assert_eq!(beats.next_flap(true), Some(Beat::BOTH_WINGS), "seven ticks is not too long");
+        assert_eq!(
+            beats.next_flap(true),
+            Some(Beat::BOTH_WINGS),
+            "seven ticks is not too long"
+        );
         for _ in 0..8 {
             assert_eq!(beats.next_flap(false), None);
         }
-        assert_eq!(beats.next_flap(true), None, "the second beat waited eight ticks and is gone");
+        assert_eq!(
+            beats.next_flap(true),
+            None,
+            "the second beat waited eight ticks and is gone"
+        );
     }
 
     #[test]

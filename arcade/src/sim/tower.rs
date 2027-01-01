@@ -46,62 +46,189 @@ pub struct Island {
     pub motion: Motion,
 }
 
-const fn island(id: &'static str, [x, y, w]: [i64; 3], look: usize, mirror: bool, motion: Motion) -> Island {
+const fn island(
+    id: &'static str,
+    [x, y, w]: [i64; 3],
+    look: usize,
+    mirror: bool,
+    motion: Motion,
+) -> Island {
     Island { id, rect: [x, y, w, 8], look, mirror, motion }
 }
 
 pub const GROUND: usize = 0;
 pub const ISLAND_COUNT: usize = 43;
+
 pub static ISLANDS: [Island; ISLAND_COUNT] = [
-    Island { id: "GROUND", rect: [0, GROUND_Y, 256, 16], look: 0, mirror: false, motion: Motion::Still },
+    Island {
+        id: "GROUND",
+        rect: [0, GROUND_Y, 256, 16],
+        look: 0,
+        mirror: false,
+        motion: Motion::Still,
+    },
     // 1 Launch pad: low perches either side of the grid floor.
     island("T01", [14, 284, 56], 5, false, Motion::Still),
     island("T02", [182, 280, 54], 4, true, Motion::Still),
     island("T03", [98, 236, 54], 7, false, Motion::Still),
-    island("T04", [222, 196, 50], 2, true, Motion::Bob { amplitude: 5, period: 300, offset: 40 }),
+    island(
+        "T04",
+        [222, 196, 50],
+        2,
+        true,
+        Motion::Bob { amplitude: 5, period: 300, offset: 40 },
+    ),
     island("T05", [34, 188, 52], 1, false, Motion::Still),
     // 2 Staircase: a rest island, then steps climbing left to right.
     island("T06", [98, 148, 88], 9, false, Motion::Still),
-    island("T07", [16, 106, 50], 3, true, Motion::Drift { amplitude: 10, period: 360, offset: 0 }),
+    island(
+        "T07",
+        [16, 106, 50],
+        3,
+        true,
+        Motion::Drift { amplitude: 10, period: 360, offset: 0 },
+    ),
     island("T08", [200, 98, 50], 7, true, Motion::Still),
-    island("T09", [68, 62, 46], 6, false, Motion::Bob { amplitude: 6, period: 320, offset: 120 }),
+    island(
+        "T09",
+        [68, 62, 46],
+        6,
+        false,
+        Motion::Bob { amplitude: 6, period: 320, offset: 120 },
+    ),
     island("T10", [128, 20, 52], 2, false, Motion::Still),
-    island("T11", [188, -24, 54], 4, true, Motion::Bob { amplitude: 5, period: 400, offset: 200 }),
+    island(
+        "T11",
+        [188, -24, 54],
+        4,
+        true,
+        Motion::Bob { amplitude: 5, period: 400, offset: 200 },
+    ),
     // 3 Twin columns: two ladders around an open central shaft.
     island("T12", [18, -50, 52], 1, false, Motion::Still),
-    island("T13", [196, -80, 50], 3, true, Motion::Bob { amplitude: 6, period: 340, offset: 60 }),
+    island(
+        "T13",
+        [196, -80, 50],
+        3,
+        true,
+        Motion::Bob { amplitude: 6, period: 340, offset: 60 },
+    ),
     island("T14", [32, -106, 48], 6, false, Motion::Still),
-    island("T15", [186, -136, 54], 7, true, Motion::Drift { amplitude: 8, period: 380, offset: 150 }),
+    island(
+        "T15",
+        [186, -136, 54],
+        7,
+        true,
+        Motion::Drift { amplitude: 8, period: 380, offset: 150 },
+    ),
     island("T16", [14, -162, 52], 2, true, Motion::Still),
-    island("T17", [200, -192, 48], 6, true, Motion::Bob { amplitude: 6, period: 300, offset: 220 }),
+    island(
+        "T17",
+        [200, -192, 48],
+        6,
+        true,
+        Motion::Bob { amplitude: 6, period: 300, offset: 220 },
+    ),
     island("T18", [30, -218, 50], 3, false, Motion::Still),
     // 4 Rest and drift: a wide landing, then islands that move.
     island("T19", [96, -256, 96], 9, true, Motion::Still),
-    island("T20", [214, -306, 50], 2, false, Motion::Drift { amplitude: 12, period: 420, offset: 0 }),
+    island(
+        "T20",
+        [214, -306, 50],
+        2,
+        false,
+        Motion::Drift { amplitude: 12, period: 420, offset: 0 },
+    ),
     island("T21", [30, -314, 54], 5, true, Motion::Still),
-    island("T22", [124, -360, 54], 4, false, Motion::Bob { amplitude: 6, period: 460, offset: 0 }),
+    island(
+        "T22",
+        [124, -360, 54],
+        4,
+        false,
+        Motion::Bob { amplitude: 6, period: 460, offset: 0 },
+    ),
     island("T23", [30, -404, 50], 1, true, Motion::Still),
     // 5 Staircase back: right to left, across the wrap seam.
     island("T24", [200, -414, 52], 7, false, Motion::Still),
-    island("T25", [138, -458, 50], 3, true, Motion::Drift { amplitude: 10, period: 360, offset: 90 }),
+    island(
+        "T25",
+        [138, -458, 50],
+        3,
+        true,
+        Motion::Drift { amplitude: 10, period: 360, offset: 90 },
+    ),
     island("T26", [76, -502, 52], 1, false, Motion::Still),
     island("T27", [214, -506, 76], 8, true, Motion::Still),
-    island("T28", [14, -546, 54], 4, false, Motion::Bob { amplitude: 6, period: 330, offset: 30 }),
-    island("T29", [208, -590, 48], 6, true, Motion::Drift { amplitude: 8, period: 340, offset: 170 }),
+    island(
+        "T28",
+        [14, -546, 54],
+        4,
+        false,
+        Motion::Bob { amplitude: 6, period: 330, offset: 30 },
+    ),
+    island(
+        "T29",
+        [208, -590, 48],
+        6,
+        true,
+        Motion::Drift { amplitude: 8, period: 340, offset: 170 },
+    ),
     // 6 The void: open sky, one rest island and two stones.
     island("T30", [92, -640, 92], 9, false, Motion::Still),
-    island("T31", [196, -722, 46], 6, false, Motion::Drift { amplitude: 14, period: 380, offset: 0 }),
-    island("T32", [24, -736, 50], 2, true, Motion::Bob { amplitude: 6, period: 360, offset: 110 }),
+    island(
+        "T31",
+        [196, -722, 46],
+        6,
+        false,
+        Motion::Drift { amplitude: 14, period: 380, offset: 0 },
+    ),
+    island(
+        "T32",
+        [24, -736, 50],
+        2,
+        true,
+        Motion::Bob { amplitude: 6, period: 360, offset: 110 },
+    ),
     // 7 Crown: an arc of islands with a drifting keystone above.
     island("T33", [6, -812, 52], 5, false, Motion::Still),
     island("T34", [200, -816, 52], 4, true, Motion::Still),
-    island("T35", [60, -862, 50], 7, false, Motion::Drift { amplitude: 8, period: 380, offset: 0 }),
-    island("T36", [146, -866, 50], 1, true, Motion::Bob { amplitude: 6, period: 320, offset: 160 }),
+    island(
+        "T35",
+        [60, -862, 50],
+        7,
+        false,
+        Motion::Drift { amplitude: 8, period: 380, offset: 0 },
+    ),
+    island(
+        "T36",
+        [146, -866, 50],
+        1,
+        true,
+        Motion::Bob { amplitude: 6, period: 320, offset: 160 },
+    ),
     island("T37", [92, -912, 76], 8, false, Motion::Still),
-    island("T38", [210, -948, 46], 3, true, Motion::Drift { amplitude: 12, period: 340, offset: 0 }),
+    island(
+        "T38",
+        [210, -948, 46],
+        3,
+        true,
+        Motion::Drift { amplitude: 12, period: 340, offset: 0 },
+    ),
     // 8 Summit: side perches and the pedestal under the moon.
-    island("T39", [20, -990, 52], 2, false, Motion::Drift { amplitude: 8, period: 360, offset: 250 }),
-    island("T40", [104, -1034, 46], 6, true, Motion::Bob { amplitude: 8, period: 400, offset: 0 }),
+    island(
+        "T39",
+        [20, -990, 52],
+        2,
+        false,
+        Motion::Drift { amplitude: 8, period: 360, offset: 250 },
+    ),
+    island(
+        "T40",
+        [104, -1034, 46],
+        6,
+        true,
+        Motion::Bob { amplitude: 8, period: 400, offset: 0 },
+    ),
     island("T41", [8, -1086, 50], 3, false, Motion::Still),
     island("T42", [150, -1066, 92], 9, true, Motion::Still),
 ];
@@ -156,7 +283,8 @@ pub fn round_rules(round: i64) -> RoundRules {
 }
 
 impl RoundRules {
-    /// Where the ring hangs that an event calls number `order`: the first of a round is 1.
+    /// Where the ring hangs that an event calls number `order`: the first of a
+    /// round is 1.
     pub fn ring(&self, order: i64) -> Option<[i64; 2]> {
         let before = usize::try_from(order - 1).ok()?;
         self.rings.get(before).copied()
@@ -191,7 +319,9 @@ pub fn class_for(y: i64, rules: &RoundRules, draw: u32) -> Class {
 pub fn spawn_point(island: usize) -> [i64; 2] {
     const FEET: i64 = super::rules::BIRD.bottom;
     match ISLANDS.get(island) {
-        Some(Island { rect: [x, y, w, _], .. }) if island != GROUND => [(x + w / 2 - 14).rem_euclid(256), y - FEET],
+        Some(Island { rect: [x, y, w, _], .. }) if island != GROUND => {
+            [(x + w / 2 - 14).rem_euclid(256), y - FEET]
+        }
         _ => [32, GROUND_Y - FEET],
     }
 }

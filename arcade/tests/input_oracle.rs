@@ -14,9 +14,12 @@ const FLIGHTS: &str = include_str!("golden/input/flights.txt");
 /// The numbered lines of one flight.
 fn flight(name: &str) -> impl Iterator<Item = (usize, &'static str)> {
     let title = format!("flight {name}");
-    let lines = FLIGHTS.lines().enumerate().map(|(index, line)| (index + 1, line));
-    let found =
-        lines.skip_while(move |(_, line)| *line != title).skip(1).take_while(|(_, line)| !line.starts_with("flight "));
+    let lines =
+        FLIGHTS.lines().enumerate().map(|(index, line)| (index + 1, line));
+    let found = lines
+        .skip_while(move |(_, line)| *line != title)
+        .skip(1)
+        .take_while(|(_, line)| !line.starts_with("flight "));
     let mut found = found.peekable();
     assert!(found.peek().is_some(), "no flight is called {name}");
     found
@@ -30,11 +33,14 @@ fn side(word: &str) -> Side {
     if word == "L" { Side::Left } else { Side::Right }
 }
 
-/// One tick of the controls, written the way the recordings write their answers.
-/// Taps are left out: the old game had page buttons where the new one has taps.
+/// One tick of the controls, written the way the recordings write their
+/// answers. Taps are left out: the old game had page buttons where the new one
+/// has taps.
 fn answer(controls: &mut Controls, can_flap: &str, facing: &str) -> String {
-    let input = controls.tick(Bird { can_flap: can_flap == "1", facing: side(facing) });
-    let lit = |side, letter| if controls.wing_held(side) { letter } else { '-' };
+    let input =
+        controls.tick(Bird { can_flap: can_flap == "1", facing: side(facing) });
+    let lit =
+        |side, letter| if controls.wing_held(side) { letter } else { '-' };
     let (left, right) = (lit(Side::Left, 'L'), lit(Side::Right, 'R'));
     let letter = |made: Move| match made {
         Move::Up => Some("U"),
@@ -46,12 +52,15 @@ fn answer(controls: &mut Controls, can_flap: &str, facing: &str) -> String {
         Move::Back => Some("B"),
         Move::Tap { .. } => None,
     };
-    let moves: Vec<&str> = controls.moves().into_iter().filter_map(letter).collect();
-    let moves = if moves.is_empty() { "-".to_string() } else { moves.join(",") };
+    let moves: Vec<&str> =
+        controls.moves().into_iter().filter_map(letter).collect();
+    let moves =
+        if moves.is_empty() { "-".to_string() } else { moves.join(",") };
     format!("= {:02x} {left}{right} {moves}", input.to_byte())
 }
 
-/// Flies a flight and checks every answer. Returns the controls as it leaves them.
+/// Flies a flight and checks every answer. Returns the controls as it leaves
+/// them.
 fn fly(name: &str) -> Controls {
     let mut controls = Controls::with_grace(Device::Touch, Grace::NONE);
     let mut now_ms = 0.0;
@@ -61,7 +70,10 @@ fn fly(name: &str) -> Controls {
         match words[..] {
             ["at", ms] => now_ms = number(ms),
             ["pads", lx, ly, lw, lh, rx, ry, rw, rh] => {
-                controls.set_wing_pads(WingPads::of([lx, ly, lw, lh].map(number), [rx, ry, rw, rh].map(number)));
+                controls.set_wing_pads(WingPads::of(
+                    [lx, ly, lw, lh].map(number),
+                    [rx, ry, rw, rh].map(number),
+                ));
             }
             ["ptr", id, phase, x, y] => {
                 let phase = match phase {
@@ -71,33 +83,71 @@ fn fly(name: &str) -> Controls {
                     _ => Phase::Cancel,
                 };
                 controls.signal(
-                    &Signal::Pointer { id: number(id), phase, tool: Tool::Finger, x: number(x), y: number(y) },
+                    &Signal::Pointer {
+                        id: number(id),
+                        phase,
+                        tool: Tool::Finger,
+                        x: number(x),
+                        y: number(y),
+                    },
                     now_ms,
                 );
             }
             ["key", code, phase] => {
-                controls
-                    .signal(&Signal::Key { code: code.into(), down: phase != "up", repeat: phase == "repeat" }, now_ms);
+                controls.signal(
+                    &Signal::Key {
+                        code: code.into(),
+                        down: phase != "up",
+                        repeat: phase == "repeat",
+                    },
+                    now_ms,
+                );
             }
             ["pad", index, standard, buttons, axes] => {
-                let buttons = u32::from_str_radix(buttons, 16).expect("buttons are written in hex");
-                let axes = axes.split(',').filter(|axis| *axis != "-").map(number).collect();
-                controls
-                    .signal(&Signal::Pad { index: number(index), standard: standard == "1", buttons, axes }, now_ms);
+                let buttons = u32::from_str_radix(buttons, 16)
+                    .expect("buttons are written in hex");
+                let axes = axes
+                    .split(',')
+                    .filter(|axis| *axis != "-")
+                    .map(number)
+                    .collect();
+                controls.signal(
+                    &Signal::Pad {
+                        index: number(index),
+                        standard: standard == "1",
+                        buttons,
+                        axes,
+                    },
+                    now_ms,
+                );
             }
-            ["gone", index] => controls.signal(&Signal::PadGone { index: number(index) }, now_ms),
-            ["mode", mode] => controls.set_mode(if mode == "fly" { Mode::Flying } else { Mode::Menu }),
+            ["gone", index] => controls
+                .signal(&Signal::PadGone { index: number(index) }, now_ms),
+            ["mode", mode] => controls.set_mode(if mode == "fly" {
+                Mode::Flying
+            } else {
+                Mode::Menu
+            }),
             ["letgo"] => controls.let_go(),
             ["blur"] => controls.signal(&Signal::Focus(false), now_ms),
-            ["tick", can_flap, facing] => heard = Some(answer(&mut controls, can_flap, facing)),
-            ["=", ..] => assert_eq!(heard.take().as_deref(), Some(line), "{name}, line {line_number} of flights.txt"),
-            _ => panic!("line {line_number} of flights.txt cannot be read: {line:?}"),
+            ["tick", can_flap, facing] => {
+                heard = Some(answer(&mut controls, can_flap, facing))
+            }
+            ["=", ..] => assert_eq!(
+                heard.take().as_deref(),
+                Some(line),
+                "{name}, line {line_number} of flights.txt"
+            ),
+            _ => panic!(
+                "line {line_number} of flights.txt cannot be read: {line:?}"
+            ),
         }
     }
     controls
 }
 
-/// One test for each flight, and one more that no flight in the file is left unflown.
+/// One test for each flight, and one more that no flight in the file is left
+/// unflown.
 macro_rules! flights {
     ($($name:ident)+) => {
         $(

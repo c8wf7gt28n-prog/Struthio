@@ -40,11 +40,17 @@ impl Glow {
         let mut glow = Glow::default();
         for (y, row) in light.rows().enumerate() {
             let mut x = 0;
-            for run in row.chunk_by(|&left, &right| (left == CLEAR) == (right == CLEAR)) {
+            for run in row
+                .chunk_by(|&left, &right| (left == CLEAR) == (right == CLEAR))
+            {
                 if run[0] != CLEAR {
                     let start = glow.light.len() as u32;
                     glow.light.extend_from_slice(run);
-                    glow.runs.push(Run { x, y: y as u32, light: start..glow.light.len() as u32 });
+                    glow.runs.push(Run {
+                        x,
+                        y: y as u32,
+                        light: start..glow.light.len() as u32,
+                    });
                 }
                 x += run.len() as u32;
             }
@@ -57,7 +63,8 @@ impl Glow {
         self.runs.iter().map(|run| GlowRun {
             x: run.x as usize,
             y: run.y as usize,
-            light: &self.light[run.light.start as usize..run.light.end as usize],
+            light: &self.light
+                [run.light.start as usize..run.light.end as usize],
         })
     }
 
@@ -86,7 +93,8 @@ pub fn glow_gain(tick: i64, beat: f32) -> f32 {
     // A drive that is not a number at all is no drive.
     let drive = if beat.is_nan() { 0.0 } else { beat.clamp(0.0, 1.0) };
     let breath = (1.0 + BREATH_FLOOR) / 2.0
-        + (1.0 - BREATH_FLOOR) / 2.0 * wave((tick as f64 / BREATH_TICKS).rem_euclid(1.0) as f32);
+        + (1.0 - BREATH_FLOOR) / 2.0
+            * wave((tick as f64 / BREATH_TICKS).rem_euclid(1.0) as f32);
     (RESTING_GAIN + BEAT_GAIN * drive) * breath
 }
 
@@ -101,19 +109,23 @@ fn wave(along: f32) -> f32 {
 const EMBERS: f32 = 0.1;
 /// ...and this much where it is hottest.
 const HOTTEST: f32 = 0.95;
-/// The heat comes along an island in waves, each so many frame pixels long and passing a place in so many ticks;
-/// the second runs against the first, more slowly, so that no two swells of heat are alike. Both go evenly into the
-/// width of the world, and so the ground, which goes all the way round it, has no seam.
+/// The heat comes along an island in waves, each so many frame pixels long and
+/// passing a place in so many ticks; the second runs against the first, more
+/// slowly, so that no two swells of heat are alike. Both go evenly into the
+/// width of the world, and so the ground, which goes all the way round it, has
+/// no seam.
 const SWELLS: [(f32, f32); 2] = [(128.0, 200.0), (192.0, -340.0)];
 /// How much of the heat is the first wave's.
 const FIRST_SWELL: f32 = 0.6;
 /// From one island to the next the waves are this much of a cycle further on.
 const ISLANDS_APART: f32 = 0.38;
 
-/// The heat in an island's lava at a tick: how much of every pixel of its [`Glow`] to add in each column.
+/// The heat in an island's lava at a tick: how much of every pixel of its
+/// [`Glow`] to add in each column.
 ///
-/// Every island has waves of its own, and they run the other way on every second one. Players who ask for less
-/// motion get none of it: do not draw it for them.
+/// Every island has waves of its own, and they run the other way on every
+/// second one. Players who ask for less motion get none of it: do not draw it
+/// for them.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Flow {
     /// How far along its cycle each wave is at the island's first column.
@@ -127,20 +139,25 @@ impl Flow {
     pub fn of(number: usize, tick: i64) -> Flow {
         let way = if number.is_multiple_of(2) { 1.0 } else { -1.0 };
         let start = number as f32 * ISLANDS_APART;
-        let phases =
-            SWELLS.map(|(_, ticks)| (start - (tick as f64 / f64::from(ticks)).rem_euclid(1.0) as f32).rem_euclid(1.0));
+        let phases = SWELLS.map(|(_, ticks)| {
+            (start - (tick as f64 / f64::from(ticks)).rem_euclid(1.0) as f32)
+                .rem_euclid(1.0)
+        });
         Flow { phases, way }
     }
 
-    /// The share of the lava's light to add in a `column` of the island's picture, of 255.
+    /// The share of the lava's light to add in a `column` of the island's
+    /// picture, of 255.
     pub fn heat(&self, column: usize) -> u32 {
         let along = column as f32 * self.way;
         let [first, second] = [0, 1].map(|swell| {
-            let cycle = (along / SWELLS[swell].0 + self.phases[swell]).rem_euclid(1.0);
+            let cycle =
+                (along / SWELLS[swell].0 + self.phases[swell]).rem_euclid(1.0);
             0.5 + 0.5 * wave(cycle)
         });
         let heat = FIRST_SWELL * first + (1.0 - FIRST_SWELL) * second;
-        // Squared: the swells are short and hot, and the stretches between them long and dark.
+        // Squared: the swells are short and hot, and the stretches between them
+        // long and dark.
         ((EMBERS + (HOTTEST - EMBERS) * heat * heat) * 255.0) as u32
     }
 }
@@ -158,18 +175,38 @@ mod tests {
         light.row_mut(1)[4] = ember;
         let glow = Glow::of(&light);
         let runs: Vec<GlowRun> = glow.runs().collect();
-        assert_eq!(runs, [GlowRun { x: 1, y: 0, light: &[ember, ember] }, GlowRun { x: 4, y: 1, light: &[ember] }]);
+        assert_eq!(
+            runs,
+            [
+                GlowRun { x: 1, y: 0, light: &[ember, ember] },
+                GlowRun { x: 4, y: 1, light: &[ember] }
+            ]
+        );
     }
 
     #[test]
     fn the_glow_breathes_and_every_beat_lifts_it() {
-        let gains: Vec<f32> = (0..252).map(|tick| glow_gain(tick, 0.0)).collect();
+        let gains: Vec<f32> =
+            (0..252).map(|tick| glow_gain(tick, 0.0)).collect();
         let (dimmest, brightest) =
-            gains.iter().fold((f32::MAX, f32::MIN), |(low, high), &gain| (low.min(gain), high.max(gain)));
-        assert!((dimmest - 0.02).abs() < 0.001 && (brightest - 0.04).abs() < 0.001, "{dimmest} to {brightest}");
+            gains.iter().fold((f32::MAX, f32::MIN), |(low, high), &gain| {
+                (low.min(gain), high.max(gain))
+            });
+        assert!(
+            (dimmest - 0.02).abs() < 0.001 && (brightest - 0.04).abs() < 0.001,
+            "{dimmest} to {brightest}"
+        );
         for tick in [0, 31, 100] {
-            assert!((glow_gain(tick, 1.0) / glow_gain(tick, 0.0) - 3.0).abs() < 0.001, "a full beat triples the glow");
-            assert_eq!(glow_gain(tick, 7.0), glow_gain(tick, 1.0), "a drive past its range is held to it");
+            assert!(
+                (glow_gain(tick, 1.0) / glow_gain(tick, 0.0) - 3.0).abs()
+                    < 0.001,
+                "a full beat triples the glow"
+            );
+            assert_eq!(
+                glow_gain(tick, 7.0),
+                glow_gain(tick, 1.0),
+                "a drive past its range is held to it"
+            );
         }
     }
 
@@ -188,14 +225,25 @@ mod tests {
     fn lava_is_never_cold_and_its_heat_comes_in_swells() {
         for (number, tick) in [(0, 0), (7, 31), (42, 86_400 * 60)] {
             let heats = heats(number, tick);
-            let (coldest, hottest) = (*heats.iter().min().unwrap(), *heats.iter().max().unwrap());
+            let (coldest, hottest) =
+                (*heats.iter().min().unwrap(), *heats.iter().max().unwrap());
             assert!(
-                coldest >= (EMBERS * 255.0) as u32 && hottest <= (HOTTEST * 255.0) as u32,
+                coldest >= (EMBERS * 255.0) as u32
+                    && hottest <= (HOTTEST * 255.0) as u32,
                 "{coldest} to {hottest}"
             );
-            assert!(hottest > 4 * coldest, "island {number} at {tick}: {coldest} to {hottest}");
-            let hot = heats.iter().filter(|heat| **heat > (coldest + hottest) / 2).count();
-            assert!(hot * 3 < heats.len(), "the swells are short and the dark between them long: {hot} columns hot");
+            assert!(
+                hottest > 4 * coldest,
+                "island {number} at {tick}: {coldest} to {hottest}"
+            );
+            let hot = heats
+                .iter()
+                .filter(|heat| **heat > (coldest + hottest) / 2)
+                .count();
+            assert!(
+                hot * 3 < heats.len(),
+                "the swells are short and the dark between them long: {hot} columns hot"
+            );
         }
     }
 
@@ -204,7 +252,10 @@ mod tests {
         // Watched for the first wave alone, a tenth of its length at a time.
         let step = SWELLS[0].1 as i64 / 10;
         let moved = |number: usize| {
-            let (before, after) = (hottest(&heats(number, 0)[..128]), hottest(&heats(number, step)[..128]));
+            let (before, after) = (
+                hottest(&heats(number, 0)[..128]),
+                hottest(&heats(number, step)[..128]),
+            );
             (after as i32 - before as i32 + 64).rem_euclid(128) - 64
         };
         assert_ne!(heats(4, 0), heats(4, 1), "from one tick to the next");
@@ -215,12 +266,20 @@ mod tests {
     fn the_ground_goes_round_the_world_and_its_heat_has_no_seam() {
         for tick in [0, 77, 12_345] {
             let flow = Flow::of(0, tick);
-            assert!((0..96).all(|column| flow.heat(column).abs_diff(flow.heat(column + 768)) <= 1), "at {tick}");
+            assert!(
+                (0..96).all(|column| flow
+                    .heat(column)
+                    .abs_diff(flow.heat(column + 768))
+                    <= 1),
+                "at {tick}"
+            );
         }
     }
 
     #[test]
     fn every_island_has_heat_of_its_own() {
-        assert!((1..42).all(|number| heats(number, 500) != heats(number + 2, 500)));
+        assert!(
+            (1..42).all(|number| heats(number, 500) != heats(number + 2, 500))
+        );
     }
 }

@@ -21,7 +21,8 @@ pub const fn rgba(hex: u32, alpha: u8) -> Pixel {
     premultiply((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, alpha)
 }
 
-/// Every channel of a pixel multiplied by `by / 255` and rounded: `by` is 0 to 255.
+/// Every channel of a pixel multiplied by `by / 255` and rounded: `by` is 0 to
+/// 255.
 #[inline]
 pub const fn scaled(pixel: Pixel, by: u32) -> Pixel {
     let low = (pixel & PAIR) * by + HALF;
@@ -59,10 +60,14 @@ pub(crate) const fn stopped(pair: u32) -> u32 {
 pub const fn tinted(pixel: Pixel, by: Pixel) -> Pixel {
     const fn channel(pixel: Pixel, by: Pixel, at: u32) -> Pixel {
         let product = (pixel >> at & 0xFF) * (by >> at & 0xFF) + 128;
-        // Divided by 255 and rounded, as `scaled` does it: the compiler can do this four pixels at a time.
+        // Divided by 255 and rounded, as `scaled` does it: the compiler can do
+        // this four pixels at a time.
         ((product + (product >> 8)) >> 8) << at
     }
-    channel(pixel, by, 0) | channel(pixel, by, 8) | channel(pixel, by, 16) | channel(pixel, by, 24)
+    channel(pixel, by, 0)
+        | channel(pixel, by, 8)
+        | channel(pixel, by, 16)
+        | channel(pixel, by, 24)
 }
 
 /// A colour between two: `from` at 0, `to` at 255.
@@ -80,7 +85,11 @@ mod tests {
 
     fn nearly(a: Pixel, b: [f64; 4], what: &str) {
         for (got, want) in unpack(a).into_iter().zip(b) {
-            assert!((f64::from(got) - want).abs() <= 1.0, "{what}: {:?} is not {b:?}", unpack(a));
+            assert!(
+                (f64::from(got) - want).abs() <= 1.0,
+                "{what}: {:?} is not {b:?}",
+                unpack(a)
+            );
         }
     }
 
@@ -89,8 +98,13 @@ mod tests {
         for channel in 0..=255u32 {
             for by in 0..=255u32 {
                 let want = (channel * by + 127) / 255;
-                let pixel = pack(channel as u8, 0, channel as u8, channel as u8);
-                assert_eq!(unpack(scaled(pixel, by)), [want as u8, 0, want as u8, want as u8], "{channel} by {by}");
+                let pixel =
+                    pack(channel as u8, 0, channel as u8, channel as u8);
+                assert_eq!(
+                    unpack(scaled(pixel, by)),
+                    [want as u8, 0, want as u8, want as u8],
+                    "{channel} by {by}"
+                );
             }
         }
     }
@@ -107,7 +121,12 @@ mod tests {
                     let [ur, ug, ub, ua] = unpack(under).map(f64::from);
                     nearly(
                         over(under, pixel),
-                        [r + ur * through, g + ug * through, b + ub * through, a + ua * through],
+                        [
+                            r + ur * through,
+                            g + ug * through,
+                            b + ub * through,
+                            a + ua * through,
+                        ],
                         "over",
                     );
                 }
@@ -128,7 +147,13 @@ mod tests {
         assert_eq!(lit(rgb(0x102030), 0), rgb(0x102030));
         for (under, light) in every_two_bytes() {
             let sum = under.saturating_add(light);
-            assert_eq!(unpack(lit(pack(under, light, 0, under), pack(light, under, 7, light))), [sum, sum, 7, sum]);
+            assert_eq!(
+                unpack(lit(
+                    pack(under, light, 0, under),
+                    pack(light, under, 7, light)
+                )),
+                [sum, sum, 7, sum]
+            );
         }
     }
 
@@ -137,7 +162,10 @@ mod tests {
         for (channel, by) in every_two_bytes() {
             let want = ((u32::from(channel) * u32::from(by) + 127) / 255) as u8;
             let tint = pack(by, 255, by, by);
-            assert_eq!(unpack(tinted(pack(channel, channel, 0, channel), tint)), [want, channel, 0, want]);
+            assert_eq!(
+                unpack(tinted(pack(channel, channel, 0, channel), tint)),
+                [want, channel, 0, want]
+            );
         }
     }
 
@@ -150,7 +178,10 @@ mod tests {
         let pixel = rgba(0xC08040, 200);
         assert_eq!(tinted(pixel, WHITE), pixel);
         assert_eq!(tinted(pixel, scaled(WHITE, 128)), scaled(pixel, 128));
-        assert_eq!(unpack(tinted(rgb(0xFFFFFF), rgb(0x40D6E8))), [0x40, 0xD6, 0xE8, 255]);
+        assert_eq!(
+            unpack(tinted(rgb(0xFFFFFF), rgb(0x40D6E8))),
+            [0x40, 0xD6, 0xE8, 255]
+        );
     }
 
     #[test]
@@ -160,7 +191,11 @@ mod tests {
         assert_eq!(mix(a, b, 255), b);
         assert_eq!(mix(a, b, 128), rgb(0x808080));
         for along in 0..=255 {
-            assert_eq!(mix(b, b, along), b, "a colour mixed with itself is itself");
+            assert_eq!(
+                mix(b, b, along),
+                b,
+                "a colour mixed with itself is itself"
+            );
         }
     }
 }

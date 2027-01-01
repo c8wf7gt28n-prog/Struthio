@@ -7,7 +7,8 @@ use crate::gfx::Surface;
 /// The version the title screen and the saves carry.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Every frame is this many pixels wide: three to each of the 256 across the world.
+/// Every frame is this many pixels wide: three to each of the 256 across the
+/// world.
 pub const FRAME_WIDTH: usize = 768;
 /// The shortest frame, two by three: the playfield and nothing else.
 pub const PLAYFIELD_HEIGHT: usize = 1152;
@@ -19,7 +20,8 @@ pub const TALLEST_FRAME: usize = 1664;
 #[derive(Clone, Copy, Debug)]
 pub struct Frame<'a> {
     pub picture: &'a Surface,
-    /// How many rows, from the top, may differ from the last frame's: the rest need not be shown again.
+    /// How many rows, from the top, may differ from the last frame's: the rest
+    /// need not be shown again.
     pub fresh_rows: usize,
 }
 
@@ -33,7 +35,8 @@ pub trait Game {
     /// width is `FRAME_WIDTH`; its height follows the last `Viewport`.
     fn frame(&mut self, now_ms: f64) -> Option<Frame<'_>>;
 
-    /// What the host should do now, oldest first. Each request is handed over once.
+    /// What the host should do now, oldest first. Each request is handed over
+    /// once.
     fn requests(&mut self) -> Vec<Request>;
 }
 
@@ -43,7 +46,8 @@ pub enum Signal {
     /// A switch from whoever launched the game, such as `desk` or `seed=7` in
     /// a page address. All of them arrive before the first frame.
     Flag { name: String, value: String },
-    /// Something remembered from an earlier visit. All of them arrive before the first frame.
+    /// Something remembered from an earlier visit. All of them arrive before
+    /// the first frame.
     Stored { key: String, value: String },
     /// Nothing can be remembered here (private browsing, or storage is full).
     Forgetful,
@@ -51,7 +55,8 @@ pub enum Signal {
     NotStored { key: String },
     /// Fresh randomness, at least once before the first frame.
     Entropy(u32),
-    /// The room the frame will be shown in, in any unit: only its shape matters.
+    /// The room the frame will be shown in, in any unit: only its shape
+    /// matters.
     Viewport { width: f32, height: f32 },
     /// A finger, pen or mouse. The position is in frame pixels and may lie
     /// outside the frame, where the host shows bars around it.
@@ -66,15 +71,18 @@ pub enum Signal {
     PadGone { index: u8 },
     /// The game came to the front (`true`) or was hidden (`false`).
     Focus(bool),
-    /// Where the music loop is, in milliseconds from its start, sent every frame while it plays.
+    /// Where the music loop is, in milliseconds from its start, sent every
+    /// frame while it plays.
     MusicAt(f64),
-    /// Whether the host can keep a picture for the player. It may find out late, or change its mind.
+    /// Whether the host can keep a picture for the player. It may find out
+    /// late, or change its mind.
     KeepsPictures(bool),
     /// The host was packed with what comes with the game, and can hand it over.
     HasExtras,
 }
 
-/// What comes with the game where it is sold: the host has the files, and the game offers them.
+/// What comes with the game where it is sold: the host has the files, and the
+/// game offers them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Extra {
     /// The book of its source.
@@ -119,14 +127,16 @@ pub enum Request {
     Buzz { ms: u16 },
     /// Words for someone who cannot see the frame.
     Announce(String),
-    /// Have this picture ready in a file of this name: the player may want to keep it. Only a host that said
-    /// it keeps pictures is asked to.
+    /// Have this picture ready in a file of this name: the player may want to
+    /// keep it. Only a host that said it keeps pictures is asked to.
     Picture { name: String, picture: Surface },
     /// The player wants to keep the last picture.
     KeepPicture,
-    /// The player wants this to keep. Only a host that said it has the extras is asked for one.
+    /// The player wants this to keep. Only a host that said it has the extras
+    /// is asked for one.
     HandOver(Extra),
-    /// The player went back from where there is nothing further back: out of the game.
+    /// The player went back from where there is nothing further back: out of
+    /// the game.
     Leave,
 }
 
@@ -136,7 +146,8 @@ pub struct Music {
     pub playing: bool,
     /// Loudness, 0 to 1.
     pub gain: f32,
-    /// 1 is the loop as recorded; towards 0 it is muffled, as if heard through a wall.
+    /// 1 is the loop as recorded; towards 0 it is muffled, as if heard through
+    /// a wall.
     pub brightness: f32,
     /// How long the glide takes.
     pub glide_ms: u16,

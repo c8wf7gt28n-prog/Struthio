@@ -1,4 +1,5 @@
-//! The trim of the game's box: its four stripes, and the panels and the rail around the picture.
+//! The trim of the game's box: its four stripes, and the panels and the rail
+//! around the picture.
 use super::palette::{GOLD, GOLD_DEEP, GOLD_PALE, INK, NIGHT};
 use crate::gfx::colour::{rgb, tinted};
 use crate::gfx::{Pixel, Rect, Surface};
@@ -6,7 +7,8 @@ use crate::gfx::{Pixel, Rect, Surface};
 /// Rows of the rail.
 const RAIL_ROWS: i32 = 6;
 
-/// How large the four stripes are: the rows of each, and the clear rows between two.
+/// How large the four stripes are: the rows of each, and the clear rows between
+/// two.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Stripes {
     pub rows: i32,
@@ -25,10 +27,17 @@ pub fn draw_rail(frame: &mut Surface, area: Rect) {
     frame.shade(half.moved(0, half.h), GOLD, GOLD_DEEP);
 }
 
-/// Lays a level rule on either side of some words, as the box has beside its small print: from both ends of a
-/// `column`, which is as many rows as they are thick, to within `gap` columns of the `words` in the middle of it.
-/// Words that leave room for no more than a stub get none.
-pub fn draw_rules(frame: &mut Surface, column: Rect, words: i32, gap: i32, ink: Pixel) {
+/// Lays a level rule on either side of some words, as the box has beside its
+/// small print: from both ends of a `column`, which is as many rows as they are
+/// thick, to within `gap` columns of the `words` in the middle of it. Words
+/// that leave room for no more than a stub get none.
+pub fn draw_rules(
+    frame: &mut Surface,
+    column: Rect,
+    words: i32,
+    gap: i32,
+    ink: Pixel,
+) {
     let run = (column.w - words) / 2 - gap;
     if run >= 8 * column.h {
         for left in [column.x, column.right() - run] {
@@ -46,15 +55,25 @@ impl Stripes {
         4 * self.rows + 3 * self.gap
     }
 
-    /// Draws them with the first one's top at row `top`. `run` says which columns of a row of the frame they cover:
-    /// where they start, and how many.
-    pub fn draw(self, frame: &mut Surface, colours: &[Pixel; 4], top: i32, run: impl Fn(i32) -> (i32, i32)) {
+    /// Draws them with the first one's top at row `top`. `run` says which
+    /// columns of a row of the frame they cover: where they start, and how
+    /// many.
+    pub fn draw(
+        self,
+        frame: &mut Surface,
+        colours: &[Pixel; 4],
+        top: i32,
+        run: impl Fn(i32) -> (i32, i32),
+    ) {
         for (stripe, colour) in (0..).zip(colours) {
             for row in 0..self.rows {
                 let level = top + stripe * (self.rows + self.gap) + row;
                 let light = 255 - (row * Stripes::SHADE / self.rows) as u32;
                 let (left, columns) = run(level);
-                frame.fill(Rect::new(left, level, columns, 1), tinted(*colour, rgb(light * 0x01_0101)));
+                frame.fill(
+                    Rect::new(left, level, columns, 1),
+                    tinted(*colour, rgb(light * 0x01_0101)),
+                );
             }
         }
     }
@@ -72,17 +91,26 @@ mod tests {
         let mut frame = Surface::filled(40, 200, BLACK);
         let colours = [1, 2, 3, 4].map(|shade| rgb(shade * 0x30));
         STRIPES.draw(&mut frame, &colours, 20, |_| (10, 20));
-        let painted: Vec<usize> = (0..200).filter(|y| frame.at(15, *y) != BLACK).collect();
+        let painted: Vec<usize> =
+            (0..200).filter(|y| frame.at(15, *y) != BLACK).collect();
         assert_eq!((painted.len(), painted[0]), (4 * 18, 20));
         assert_eq!(painted.last(), Some(&(20 + STRIPES.height() as usize - 1)));
-        assert!((0..200).all(|y| frame.at(9, y) == BLACK && frame.at(30, y) == BLACK));
+        assert!(
+            (0..200)
+                .all(|y| frame.at(9, y) == BLACK && frame.at(30, y) == BLACK)
+        );
     }
 
     #[test]
     fn stripes_that_can_be_seen_through_are_so_alike_in_every_row() {
         let mut frame = Surface::new(1, 100);
         STRIPES.draw(&mut frame, &[rgba(0xFFC040, 100); 4], 0, |_| (0, 1));
-        assert!(frame.pixels().iter().all(|pixel| [0, 100].contains(&(pixel >> 24))));
+        assert!(
+            frame
+                .pixels()
+                .iter()
+                .all(|pixel| [0, 100].contains(&(pixel >> 24)))
+        );
     }
 
     #[test]
@@ -90,7 +118,13 @@ mod tests {
         let ruled = |words: i32| {
             let mut frame = Surface::filled(100, 4, BLACK);
             draw_rules(&mut frame, Rect::new(10, 1, 80, 1), words, 5, GOLD);
-            assert!(frame.row(0).iter().chain(frame.row(2)).all(|pixel| *pixel == BLACK));
+            assert!(
+                frame
+                    .row(0)
+                    .iter()
+                    .chain(frame.row(2))
+                    .all(|pixel| *pixel == BLACK)
+            );
             (0..100).filter(|x| frame.at(*x, 1) == GOLD).collect::<Vec<usize>>()
         };
         assert_eq!(ruled(40), Vec::from_iter((10..25).chain(75..90)));
@@ -101,6 +135,8 @@ mod tests {
     fn a_rail_keeps_to_the_top_of_its_panel() {
         let mut frame = Surface::filled(8, 40, BLACK);
         draw_rail(&mut frame, Rect::new(0, 10, 8, 20));
-        assert!((0..40).all(|y| (frame.at(3, y) != BLACK) == (10..16).contains(&y)));
+        assert!(
+            (0..40).all(|y| (frame.at(3, y) != BLACK) == (10..16).contains(&y))
+        );
     }
 }

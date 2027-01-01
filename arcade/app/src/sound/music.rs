@@ -1,15 +1,19 @@
-//! The music: one recording, round and round without a seam, as loud and as bright as the game wants it.
+//! The music: one recording, round and round without a seam, as loud and as
+//! bright as the game wants it.
 use super::{RATE, from_decibels, resampler::Resampler};
 use nanomp3::SliceReader;
 use std::f32::consts::TAU;
 use struthio::host::Music;
 
-static RECORDING: &[u8] = include_bytes!("../../../assets/audio/tarmac-at-midnight-loop.mp3");
+static RECORDING: &[u8] =
+    include_bytes!("../../../assets/audio/tarmac-at-midnight-loop.mp3");
 
-/// Where the low-pass filter closes when the music is fully muffled, and when it is as recorded.
+/// Where the low-pass filter closes when the music is fully muffled, and when
+/// it is as recorded.
 const MUFFLED_HERTZ: f32 = 300.0;
 const BRIGHT_HERTZ: f32 = 20_000.0;
-/// The filter's bump just before it closes, in decibels: the usual one in a browser.
+/// The filter's bump just before it closes, in decibels: the usual one in a
+/// browser.
 const BUMP: f32 = 1.0;
 /// The filter follows its glide in steps of so many samples.
 const FILTER_STEP: u32 = 32;
@@ -23,7 +27,8 @@ pub struct Player {
     gain: Glide,
     hertz: Glide,
     wanted: bool,
-    /// Samples since the start of the recording, at the rate that is played; none while it is silent.
+    /// Samples since the start of the recording, at the rate that is played;
+    /// none while it is silent.
     place: Option<u64>,
 }
 
@@ -46,8 +51,11 @@ impl Player {
     pub fn set(&mut self, music: Music) {
         // Three glides of this length get as near as makes no difference.
         let seconds = (f32::from(music.glide_ms) / 3000.0).max(0.01);
-        let hertz = MUFFLED_HERTZ * (BRIGHT_HERTZ / MUFFLED_HERTZ).powf(music.brightness.clamp(0.0, 1.0));
-        self.gain.towards(if music.playing { music.gain } else { 0.0 }, seconds);
+        let hertz = MUFFLED_HERTZ
+            * (BRIGHT_HERTZ / MUFFLED_HERTZ)
+                .powf(music.brightness.clamp(0.0, 1.0));
+        self.gain
+            .towards(if music.playing { music.gain } else { 0.0 }, seconds);
         self.hertz.towards(hertz, seconds);
         self.wanted = music.playing;
         if self.wanted && self.place.is_none() {
@@ -70,7 +78,8 @@ impl Player {
         if place.is_multiple_of(u64::from(FILTER_STEP)) {
             self.filter.close_at(hertz);
         }
-        let length = self.recording.length() * u64::from(RATE) / u64::from(self.recording.rate());
+        let length = self.recording.length() * u64::from(RATE)
+            / u64::from(self.recording.rate());
         self.place = Some((place + 1) % length.max(1));
         let sample = self.resampler.next(|| self.recording.next());
         self.filter.next(sample).map(|side| side * gain)
@@ -94,7 +103,12 @@ struct Recording {
 
 impl Recording {
     fn new() -> Recording {
-        let mut recording = Recording { reader: SliceReader::new(RECORDING), ready: [0.0; 1024], filled: 0, played: 0 };
+        let mut recording = Recording {
+            reader: SliceReader::new(RECORDING),
+            ready: [0.0; 1024],
+            filled: 0,
+            played: 0,
+        };
         recording.rewind(); // The first time, the decoder looks where every frame starts. Later there is no time for it.
         recording
     }
@@ -122,7 +136,11 @@ impl Recording {
                 self.read_on();
             }
         }
-        let Some(&[left, right]) = self.ready[self.played..self.filled].first_chunk() else { return [0.0; 2] };
+        let Some(&[left, right]) =
+            self.ready[self.played..self.filled].first_chunk()
+        else {
+            return [0.0; 2];
+        };
         self.played += 2;
         [left, right]
     }
@@ -157,8 +175,8 @@ impl Glide {
     }
 }
 
-/// Keeps what is below a pitch and takes away what is above it: the filter of second order that Web Audio calls
-/// "lowpass".
+/// Keeps what is below a pitch and takes away what is above it: the filter of
+/// second order that Web Audio calls "lowpass".
 struct LowPass {
     input: [f32; 3],
     output: [f32; 2],
@@ -168,7 +186,11 @@ struct LowPass {
 
 impl LowPass {
     fn new(hertz: f32) -> LowPass {
-        let mut filter = LowPass { input: [0.0; 3], output: [0.0; 2], left_over: [[0.0; 2]; 2] };
+        let mut filter = LowPass {
+            input: [0.0; 3],
+            output: [0.0; 2],
+            left_over: [[0.0; 2]; 2],
+        };
         filter.close_at(hertz);
         filter
     }
@@ -177,7 +199,11 @@ impl LowPass {
         let (sine, cosine) = (TAU * hertz / RATE as f32).sin_cos();
         let width = sine / (2.0 * from_decibels(BUMP));
         let whole = 1.0 + width;
-        self.input = [(1.0 - cosine) / 2.0 / whole, (1.0 - cosine) / whole, (1.0 - cosine) / 2.0 / whole];
+        self.input = [
+            (1.0 - cosine) / 2.0 / whole,
+            (1.0 - cosine) / whole,
+            (1.0 - cosine) / 2.0 / whole,
+        ];
         self.output = [-2.0 * cosine / whole, (1.0 - width) / whole];
     }
 
@@ -196,7 +222,8 @@ impl LowPass {
 mod tests {
     use super::*;
 
-    const LOUD: Music = Music { playing: true, gain: 1.0, brightness: 1.0, glide_ms: 0 };
+    const LOUD: Music =
+        Music { playing: true, gain: 1.0, brightness: 1.0, glide_ms: 0 };
 
     fn play(player: &mut Player, samples: u32) {
         for _ in 0..samples {
@@ -207,15 +234,27 @@ mod tests {
     #[test]
     fn the_recording_goes_round_without_a_seam() {
         let mut recording = Recording::new();
-        assert_eq!((recording.rate(), recording.length()), (44_100, 160 * 44_100));
-        assert_eq!(recording.reader.channels(), Some(nanomp3::Channels::Stereo));
-        let start: Vec<[f32; 2]> = (0..5000).map(|_| recording.next()).collect();
-        assert!(start.iter().any(|[left, right]| left.abs() > 0.05 && left != right));
+        assert_eq!(
+            (recording.rate(), recording.length()),
+            (44_100, 160 * 44_100)
+        );
+        assert_eq!(
+            recording.reader.channels(),
+            Some(nanomp3::Channels::Stereo)
+        );
+        let start: Vec<[f32; 2]> =
+            (0..5000).map(|_| recording.next()).collect();
+        assert!(
+            start
+                .iter()
+                .any(|[left, right]| left.abs() > 0.05 && left != right)
+        );
         for _ in 5000..recording.length() - 1 {
             recording.next();
         }
         let last = recording.next();
-        let again: Vec<[f32; 2]> = (0..5000).map(|_| recording.next()).collect();
+        let again: Vec<[f32; 2]> =
+            (0..5000).map(|_| recording.next()).collect();
         assert_eq!(start, again, "it starts again from its very first sample");
         assert!((last[0] - again[0][0]).abs() < 0.1, "with no click");
     }
@@ -241,10 +280,17 @@ mod tests {
         let loudest = |hertz: f32| {
             let mut filter = LowPass::new(1000.0);
             let tone = |n: u32| (TAU * hertz * n as f32 / RATE as f32).sin();
-            (0..RATE / 4).map(|n| filter.next([tone(n); 2])[1].abs()).skip(4000).fold(0.0, f32::max)
+            (0..RATE / 4)
+                .map(|n| filter.next([tone(n); 2])[1].abs())
+                .skip(4000)
+                .fold(0.0, f32::max)
         };
         assert!((loudest(100.0) - 1.0).abs() < 0.01, "{}", loudest(100.0));
-        assert!((loudest(1000.0) - from_decibels(BUMP)).abs() < 0.01, "{}", loudest(1000.0));
+        assert!(
+            (loudest(1000.0) - from_decibels(BUMP)).abs() < 0.01,
+            "{}",
+            loudest(1000.0)
+        );
         assert!(loudest(8000.0) < 0.02, "{}", loudest(8000.0));
     }
 }

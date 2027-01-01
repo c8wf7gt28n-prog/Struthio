@@ -51,7 +51,8 @@ pub enum EggFrame {
     TiltLeft,
     /// Whole, tilted to the right.
     TiltRight,
-    /// Twice cracked and tilted to the left: half of the rocking of an egg about to hatch.
+    /// Twice cracked and tilted to the left: half of the rocking of an egg
+    /// about to hatch.
     RockLeft,
     /// Twice cracked and tilted to the right.
     RockRight,
@@ -87,28 +88,51 @@ pub struct Placed<'a> {
 impl<'a> Placed<'a> {
     /// A picture at its own size, its top-left corner at (`x`, `y`).
     fn at(picture: &'a Surface, x: i32, y: i32) -> Placed<'a> {
-        Placed { picture, onto: Rect::new(x, y, picture.width() as i32, picture.height() as i32), how: Stamp::OVER }
+        Placed {
+            picture,
+            onto: Rect::new(
+                x,
+                y,
+                picture.width() as i32,
+                picture.height() as i32,
+            ),
+            how: Stamp::OVER,
+        }
     }
 
     /// Whether the picture must be stretched to fill `onto`.
     pub fn is_stretched(&self) -> bool {
-        (self.onto.w, self.onto.h) != (self.picture.width() as i32, self.picture.height() as i32)
+        (self.onto.w, self.onto.h)
+            != (self.picture.width() as i32, self.picture.height() as i32)
     }
 
     /// Draws as much of it as falls `within`.
     pub fn draw(&self, frame: &mut Surface, within: Rect) {
         if self.is_stretched() {
-            return frame.stamp_stretched(self.picture, self.onto, self.how, within);
+            return frame.stamp_stretched(
+                self.picture,
+                self.onto,
+                self.how,
+                within,
+            );
         }
         let seen = self.onto.intersection(within);
-        frame.stamp_part(self.picture, seen.moved(-self.onto.x, -self.onto.y), seen.x, seen.y, self.how);
+        frame.stamp_part(
+            self.picture,
+            seen.moved(-self.onto.x, -self.onto.y),
+            seen.x,
+            seen.y,
+            self.how,
+        );
     }
 }
 
-// Where each thing goes, in frame pixels from the top-left corner of the rider's cell.
+// Where each thing goes, in frame pixels from the top-left corner of the
+// rider's cell.
 /// An egg rests at the rider's feet.
 const EGG_AT: (i32, i32) = (28, 52);
-/// A fallen rider on foot is an egg that rocks, a pixel of the old screen higher.
+/// A fallen rider on foot is an egg that rocks, a pixel of the old screen
+/// higher.
 const ON_FOOT_AT: (i32, i32) = (28, 49);
 /// A shimmer fills the rider's cell, one pixel of the old screen to the right.
 const SHIMMER_AT: (i32, i32) = (3, 0);
@@ -171,26 +195,56 @@ impl Props {
     /// `cell` is the top-left corner of the rider's cell on the frame, and
     /// `picture_tick` is the clock the pictures move to: every flicker, rock
     /// and blink is told from it and from the actor's own timer.
-    pub fn shown_for(&self, actor: &Actor, cell: (i32, i32), picture_tick: i64) -> Vec<Placed<'_>> {
-        let place = |picture, (x, y): (i32, i32)| Placed::at(picture, cell.0 + x, cell.1 + y);
+    pub fn shown_for(
+        &self,
+        actor: &Actor,
+        cell: (i32, i32),
+        picture_tick: i64,
+    ) -> Vec<Placed<'_>> {
+        let place = |picture, (x, y): (i32, i32)| {
+            Placed::at(picture, cell.0 + x, cell.1 + y)
+        };
         match actor.life {
             Life::Mounted => vec![],
-            Life::Egg => vec![place(self.egg(resting_egg(actor.timer, picture_tick)), EGG_AT)],
-            Life::Dismounted => vec![place(self.egg(on_foot(actor.id, picture_tick)), ON_FOOT_AT)],
+            Life::Egg => vec![place(
+                self.egg(resting_egg(actor.timer, picture_tick)),
+                EGG_AT,
+            )],
+            Life::Dismounted => vec![place(
+                self.egg(on_foot(actor.id, picture_tick)),
+                ON_FOOT_AT,
+            )],
             Life::Hatching => {
                 let egg = place(self.egg(EggFrame::Open), EGG_AT);
                 match glint_to_rise(actor.timer, picture_tick) {
                     Some(to_rise) => {
                         let half = self.glint.width() as i32 / 2;
-                        vec![egg, place(&self.glint, (GLINT_AT.0 - half, GLINT_AT.1 - half + to_rise))]
+                        vec![
+                            egg,
+                            place(
+                                &self.glint,
+                                (
+                                    GLINT_AT.0 - half,
+                                    GLINT_AT.1 - half + to_rise,
+                                ),
+                            ),
+                        ]
                     }
                     None => vec![egg],
                 }
             }
             Life::Spawning | Life::Remounting => {
-                let steady = actor.timer > SHIMMER_BLINK_TICKS || picture_tick & 2 != 0;
-                let flicker = (picture_tick >> 2).wrapping_add(actor.id).rem_euclid(SHIMMER_FLICKERS as i64) as usize;
-                if steady { vec![place(self.shimmer(flicker), SHIMMER_AT)] } else { vec![] }
+                let steady =
+                    actor.timer > SHIMMER_BLINK_TICKS || picture_tick & 2 != 0;
+                let flicker = (picture_tick >> 2)
+                    .wrapping_add(actor.id)
+                    .rem_euclid(SHIMMER_FLICKERS as i64)
+                    as usize;
+                if steady {
+                    vec![place(self.shimmer(flicker), SHIMMER_AT)]
+                } else {
+                    vec![]
+                }
             }
         }
     }
@@ -202,21 +256,27 @@ impl Props {
 fn resting_egg(timer: i64, picture_tick: i64) -> EggFrame {
     let rocks = timer <= ROCKING_TICKS && (picture_tick >> 2) & 3 != 0;
     match timer {
-        _ if rocks => [EggFrame::RockRight, EggFrame::RockLeft][(picture_tick >> 3 & 1) as usize],
+        _ if rocks => [EggFrame::RockRight, EggFrame::RockLeft]
+            [(picture_tick >> 3 & 1) as usize],
         timer if timer > FIRST_CRACK_TICKS => EggFrame::Whole,
         timer if timer > SECOND_CRACK_TICKS => EggFrame::FirstCrack,
         _ => EggFrame::SecondCrack,
     }
 }
 
-/// The picture of a fallen rider on foot: an egg that rocks, each rider to its own beat.
+/// The picture of a fallen rider on foot: an egg that rocks, each rider to its
+/// own beat.
 fn on_foot(id: i64, picture_tick: i64) -> EggFrame {
-    [EggFrame::TiltRight, EggFrame::TiltLeft][((picture_tick >> 2).wrapping_add(id) & 1) as usize]
+    [EggFrame::TiltRight, EggFrame::TiltLeft]
+        [((picture_tick >> 2).wrapping_add(id) & 1) as usize]
 }
 
 /// How far the glint has still to rise, in frame pixels, if it shows: it
 /// blinks, two ticks lit and two dark, through the later part of the hatching.
 fn glint_to_rise(timer: i64, picture_tick: i64) -> Option<i32> {
     let showing = timer < GLINT_TICKS && (picture_tick >> 1) & 1 == 1;
-    showing.then(|| (timer.max(0) + GLINT_RISE_TICKS - 1).div_euclid(GLINT_RISE_TICKS) as i32)
+    showing.then(|| {
+        (timer.max(0) + GLINT_RISE_TICKS - 1).div_euclid(GLINT_RISE_TICKS)
+            as i32
+    })
 }

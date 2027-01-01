@@ -38,7 +38,8 @@ pub struct WingPads {
 
 impl WingPads {
     /// Pads nobody can reach: for a menu, where a touch chooses instead.
-    pub const OUT_OF_REACH: WingPads = WingPads::of([-1.0e6, 0.0, 0.0, 0.0], [-1.0e6, 0.0, 0.0, 0.0]);
+    pub const OUT_OF_REACH: WingPads =
+        WingPads::of([-1.0e6, 0.0, 0.0, 0.0], [-1.0e6, 0.0, 0.0, 0.0]);
 
     /// Two pads, and no spot for both.
     pub const fn of(left: [f32; 4], right: [f32; 4]) -> WingPads {
@@ -71,7 +72,12 @@ struct Edges {
 impl Edges {
     fn of([x, y, width, height]: [f32; 4]) -> Edges {
         let (left, top) = (f64::from(x), f64::from(y));
-        Edges { left, top, right: left + f64::from(width), bottom: top + f64::from(height) }
+        Edges {
+            left,
+            top,
+            right: left + f64::from(width),
+            bottom: top + f64::from(height),
+        }
     }
 
     fn around(a: Edges, b: Edges) -> Edges {
@@ -126,7 +132,8 @@ impl WingPads {
             let split = (left.right + right.left) / 2.0;
             return Some(if x < split { Side::Left } else { Side::Right });
         }
-        let (to_left, to_right) = (left.distance_to(x, y), right.distance_to(x, y));
+        let (to_left, to_right) =
+            (left.distance_to(x, y), right.distance_to(x, y));
         if to_left <= SLOP_PIXELS && to_left <= to_right {
             Some(Side::Left)
         } else if to_right <= SLOP_PIXELS {
@@ -143,7 +150,10 @@ impl WingPads {
             Spot::Wing(Side::Right) => self.right,
             Spot::Both => self.both,
         };
-        self.dart_travel.map_or(f64::from(width.min(height)).max(1.0) * DART_TRAVEL, f64::from)
+        self.dart_travel.map_or(
+            f64::from(width.min(height)).max(1.0) * DART_TRAVEL,
+            f64::from,
+        )
     }
 
     /// The start of a touch on `spot` that may turn into a flick.
@@ -172,7 +182,11 @@ impl Flick {
     pub fn dart(&self, [x, y]: [f32; 2]) -> Option<Dart> {
         let across = f64::from(x) - f64::from(self.landed[0]);
         let down = f64::from(y) - f64::from(self.landed[1]);
-        if down.is_nan() || across.is_nan() || down < self.travel || across.abs() > down * DART_CONE {
+        if down.is_nan()
+            || across.is_nan()
+            || down < self.travel
+            || across.abs() > down * DART_CONE
+        {
             return None;
         }
         Some(if across.abs() <= down * DART_SIDE_CONE {
@@ -208,7 +222,8 @@ mod tests {
     }
 
     #[test]
-    fn a_touch_just_off_a_pad_still_means_it_and_one_further_off_means_nothing() {
+    fn a_touch_just_off_a_pad_still_means_it_and_one_further_off_means_nothing()
+    {
         assert_eq!(PADS.wing_at([100.0, 912.0 - 36.0]), Some(Side::Left));
         assert_eq!(PADS.wing_at([100.0, 912.0 - 36.5]), None);
         assert_eq!(PADS.wing_at([744.0 + 36.0, 1000.0]), Some(Side::Right));
@@ -224,7 +239,10 @@ mod tests {
 
     #[test]
     fn pads_may_be_moved_anywhere() {
-        let tall = WingPads::of([0.0, 1300.0, 384.0, 300.0], [384.0, 1300.0, 384.0, 300.0]);
+        let tall = WingPads::of(
+            [0.0, 1300.0, 384.0, 300.0],
+            [384.0, 1300.0, 384.0, 300.0],
+        );
         assert_eq!(tall.wing_at([10.0, 1310.0]), Some(Side::Left));
         assert_eq!(tall.wing_at([700.0, 1599.0]), Some(Side::Right));
         assert_eq!(tall.wing_at([100.0, 1000.0]), None);
@@ -234,24 +252,45 @@ mod tests {
     fn a_flick_must_go_a_tenth_of_the_pad_down() {
         let flick = PADS.flick_from(LEFT, [100.0, 1000.0]);
         assert_eq!(flick.dart([100.0, 1021.5]), None);
-        assert_eq!(flick.dart([100.0, 1021.7]), Some(Dart::Towards(Side::Left)));
+        assert_eq!(
+            flick.dart([100.0, 1021.7]),
+            Some(Dart::Towards(Side::Left))
+        );
         assert_eq!(flick.dart([100.0, 900.0]), None, "upwards is no dart");
     }
 
     #[test]
-    fn a_steep_flick_darts_to_its_own_side_and_a_slanted_one_the_way_it_slants() {
+    fn a_steep_flick_darts_to_its_own_side_and_a_slanted_one_the_way_it_slants()
+    {
         let on_left = PADS.flick_from(LEFT, [100.0, 1000.0]);
         let on_right = PADS.flick_from(RIGHT, [600.0, 1000.0]);
-        assert_eq!(on_left.dart([100.0 + 30.0, 1100.0]), Some(Dart::Towards(Side::Left)), "17 degrees off");
-        assert_eq!(on_left.dart([100.0 + 40.0, 1100.0]), Some(Dart::Towards(Side::Right)), "22 degrees off");
-        assert_eq!(on_right.dart([600.0 - 40.0, 1100.0]), Some(Dart::Towards(Side::Left)));
-        assert_eq!(on_right.dart([600.0 - 30.0, 1100.0]), Some(Dart::Towards(Side::Right)));
+        assert_eq!(
+            on_left.dart([100.0 + 30.0, 1100.0]),
+            Some(Dart::Towards(Side::Left)),
+            "17 degrees off"
+        );
+        assert_eq!(
+            on_left.dart([100.0 + 40.0, 1100.0]),
+            Some(Dart::Towards(Side::Right)),
+            "22 degrees off"
+        );
+        assert_eq!(
+            on_right.dart([600.0 - 40.0, 1100.0]),
+            Some(Dart::Towards(Side::Left))
+        );
+        assert_eq!(
+            on_right.dart([600.0 - 30.0, 1100.0]),
+            Some(Dart::Towards(Side::Right))
+        );
     }
 
     #[test]
     fn a_flick_more_than_60_degrees_off_straight_down_is_no_dart() {
         let flick = PADS.flick_from(LEFT, [100.0, 1000.0]);
-        assert_eq!(flick.dart([100.0 + 173.0, 1100.0]), Some(Dart::Towards(Side::Right)));
+        assert_eq!(
+            flick.dart([100.0 + 173.0, 1100.0]),
+            Some(Dart::Towards(Side::Right))
+        );
         assert_eq!(flick.dart([100.0 + 174.0, 1100.0]), None);
         assert_eq!(flick.dart([100.0 - 174.0, 1100.0]), None);
     }
@@ -262,25 +301,43 @@ mod tests {
         assert_eq!(PADS.wing_at([100.0, f32::NAN]), None);
         let flick = PADS.flick_from(LEFT, [100.0, 1000.0]);
         assert_eq!(flick.dart([f32::NAN, 1100.0]), None);
-        assert_eq!(flick.dart([100.0, f32::INFINITY]), Some(Dart::Towards(Side::Left)));
+        assert_eq!(
+            flick.dart([100.0, f32::INFINITY]),
+            Some(Dart::Towards(Side::Left))
+        );
     }
 
     #[test]
     fn the_spot_for_both_wings_comes_before_the_pads_beneath_it() {
         let pads = WingPads { both: [324.0, 960.0, 120.0, 120.0], ..PADS };
         assert_eq!(pads.spot_at([384.0, 1000.0]), Some(Spot::Both));
-        assert_eq!(pads.spot_at([330.0, 1000.0]), Some(Spot::Both), "even over a pad's edge");
+        assert_eq!(
+            pads.spot_at([330.0, 1000.0]),
+            Some(Spot::Both),
+            "even over a pad's edge"
+        );
         assert_eq!(pads.spot_at([100.0, 1000.0]), Some(LEFT));
-        assert_eq!(PADS.spot_at([384.0, 1000.0]), Some(RIGHT), "without the spot, the nearer wing");
+        assert_eq!(
+            PADS.spot_at([384.0, 1000.0]),
+            Some(RIGHT),
+            "without the spot, the nearer wing"
+        );
     }
 
     #[test]
     fn a_flick_from_the_spot_for_both_darts_ahead_or_the_way_it_slants() {
-        let pads = WingPads { both: [324.0, 960.0, 120.0, 120.0], dart_travel: Some(22.0), ..PADS };
+        let pads = WingPads {
+            both: [324.0, 960.0, 120.0, 120.0],
+            dart_travel: Some(22.0),
+            ..PADS
+        };
         let flick = pads.flick_from(Spot::Both, [384.0, 1000.0]);
         assert_eq!(flick.dart([384.0, 1021.0]), None);
         assert_eq!(flick.dart([384.0, 1022.0]), Some(Dart::Ahead));
-        assert_eq!(flick.dart([344.0, 1060.0]), Some(Dart::Towards(Side::Left)));
+        assert_eq!(
+            flick.dart([344.0, 1060.0]),
+            Some(Dart::Towards(Side::Left))
+        );
     }
 
     #[test]

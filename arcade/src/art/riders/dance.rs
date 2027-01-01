@@ -1,8 +1,9 @@
 //! The dance: the posture of every pose.
 //!
-//! A move is a run of poses. Here each is told how the jouster holds itself so far through the move: a wing beat that
-//! drives down and folds on its way up, feet that reach for the ground and take the weight, a neck that keeps the head
-//! level when the body tilts.
+//! A move is a run of poses. Here each is told how the jouster holds itself so
+//! far through the move: a wing beat that drives down and folds on its way up,
+//! feet that reach for the ground and take the weight, a neck that keeps the
+//! head level when the body tilts.
 use super::SCALE;
 use super::gait::{RUN_GROUND, wing_beat};
 use super::pose::{Move, Pose, UPRIGHT};
@@ -11,7 +12,8 @@ use super::puppet::FOOT_HEIGHT;
 use crate::gfx::ease;
 use std::f32::consts::TAU;
 
-/// The wing through one beat: thrown up, driving down through the middle, spent, folding on its way up.
+/// The wing through one beat: thrown up, driving down through the middle,
+/// spent, folding on its way up.
 const UP: Wing = Wing::new([290.0, 112.0], [120.0, 206.0]);
 const DRIVING: Wing = Wing::new([288.0, 144.0], [120.0, 238.0]);
 const LEVEL: Wing = Wing::new([272.0, 180.0], [112.0, 264.0]);
@@ -24,11 +26,19 @@ const FOLDED: Wing = Wing::new([188.0, 179.0], [80.0, 262.0]);
 /// The wing swept back in a dive.
 const SWEPT: Wing = Wing::new([276.0, 168.0], [96.0, 256.0]);
 
-/// Legs that trail in flight, that hang, that reach for the ground, and that stand on it: the near one and the far one.
-const TRAILING: [Leg; 2] = [Leg::new(-128.0, 84.0, -138.0), Leg::new(-104.0, 60.0, -128.0)];
-const HANGING: [Leg; 2] = [Leg::new(-74.0, 26.0, -104.0), Leg::new(-34.0, 24.0, -92.0)];
-const REACHING: [Leg; 2] = [Leg::new(46.0, 14.0, 24.0), Leg::new(0.0, 24.0, 4.0)];
-const STANDING: [Leg; 2] = [Leg::new(-12.0, 0.0, 0.0), Leg::new(36.0, 0.0, 0.0)];
+/// Legs that trail in flight, that hang, that reach for the ground, and that
+/// stand on it: the near one and the far one.
+const TRAILING: [Leg; 2] =
+    [Leg::new(-128.0, 84.0, -138.0), Leg::new(-104.0, 60.0, -128.0)];
+
+const HANGING: [Leg; 2] =
+    [Leg::new(-74.0, 26.0, -104.0), Leg::new(-34.0, 24.0, -92.0)];
+
+const REACHING: [Leg; 2] =
+    [Leg::new(46.0, 14.0, 24.0), Leg::new(0.0, 24.0, 4.0)];
+
+const STANDING: [Leg; 2] =
+    [Leg::new(-12.0, 0.0, 0.0), Leg::new(36.0, 0.0, 0.0)];
 
 /// Flying level.
 const GLIDING: Posture = Posture {
@@ -49,6 +59,7 @@ const GLIDING: Posture = Posture {
     wind: 1.0,
     flutter: 0.0,
 };
+
 /// Standing.
 const RESTING: Posture = Posture {
     tilt: 0.0,
@@ -62,8 +73,16 @@ const RESTING: Posture = Posture {
     wind: 0.45,
     ..GLIDING
 };
+
 /// About to leave the ground, or taking the weight of a landing.
-const CROUCHING: Posture = Posture { body: [6.0, -30.0], tilt: -5.0, neck: 10.0, lean: -5.0, ..RESTING };
+const CROUCHING: Posture = Posture {
+    body: [6.0, -30.0],
+    tilt: -5.0,
+    neck: 10.0,
+    lean: -5.0,
+    ..RESTING
+};
+
 /// Slowing down to land.
 const FLARING: Posture = Posture {
     tilt: 16.0,
@@ -78,6 +97,7 @@ const FLARING: Posture = Posture {
     ribbons: 10.0,
     ..GLIDING
 };
+
 /// Diving, lance first.
 const DIVING: Posture = Posture {
     tilt: -36.0,
@@ -94,9 +114,17 @@ const DIVING: Posture = Posture {
     wind: 1.6,
     ..GLIDING
 };
+
 /// At an enemy, lance levelled.
-const CHARGING: Posture =
-    Posture { tilt: -4.0, neck: -12.0, lean: -10.0, lance: 27.0, cape: -4.0, wind: 1.5, ..GLIDING };
+const CHARGING: Posture = Posture {
+    tilt: -4.0,
+    neck: -12.0,
+    lean: -10.0,
+    lance: 27.0,
+    cape: -4.0,
+    wind: 1.5,
+    ..GLIDING
+};
 
 /// How a jouster holds itself in a pose.
 pub fn posture(pose: Pose) -> Posture {
@@ -104,7 +132,8 @@ pub fn posture(pose: Pose) -> Posture {
     let (first, last) = one.span();
     let step = pose.number() as f32 - f32::from(first);
     let count = f32::from(last - first) + 1.0;
-    // A move that comes round to its beginning is so many turns through, and any other so much of the way.
+    // A move that comes round to its beginning is so many turns through, and
+    // any other so much of the way.
     let (turn, share) = (step / count, step / (count - 1.0));
     let posture = match one {
         Move::Neutral => resting(turn),
@@ -136,7 +165,8 @@ const DRIVEN_DOWN: f32 = 0.3;
 
 /// A wing so many turns through a beat.
 fn wing(turn: f32) -> Wing {
-    /// When in the beat the wing is where. It turns over at the bottom, and is seen from beneath until it folds.
+    /// When in the beat the wing is where. It turns over at the bottom, and is
+    /// seen from beneath until it folds.
     const BEAT: [(f32, Wing); 9] = [
         (0.0, UP),
         (0.08, DRIVING),
@@ -148,7 +178,10 @@ fn wing(turn: f32) -> Wing {
         (0.80, SPREAD),
         (1.0, UP),
     ];
-    let after = BEAT.iter().position(|(when, _)| *when > turn).unwrap_or(BEAT.len() - 1);
+    let after = BEAT
+        .iter()
+        .position(|(when, _)| *when > turn)
+        .unwrap_or(BEAT.len() - 1);
     let ((from, wing), (to, next)) = (BEAT[after - 1], BEAT[after]);
     wing.towards(next, ((turn - from) / (to - from)).clamp(0.0, 1.0))
 }
@@ -173,7 +206,12 @@ fn beating(turn: f32) -> Posture {
 
 fn resting(turn: f32) -> Posture {
     let breath = (TAU * turn).sin();
-    Posture { body: [0.0, 3.0 * breath], neck: 2.5 * breath, near_wing: FOLDED.swung(1.5 * breath), ..RESTING }
+    Posture {
+        body: [0.0, 3.0 * breath],
+        neck: 2.5 * breath,
+        near_wing: FOLDED.swung(1.5 * breath),
+        ..RESTING
+    }
 }
 
 fn gliding(turn: f32) -> Posture {
@@ -225,11 +263,13 @@ fn banking(share: f32, side: f32) -> Posture {
     }
 }
 
-/// The strides in one round of the poses of a run, and how much of each a foot is on the ground.
+/// The strides in one round of the poses of a run, and how much of each a foot
+/// is on the ground.
 const STRIDES: f32 = 4.0;
 const ON_THE_GROUND: f32 = 0.42;
-/// A foot comes down so far ahead of where it stands at rest and leaves the ground as far behind it. In between the
-/// ground goes by beneath the bird exactly as fast, so the foot stays where it came down.
+/// A foot comes down so far ahead of where it stands at rest and leaves the
+/// ground as far behind it. In between the ground goes by beneath the bird
+/// exactly as fast, so the foot stays where it came down.
 const STEP: f32 = RUN_GROUND / SCALE / STRIDES * ON_THE_GROUND / 2.0;
 
 fn running(turn: f32) -> Posture {
@@ -250,27 +290,34 @@ fn running(turn: f32) -> Posture {
     }
 }
 
-/// A leg so many turns through its stride: on the ground it goes back as fast as the bird goes ahead, and then it is
-/// thrown forward.
+/// A leg so many turns through its stride: on the ground it goes back as fast
+/// as the bird goes ahead, and then it is thrown forward.
 fn striding(turn: f32) -> Leg {
-    /// The toes point so far down as they push off, and the heel has begun to rise this far through the step.
+    /// The toes point so far down as they push off, and the heel has begun to
+    /// rise this far through the step.
     const PUSHING_OFF: f32 = -46.0;
     const HEEL_RISES: f32 = 0.55;
     if turn < ON_THE_GROUND {
         let along = turn / ON_THE_GROUND;
-        let toes = PUSHING_OFF * ((along - HEEL_RISES) / (1.0 - HEEL_RISES)).max(0.0);
+        let toes =
+            PUSHING_OFF * ((along - HEEL_RISES) / (1.0 - HEEL_RISES)).max(0.0);
         Leg::new(STEP * (1.0 - 2.0 * along), on_tiptoe(toes), toes)
     } else {
         let along = (turn - ON_THE_GROUND) / (1.0 - ON_THE_GROUND);
         let (thrown, ahead) = (TAU / 2.0 * along).sin_cos();
         let toes = PUSHING_OFF * (1.0 - along);
-        Leg::new(-STEP * ahead, on_tiptoe(toes) + 50.0 * thrown, toes - 70.0 * thrown)
+        Leg::new(
+            -STEP * ahead,
+            on_tiptoe(toes) + 50.0 * thrown,
+            toes - 70.0 * thrown,
+        )
     }
 }
 
 /// How high a foot is lifted whose toes touch the ground and point so far down.
 fn on_tiptoe(toes: f32) -> f32 {
-    /// From the ankle of a foot flat on the ground to the end of its toes, ahead and down.
+    /// From the ankle of a foot flat on the ground to the end of its toes,
+    /// ahead and down.
     const TOES: [f32; 2] = [57.0, FOOT_HEIGHT];
     let (down, ahead) = (-toes).to_radians().sin_cos();
     TOES[0] * down + TOES[1] * (ahead - 1.0)
@@ -282,22 +329,37 @@ fn leaping(share: f32) -> Posture {
     let pushing = [Leg::new(-52.0, 0.0, -40.0), Leg::new(-14.0, 0.0, -34.0)];
     let wing = wing(0.45 * share);
     let sprung = share / OFF_THE_GROUND;
-    let leapt = Posture { near_leg: pushing[0], far_leg: pushing[1], ..climbing(0.7) };
-    let posture =
-        if sprung < 1.0 { CROUCHING.towards(leapt, sprung) } else { leapt.towards(climbing(0.7), sprung - 1.0) };
+    let leapt =
+        Posture { near_leg: pushing[0], far_leg: pushing[1], ..climbing(0.7) };
+    let posture = if sprung < 1.0 {
+        CROUCHING.towards(leapt, sprung)
+    } else {
+        leapt.towards(climbing(0.7), sprung - 1.0)
+    };
     Posture { near_wing: wing, far_wing: wing.swung(FAR_WING_AHEAD), ..posture }
 }
 
-/// The feet are on the ground: the legs give, the wings fold, and the bird rises again.
+/// The feet are on the ground: the legs give, the wings fold, and the bird
+/// rises again.
 fn touching_down(share: f32) -> Posture {
     let down = Posture { near_wing: UP, far_wing: UP, ..CROUCHING };
-    let given = Posture { near_leg: STANDING[0], far_leg: STANDING[1], body: [0.0, -8.0], ..FLARING };
-    if share < 0.3 { given.towards(down, share / 0.3) } else { down.towards(RESTING, (share - 0.3) / 0.7) }
+    let given = Posture {
+        near_leg: STANDING[0],
+        far_leg: STANDING[1],
+        body: [0.0, -8.0],
+        ..FLARING
+    };
+    if share < 0.3 {
+        given.towards(down, share / 0.3)
+    } else {
+        down.towards(RESTING, (share - 0.3) / 0.7)
+    }
 }
 
 fn stepping_off(share: f32) -> Posture {
     let falling = falling(0.3);
-    Posture { near_leg: STANDING[0], far_leg: STANDING[1], ..RESTING }.towards(falling, (2.0 * share).min(1.0))
+    Posture { near_leg: STANDING[0], far_leg: STANDING[1], ..RESTING }
+        .towards(falling, (2.0 * share).min(1.0))
 }
 
 fn reeling(share: f32) -> Posture {
@@ -329,24 +391,33 @@ fn sinking(turn: f32) -> Posture {
     }
 }
 
-/// Rising straight up: so many steps out of level flight, so many ticks after the wings began to beat.
+/// Rising straight up: so many steps out of level flight, so many ticks after
+/// the wings began to beat.
 fn ascending((steps, beat_age): (i64, i64)) -> Posture {
     let reared = steps as f32 / UPRIGHT as f32;
-    let level = wing_beat(beat_age).map_or(falling(0.0), |(one, phase)| posture(one.at(phase)));
+    let level = wing_beat(beat_age)
+        .map_or(falling(0.0), |(one, phase)| posture(one.at(phase)));
     let upright = upright(beat_age as f32);
     let posture = level.towards(upright, reared);
-    // The bird turns its back as it rears: the far wing comes over to the other side, wherever the body points.
+    // The bird turns its back as it rears: the far wing comes over to the other
+    // side, wherever the body points.
     let turned = |of: fn(&Posture) -> Wing| {
-        let [from, to] = [level, upright].map(|posture| of(&posture).swung(posture.tilt));
+        let [from, to] =
+            [level, upright].map(|posture| of(&posture).swung(posture.tilt));
         from.turned_over(to, reared).swung(-posture.tilt)
     };
-    let (near_wing, far_wing) = (turned(|posture| posture.near_wing), turned(|posture| posture.far_wing));
+    let (near_wing, far_wing) = (
+        turned(|posture| posture.near_wing),
+        turned(|posture| posture.far_wing),
+    );
     Posture { near_wing, far_wing, ..posture }
 }
 
-/// Upright in the air: the neck, the beak and the lance point to the sky, and a wing beats on either side.
+/// Upright in the air: the neck, the beak and the lance point to the sky, and a
+/// wing beats on either side.
 fn upright(beat_age: f32) -> Posture {
-    /// The wings go through a beat in so many ticks, but stop on their way up and are held there.
+    /// The wings go through a beat in so many ticks, but stop on their way up
+    /// and are held there.
     const BEAT_TICKS: f32 = 15.0;
     const HELD_FROM: f32 = 0.85;
     const TILT: f32 = 78.0;
@@ -385,22 +456,35 @@ mod tests {
         Pose::all().filter(|pose| Move::of(*pose) == one).map(posture).collect()
     }
 
-    /// Nothing is further from one of these postures to the next than a bird can move in a tick.
+    /// Nothing is further from one of these postures to the next than a bird
+    /// can move in a tick.
     fn flows(postures: &[Posture], what: &str) {
         for (n, pair) in postures.windows(2).enumerate() {
-            let far = |of: fn(&Posture) -> f32| (of(&pair[1]) - of(&pair[0])).abs();
+            let far =
+                |of: fn(&Posture) -> f32| (of(&pair[1]) - of(&pair[0])).abs();
             assert!(far(|posture| posture.tilt) < 10.0, "{what} {n}: the body");
             assert!(far(|posture| posture.neck) < 8.0, "{what} {n}: the neck");
             assert!(far(|posture| posture.head) < 8.0, "{what} {n}: the head");
-            assert!(far(|posture| posture.lance) < 16.0, "{what} {n}: the lance");
-            assert!(far(|posture| posture.lean) < 10.0, "{what} {n}: the rider");
-            assert!(far(|posture| posture.body[1]) < 26.0, "{what} {n}: its height");
+            assert!(
+                far(|posture| posture.lance) < 16.0,
+                "{what} {n}: the lance"
+            );
+            assert!(
+                far(|posture| posture.lean) < 10.0,
+                "{what} {n}: the rider"
+            );
+            assert!(
+                far(|posture| posture.body[1]) < 26.0,
+                "{what} {n}: its height"
+            );
         }
     }
 
     #[test]
     fn nothing_jumps_from_one_pose_of_a_move_to_the_next() {
-        for one in Move::ALL.into_iter().filter(|one| *one != Move::VerticalAscent) {
+        for one in
+            Move::ALL.into_iter().filter(|one| *one != Move::VerticalAscent)
+        {
             flows(&danced(one), &format!("{one:?}"));
         }
     }
@@ -408,15 +492,24 @@ mod tests {
     #[test]
     fn a_bird_rises_upright_and_sinks_back_without_a_jump() {
         let rising = |poses: Vec<(i64, i64)>| {
-            poses.into_iter().map(|(reared, age)| posture(Pose::rising(reared, age))).collect::<Vec<_>>()
+            poses
+                .into_iter()
+                .map(|(reared, age)| posture(Pose::rising(reared, age)))
+                .collect::<Vec<_>>()
         };
         for reared in 1..=UPRIGHT {
-            flows(&rising((0..40).map(|age| (reared, age)).collect()), &format!("a beat {reared} steps up"));
+            flows(
+                &rising((0..40).map(|age| (reared, age)).collect()),
+                &format!("a beat {reared} steps up"),
+            );
         }
         let sinking = rising((1..=UPRIGHT).rev().zip(16..).collect());
         flows(&[sinking, vec![falling(0.0)]].concat(), "sinking back");
         let level = posture(Move::Impulse.at(0.0));
-        assert!((posture(Pose::rising(1, 0)).tilt - level.tilt).abs() < 10.0, "it rears out of the beat it flies with");
+        assert!(
+            (posture(Pose::rising(1, 0)).tilt - level.tilt).abs() < 10.0,
+            "it rears out of the beat it flies with"
+        );
     }
 
     #[test]
@@ -425,9 +518,17 @@ mod tests {
             let bird = posture(Pose::rising(UPRIGHT, age));
             let lance = LANCE_ON_THE_BOX + bird.tilt + bird.lean + bird.lance;
             assert!((lance - 90.0).abs() < 1.0, "the lance is at {lance}");
-            let [near, far] = [bird.near_wing, bird.far_wing].map(|wing| wing.swung(bird.tilt).span.end());
-            assert!(near[0] < -80.0 && far[0] > 80.0, "{age}: {near:?} and {far:?}");
-            assert!((near[0] + far[0]).abs() < 1.0 && (near[1] - far[1]).abs() < 1.0, "{age}: they beat together");
+            let [near, far] = [bird.near_wing, bird.far_wing]
+                .map(|wing| wing.swung(bird.tilt).span.end());
+            assert!(
+                near[0] < -80.0 && far[0] > 80.0,
+                "{age}: {near:?} and {far:?}"
+            );
+            assert!(
+                (near[0] + far[0]).abs() < 1.0
+                    && (near[1] - far[1]).abs() < 1.0,
+                "{age}: they beat together"
+            );
         }
     }
 
@@ -435,8 +536,14 @@ mod tests {
     fn a_beat_begins_with_the_wing_thrown_up_and_ends_as_it_began() {
         assert_eq!((wing(0.0), wing(1.0)), (UP, UP));
         let way = |turn: f32| wing(turn).span.way;
-        assert!(way(0.0) < 120.0 && way(0.15) > 170.0, "it is driven down in the first of the beat");
-        assert!((0..100).map(|n| way(n as f32 / 100.0)).fold(0.0, f32::max) > 220.0, "and goes well below the body");
+        assert!(
+            way(0.0) < 120.0 && way(0.15) > 170.0,
+            "it is driven down in the first of the beat"
+        );
+        assert!(
+            (0..100).map(|n| way(n as f32 / 100.0)).fold(0.0, f32::max) > 220.0,
+            "and goes well below the body"
+        );
     }
 
     #[test]
@@ -445,18 +552,29 @@ mod tests {
             let turn = ON_THE_GROUND * tenth as f32 / 10.0;
             let gone_by = turn * RUN_GROUND / SCALE / STRIDES;
             let foot = striding(turn).foot;
-            assert!((foot[0] + gone_by - STEP).abs() < 0.01, "it slips to {foot:?}");
+            assert!(
+                (foot[0] + gone_by - STEP).abs() < 0.01,
+                "it slips to {foot:?}"
+            );
         }
     }
 
     #[test]
     fn a_run_comes_round_to_its_beginning() {
         let poses = danced(Move::Run);
-        let feet = |posture: &Posture| [posture.near_leg.foot, posture.far_leg.foot];
+        let feet =
+            |posture: &Posture| [posture.near_leg.foot, posture.far_leg.foot];
         let near = |a: &Posture, b: &Posture| {
-            feet(a).iter().flatten().zip(feet(b).iter().flatten()).all(|(a, b)| (a - b).abs() < 0.1)
+            feet(a)
+                .iter()
+                .flatten()
+                .zip(feet(b).iter().flatten())
+                .all(|(a, b)| (a - b).abs() < 0.1)
         };
-        assert!(near(&poses[0], &poses[20]) && near(&poses[0], &poses[40]), "three strides, all alike");
+        assert!(
+            near(&poses[0], &poses[20]) && near(&poses[0], &poses[40]),
+            "three strides, all alike"
+        );
     }
 
     #[test]

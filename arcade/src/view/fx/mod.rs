@@ -29,15 +29,18 @@ use scraps::{Kind, Scrap, Shapes};
 use sparks::{Glitter, Spark};
 use std::f32::consts::TAU;
 
-/// The light of steel on steel, of gold, of the rings, of blood and lava, and of air and dust stirred up.
+/// The light of steel on steel, of gold, of the rings, of blood and lava, and
+/// of air and dust stirred up.
 const STEEL: Pixel = rgb(0xCDEBFF);
 const GOLD: Pixel = rgb(0xFFB63C);
 const CYAN: Pixel = rgb(0x38C0FF);
 const EMBER: Pixel = rgb(0xFF5430);
 const AIR: Pixel = rgb(0x2E5E92);
 const DUST: Pixel = rgb(0x586C8C);
+
 /// The plume of a fallen knight's helmet.
-const PLUME: Feathers = [rgb(0xFF9A86), rgb(0xF0483A), rgb(0xC4202A), rgb(0x7E1020)];
+const PLUME: Feathers =
+    [rgb(0xFF9A86), rgb(0xF0483A), rgb(0xC4202A), rgb(0x7E1020)];
 
 const POINTS_CREAM: u32 = 0xFBEBD3;
 const POINTS_GOLD: u32 = 0xFFC83C;
@@ -47,7 +50,8 @@ const OVERHEAD: f32 = 48.0;
 /// An egg chain this long is worth shouting about.
 const LONG_CHAIN: i64 = 4;
 
-/// No light reaches further than this, in frame pixels: a wider one takes longer to draw than it is worth.
+/// No light reaches further than this, in frame pixels: a wider one takes
+/// longer to draw than it is worth.
 const WIDEST_LIGHT: f32 = 460.0;
 
 const SPARK_IN_AIR: Drift = Drift { drag: 0.09, fall: 4.0 };
@@ -55,10 +59,14 @@ const GLITTER_IN_AIR: Drift = Drift { drag: 0.06, fall: 0.8 };
 const DUST_IN_AIR: Drift = Drift { drag: 0.14, fall: -0.4 };
 const WIND: Drift = Drift { drag: 0.16, fall: 0.0 };
 
-/// Frame pixels to a pixel of the old game's art, by which it measured its jolts.
+/// Frame pixels to a pixel of the old game's art, by which it measured its
+/// jolts.
 const SCALE: i32 = 3;
-/// The old game's jolt: where the picture sits, in pixels of its art, on each tick of a hit.
-const JOLT_STEPS: [[i32; 2]; 6] = [[1, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [0, 1]];
+
+/// The old game's jolt: where the picture sits, in pixels of its art, on each
+/// tick of a hit.
+const JOLT_STEPS: [[i32; 2]; 6] =
+    [[1, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [0, 1]];
 /// A hard hit jolts twice as far for this many ticks.
 const HARD_TICKS: u8 = 3;
 
@@ -100,9 +108,11 @@ pub struct Effects {
     plumage: Feathers,
     air: Air,
     jolt: Option<Jolt>,
-    /// How much of a tick went by at the last one: less than the whole in slow motion.
+    /// How much of a tick went by at the last one: less than the whole in slow
+    /// motion.
     pace: f32,
-    /// How often chance was asked where something flies: that is no part of the rules.
+    /// How often chance was asked where something flies: that is no part of the
+    /// rules.
     asked: u32,
 }
 
@@ -115,7 +125,14 @@ impl Default for Effects {
 impl Effects {
     pub fn new() -> Effects {
         let shapes = Shapes::draw();
-        Effects { shapes, plumage: PLAYERS_OWN, air: Air::default(), jolt: None, pace: 1.0, asked: 0 }
+        Effects {
+            shapes,
+            plumage: PLAYERS_OWN,
+            air: Air::default(),
+            jolt: None,
+            pace: 1.0,
+            asked: 0,
+        }
     }
 
     /// The player's bird loses feathers of these colours.
@@ -135,10 +152,13 @@ impl Effects {
         let player = Rider { at: middle(bird), feathers: self.plumage };
         let rider = |id: i64| {
             let rival = state.actors.iter().find(|actor| actor.id == id);
-            rival
-                .map_or(player, |rival| Rider { at: middle(&rival.body), feathers: Livery::of(rival.class).feathers() })
+            rival.map_or(player, |rival| Rider {
+                at: middle(&rival.body),
+                feathers: Livery::of(rival.class).feathers(),
+            })
         };
-        // Points for a rival unseated stand above both riders, so that the blow can be seen.
+        // Points for a rival unseated stand above both riders, so that the blow
+        // can be seen.
         let unseated = events.iter().find_map(|event| match event {
             Event::JoustWin { rival, .. } => Some(rider(*rival).at),
             _ => None,
@@ -147,24 +167,42 @@ impl Effects {
         let mut blasted = player.feathers;
         for event in events {
             match *event {
-                Event::Score { award: Award::Blast { class }, .. } => blasted = Livery::of(class).feathers(),
+                Event::Score { award: Award::Blast { class }, .. } => {
+                    blasted = Livery::of(class).feathers()
+                }
                 Event::Score { award, amount } => {
-                    let highest = unseated.map_or(player.at[1], |rival| rival[1].min(player.at[1]));
-                    self.award(award, amount, [player.at[0], highest - OVERHEAD]);
+                    let highest = unseated.map_or(player.at[1], |rival| {
+                        rival[1].min(player.at[1])
+                    });
+                    self.award(
+                        award,
+                        amount,
+                        [player.at[0], highest - OVERHEAD],
+                    );
                 }
                 Event::Flap(flap) => self.wing_beat(flap, bird),
                 Event::FlapChord => self.wing_beat(Flap::Straight, bird),
                 Event::Dart(side) => self.dive(side, player.at),
                 Event::JoustClash { a, b } => self.clash(&rider(a), &rider(b)),
-                Event::JoustWin { rival, .. } => self.unseat(&player, &rider(rival)),
+                Event::JoustWin { rival, .. } => {
+                    self.unseat(&player, &rider(rival))
+                }
                 Event::PlayerDeath(cause) => self.die(&player, cause),
-                Event::EggTaken { actor, chain } => self.take_egg(rider(actor).at, chain),
+                Event::EggTaken { actor, chain } => {
+                    self.take_egg(rider(actor).at, chain)
+                }
                 Event::Hatch { actor } => self.hatch(rider(actor).at),
                 Event::Check { .. } => self.reach_refuge(bird),
                 Event::Ring { order, .. } => {
-                    state.rules().ring(order).into_iter().for_each(|ring| self.take_ring(painted(ring)));
+                    state
+                        .rules()
+                        .ring(order)
+                        .into_iter()
+                        .for_each(|ring| self.take_ring(painted(ring)));
                 }
-                Event::GoldRingOpen { .. } => self.flare(painted(GOLD_RING), GOLD, 120.0),
+                Event::GoldRingOpen { .. } => {
+                    self.flare(painted(GOLD_RING), GOLD, 120.0)
+                }
                 Event::GoldRing => self.take_gold_ring(),
                 Event::Blast { x, y, armed, amount, .. } => {
                     let at = middle(&Body { x, y, ..*bird });
@@ -175,7 +213,8 @@ impl Effects {
         }
     }
 
-    // ---- the moments ----------------------------------------------------------------
+    // ---- the moments
+    // ----------------------------------------------------------------
 
     /// Lances met level: steel on steel, and a feather or two from each.
     fn clash(&mut self, a: &Rider, b: &Rider) {
@@ -188,19 +227,30 @@ impl Effects {
         self.hit(CLASH);
     }
 
-    /// The player struck a rival from the saddle: its feathers fly on the way it was struck.
+    /// The player struck a rival from the saddle: its feathers fly on the way
+    /// it was struck.
     fn unseat(&mut self, player: &Rider, rival: &Rider) {
         let [across, down] = way(player.at, rival.at);
         let far = across.hypot(down).max(1.0);
         self.flare_up(rival.at, GOLD, 100.0);
         self.strike(rival.at, GOLD, 20, 13.0);
-        self.pluck(rival, [4.0 * across / far, 4.0 * down / far - 1.0], 15, 9.0);
+        self.pluck(
+            rival,
+            [4.0 * across / far, 4.0 * down / far - 1.0],
+            15,
+            9.0,
+        );
         self.hit(WIN);
     }
 
     fn die(&mut self, player: &Rider, cause: Death) {
         self.flare_up(player.at, EMBER, 130.0);
-        self.strike(player.at, if cause == Death::Lava { EMBER } else { STEEL }, 22, 12.0);
+        self.strike(
+            player.at,
+            if cause == Death::Lava { EMBER } else { STEEL },
+            22,
+            12.0,
+        );
         self.pluck(player, [0.0, -2.0], 26, 11.0);
         self.pluck(&Rider { feathers: PLUME, ..*player }, [0.0, -4.0], 4, 7.0);
         self.hit(DEATH);
@@ -235,7 +285,8 @@ impl Effects {
         self.hit(GOLDEN);
     }
 
-    /// The gold ring strikes everyone else down: a rider in the saddle, or whatever was left of one.
+    /// The gold ring strikes everyone else down: a rider in the saddle, or
+    /// whatever was left of one.
     fn blast(&mut self, victim: &Rider, armed: bool, amount: i64) {
         self.flare(victim.at, GOLD, 64.0);
         self.strike(victim.at, GOLD, 8, 9.0);
@@ -250,7 +301,13 @@ impl Effects {
     /// The bird stands on an island that it will come back to.
     fn reach_refuge(&mut self, bird: &Body) {
         let at = feet(bird);
-        self.air.waves.add(Wave { at, reach: 130.0, squash: 0.12, light: dimmed(GOLD, 0.8), ticks: 30.0 });
+        self.air.waves.add(Wave {
+            at,
+            reach: 130.0,
+            squash: 0.12,
+            light: dimmed(GOLD, 0.8),
+            ticks: 30.0,
+        });
         self.sprinkle(at, GOLD, 6, 40.0);
     }
 
@@ -263,18 +320,43 @@ impl Effects {
             Flap::Plain | Flap::Straight => 0.0,
         };
         let at = [across + aside, down + 4.0];
-        self.air.waves.add(Wave { at, reach: 34.0, squash: 0.3, light: AIR, ticks: 13.0 });
+        self.air.waves.add(Wave {
+            at,
+            reach: 34.0,
+            squash: 0.3,
+            light: AIR,
+            ticks: 13.0,
+        });
     }
 
-    /// The bird folds its wings and dives: it breaks through the air, which streams past.
+    /// The bird folds its wings and dives: it breaks through the air, which
+    /// streams past.
     fn dive(&mut self, side: Side, at: Point) {
-        self.air.waves.add(Wave { at, reach: 76.0, squash: 0.34, light: dimmed(STEEL, 0.7), ticks: 16.0 });
+        self.air.waves.add(Wave {
+            at,
+            reach: 76.0,
+            squash: 0.34,
+            light: dimmed(STEEL, 0.7),
+            ticks: 16.0,
+        });
         for _ in 0..9 {
-            let from = [at[0] + self.roll(-44.0, 44.0), at[1] + self.roll(-60.0, 40.0)];
-            let speed = [side.sign() as f32 * self.roll(1.0, 3.0), self.roll(16.0, 26.0)];
+            let from = [
+                at[0] + self.roll(-44.0, 44.0),
+                at[1] + self.roll(-60.0, 40.0),
+            ];
+            let speed = [
+                side.sign() as f32 * self.roll(1.0, 3.0),
+                self.roll(16.0, 26.0),
+            ];
             let (tail, ticks) = (self.roll(5.0, 9.0), self.roll(14.0, 24.0));
             let throw = Throw { from, speed, drift: WIND };
-            self.air.sparks.add(Spark { throw, light: dimmed(STEEL, 0.6), across: 2, tail, ticks });
+            self.air.sparks.add(Spark {
+                throw,
+                light: dimmed(STEEL, 0.6),
+                across: 2,
+                tail,
+                ticks,
+            });
         }
     }
 
@@ -289,7 +371,13 @@ impl Effects {
     /// The player's bird came down on an island: dust, and a small jolt.
     pub fn land(&mut self, state: &State) {
         let at = feet(&state.player.body);
-        self.air.waves.add(Wave { at, reach: 52.0, squash: 0.2, light: DUST, ticks: 14.0 });
+        self.air.waves.add(Wave {
+            at,
+            reach: 52.0,
+            squash: 0.2,
+            light: DUST,
+            ticks: 14.0,
+        });
         self.puff(at, 8, 5.0);
         self.hit(LANDING);
     }
@@ -305,39 +393,72 @@ impl Effects {
         self.rise(Points::won(amount, colour, big, at));
     }
 
-    // ---- what they throw into the air -------------------------------------------------
+    // ---- what they throw into the air
+    // -------------------------------------------------
 
-    /// The light of a blow of some size: a gleam with arms so long, and a wave that runs out from it.
+    /// The light of a blow of some size: a gleam with arms so long, and a wave
+    /// that runs out from it.
     fn flare(&mut self, at: Point, light: Pixel, size: f32) {
         let ticks = 11.0 + size / 14.0;
-        self.air.waves.add(Wave { at, reach: 1.3 * size, squash: 1.0, light: dimmed(light, 0.8), ticks: 1.5 * ticks });
+        self.air.waves.add(Wave {
+            at,
+            reach: 1.3 * size,
+            squash: 1.0,
+            light: dimmed(light, 0.8),
+            ticks: 1.5 * ticks,
+        });
         self.air.gleams.add(Gleam { at, arm: size, light, ticks });
     }
 
     /// A blow that lights up everything about it.
     fn flare_up(&mut self, at: Point, light: Pixel, size: f32) {
         let reach = (3.2 * size).min(WIDEST_LIGHT);
-        self.air.flashes.add(Flash { at, reach, light: dimmed(light, 0.6), ticks: 11.0 + size / 14.0 });
+        self.air.flashes.add(Flash {
+            at,
+            reach,
+            light: dimmed(light, 0.6),
+            ticks: 11.0 + size / 14.0,
+        });
         self.flare(at, light, size);
     }
 
     /// Strikes sparks from a place, the fastest at `speed` frame pixels a tick.
     fn strike(&mut self, at: Point, light: Pixel, count: usize, speed: f32) {
         for _ in 0..count {
-            let throw = Throw { from: at, speed: self.any_way(speed), drift: SPARK_IN_AIR };
+            let throw = Throw {
+                from: at,
+                speed: self.any_way(speed),
+                drift: SPARK_IN_AIR,
+            };
             let ticks = self.roll(14.0, 32.0);
-            self.air.sparks.add(Spark { throw, light, across: 3, tail: 2.5, ticks });
+            self.air.sparks.add(Spark {
+                throw,
+                light,
+                across: 3,
+                tail: 2.5,
+                ticks,
+            });
         }
     }
 
-    /// Feathers fly from a rider, the fastest at `speed`, and all of them pushed the same way besides.
+    /// Feathers fly from a rider, the fastest at `speed`, and all of them
+    /// pushed the same way besides.
     fn pluck(&mut self, rider: &Rider, push: Point, count: usize, speed: f32) {
         for number in 0..count {
-            let from = [rider.at[0] + self.roll(-16.0, 16.0), rider.at[1] + self.roll(-14.0, 14.0)];
+            let from = [
+                rider.at[0] + self.roll(-16.0, 16.0),
+                rider.at[1] + self.roll(-14.0, 14.0),
+            ];
             let [across, down] = self.any_way(speed);
             let kind = if number % 3 == 2 { Kind::Down } else { Kind::Feather };
             let luck = self.luck();
-            self.air.scraps.add(Scrap::new(kind, &rider.feathers, from, [across + push[0], down + push[1]], luck));
+            self.air.scraps.add(Scrap::new(
+                kind,
+                &rider.feathers,
+                from,
+                [across + push[0], down + push[1]],
+                luck,
+            ));
         }
     }
 
@@ -350,7 +471,11 @@ impl Effects {
                 speed: [across * 0.04, down * 0.04 - 0.8],
                 drift: GLITTER_IN_AIR,
             };
-            let (arm, phase, ticks) = (self.roll(9.0, 22.0), self.roll(0.0, 1.0), self.roll(26.0, 60.0));
+            let (arm, phase, ticks) = (
+                self.roll(9.0, 22.0),
+                self.roll(0.0, 1.0),
+                self.roll(26.0, 60.0),
+            );
             self.air.glitter.add(Glitter { throw, arm, light, phase, ticks });
         }
     }
@@ -359,9 +484,15 @@ impl Effects {
     fn puff(&mut self, at: Point, count: usize, speed: f32) {
         for number in 0..count {
             let side = if number % 2 == 0 { 1.0 } else { -1.0 };
-            let speed = [side * self.roll(speed / 4.0, speed), self.roll(-0.8, 0.0)];
+            let speed =
+                [side * self.roll(speed / 4.0, speed), self.roll(-0.8, 0.0)];
             let (reach, ticks) = (self.roll(10.0, 20.0), self.roll(14.0, 26.0));
-            self.air.dust.add(Dust { throw: Throw { from: at, speed, drift: DUST_IN_AIR }, reach, light: DUST, ticks });
+            self.air.dust.add(Dust {
+                throw: Throw { from: at, speed, drift: DUST_IN_AIR },
+                reach,
+                light: DUST,
+                ticks,
+            });
         }
     }
 
@@ -378,7 +509,8 @@ impl Effects {
         }
     }
 
-    // ---- chance -----------------------------------------------------------------------
+    // ---- chance
+    // -----------------------------------------------------------------------
 
     /// A number from `least` to `most`.
     fn roll(&mut self, least: f32, most: f32) -> f32 {
@@ -398,10 +530,12 @@ impl Effects {
         std::array::from_fn(|_| self.roll(0.0, 1.0))
     }
 
-    // ---- from tick to tick ---------------------------------------------------------------
+    // ---- from tick to tick
+    // ---------------------------------------------------------------
 
-    /// A tick passes: everything in the air moves on, and what is spent goes. In slow motion less than a
-    /// tick does, by its `pace`; but a blow is felt at full strength even then.
+    /// A tick passes: everything in the air moves on, and what is spent goes.
+    /// In slow motion less than a tick does, by its `pace`; but a blow is felt
+    /// at full strength even then.
     pub fn tick(&mut self, pace: f32) {
         self.pace = pace;
         let air = &mut self.air;
@@ -413,20 +547,27 @@ impl Effects {
         air.glitter.tick(pace);
         air.gleams.tick(pace);
         air.points.tick(pace);
-        let next = self.jolt.take().map(|jolt| Jolt { age: jolt.age + 1, ..jolt });
+        let next =
+            self.jolt.take().map(|jolt| Jolt { age: jolt.age + 1, ..jolt });
         self.jolt = next.filter(|jolt| jolt.age < jolt.hit.ticks);
     }
 
-    /// How far the picture of the world is knocked off its place, in frame pixels.
+    /// How far the picture of the world is knocked off its place, in frame
+    /// pixels.
     pub fn jolt(&self) -> [i32; 2] {
         self.jolt.as_ref().map_or([0, 0], |jolt| {
-            let reach = if jolt.hit.hard && jolt.age < HARD_TICKS { 2 * SCALE } else { SCALE };
-            JOLT_STEPS[usize::from(jolt.age) % JOLT_STEPS.len()].map(|step| step * reach)
+            let reach = if jolt.hit.hard && jolt.age < HARD_TICKS {
+                2 * SCALE
+            } else {
+                SCALE
+            };
+            JOLT_STEPS[usize::from(jolt.age) % JOLT_STEPS.len()]
+                .map(|step| step * reach)
         })
     }
 
-    /// Draws what is in the air over the world already drawn. The wide light of a blow is left out
-    /// unless it may be `flashing`.
+    /// Draws what is in the air over the world already drawn. The wide light of
+    /// a blow is left out unless it may be `flashing`.
     pub fn draw(&self, frame: &mut Surface, shot: &Shot, flashing: bool) {
         let field = Rect::of(frame);
         let mut sight = Sight {
@@ -450,7 +591,8 @@ impl Effects {
     }
 }
 
-/// Someone who may lose feathers: where they are, and the colours of their bird.
+/// Someone who may lose feathers: where they are, and the colours of their
+/// bird.
 #[derive(Clone, Copy)]
 struct Rider {
     at: Point,
@@ -460,7 +602,10 @@ struct Rider {
 /// The middle of a body.
 fn middle(body: &Body) -> Point {
     let half = |near: i64, far: i64| (near + far) * 256 / 2;
-    painted_at([body.x + half(BIRD.left, BIRD.right), body.y + half(BIRD.top, BIRD.bottom)])
+    painted_at([
+        body.x + half(BIRD.left, BIRD.right),
+        body.y + half(BIRD.top, BIRD.bottom),
+    ])
 }
 
 /// Under the feet of a body, a little above the ground.
@@ -506,7 +651,11 @@ mod tests {
             rng_draws: 0,
             awarded: None,
         };
-        state.actors = vec![rival(2, Class::Bounder), rival(3, Class::Hunter), rival(4, Class::Shadow)];
+        state.actors = vec![
+            rival(2, Class::Bounder),
+            rival(3, Class::Hunter),
+            rival(4, Class::Shadow),
+        ];
         state
     }
 
@@ -521,8 +670,15 @@ mod tests {
         let places = Places::of(state, None, View::centred_on(state));
         let playfield = Rect::new(0, 100, 768, 1152);
         let mut frame = Surface::filled(768, 1400, BLACK);
-        let shot =
-            Shot { places: &places, share: 1.0, ghost: None, playfield, beat: 0.0, lively: true, scanlines: false };
+        let shot = Shot {
+            places: &places,
+            share: 1.0,
+            ghost: None,
+            playfield,
+            beat: 0.0,
+            lively: true,
+            scanlines: false,
+        };
         effects.draw(&mut frame, &shot, flashing);
         frame
     }
@@ -531,7 +687,12 @@ mod tests {
     fn a_quiet_run_leaves_nothing_in_the_air() {
         let state = joust();
         let effects = after(&[Event::RespawnScheduled], &state);
-        assert!(seen(&effects, &state, true).pixels().iter().all(|pixel| *pixel == BLACK));
+        assert!(
+            seen(&effects, &state, true)
+                .pixels()
+                .iter()
+                .all(|pixel| *pixel == BLACK)
+        );
         assert_eq!(effects.jolt(), [0, 0]);
     }
 
@@ -539,7 +700,12 @@ mod tests {
     fn a_landing_raises_dust_on_both_sides_and_jolts_for_three_ticks() {
         let mut effects = Effects::new();
         effects.land(&joust());
-        let sides: Vec<bool> = effects.air.dust.iter().map(|(dust, _)| dust.throw.speed[0] > 0.0).collect();
+        let sides: Vec<bool> = effects
+            .air
+            .dust
+            .iter()
+            .map(|(dust, _)| dust.throw.speed[0] > 0.0)
+            .collect();
         assert!(sides.contains(&true) && sides.contains(&false));
         assert_eq!(effects.jolt(), [3, 0]);
         (0..3).for_each(|_| effects.tick(1.0));
@@ -548,7 +714,10 @@ mod tests {
 
     #[test]
     fn a_win_jolts_hard_at_first_then_softly_then_not_at_all() {
-        let mut effects = after(&[Event::JoustWin { rival: 3, class: Class::Hunter }], &joust());
+        let mut effects = after(
+            &[Event::JoustWin { rival: 3, class: Class::Hunter }],
+            &joust(),
+        );
         assert_eq!(effects.jolt(), [6, 0]);
         let jolts: Vec<[i32; 2]> = (0..9)
             .map(|_| {
@@ -557,7 +726,11 @@ mod tests {
             })
             .collect();
         assert_eq!(jolts[0], [-6, 6]);
-        assert_eq!(jolts[2], [3, 3], "after three ticks the jolt is the soft one");
+        assert_eq!(
+            jolts[2],
+            [3, 3],
+            "after three ticks the jolt is the soft one"
+        );
         assert_eq!(jolts[7], [0, 0], "and after eight it is over");
     }
 
@@ -574,10 +747,17 @@ mod tests {
         let mut state = joust();
         let me = state.player.body;
         state.actors[2].body = Body { x: me.x + 20 * 256, ..me };
-        let effects = after(&[Event::JoustWin { rival: 4, class: Class::Shadow }], &state);
+        let effects = after(
+            &[Event::JoustWin { rival: 4, class: Class::Shadow }],
+            &state,
+        );
         let feathers = Livery::of(Class::Shadow).feathers();
-        let scraps: Vec<&Scrap> = effects.air.scraps.iter().map(|(scrap, _)| scrap).collect();
-        assert!(!scraps.is_empty() && scraps.iter().all(|scrap| scrap.is_of(&feathers)));
+        let scraps: Vec<&Scrap> =
+            effects.air.scraps.iter().map(|(scrap, _)| scrap).collect();
+        assert!(
+            !scraps.is_empty()
+                && scraps.iter().all(|scrap| scrap.is_of(&feathers))
+        );
         let drift: f32 = scraps.iter().map(|scrap| scrap.speed()[0]).sum();
         assert!(drift > 0.0, "the rival was to the right of the player");
     }
@@ -588,9 +768,15 @@ mod tests {
         state.player.body.x = 246 * 256;
         state.actors[0].body = Body { x: 2 * 256, ..state.player.body };
         let effects = after(&[Event::JoustClash { a: 0, b: 2 }], &state);
-        let (gleam, _) = effects.air.gleams.iter().next().expect("steel on steel gleams");
-        let [player, rival] = [state.player.body, state.actors[0].body].map(|body| middle(&body));
-        assert_eq!(way(player, gleam.at)[0], way(gleam.at, rival)[0], "it is halfway between them");
+        let (gleam, _) =
+            effects.air.gleams.iter().next().expect("steel on steel gleams");
+        let [player, rival] =
+            [state.player.body, state.actors[0].body].map(|body| middle(&body));
+        assert_eq!(
+            way(player, gleam.at)[0],
+            way(gleam.at, rival)[0],
+            "it is halfway between them"
+        );
         assert_eq!(way(player, gleam.at)[0], 18.0);
     }
 
@@ -599,32 +785,55 @@ mod tests {
         let state = joust();
         for order in 1..=6 {
             let effects = after(&[Event::Ring { order, count: 1 }], &state);
-            let shines: Vec<Point> = effects.air.gleams.iter().map(|(gleam, _)| gleam.at).collect();
-            assert_eq!(shines, [painted(state.rules().rings[order as usize - 1])]);
+            let shines: Vec<Point> =
+                effects.air.gleams.iter().map(|(gleam, _)| gleam.at).collect();
+            assert_eq!(
+                shines,
+                [painted(state.rules().rings[order as usize - 1])]
+            );
         }
     }
 
     #[test]
     fn a_blasted_rival_loses_the_feathers_of_its_class_and_an_egg_none() {
         let state = joust();
-        let blast = |armed| Event::Blast { actor: 3, x: 9000, y: 9000, armed, amount: 750 };
-        let points = Event::Score { award: Award::Blast { class: Class::Bounder }, amount: 750 };
+        let blast = |armed| Event::Blast {
+            actor: 3,
+            x: 9000,
+            y: 9000,
+            armed,
+            amount: 750,
+        };
+        let points = Event::Score {
+            award: Award::Blast { class: Class::Bounder },
+            amount: 750,
+        };
         let effects = after(&[points, blast(true)], &state);
         let feathers = Livery::of(Class::Bounder).feathers();
         assert!(effects.air.scraps.iter().count() > 0);
-        assert!(effects.air.scraps.iter().all(|(scrap, _)| scrap.is_of(&feathers)));
-        assert_eq!(effects.air.points.iter().count(), 1, "its points are told once");
+        assert!(
+            effects.air.scraps.iter().all(|(scrap, _)| scrap.is_of(&feathers))
+        );
+        assert_eq!(
+            effects.air.points.iter().count(),
+            1,
+            "its points are told once"
+        );
         assert_eq!(after(&[blast(false)], &state).air.scraps.iter().count(), 0);
     }
 
     #[test]
     fn slow_motion_slows_what_is_in_the_air() {
-        let (won, state) = ([Event::JoustWin { rival: 3, class: Class::Hunter }], joust());
+        let (won, state) =
+            ([Event::JoustWin { rival: 3, class: Class::Hunter }], joust());
         let (mut full, mut slow) = (after(&won, &state), after(&won, &state));
         full.tick(1.0);
         (0..4).for_each(|_| slow.tick(0.25));
         slow.pace = 1.0;
-        assert!(seen(&full, &state, true) == seen(&slow, &state, true), "four quarters of a tick are a tick");
+        assert!(
+            seen(&full, &state, true) == seen(&slow, &state, true),
+            "four quarters of a tick are a tick"
+        );
     }
 
     #[test]
@@ -632,7 +841,13 @@ mod tests {
         let state = joust();
         let mut effects = after(&[Event::PlayerDeath(Death::Joust)], &state);
         (0..2).for_each(|_| effects.tick(1.0));
-        let lit = |flashing| seen(&effects, &state, flashing).pixels().iter().filter(|pixel| **pixel != BLACK).count();
+        let lit = |flashing| {
+            seen(&effects, &state, flashing)
+                .pixels()
+                .iter()
+                .filter(|pixel| **pixel != BLACK)
+                .count()
+        };
         assert!(lit(true) > 4 * lit(false) && lit(false) > 1000);
     }
 
@@ -646,7 +861,13 @@ mod tests {
                 Event::Dart(Side::Left),
                 Event::Hatch { actor: 2 },
                 Event::Score { award: Award::Ring { order: 1 }, amount: 250 },
-                Event::Blast { actor: 4, x: -90_000, y: 900_000, armed: true, amount: 750 },
+                Event::Blast {
+                    actor: 4,
+                    x: -90_000,
+                    y: 900_000,
+                    armed: true,
+                    amount: 750,
+                },
             ],
             &state,
         );
@@ -656,6 +877,11 @@ mod tests {
             }
             effects.tick(1.0);
         }
-        assert!(seen(&effects, &state, true).pixels().iter().all(|pixel| *pixel == BLACK));
+        assert!(
+            seen(&effects, &state, true)
+                .pixels()
+                .iter()
+                .all(|pixel| *pixel == BLACK)
+        );
     }
 }

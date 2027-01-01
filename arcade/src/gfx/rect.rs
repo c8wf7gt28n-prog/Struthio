@@ -42,14 +42,22 @@ impl Rect {
     /// What two rectangles share; empty if they do not meet.
     pub fn intersection(&self, other: Rect) -> Rect {
         let (x, y) = (self.x.max(other.x), self.y.max(other.y));
-        let (right, bottom) = (self.right().min(other.right()), self.bottom().min(other.bottom()));
+        let (right, bottom) = (
+            self.right().min(other.right()),
+            self.bottom().min(other.bottom()),
+        );
         Rect::new(x, y, (right - x).max(0), (bottom - y).max(0))
     }
 
     /// The smallest rectangle that holds them both.
     pub fn joined(&self, other: Rect) -> Rect {
         let (x, y) = (self.x.min(other.x), self.y.min(other.y));
-        Rect::new(x, y, self.right().max(other.right()) - x, self.bottom().max(other.bottom()) - y)
+        Rect::new(
+            x,
+            y,
+            self.right().max(other.right()) - x,
+            self.bottom().max(other.bottom()) - y,
+        )
     }
 
     /// The same rectangle somewhere else.
@@ -70,8 +78,14 @@ mod tests {
     #[test]
     fn rectangles_share_what_overlaps_and_nothing_otherwise() {
         let a = Rect::new(0, 0, 10, 10);
-        assert_eq!(a.intersection(Rect::new(5, -5, 10, 10)), Rect::new(5, 0, 5, 5));
-        assert!(a.intersection(Rect::new(10, 0, 4, 4)).is_empty(), "touching edges share no pixel");
+        assert_eq!(
+            a.intersection(Rect::new(5, -5, 10, 10)),
+            Rect::new(5, 0, 5, 5)
+        );
+        assert!(
+            a.intersection(Rect::new(10, 0, 4, 4)).is_empty(),
+            "touching edges share no pixel"
+        );
         assert!(a.intersection(Rect::new(-9, -9, 3, 3)).is_empty());
     }
 

@@ -15,11 +15,13 @@ const MOST: usize = 160;
 pub struct Drift {
     /// The share of its speed that the air takes from it in a tick.
     pub drag: f32,
-    /// How fast it falls in the end, in frame pixels a tick. What is lighter than air rises: less than nothing.
+    /// How fast it falls in the end, in frame pixels a tick. What is lighter
+    /// than air rises: less than nothing.
     pub fall: f32,
 }
 
-/// From where a thing was thrown, how fast in frame pixels a tick, and how the air takes it.
+/// From where a thing was thrown, how fast in frame pixels a tick, and how the
+/// air takes it.
 #[derive(Clone, Copy, Debug)]
 pub struct Throw {
     pub from: Point,
@@ -32,11 +34,15 @@ impl Throw {
     pub fn at(&self, age: f32) -> Point {
         let Drift { drag, fall } = self.drift;
         let flown = (1.0 - (-drag * age).exp()) / drag;
-        [self.from[0] + self.speed[0] * flown, self.from[1] + self.speed[1] * flown + fall * (age - flown)]
+        [
+            self.from[0] + self.speed[0] * flown,
+            self.from[1] + self.speed[1] * flown + fall * (age - flown),
+        ]
     }
 }
 
-/// How far it is from one place to another, across and down, the short way round the world.
+/// How far it is from one place to another, across and down, the short way
+/// round the world.
 pub fn way(from: Point, to: Point) -> Point {
     let across = to[0] - from[0] + AROUND / 2.0;
     [across.rem_euclid(AROUND) - AROUND / 2.0, to[1] - from[1]]
@@ -51,7 +57,8 @@ pub trait Passing {
     fn draw(&self, age: f32, sight: &mut Sight);
 }
 
-/// Everything of one kind that is in the air, the oldest first, each with its age.
+/// Everything of one kind that is in the air, the oldest first, each with its
+/// age.
 pub struct Flock<T> {
     aloft: Vec<(T, f32)>,
 }
@@ -80,7 +87,9 @@ impl<T: Passing> Flock<T> {
     }
 
     pub fn draw(&self, sight: &mut Sight) {
-        self.aloft.iter().for_each(|(thing, age)| thing.draw((age - sight.since).max(0.0), sight));
+        self.aloft.iter().for_each(|(thing, age)| {
+            thing.draw((age - sight.since).max(0.0), sight)
+        });
     }
 
     /// All of them, each with its age in ticks.
@@ -93,25 +102,34 @@ impl<T: Passing> Flock<T> {
 pub struct Sight<'a> {
     pub frame: &'a mut Surface,
     pub shapes: &'a Shapes,
-    /// What the tower fills of the frame, and the first row of it that is clear of the HUD.
+    /// What the tower fills of the frame, and the first row of it that is clear
+    /// of the HUD.
     pub field: Rect,
     pub clear_from: i32,
-    /// The row of the tower at the top of the field, in frame pixels below its height 0.
+    /// The row of the tower at the top of the field, in frame pixels below its
+    /// height 0.
     pub top: f32,
     /// How much of the last tick is still to come at the moment that is drawn.
     pub since: f32,
 }
 
 impl Sight<'_> {
-    /// Where on the frame a thing shows that stands at a place of the tower and reaches so far each way from it:
-    /// nowhere if it is out of sight, and twice if it lies on the seam where the world closes.
-    pub fn spots(&self, at: Point, reach: f32) -> impl Iterator<Item = Point> + use<> {
+    /// Where on the frame a thing shows that stands at a place of the tower and
+    /// reaches so far each way from it: nowhere if it is out of sight, and
+    /// twice if it lies on the seam where the world closes.
+    pub fn spots(
+        &self,
+        at: Point,
+        reach: f32,
+    ) -> impl Iterator<Item = Point> + use<> {
         let (across, down) = (at[0].rem_euclid(AROUND), at[1] - self.top);
         let in_sight = -reach < down && down < self.field.h as f32 + reach;
         let corner = [self.field.x as f32, self.field.y as f32];
         [across - AROUND, across, across + AROUND]
             .into_iter()
-            .filter(move |across| in_sight && -reach < *across && *across < AROUND + reach)
+            .filter(move |across| {
+                in_sight && -reach < *across && *across < AROUND + reach
+            })
             .map(move |across| [corner[0] + across, corner[1] + down])
     }
 }
@@ -131,11 +149,21 @@ mod tests {
     }
 
     #[test]
-    fn what_is_thrown_flies_off_slows_down_and_falls_as_fast_as_the_air_lets_it() {
-        let throw = Throw { from: [100.0, 200.0], speed: [6.0, -8.0], drift: Drift { drag: 0.1, fall: 1.5 } };
+    fn what_is_thrown_flies_off_slows_down_and_falls_as_fast_as_the_air_lets_it()
+     {
+        let throw = Throw {
+            from: [100.0, 200.0],
+            speed: [6.0, -8.0],
+            drift: Drift { drag: 0.1, fall: 1.5 },
+        };
         assert_eq!(throw.at(0.0), [100.0, 200.0]);
-        let step = |age: f32| [0, 1].map(|axis| throw.at(age + 1.0)[axis] - throw.at(age)[axis]);
-        assert!(step(0.0)[0] > 5.0 && step(0.0)[1] < -6.0, "at first it goes where it was thrown");
+        let step = |age: f32| {
+            [0, 1].map(|axis| throw.at(age + 1.0)[axis] - throw.at(age)[axis])
+        };
+        assert!(
+            step(0.0)[0] > 5.0 && step(0.0)[1] < -6.0,
+            "at first it goes where it was thrown"
+        );
         assert!(step(100.0)[0] < 0.01, "in the end it goes nowhere");
         assert!((step(100.0)[1] - 1.5).abs() < 0.01, "but down");
     }
@@ -164,7 +192,14 @@ mod tests {
     fn a_thing_on_the_seam_shows_at_both_edges_and_one_out_of_sight_nowhere() {
         let (mut frame, shapes) = (Surface::new(1, 1), Shapes::draw());
         let field = Rect::new(0, 100, 768, 400);
-        let sight = Sight { frame: &mut frame, shapes: &shapes, field, clear_from: 100, top: 1000.0, since: 0.0 };
+        let sight = Sight {
+            frame: &mut frame,
+            shapes: &shapes,
+            field,
+            clear_from: 100,
+            top: 1000.0,
+            since: 0.0,
+        };
         let spots = |at: Point| sight.spots(at, 20.0).collect::<Vec<_>>();
         assert_eq!(spots([400.0, 1050.0]), [[400.0, 150.0]]);
         assert_eq!(spots([5.0, 1050.0]), [[5.0, 150.0], [773.0, 150.0]]);

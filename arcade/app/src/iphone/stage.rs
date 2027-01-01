@@ -1,4 +1,5 @@
-//! The view the game is played on: fingers and keys go in, and with every beat of the screen a picture comes out.
+//! The view the game is played on: fingers and keys go in, and with every beat
+//! of the screen a picture comes out.
 use super::device::Device;
 use super::keys;
 use super::pads::Pads;
@@ -10,15 +11,27 @@ use crate::sky::NIGHT;
 use crate::speaker::Speaker;
 use objc2::rc::Retained;
 use objc2::runtime::NSObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+
+use objc2::{
+    DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
+};
+
 use objc2_avf_audio::{AVAudioSession, AVAudioSessionCategoryAmbient};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSHomeDirectory, NSRunLoop, NSRunLoopCommonModes, NSSet, NSString};
-use objc2_quartz_core::{CADisplayLink, CAFrameRateRange};
-use objc2_ui_kit::{
-    NSObjectUIAccessibility, UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitAllowsDirectInteraction,
-    UIColor, UIEvent, UIPress, UIPressesEvent, UIResponder, UITouch, UITouchType, UIView, UIViewController,
+
+use objc2_foundation::{
+    NSHomeDirectory, NSRunLoop, NSRunLoopCommonModes, NSSet, NSString,
 };
+
+use objc2_quartz_core::{CADisplayLink, CAFrameRateRange};
+
+use objc2_ui_kit::{
+    NSObjectUIAccessibility, UIAccessibilityIsReduceMotionEnabled,
+    UIAccessibilityTraitAllowsDirectInteraction, UIColor, UIEvent, UIPress,
+    UIPressesEvent, UIResponder, UITouch, UITouchType, UIView,
+    UIViewController,
+};
+
 use std::cell::{OnceCell, RefCell};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -43,7 +56,8 @@ pub struct Parts {
 }
 
 define_class!(
-    // SAFETY: the methods below are there to be overridden, and this class has no `Drop`.
+    // SAFETY: the methods below are there to be overridden, and this class has
+    // no `Drop`.
     #[unsafe(super(UIView, UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "StruthioStage"]
@@ -112,7 +126,8 @@ define_class!(
         #[unsafe(method(pressesBegan:withEvent:))]
         fn keys_down(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
             if !self.tell_the_keys(presses, true) {
-                // SAFETY: iOS has a use for the keys that the game has none for.
+                // SAFETY: iOS has a use for the keys that the game has none
+                // for.
                 let () = unsafe { msg_send![super(self), pressesBegan: presses, withEvent: event] };
             }
         }
@@ -136,17 +151,23 @@ define_class!(
 );
 
 impl Stage {
-    pub fn new(controller: &UIViewController, main_thread: MainThreadMarker) -> Retained<Stage> {
-        // The game's sounds go with the player's own music, and are silent when the phone is.
-        // SAFETY: the session is there as long as the app is.
+    pub fn new(
+        controller: &UIViewController,
+        main_thread: MainThreadMarker,
+    ) -> Retained<Stage> {
+        // The game's sounds go with the player's own music, and are silent when
+        // the phone is. SAFETY: the session is there as long as the app is.
         if let Some(ambient) = unsafe { AVAudioSessionCategoryAmbient }
-            && let Err(error) = unsafe { AVAudioSession::sharedInstance().setCategory_error(ambient) }
+            && let Err(error) = unsafe {
+                AVAudioSession::sharedInstance().setCategory_error(ambient)
+            }
         {
             eprintln!("the sound is not mixed with others: {error}");
         }
 
         let calm = UIAccessibilityIsReduceMotionEnabled();
-        let (shell, mixer) = Shell::open(&saves(), calm, Device::new(controller, main_thread));
+        let (shell, mixer) =
+            Shell::open(&saves(), calm, Device::new(controller, main_thread));
         let play = Play {
             shell,
             speaker: Speaker::new(mixer),
@@ -157,26 +178,46 @@ impl Stage {
         };
         let canvas = UIView::new(main_thread);
         canvas.setUserInteractionEnabled(false);
-        let parts = Parts { play: RefCell::new(play), canvas, beat: OnceCell::new() };
+        let parts =
+            Parts { play: RefCell::new(play), canvas, beat: OnceCell::new() };
 
         // SAFETY: that is how a view is made.
-        let stage: Retained<Stage> = unsafe { msg_send![super(Stage::alloc(main_thread).set_ivars(parts)), init] };
-        let [red, green, blue, alpha] = NIGHT.to_le_bytes().map(|part| f64::from(part) / 255.0);
-        stage.setBackgroundColor(Some(&UIColor::colorWithRed_green_blue_alpha(red, green, blue, alpha)));
+        let stage: Retained<Stage> = unsafe {
+            msg_send![super(Stage::alloc(main_thread).set_ivars(parts)), init]
+        };
+        let [red, green, blue, alpha] =
+            NIGHT.to_le_bytes().map(|part| f64::from(part) / 255.0);
+        stage.setBackgroundColor(Some(
+            &UIColor::colorWithRed_green_blue_alpha(red, green, blue, alpha),
+        ));
         stage.setMultipleTouchEnabled(true);
         stage.addSubview(&stage.ivars().canvas);
 
-        // For players who hear the screen read: this view reads itself out, and wants every touch.
+        // For players who hear the screen read: this view reads itself out, and
+        // wants every touch.
         stage.setIsAccessibilityElement(true, main_thread);
-        stage.setAccessibilityLabel(Some(&NSString::from_str("STRUTHIO")), main_thread);
+        stage.setAccessibilityLabel(
+            Some(&NSString::from_str("STRUTHIO")),
+            main_thread,
+        );
         // SAFETY: a constant of the system.
-        stage.setAccessibilityTraits(unsafe { UIAccessibilityTraitAllowsDirectInteraction }, main_thread);
+        stage.setAccessibilityTraits(
+            unsafe { UIAccessibilityTraitAllowsDirectInteraction },
+            main_thread,
+        );
 
         // SAFETY: the class has a method of this name, for just this.
-        let beat = unsafe { CADisplayLink::displayLinkWithTarget_selector(&stage, sel!(turn:)) };
+        let beat = unsafe {
+            CADisplayLink::displayLinkWithTarget_selector(&stage, sel!(turn:))
+        };
         beat.setPreferredFrameRateRange(at_most(pace::FULL));
         // SAFETY: the main run loop is the one that a view lives by.
-        unsafe { beat.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
+        unsafe {
+            beat.addToRunLoop_forMode(
+                &NSRunLoop::mainRunLoop(),
+                NSRunLoopCommonModes,
+            )
+        };
         let _ = stage.ivars().beat.set(beat);
         stage
     }
@@ -196,7 +237,8 @@ impl Stage {
         }
         let mut play = self.ivars().play.borrow_mut();
         // SAFETY: as above.
-        play.shell.give_way(unsafe { session.secondaryAudioShouldBeSilencedHint() });
+        play.shell
+            .give_way(unsafe { session.secondaryAudioShouldBeSilencedHint() });
         play.shell.look_back();
         play.speaker.turn_on();
     }
@@ -213,7 +255,8 @@ impl Stage {
         self.keep_time(false);
     }
 
-    /// The game is over for good. (Its beat holds on to it until it is told not to.)
+    /// The game is over for good. (Its beat holds on to it until it is told not
+    /// to.)
     pub fn strike(&self) {
         if let Some(beat) = self.ivars().beat.get() {
             beat.invalidate();
@@ -226,18 +269,29 @@ impl Stage {
         }
     }
 
-    /// Where the picture may be: everywhere but under the camera. At the foot it goes to the edge.
+    /// Where the picture may be: everywhere but under the camera. At the foot
+    /// it goes to the edge.
     fn room(&self) -> Room {
         let CGSize { width, height } = self.bounds().size;
         let edges = self.safeAreaInsets();
-        Room { x: edges.left, y: edges.top, width: width - edges.left - edges.right, height: height - edges.top }
+        Room {
+            x: edges.left,
+            y: edges.top,
+            width: width - edges.left - edges.right,
+            height: height - edges.top,
+        }
     }
 
-    /// Puts the picture, which has so many rows and so many more of sky `above` it, in its place.
+    /// Puts the picture, which has so many rows and so many more of sky `above`
+    /// it, in its place.
     fn hang(&self, place: Place, above: usize, rows: usize) {
-        let [above, rows] = [above, above + rows].map(|rows| rows as f64 * place.scale);
+        let [above, rows] =
+            [above, above + rows].map(|rows| rows as f64 * place.scale);
         let size = CGSize::new(FRAME_WIDTH as f64 * place.scale, rows);
-        self.ivars().canvas.setFrame(CGRect::new(CGPoint::new(place.x, place.y - above), size));
+        self.ivars().canvas.setFrame(CGRect::new(
+            CGPoint::new(place.x, place.y - above),
+            size,
+        ));
     }
 
     fn tell_the_fingers(&self, fingers: &NSSet<UITouch>, phase: Phase) {
@@ -247,10 +301,15 @@ impl Stage {
             let CGPoint { x, y } = finger.locationInView(Some(self));
             let (x, y) = place.on_picture(x, y);
             play.shell.tell(Signal::Pointer {
-                // A touch is one object from the first to the last, and objects lie sixteen bytes apart.
+                // A touch is one object from the first to the last, and objects
+                // lie sixteen bytes apart.
                 id: (Retained::as_ptr(&finger).addr() >> 4) as u32,
                 phase,
-                tool: if finger.r#type() == UITouchType::Pencil { Tool::Pen } else { Tool::Finger },
+                tool: if finger.r#type() == UITouchType::Pencil {
+                    Tool::Pen
+                } else {
+                    Tool::Finger
+                },
                 x,
                 y,
             });
@@ -260,9 +319,13 @@ impl Stage {
     /// Whether any of them was one of the game's.
     fn tell_the_keys(&self, presses: &NSSet<UIPress>, down: bool) -> bool {
         let mut any = false;
-        for code in presses.iter().filter_map(|press| keys::name_of(press.key(self.mtm())?.keyCode())) {
+        for code in presses
+            .iter()
+            .filter_map(|press| keys::name_of(press.key(self.mtm())?.keyCode()))
+        {
             any = true;
-            let key = Signal::Key { code: code.to_string(), down, repeat: false };
+            let key =
+                Signal::Key { code: code.to_string(), down, repeat: false };
             self.ivars().play.borrow_mut().shell.tell(key);
         }
         any
@@ -276,5 +339,6 @@ fn at_most(pictures: u32) -> CAFrameRateRange {
 
 /// Where iOS wants an app to keep what the player never sees as files.
 fn saves() -> PathBuf {
-    PathBuf::from(NSHomeDirectory().to_string()).join("Library/Application Support/STRUTHIO")
+    PathBuf::from(NSHomeDirectory().to_string())
+        .join("Library/Application Support/STRUTHIO")
 }

@@ -16,6 +16,7 @@ macro_rules! named {
             pub fn name(self) -> &'static str {
                 match self { $($name::$variant => $text),+ }
             }
+
             pub fn from_name(name: &str) -> Option<$name> {
                 match name { $($text => Some($name::$variant),)+ _ => None }
             }
@@ -43,6 +44,7 @@ named! {
 
 impl Class {
     pub const ALL: [Class; 3] = [Class::Bounder, Class::Hunter, Class::Shadow];
+
     /// Ticks between a rival's wing beats.
     pub fn flap_period(self) -> i64 {
         match self {
@@ -51,9 +53,12 @@ impl Class {
         }
     }
 }
+
 impl Ghost {
-    pub const ALL: [Ghost; 4] = [Ghost::Blinky, Ghost::Pinky, Ghost::Inky, Ghost::Clyde];
+    pub const ALL: [Ghost; 4] =
+        [Ghost::Blinky, Ghost::Pinky, Ghost::Inky, Ghost::Clyde];
 }
+
 impl Side {
     pub fn sign(self) -> i64 {
         match self {
@@ -61,9 +66,11 @@ impl Side {
             Side::Right => 1,
         }
     }
+
     pub fn of(sign: i64) -> Side {
         if sign < 0 { Side::Left } else { Side::Right }
     }
+
     pub fn other(self) -> Side {
         match self {
             Side::Left => Side::Right,
@@ -82,16 +89,24 @@ pub struct Input {
     pub chord: bool,
     pub dart: Option<Side>,
 }
+
 impl Input {
-    const FLAPS: [Flap; 4] = [Flap::Plain, Flap::Left, Flap::Right, Flap::Straight];
+    const FLAPS: [Flap; 4] =
+        [Flap::Plain, Flap::Left, Flap::Right, Flap::Straight];
 
     /// One tick in one byte, which is how flights are recorded: bit 0 left,
     /// bit 1 right, bit 2 a wing beat and bits 3 to 4 its kind, bit 5 both
     /// wings together, bit 6 a dart and bit 7 its side (set: right).
     pub fn to_byte(self) -> u8 {
         let flap = self.flap.map_or(0, |kind| 1 << 2 | (kind as u8) << 3);
-        let dart = self.dart.map_or(0, |side| 1 << 6 | u8::from(side == Side::Right) << 7);
-        u8::from(self.left) | u8::from(self.right) << 1 | flap | u8::from(self.chord) << 5 | dart
+        let dart = self
+            .dart
+            .map_or(0, |side| 1 << 6 | u8::from(side == Side::Right) << 7);
+        u8::from(self.left)
+            | u8::from(self.right) << 1
+            | flap
+            | u8::from(self.chord) << 5
+            | dart
     }
 
     /// The tick a recorded byte holds.
@@ -102,7 +117,11 @@ impl Input {
             right: bit(1),
             flap: bit(2).then_some(Input::FLAPS[usize::from(byte >> 3 & 3)]),
             chord: bit(5),
-            dart: bit(6).then_some(if bit(7) { Side::Right } else { Side::Left }),
+            dart: bit(6).then_some(if bit(7) {
+                Side::Right
+            } else {
+                Side::Left
+            }),
         }
     }
 }
@@ -115,8 +134,10 @@ pub struct Body {
     pub vx: i64,
     pub vy: i64,
 }
+
 impl Body {
-    /// Rising with next to no drift. Whoever meets the player's bird while it does is beaten.
+    /// Rising with next to no drift. Whoever meets the player's bird while it
+    /// does is beaten.
     pub fn rises_straight_up(&self) -> bool {
         self.vy < 0 && self.vx.abs() <= VERTICAL_VX
     }
@@ -135,6 +156,7 @@ pub struct Player {
     pub lava_ticks: i64,
     pub invulnerable: i64,
 }
+
 impl Player {
     pub fn at([x, y]: [i64; 2]) -> Player {
         Player {
@@ -149,6 +171,7 @@ impl Player {
             invulnerable: 0,
         }
     }
+
     /// In sight and steerable (after a death it is neither for a moment).
     pub fn active(&self) -> bool {
         self.invulnerable <= SHIMMER
@@ -173,11 +196,16 @@ pub struct Actor {
     /// It was already scored once. `None`: saved before this was kept.
     pub awarded: Option<bool>,
 }
+
 impl Actor {
     /// A rival, or about to be one again: not a fallen rider or a resting egg.
     pub fn armed(&self) -> bool {
-        matches!(self.life, Life::Spawning | Life::Mounted | Life::Remounting | Life::Hatching)
+        matches!(
+            self.life,
+            Life::Spawning | Life::Mounted | Life::Remounting | Life::Hatching
+        )
     }
+
     pub fn bounds(&self) -> &'static Bounds {
         match self.kind {
             Kind::Rival => &BIRD,
@@ -212,13 +240,25 @@ pub struct Climb {
     /// Deaths since the last ring; from three, one rival fewer flies.
     pub mercy: i64,
 }
+
 impl Climb {
     pub fn round(round: i64, kills: i64) -> Climb {
-        Climb { round, ring_mask: 0, kills, check: GROUND, go: false, hold: 0, cooldown: 0, mercy: 0 }
+        Climb {
+            round,
+            ring_mask: 0,
+            kills,
+            check: GROUND,
+            go: false,
+            hold: 0,
+            cooldown: 0,
+            mercy: 0,
+        }
     }
+
     pub fn rings_taken(&self) -> i64 {
         i64::from((self.ring_mask & ALL_RINGS).count_ones())
     }
+
     pub fn gold_open(&self) -> bool {
         self.ring_mask & (ALL_RINGS | GOLD_TAKEN) == ALL_RINGS
     }
@@ -242,6 +282,7 @@ pub struct State {
     pub platforms: [Platform; ISLAND_COUNT],
     pub actors: Vec<Actor>,
 }
+
 impl State {
     /// A new run, on the ground, ready for its first tick.
     pub fn new(seed: u32) -> State {
@@ -259,10 +300,13 @@ impl State {
             clean: true,
             deaths: 0,
             life_bands: 0,
-            platforms: std::array::from_fn(|i| physics::platform_at(&ISLANDS[i], ISLANDS[i].motion.offset())),
+            platforms: std::array::from_fn(|i| {
+                physics::platform_at(&ISLANDS[i], ISLANDS[i].motion.offset())
+            }),
             actors: Vec::new(),
         }
     }
+
     pub fn rules(&self) -> RoundRules {
         round_rules(self.climb.round)
     }
@@ -274,7 +318,13 @@ mod tests {
 
     #[test]
     fn every_input_survives_its_byte() {
-        let flaps = [None, Some(Flap::Plain), Some(Flap::Left), Some(Flap::Right), Some(Flap::Straight)];
+        let flaps = [
+            None,
+            Some(Flap::Plain),
+            Some(Flap::Left),
+            Some(Flap::Right),
+            Some(Flap::Straight),
+        ];
         let darts = [None, Some(Side::Left), Some(Side::Right)];
         for bits in 0..8u8 {
             let [left, right, chord] = [0, 1, 2].map(|n| bits >> n & 1 == 1);

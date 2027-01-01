@@ -37,7 +37,9 @@ fn ten_minutes(seed: u32) -> Vec<(f64, Request)> {
             state = State::new(seed + tick);
             director.moment(Moment::RunStart);
         }
-        heard.extend(director.requests().into_iter().map(|request| (now_ms, request)));
+        heard.extend(
+            director.requests().into_iter().map(|request| (now_ms, request)),
+        );
     }
     heard
 }
@@ -56,8 +58,16 @@ fn ten_minutes_of_play_ask_only_for_what_a_host_can_do() {
                 assert!((0.5..=2.0).contains(pitch), "a pitch of {pitch}");
             }
             Request::Music(music) => {
-                assert!((0.0..=1.0).contains(&music.gain), "a music gain of {}", music.gain);
-                assert!((0.0..=1.0).contains(&music.brightness), "a brightness of {}", music.brightness);
+                assert!(
+                    (0.0..=1.0).contains(&music.gain),
+                    "a music gain of {}",
+                    music.gain
+                );
+                assert!(
+                    (0.0..=1.0).contains(&music.brightness),
+                    "a brightness of {}",
+                    music.brightness
+                );
             }
             other => panic!("the director asked for {other:?}"),
         }
@@ -75,13 +85,20 @@ fn ten_minutes_of_play_never_fill_the_stage() {
         let sound = Sound::ALL[usize::from(sound)];
         ringing.retain(|until_ms| *until_ms > now_ms);
         ringing.push(now_ms + instrument.length_ms(sound) / f64::from(pitch));
-        assert!(ringing.len() <= MOST_RINGING, "{} sounds ringing at {now_ms} ms", ringing.len());
+        assert!(
+            ringing.len() <= MOST_RINGING,
+            "{} sounds ringing at {now_ms} ms",
+            ringing.len()
+        );
         if sound == Sound::Flap {
             flaps_begun_ms.push(now_ms);
         }
     }
     assert!(flaps_begun_ms.len() > 100);
-    assert!(flaps_begun_ms.windows(2).all(|pair| pair[1] - pair[0] >= 85.0), "two flaps too close together");
+    assert!(
+        flaps_begun_ms.windows(2).all(|pair| pair[1] - pair[0] >= 85.0),
+        "two flaps too close together"
+    );
 }
 
 #[test]

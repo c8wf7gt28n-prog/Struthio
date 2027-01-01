@@ -4,15 +4,24 @@
 //!     cargo run --example backdrop_show -- /tmp/pictures
 use std::path::{Path, PathBuf};
 use struthio::gfx::{Surface, png};
-use struthio::view::backdrop::{Backdrop, Moment, Motion, PLAYFIELD_ROWS, WIDTH};
+
+use struthio::view::backdrop::{
+    Backdrop, Moment, Motion, PLAYFIELD_ROWS, WIDTH,
+};
 
 fn main() {
-    let folder = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
+    let folder =
+        PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
     let mut backdrop = Backdrop::load();
 
     for percent in [0, 25, 50, 75, 100] {
-        let moment =
-            Moment { climb: f64::from(percent) / 100.0, seconds: 2.4, moon_turn: 0.0, beat: 0.0, motion: Motion::Full };
+        let moment = Moment {
+            climb: f64::from(percent) / 100.0,
+            seconds: 2.4,
+            moon_turn: 0.0,
+            beat: 0.0,
+            motion: Motion::Full,
+        };
         let mut frame = Surface::new(WIDTH, PLAYFIELD_ROWS);
         backdrop.draw(&mut frame, 0, &moment);
         write(&folder.join(format!("backdrop_{percent:03}.png")), &frame);
@@ -47,12 +56,18 @@ fn moving(backdrop: &mut Backdrop) -> Surface {
     for (down, subject) in SUBJECTS.iter().enumerate() {
         for (across, seconds) in subject.seconds.into_iter().enumerate() {
             let beat = 1.0 - across as f32 / 3.0;
-            let moment =
-                Moment { climb: subject.climb, seconds, moon_turn: seconds as f32 / 50.0, beat, motion: Motion::Full };
+            let moment = Moment {
+                climb: subject.climb,
+                seconds,
+                moon_turn: seconds as f32 / 50.0,
+                beat,
+                motion: Motion::Full,
+            };
             backdrop.draw(&mut frame, 0, &moment);
             for y in 0..STRIP_ROWS {
                 let strip = &frame.row(subject.strip_top + y)[..WIDTH];
-                sheet.row_mut(down * STRIP_ROWS + y)[across * WIDTH..][..WIDTH].copy_from_slice(strip);
+                sheet.row_mut(down * STRIP_ROWS + y)[across * WIDTH..][..WIDTH]
+                    .copy_from_slice(strip);
             }
         }
     }
@@ -60,6 +75,7 @@ fn moving(backdrop: &mut Backdrop) -> Surface {
 }
 
 fn write(path: &Path, picture: &Surface) {
-    std::fs::write(path, png::encode(picture)).expect("the picture could not be written");
+    std::fs::write(path, png::encode(picture))
+        .expect("the picture could not be written");
     println!("{}", path.display());
 }

@@ -58,8 +58,12 @@ const TAIL_SAMPLES: usize = SAMPLE_RATE as usize / 100;
 
 const FLAP: [Note; 1] = [Note::new(&voice::FLAP, 84, 50)];
 const RING: [Note; 1] = [Note::new(&voice::RING, 81, 160)];
-const GOLD_RING: [Note; 2] =
-    [Note::new(&voice::RING, 81, 160).at_level(0.7), Note::new(&voice::RING, 93, 220).at_level(0.5)];
+
+const GOLD_RING: [Note; 2] = [
+    Note::new(&voice::RING, 81, 160).at_level(0.7),
+    Note::new(&voice::RING, 93, 220).at_level(0.5),
+];
+
 const CLASH: [Note; 1] = [Note::new(&voice::CLASH, 52, 70)];
 const WIN: [Note; 1] = [Note::new(&voice::WIN, 76, 220)];
 const THUD: [Note; 1] = [Note::new(&voice::THUD, 45, 90)];
@@ -69,37 +73,59 @@ const HATCH: [Note; 1] = [Note::new(&voice::PLINK, 72, 140)];
 const STING: [Note; 1] = [Note::new(&voice::STING, 76, 450)];
 const ROUND_CLEAR: [Note; 1] = [Note::new(&voice::STING, 84, 800)];
 const MENU_MOVE: [Note; 1] = [Note::new(&voice::PLINK, 84, 30)];
-const ACCEPT: [Note; 2] = [Note::new(&voice::PLINK, 77, 60), Note::new(&voice::PLINK, 84, 90).starting(70)];
-const BACK: [Note; 2] = [Note::new(&voice::PLINK, 77, 60), Note::new(&voice::PLINK, 72, 90).starting(70)];
-const PAUSE: [Note; 2] = [Note::new(&voice::PLINK, 72, 80), Note::new(&voice::PLINK, 65, 140).starting(90)];
-const RESUME: [Note; 2] = [Note::new(&voice::PLINK, 65, 80), Note::new(&voice::PLINK, 72, 140).starting(90)];
+
+const ACCEPT: [Note; 2] = [
+    Note::new(&voice::PLINK, 77, 60),
+    Note::new(&voice::PLINK, 84, 90).starting(70),
+];
+
+const BACK: [Note; 2] = [
+    Note::new(&voice::PLINK, 77, 60),
+    Note::new(&voice::PLINK, 72, 90).starting(70),
+];
+
+const PAUSE: [Note; 2] = [
+    Note::new(&voice::PLINK, 72, 80),
+    Note::new(&voice::PLINK, 65, 140).starting(90),
+];
+
+const RESUME: [Note; 2] = [
+    Note::new(&voice::PLINK, 65, 80),
+    Note::new(&voice::PLINK, 72, 140).starting(90),
+];
+
 const RUN_START: [Note; 3] = [
     Note::new(&voice::WIN, 65, 90).at_level(0.6),
     Note::new(&voice::WIN, 72, 90).starting(110).at_level(0.6),
     Note::new(&voice::WIN, 77, 220).starting(220).at_level(0.6),
 ];
+
 const GAME_OVER: [Note; 3] = [
     Note::new(&voice::STING, 72, 300).at_level(0.8),
     Note::new(&voice::STING, 68, 300).starting(330).at_level(0.8),
     Note::new(&voice::STING, 65, 500).starting(660).at_level(0.8),
 ];
+
 const RECORD: [Note; 4] = [
     Note::new(&voice::WIN, 77, 80).at_level(0.5),
     Note::new(&voice::WIN, 80, 80).starting(90).at_level(0.5),
     Note::new(&voice::WIN, 84, 80).starting(180).at_level(0.5),
     Note::new(&voice::WIN, 89, 300).starting(270).at_level(0.5),
 ];
+
 const REPLAY: [Note; 3] = [
     Note::new(&voice::PLINK, 84, 40),
     Note::new(&voice::PLINK, 77, 40).starting(60),
     Note::new(&voice::PLINK, 84, 90).starting(120),
 ];
+
 /// The mirror goes up with a knock, and the two leaves of the shutter follow.
 const SHUTTER: [Note; 3] = [
     Note::new(&voice::CLASH, 50, 16).at_level(0.45),
     Note::new(&voice::SHUTTER, 100, 12),
     Note::new(&voice::SHUTTER, 92, 14).starting(76).at_level(0.8),
 ];
+
 /// The tine itself, its octave, and the tick of the pin that plucks it.
 const CHIME: [Note; 3] = [
     Note::new(&voice::CHIME, 77, 900),
@@ -223,7 +249,8 @@ fn print(mut mix: Vec<f64>) -> Vec<f32> {
         .map(|(at, &sample)| {
             blocked = sample - before + OFFSET_BLOCK_KEEP * blocked;
             before = sample;
-            let fade = (rung + TAIL_SAMPLES - at).min(TAIL_SAMPLES) as f64 / TAIL_SAMPLES as f64;
+            let fade = (rung + TAIL_SAMPLES - at).min(TAIL_SAMPLES) as f64
+                / TAIL_SAMPLES as f64;
             (blocked * PRINT_GAIN * fade) as f32
         })
         .collect()
@@ -237,7 +264,9 @@ pub struct Instrument {
 impl Instrument {
     /// Synthesises every sound. It takes a few milliseconds; do it once.
     pub fn build() -> Instrument {
-        Instrument { sounds: Sound::ALL.iter().map(|sound| sound.synthesise()).collect() }
+        Instrument {
+            sounds: Sound::ALL.iter().map(|sound| sound.synthesise()).collect(),
+        }
     }
 
     /// One sound's samples, `SAMPLE_RATE` a second.
@@ -273,7 +302,9 @@ mod tests {
     const LONGEST_SOUND_MS: f64 = 3000.0;
 
     fn loudness(samples: &[f32]) -> f64 {
-        (samples.iter().map(|&sample| f64::from(sample).powi(2)).sum::<f64>() / samples.len() as f64).sqrt()
+        (samples.iter().map(|&sample| f64::from(sample).powi(2)).sum::<f64>()
+            / samples.len() as f64)
+            .sqrt()
     }
 
     #[test]
@@ -287,8 +318,18 @@ mod tests {
     fn every_sound_is_finite_and_stays_between_minus_one_and_one() {
         let instrument = Instrument::build();
         for sound in Sound::ALL {
-            let peak = instrument.samples(sound).iter().fold(0f32, |peak, sample| peak.max(sample.abs()));
-            assert!(instrument.samples(sound).iter().all(|sample| sample.is_finite()), "{}", sound.name());
+            let peak = instrument
+                .samples(sound)
+                .iter()
+                .fold(0f32, |peak, sample| peak.max(sample.abs()));
+            assert!(
+                instrument
+                    .samples(sound)
+                    .iter()
+                    .all(|sample| sample.is_finite()),
+                "{}",
+                sound.name()
+            );
             assert!(peak <= 0.98, "{} peaks at {peak}", sound.name());
         }
     }
@@ -298,7 +339,11 @@ mod tests {
         let instrument = Instrument::build();
         for sound in Sound::ALL {
             let loudness = loudness(instrument.samples(sound));
-            assert!(loudness > 0.02, "{} has a loudness of only {loudness}", sound.name());
+            assert!(
+                loudness > 0.02,
+                "{} has a loudness of only {loudness}",
+                sound.name()
+            );
         }
     }
 
@@ -310,18 +355,33 @@ mod tests {
             let (first, last) = (samples[0], samples[samples.len() - 1]);
             assert!(first.abs() < 0.001, "{} begins at {first}", sound.name());
             assert!(last.abs() < 0.001, "{} ends at {last}", sound.name());
-            let steepest = samples.windows(2).take(48).map(|pair| (pair[1] - pair[0]).abs()).fold(0f32, f32::max);
-            assert!(steepest < 0.2, "{} leaps by {steepest} in its first millisecond", sound.name());
+            let steepest = samples
+                .windows(2)
+                .take(48)
+                .map(|pair| (pair[1] - pair[0]).abs())
+                .fold(0f32, f32::max);
+            assert!(
+                steepest < 0.2,
+                "{} leaps by {steepest} in its first millisecond",
+                sound.name()
+            );
         }
     }
 
     #[test]
     fn the_sounds_fit_their_budgets() {
         let instrument = Instrument::build();
-        let total: usize = Sound::ALL.iter().map(|&sound| instrument.samples(sound).len()).sum();
+        let total: usize = Sound::ALL
+            .iter()
+            .map(|&sound| instrument.samples(sound).len())
+            .sum();
         assert!(total < MOST_SAMPLES, "{total} samples in all");
         for sound in Sound::ALL {
-            assert!(instrument.length_ms(sound) < LONGEST_SOUND_MS, "{} is too long", sound.name());
+            assert!(
+                instrument.length_ms(sound) < LONGEST_SOUND_MS,
+                "{} is too long",
+                sound.name()
+            );
         }
     }
 
@@ -336,7 +396,9 @@ mod tests {
         let lessons = Instrument::build().lessons();
         assert_eq!(lessons.len(), Sound::ALL.len());
         for (lesson, sound) in lessons.iter().zip(Sound::ALL) {
-            let Request::Learn { sound: id, rate, samples } = lesson else { panic!("not a lesson: {lesson:?}") };
+            let Request::Learn { sound: id, rate, samples } = lesson else {
+                panic!("not a lesson: {lesson:?}")
+            };
             assert_eq!((*id, *rate), (sound.id(), SAMPLE_RATE));
             assert!(!samples.is_empty());
         }
@@ -356,27 +418,53 @@ mod tests {
         (Sound::Sting, 83_456, 0.10929, 0.01672, 2290),
         (Sound::RoundClear, 99_200, 0.10453, 0.01486, 4320),
     ];
+
     /// The old mixer's effects bus and master gain, which `Play` now carries.
     const OLD_BUS_GAIN: f64 = (17_449.0 / 32_768.0) * (26_214.0 / 32_768.0);
 
     #[test]
     fn the_old_effects_keep_their_length_loudness_and_pitch() {
         let instrument = Instrument::build();
-        for (sound, old_samples, old_peak, old_loudness, old_crossings) in OLD_GAME {
+        for (sound, old_samples, old_peak, old_loudness, old_crossings) in
+            OLD_GAME
+        {
             let samples = instrument.samples(sound);
             let rung = samples.len() - TAIL_SAMPLES;
-            assert!(rung <= old_samples && old_samples - rung < 128, "{} rings for {rung}", sound.name());
+            assert!(
+                rung <= old_samples && old_samples - rung < 128,
+                "{} rings for {rung}",
+                sound.name()
+            );
 
             let heard = &samples[..rung];
             let as_old = OLD_BUS_GAIN / PRINT_GAIN;
-            let peak = f64::from(heard.iter().fold(0f32, |peak, sample| peak.max(sample.abs()))) * as_old;
-            assert!((peak - old_peak).abs() < 0.0005, "{} peaks at {peak}", sound.name());
-            let loudness = loudness(heard) * (rung as f64 / old_samples as f64).sqrt() * as_old;
-            assert!((loudness - old_loudness).abs() < 0.0002, "{} has a loudness of {loudness}", sound.name());
+            let peak = f64::from(
+                heard.iter().fold(0f32, |peak, sample| peak.max(sample.abs())),
+            ) * as_old;
+            assert!(
+                (peak - old_peak).abs() < 0.0005,
+                "{} peaks at {peak}",
+                sound.name()
+            );
+            let loudness = loudness(heard)
+                * (rung as f64 / old_samples as f64).sqrt()
+                * as_old;
+            assert!(
+                (loudness - old_loudness).abs() < 0.0002,
+                "{} has a loudness of {loudness}",
+                sound.name()
+            );
 
-            let crossings = heard.windows(2).filter(|pair| (pair[0] < 0.0) != (pair[1] < 0.0)).count();
+            let crossings = heard
+                .windows(2)
+                .filter(|pair| (pair[0] < 0.0) != (pair[1] < 0.0))
+                .count();
             let drift = crossings.abs_diff(old_crossings);
-            assert!(drift * 50 <= old_crossings, "{} crosses zero {crossings} times", sound.name());
+            assert!(
+                drift * 50 <= old_crossings,
+                "{} crosses zero {crossings} times",
+                sound.name()
+            );
         }
     }
 }

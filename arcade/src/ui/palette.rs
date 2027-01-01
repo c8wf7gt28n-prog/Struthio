@@ -2,7 +2,8 @@
 use crate::gfx::Pixel;
 use crate::gfx::colour::{mix, rgb};
 
-/// The lettering on the box, and the same for words that are there to be looked up, and not to be noticed.
+/// The lettering on the box, and the same for words that are there to be looked
+/// up, and not to be noticed.
 pub const CREAM: Pixel = rgb(0xFBEBD3);
 pub const QUIET: Pixel = mix(NIGHT, CREAM, 150);
 pub const GOLD_PALE: Pixel = rgb(0xFFF2B0);

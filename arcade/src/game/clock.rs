@@ -9,33 +9,44 @@
 
 /// The rules count time in ticks, sixty to the second.
 const TICK_MS: f64 = 1000.0 / 60.0;
-/// A late frame catches up by this many ticks at most; time beyond that is let go.
+/// A late frame catches up by this many ticks at most; time beyond that is let
+/// go.
 const MOST_TICKS_A_FRAME: u32 = 5;
 /// A gap longer than this was a hidden tab, not a slow frame.
 const LONGEST_GAP_MS: f64 = 250.0;
-/// Screens keep better time than the clocks that report on them, some of which know only whole
-/// milliseconds: a frame this close to a whole number of half ticks, in ticks, took exactly that.
+/// Screens keep better time than the clocks that report on them, some of which
+/// know only whole milliseconds: a frame this close to a whole number of half
+/// ticks, in ticks, took exactly that.
 const UNSTEADINESS: f64 = 0.045;
-/// A tick is not due until this much of the next has passed too, or the last frame before it would
-/// show less than the whole of it.
+/// A tick is not due until this much of the next has passed too, or the last
+/// frame before it would show less than the whole of it.
 const PATIENCE: f64 = 0.1;
 
 /// Remembers when the last frame was and what time is still owed.
 #[derive(Default)]
 pub struct Clock {
     last_ms: Option<f64>,
-    /// Ticks that have passed since the one before last was flown: never more than one.
+    /// Ticks that have passed since the one before last was flown: never more
+    /// than one.
     owed: f64,
 }
 
 impl Clock {
     /// The ticks that fell due by `now_ms`, on the host's steady clock.
     pub fn ticks_due(&mut self, now_ms: f64) -> u32 {
-        let passed_ms = self.last_ms.map_or(0.0, |last| (now_ms - last).clamp(0.0, LONGEST_GAP_MS));
+        let passed_ms = self
+            .last_ms
+            .map_or(0.0, |last| (now_ms - last).clamp(0.0, LONGEST_GAP_MS));
         self.last_ms = Some(now_ms);
-        let owed = self.owed + if passed_ms.is_finite() { steadied(passed_ms / TICK_MS) } else { 0.0 };
+        let owed = self.owed
+            + if passed_ms.is_finite() {
+                steadied(passed_ms / TICK_MS)
+            } else {
+                0.0
+            };
         let due = (owed - PATIENCE).max(0.0) as u32;
-        // Whatever is owed beyond a frame's fill is let go, and the picture is of the very last tick.
+        // Whatever is owed beyond a frame's fill is let go, and the picture is
+        // of the very last tick.
         self.owed = (owed - f64::from(due)).min(1.0);
         if due > MOST_TICKS_A_FRAME {
             self.owed = 1.0;
@@ -43,7 +54,8 @@ impl Clock {
         due.min(MOST_TICKS_A_FRAME)
     }
 
-    /// How far the moment to draw is on the way from the tick before last to the last one, 0 to 1.
+    /// How far the moment to draw is on the way from the tick before last to
+    /// the last one, 0 to 1.
     pub fn share(&self) -> f64 {
         self.owed
     }
@@ -51,15 +63,24 @@ impl Clock {
 
 fn steadied(ticks: f64) -> f64 {
     let steady = (2.0 * ticks).round() / 2.0;
-    if steady > 0.0 && (ticks - steady).abs() < UNSTEADINESS { steady } else { ticks }
+    if steady > 0.0 && (ticks - steady).abs() < UNSTEADINESS {
+        steady
+    } else {
+        ticks
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The ticks due and the share shown at each of `frames` frames, `gap_ms` apart.
-    fn shown(clock: &mut Clock, frames: usize, gap_ms: impl Fn(usize) -> f64) -> Vec<(u32, f64)> {
+    /// The ticks due and the share shown at each of `frames` frames, `gap_ms`
+    /// apart.
+    fn shown(
+        clock: &mut Clock,
+        frames: usize,
+        gap_ms: impl Fn(usize) -> f64,
+    ) -> Vec<(u32, f64)> {
         let mut now_ms = clock.last_ms.unwrap_or(1000.0);
         let frame = |number| {
             now_ms += gap_ms(number);
@@ -86,7 +107,10 @@ mod tests {
             let mut clock = Clock::default();
             clock.ticks_due(1000.0);
             let shown = shown(&mut clock, 2000, |_| 1000.0 / hertz);
-            assert!(shown[1..].iter().all(|frame| *frame == (1, 1.0)), "{hertz} Hz");
+            assert!(
+                shown[1..].iter().all(|frame| *frame == (1, 1.0)),
+                "{hertz} Hz"
+            );
         }
     }
 
@@ -94,7 +118,12 @@ mod tests {
     fn a_clock_that_knows_only_milliseconds_is_as_good() {
         let mut clock = Clock::default();
         clock.ticks_due(1000.0);
-        let shown = shown(&mut clock, 600, |frame| if frame % 3 == 0 { 16.0 } else { 17.0 });
+        let shown =
+            shown(
+                &mut clock,
+                600,
+                |frame| if frame % 3 == 0 { 16.0 } else { 17.0 },
+            );
         assert!(shown[1..].iter().all(|frame| *frame == (1, 1.0)));
     }
 
@@ -105,8 +134,14 @@ mod tests {
             clock.ticks_due(1000.0);
             let moments = moments(&shown(&mut clock, 1000, |_| 1000.0 / hertz));
             let steps = moments.windows(2).map(|pair| pair[1] - pair[0]);
-            let (least, most) = steps.fold((f64::MAX, 0.0), |(least, most), step| (step.min(least), step.max(most)));
-            assert!(most - least < 0.11, "{hertz} Hz: a frame moves on by {least} to {most} ticks");
+            let (least, most) = steps
+                .fold((f64::MAX, 0.0), |(least, most), step| {
+                    (step.min(least), step.max(most))
+                });
+            assert!(
+                most - least < 0.11,
+                "{hertz} Hz: a frame moves on by {least} to {most} ticks"
+            );
         }
     }
 
@@ -116,7 +151,11 @@ mod tests {
         clock.ticks_due(1000.0);
         shown(&mut clock, 10, |_| TICK_MS);
         assert_eq!(
-            shown(&mut clock, 2, |frame| if frame == 0 { 3.0 * TICK_MS } else { TICK_MS }),
+            shown(&mut clock, 2, |frame| if frame == 0 {
+                3.0 * TICK_MS
+            } else {
+                TICK_MS
+            }),
             [(3, 1.0), (1, 1.0)]
         );
     }
@@ -125,8 +164,15 @@ mod tests {
     fn a_long_gap_is_let_go_rather_than_flown_in_a_rush() {
         let mut clock = Clock::default();
         clock.ticks_due(0.0);
-        assert_eq!((clock.ticks_due(60_000.0), clock.share()), (MOST_TICKS_A_FRAME, 1.0));
-        assert_eq!((clock.ticks_due(60_000.0 + TICK_MS), clock.share()), (1, 1.0), "nothing more is owed for it");
+        assert_eq!(
+            (clock.ticks_due(60_000.0), clock.share()),
+            (MOST_TICKS_A_FRAME, 1.0)
+        );
+        assert_eq!(
+            (clock.ticks_due(60_000.0 + TICK_MS), clock.share()),
+            (1, 1.0),
+            "nothing more is owed for it"
+        );
     }
 
     #[test]

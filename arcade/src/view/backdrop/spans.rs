@@ -16,14 +16,17 @@ pub(super) struct Spans {
 }
 
 impl Spans {
-    /// Finds the spans of a plate from a row-by-row answer to "is this point busy?".
+    /// Finds the spans of a plate from a row-by-row answer to "is this point
+    /// busy?".
     pub fn find<T>(points: &[T], busy: impl Fn(&T) -> bool) -> Spans {
         let mut spans = Spans { starts: vec![0], runs: Vec::new() };
         for row in points.as_chunks::<WIDTH>().0 {
             let first = spans.runs.len();
             for x in (0..WIDTH).filter(|&x| busy(&row[x])) {
                 match spans.runs[first..].last_mut() {
-                    Some(run) if x - (run.end as usize) < WORTH_SKIPPING => run.end = x as u16 + 1,
+                    Some(run) if x - (run.end as usize) < WORTH_SKIPPING => {
+                        run.end = x as u16 + 1
+                    }
                     _ => spans.runs.push(x as u16..x as u16 + 1),
                 }
             }
@@ -59,7 +62,10 @@ mod tests {
         let mut points = row(&[10, 11, 20, 400, 767]);
         points.extend(row(&[5]));
         let spans = Spans::find(&points, |&busy| busy);
-        assert_eq!(spans.of(0).collect::<Vec<_>>(), [10..21, 400..401, 767..768]);
+        assert_eq!(
+            spans.of(0).collect::<Vec<_>>(),
+            [10..21, 400..401, 767..768]
+        );
         assert_eq!(spans.of(1).next(), Some(5..6));
     }
 }

@@ -1,4 +1,5 @@
-//! The small signs: a hoop for a ring, a cross for a fall, and the button to pause with.
+//! The small signs: a hoop for a ring, a cross for a fall, and the button to
+//! pause with.
 use super::medal::{EDGE, Medal};
 use super::palette::INK;
 use crate::gfx::colour::{WHITE, mix, scaled};
@@ -8,23 +9,37 @@ use crate::gfx::{Pixel, Point, Rect, Surface};
 /// Where the light comes from: above, and a little from the left.
 const TO_THE_LIGHT: Point = [-0.5, -0.87];
 
-/// The button to pause with: its radius, half the line around it, and its two bars.
+/// The button to pause with: its radius, half the line around it, and its two
+/// bars.
 const BUTTON: f32 = 23.0;
 const BUTTON_LINE_HALF: f32 = 1.5;
 const BARS: [Rect; 2] = [Rect::new(15, 14, 6, 18), Rect::new(25, 14, 6, 18)];
 
-/// A hoop, so far from its middle to the middle of its band and with a band twice `half` as wide. `inks` run from the
-/// light on it to its shade.
-pub(super) fn hoop(radius: f32, half: f32, [bright, plain, shaded]: [Pixel; 3]) -> Surface {
+/// A hoop, so far from its middle to the middle of its band and with a band
+/// twice `half` as wide. `inks` run from the light on it to its shade.
+pub(super) fn hoop(
+    radius: f32,
+    half: f32,
+    [bright, plain, shaded]: [Pixel; 3],
+) -> Surface {
     let reach = radius + half + EDGE;
     let mut hoop = square(reach);
-    hoop.paint_round(reach, |away| (away - radius).abs() - half - EDGE, |_| INK);
+    hoop.paint_round(
+        reach,
+        |away| (away - radius).abs() - half - EDGE,
+        |_| INK,
+    );
     hoop.paint_round(
         reach,
         |away| (away - radius).abs() - half,
         |at| {
-            let lit = (dot(at, TO_THE_LIGHT) / length_of(at).max(1.0) * 255.0) as i32;
-            mix(plain, if lit > 0 { bright } else { shaded }, lit.unsigned_abs().min(255))
+            let lit =
+                (dot(at, TO_THE_LIGHT) / length_of(at).max(1.0) * 255.0) as i32;
+            mix(
+                plain,
+                if lit > 0 { bright } else { shaded },
+                lit.unsigned_abs().min(255),
+            )
         },
     );
     hoop.picture
@@ -35,8 +50,10 @@ pub(super) fn cross(reach: f32, ink: Pixel) -> Surface {
     const ARM_HALF: f32 = 1.9;
     let mut cross = square(reach + EDGE);
     let outside = |[x, y]: Point| {
-        // Both arms at once: the distances along and aside, with the arms where the axes were.
-        let [along, aside] = [(x + y).abs(), (x - y).abs()].map(|sum| sum * std::f32::consts::FRAC_1_SQRT_2);
+        // Both arms at once: the distances along and aside, with the arms where
+        // the axes were.
+        let [along, aside] = [(x + y).abs(), (x - y).abs()]
+            .map(|sum| sum * std::f32::consts::FRAC_1_SQRT_2);
         (along.min(aside) - ARM_HALF).max(along.max(aside) - reach)
     };
     let room = [[-reach, -reach], [reach, reach]];
@@ -49,7 +66,11 @@ pub(super) fn cross(reach: f32, ink: Pixel) -> Surface {
 pub(super) fn pause() -> Surface {
     let mut button = square(BUTTON - 1.0);
     let (radius, line) = (BUTTON - BUTTON_LINE_HALF - 0.5, scaled(WHITE, 150));
-    button.paint_round(BUTTON, |away| (away - radius).abs() - BUTTON_LINE_HALF, |_| line);
+    button.paint_round(
+        BUTTON,
+        |away| (away - radius).abs() - BUTTON_LINE_HALF,
+        |_| line,
+    );
     BARS.iter().for_each(|bar| button.picture.fill(*bar, WHITE));
     button.picture
 }
@@ -77,8 +98,12 @@ mod tests {
         let hoop = hoop(8.0, 2.0, INKS);
         let middle = middle(&hoop);
         assert_eq!((hoop.at(middle, middle), hoop.at(0, 0)), (CLEAR, CLEAR));
-        let [above, below] = [middle - 8, middle + 7].map(|y| unpack(hoop.at(middle, y)));
-        assert!(above[0] > below[0] + 60 && above[3] == 255 && below[3] == 255, "{above:?} {below:?}");
+        let [above, below] =
+            [middle - 8, middle + 7].map(|y| unpack(hoop.at(middle, y)));
+        assert!(
+            above[0] > below[0] + 60 && above[3] == 255 && below[3] == 255,
+            "{above:?} {below:?}"
+        );
     }
 
     #[test]
@@ -86,13 +111,20 @@ mod tests {
         let cross = cross(8.0, INKS[0]);
         let middle = middle(&cross);
         assert_eq!(cross.at(middle, middle), INKS[0]);
-        assert_eq!((cross.at(middle + 4, middle + 4), cross.at(middle + 7, middle)), (INKS[0], CLEAR));
+        assert_eq!(
+            (cross.at(middle + 4, middle + 4), cross.at(middle + 7, middle)),
+            (INKS[0], CLEAR)
+        );
     }
 
     #[test]
     fn no_colour_of_a_sign_is_brighter_than_it_is_there() {
         for sign in [hoop(8.0, 2.0, INKS), cross(7.0, INKS[0]), pause()] {
-            let possible = |pixel: &Pixel| unpack(*pixel).iter().all(|channel| *channel <= unpack(*pixel)[3]);
+            let possible = |pixel: &Pixel| {
+                unpack(*pixel)
+                    .iter()
+                    .all(|channel| *channel <= unpack(*pixel)[3])
+            };
             assert!(sign.pixels().iter().all(possible));
         }
     }

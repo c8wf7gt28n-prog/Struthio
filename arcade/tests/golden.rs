@@ -38,9 +38,14 @@ struct Recording<'a> {
 impl<'a> Recording<'a> {
     fn flight(frames: &[u8], chain: &'a str, seen: &str) -> Recording<'a> {
         let mut lines = chain.lines();
-        let mut number = || lines.next().and_then(|line| line.rsplit(' ').next()?.parse::<u32>().ok());
+        let mut number = || {
+            lines
+                .next()
+                .and_then(|line| line.rsplit(' ').next()?.parse::<u32>().ok())
+        };
         let seed = number().expect("a flight's chain opens with its seed");
-        let shielded = number().expect("and then says whether it was shielded") == 1;
+        let shielded =
+            number().expect("and then says whether it was shielded") == 1;
         Recording {
             start: State::new(seed),
             chain_seed: seed,
@@ -52,13 +57,20 @@ impl<'a> Recording<'a> {
     }
 
     fn scene(text: &'a str) -> Recording<'a> {
-        let lines =
-            |word: &'static str| text.lines().filter_map(move |line| line.strip_prefix(word)?.strip_prefix(' '));
+        let lines = |word: &'static str| {
+            text.lines().filter_map(move |line| {
+                line.strip_prefix(word)?.strip_prefix(' ')
+            })
+        };
         let save = lines("save").next().expect("a scene opens with its save");
         let frames = lines("frames").next().expect("a scene has its frames");
-        let byte = |i: usize| u8::from_str_radix(&frames[2 * i..2 * i + 2], 16).expect("frames are written in hex");
+        let byte = |i: usize| {
+            u8::from_str_radix(&frames[2 * i..2 * i + 2], 16)
+                .expect("frames are written in hex")
+        };
         Recording {
-            start: save::run::read(save).expect("the old game's save is one this game reads"),
+            start: save::run::read(save)
+                .expect("the old game's save is one this game reads"),
             chain_seed: SCENE_CHAIN_SEED,
             shielded: false,
             frames: (0..frames.len() / 2).map(byte).collect(),
@@ -80,7 +92,10 @@ impl<'a> Recording<'a> {
             }
             let (before, input) = (state.clone(), Input::from_byte(*byte));
             let events = step(&mut state, &input);
-            link = digest::chain_next(&link, &digest::tick_digest(&state, &events));
+            link = digest::chain_next(
+                &link,
+                &digest::tick_digest(&state, &events),
+            );
             let tick = i + 1;
             if tick % LINK_EVERY == 0 {
                 assert_eq!(
@@ -90,11 +105,17 @@ impl<'a> Recording<'a> {
                 );
             }
             let labels = events.iter().map(label);
-            for what in labels.chain(moments(&before, &input, &state, &events).map(String::from)) {
+            for what in labels.chain(
+                moments(&before, &input, &state, &events).map(String::from),
+            ) {
                 *seen.entry(what).or_default() += 1;
             }
         }
-        assert_eq!(links.next(), Some(link.as_str()), "the run ends differently");
+        assert_eq!(
+            links.next(),
+            Some(link.as_str()),
+            "the run ends differently"
+        );
         assert_eq!(seen, self.seen, "the run saw different things happen");
     }
 }
@@ -105,7 +126,11 @@ fn tally<'a>(lines: impl Iterator<Item = &'a str>) -> Seen {
         let (what, count) = line.rsplit_once(' ')?;
         Some((what.to_string(), count.parse().ok()?))
     };
-    lines.map(|line| entry(line).expect("a line of what was seen is a label and a count")).collect()
+    lines
+        .map(|line| {
+            entry(line).expect("a line of what was seen is a label and a count")
+        })
+        .collect()
 }
 
 /// An event's label: its type, and the field that says which sort it is.
@@ -119,7 +144,11 @@ fn label(event: &Event) -> String {
     };
     let kind = text("type").expect("every event has a type");
     let gold = fields.iter().any(|(name, _)| *name == "gold").then_some("GOLD");
-    match ["kind", "cause", "reason", "side"].into_iter().find_map(text).or(gold) {
+    match ["kind", "cause", "reason", "side"]
+        .into_iter()
+        .find_map(text)
+        .or(gold)
+    {
         Some(sort) => format!("{kind}:{sort}"),
         None => kind.to_string(),
     }
@@ -127,20 +156,41 @@ fn label(event: &Event) -> String {
 
 /// Turns of the rules that send no event of their own, told from the state
 /// before and after a tick, as the recordings tell them.
-fn moments(before: &State, input: &Input, after: &State, events: &[Event]) -> impl Iterator<Item = &'static str> {
+fn moments(
+    before: &State,
+    input: &Input,
+    after: &State,
+    events: &[Event],
+) -> impl Iterator<Item = &'static str> {
     let flapped = events.iter().any(|event| matches!(event, Event::Flap(_)));
-    let ready = before.player.flap_cooldown <= 1 && before.player.invulnerable == 0 && before.climb.hold == 0;
-    let brooding =
-        |a: &struthio::sim::state::Actor| a.life == Life::Mounted && a.timer >= STALL_HUNT - 1 && a.phase >> 7 == 0;
+    let ready = before.player.flap_cooldown <= 1
+        && before.player.invulnerable == 0
+        && before.climb.hold == 0;
+    let brooding = |a: &struthio::sim::state::Actor| {
+        a.life == Life::Mounted
+            && a.timer >= STALL_HUNT - 1
+            && a.phase >> 7 == 0
+    };
     let cap = after.rules().cap;
-    let waiting = after.climb.go && after.climb.hold == 0 && after.climb.cooldown == 0 && after.player.active();
-    let extra_life = events.iter().any(|event| matches!(event, Event::ExtraLife { .. }));
+    let waiting = after.climb.go
+        && after.climb.hold == 0
+        && after.climb.cooldown == 0
+        && after.player.active();
+    let extra_life =
+        events.iter().any(|event| matches!(event, Event::ExtraLife { .. }));
     [
         (
             "(a flap refused: the wing is empty)",
-            before.shell == Shell::Play && input.flap.is_some() && before.player.wing == 0 && ready && !flapped,
+            before.shell == Shell::Play
+                && input.flap.is_some()
+                && before.player.wing == 0
+                && ready
+                && !flapped,
         ),
-        ("(a rival left alone comes hunting)", before.shell == Shell::Play && before.actors.iter().any(brooding)),
+        (
+            "(a rival left alone comes hunting)",
+            before.shell == Shell::Play && before.actors.iter().any(brooding),
+        ),
         (
             "(mercy keeps a rival away)",
             after.shell == Shell::Play
@@ -149,8 +199,14 @@ fn moments(before: &State, input: &Input, after: &State, events: &[Event]) -> im
                 && cap > 2
                 && after.actors.len() as i64 == cap - 1,
         ),
-        ("(no room for an arrival)", before.climb.cooldown == 0 && after.climb.cooldown == 12),
-        ("(a score band passed with every life in hand)", after.life_bands > before.life_bands && !extra_life),
+        (
+            "(no room for an arrival)",
+            before.climb.cooldown == 0 && after.climb.cooldown == 12,
+        ),
+        (
+            "(a score band passed with every life in hand)",
+            after.life_bands > before.life_bands && !extra_life,
+        ),
         ("(a tick after the game is over)", before.shell == Shell::GameOver),
     ]
     .into_iter()
@@ -259,12 +315,18 @@ const EVERYTHING: [&str; 46] = [
 
 #[test]
 fn everything_the_rules_can_do_is_on_record() {
-    let of_scenes = SCENES.iter().flat_map(|scene| scene.lines().filter_map(|line| line.strip_prefix("seen ")));
-    let on_record = tally(FLIGHTS.iter().flat_map(|seen| seen.lines()).chain(of_scenes));
+    let of_scenes = SCENES.iter().flat_map(|scene| {
+        scene.lines().filter_map(|line| line.strip_prefix("seen "))
+    });
+    let on_record =
+        tally(FLIGHTS.iter().flat_map(|seen| seen.lines()).chain(of_scenes));
     for what in EVERYTHING {
         assert!(on_record.contains_key(what), "no recording reaches {what}");
     }
     for what in on_record.keys() {
-        assert!(EVERYTHING.contains(&what.as_str()), "{what} is on record and not in the table");
+        assert!(
+            EVERYTHING.contains(&what.as_str()),
+            "{what} is on record and not in the table"
+        );
     }
 }

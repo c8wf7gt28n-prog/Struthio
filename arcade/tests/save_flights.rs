@@ -12,14 +12,22 @@ use struthio::sim::{Input, State, digest, step};
 const SAVE_EVERY_TICKS: usize = 271;
 
 /// Saves the run, closes the tab, and opens the game again.
-fn save_and_come_back(state: &State, storage: &mut BTreeMap<String, String>, seat: Seat) -> State {
+fn save_and_come_back(
+    state: &State,
+    storage: &mut BTreeMap<String, String>,
+    seat: Seat,
+) -> State {
     let mut memory = Memory::default();
     memory.sit(seat);
     for (key, value) in storage.iter() {
         memory.hear(&Signal::Stored { key: key.clone(), value: value.clone() });
     }
     memory.save_run(state, None);
-    assert!(!memory.run_at_risk(), "the save at tick {} was not made", state.tick);
+    assert!(
+        !memory.run_at_risk(),
+        "the save at tick {} was not made",
+        state.tick
+    );
     for request in memory.requests() {
         match request {
             Request::Store { key, value } => storage.insert(key, value),
@@ -29,16 +37,32 @@ fn save_and_come_back(state: &State, storage: &mut BTreeMap<String, String>, sea
     let mut next_visit = Memory::default();
     next_visit.sit(seat);
     for (key, value) in storage.iter() {
-        next_visit.hear(&Signal::Stored { key: key.clone(), value: value.clone() });
+        next_visit
+            .hear(&Signal::Stored { key: key.clone(), value: value.clone() });
     }
-    next_visit.saved().run.as_ref().expect("the run that was just saved").0.clone()
+    next_visit
+        .saved()
+        .run
+        .as_ref()
+        .expect("the run that was just saved")
+        .0
+        .clone()
 }
 
 /// Flies a recorded flight through a save every `SAVE_EVERY_TICKS` and
 /// returns how many saves it came through.
 fn replay_through_saves(frames: &[u8], chain: &str, seat: Seat) -> usize {
     let mut lines = chain.lines();
-    let mut number = || lines.next().unwrap().split(' ').next_back().unwrap().parse::<u32>().unwrap();
+    let mut number = || {
+        lines
+            .next()
+            .unwrap()
+            .split(' ')
+            .next_back()
+            .unwrap()
+            .parse::<u32>()
+            .unwrap()
+    };
     let (seed, shielded) = (number(), number() == 1);
     let mut state = State::new(seed);
     let mut link = digest::chain_start(seed);
@@ -52,14 +76,27 @@ fn replay_through_saves(frames: &[u8], chain: &str, seat: Seat) -> usize {
         let events = step(&mut state, &Input::from_byte(*byte));
         link = digest::chain_next(&link, &digest::tick_digest(&state, &events));
         if (i + 1) % SAVE_EVERY_TICKS == 0 || i + 1 == frames.len() {
-            assert_eq!(run::read(&run::write(&state)).as_ref(), Ok(&state), "tick {}: text and back", state.tick);
+            assert_eq!(
+                run::read(&run::write(&state)).as_ref(),
+                Ok(&state),
+                "tick {}: text and back",
+                state.tick
+            );
             let restored = save_and_come_back(&state, &mut storage, seat);
-            assert_eq!(restored, state, "tick {}: the run that came back is not the run that was saved", state.tick);
+            assert_eq!(
+                restored, state,
+                "tick {}: the run that came back is not the run that was saved",
+                state.tick
+            );
             state = restored;
             saves += 1;
         }
     }
-    assert_eq!(chain.lines().next_back(), Some(link.as_str()), "the flight ends differently");
+    assert_eq!(
+        chain.lines().next_back(),
+        Some(link.as_str()),
+        "the flight ends differently"
+    );
     assert_eq!(storage.len(), 3, "two slots and a pointer");
     saves
 }

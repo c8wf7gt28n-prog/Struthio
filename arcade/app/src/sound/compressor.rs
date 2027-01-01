@@ -1,33 +1,40 @@
-//! Holds the loud moments back, so that many sounds at once do not tear, and then raises everything, so that the quiet
-//! ones come forward.
+//! Holds the loud moments back, so that many sounds at once do not tear, and
+//! then raises everything, so that the quiet ones come forward.
 //!
-//! Every browser has this box built in: it is the DynamicsCompressorNode of Web Audio, and the game's sounds were
-//! balanced through it. This one bends loudness by the same curve and as fast, so that the app sounds as the page does;
-//! a test beside `Mixer` holds the two against each other.
+//! Every browser has this box built in: it is the DynamicsCompressorNode of Web
+//! Audio, and the game's sounds were balanced through it. This one bends
+//! loudness by the same curve and as fast, so that the app sounds as the page
+//! does; a test beside `Mixer` holds the two against each other.
 use super::{RATE, decibels, from_decibels};
 use std::f32::consts::FRAC_PI_2;
 
-/// Sounds are left as they are up to this many decibels, are bent more and more over the next `KNEE`, and beyond that
-/// only one decibel in `RATIO` comes through.
+/// Sounds are left as they are up to this many decibels, are bent more and more
+/// over the next `KNEE`, and beyond that only one decibel in `RATIO` comes
+/// through.
 const THRESHOLD: f32 = -24.0;
 const KNEE: f32 = 30.0;
 const RATIO: f32 = 12.0;
-/// Seconds it takes to clamp down, and to let go of `LET_GO` decibels at the slowest.
+/// Seconds it takes to clamp down, and to let go of `LET_GO` decibels at the
+/// slowest.
 const ATTACK: f32 = 0.003;
 const RELEASE: f32 = 0.25;
 const LET_GO: f32 = 5.0;
-/// It lets go the faster the further there is to go: shares of `RELEASE` for 12, 8, 4 and 0 decibels.
+/// It lets go the faster the further there is to go: shares of `RELEASE` for
+/// 12, 8, 4 and 0 decibels.
 const RELEASE_SHARES: [f32; 4] = [0.09, 0.16, 0.42, 0.98];
 /// Seconds the measured loudness takes to fall again after a peak.
 const FORGET: f32 = 0.0025;
-/// The sound comes out this many samples late, so that the gain is down before a peak arrives.
+/// The sound comes out this many samples late, so that the gain is down before
+/// a peak arrives.
 const AHEAD: usize = RATE as usize * 6 / 1000;
-/// How much of what was taken away at full scale is given back to everything, as a power.
+/// How much of what was taken away at full scale is given back to everything,
+/// as a power.
 const RAISE: f32 = 0.6;
 /// The pace is set anew once in so many samples.
 const STRETCH: usize = 32;
 
-/// How loudness is bent: `y` stays `x` up to the threshold and then closes in on a ceiling.
+/// How loudness is bent: `y` stays `x` up to the threshold and then closes in
+/// on a ceiling.
 #[derive(Clone, Copy)]
 struct Curve {
     threshold: f32,
@@ -40,9 +47,11 @@ struct Curve {
 
 impl Curve {
     fn new() -> Curve {
-        let (threshold, end) = (from_decibels(THRESHOLD), from_decibels(THRESHOLD + KNEE));
-        // Bent just so hard that the knee ends as steep as the straight line after it. Between two bends, one too
-        // soft and one too hard, look in the middle.
+        let (threshold, end) =
+            (from_decibels(THRESHOLD), from_decibels(THRESHOLD + KNEE));
+        // Bent just so hard that the knee ends as steep as the straight line
+        // after it. Between two bends, one too soft and one too hard, look in
+        // the middle.
         let (mut soft, mut hard) = (0.1_f32, 10_000.0_f32);
         for _ in 0..40 {
             let bend = (soft * hard).sqrt();
@@ -50,7 +59,8 @@ impl Curve {
             let steepness = end * still / (threshold + (1.0 - still) / bend);
             if steepness > 1.0 / RATIO { soft = bend } else { hard = bend }
         }
-        let mut curve = Curve { threshold, end, end_bent: 1.0, bend: (soft * hard).sqrt() };
+        let mut curve =
+            Curve { threshold, end, end_bent: 1.0, bend: (soft * hard).sqrt() };
         curve.end_bent = curve.bent(end);
         curve
     }
@@ -59,7 +69,8 @@ impl Curve {
         if x < self.threshold {
             x
         } else if x <= self.end {
-            self.threshold + (1.0 - (-self.bend * (x - self.threshold)).exp()) / self.bend
+            self.threshold
+                + (1.0 - (-self.bend * (x - self.threshold)).exp()) / self.bend
         } else {
             self.end_bent * (x / self.end).powf(1.0 / RATIO)
         }
@@ -107,7 +118,8 @@ impl Compressor {
         }
     }
 
-    /// Takes in the next sample of both sides, and gives one that came in `AHEAD` samples ago.
+    /// Takes in the next sample of both sides, and gives one that came in
+    /// `AHEAD` samples ago.
     pub fn next(&mut self, sample: [f32; 2]) -> [f32; 2] {
         if self.left_of_stretch == 0 {
             self.left_of_stretch = STRETCH;
@@ -128,10 +140,16 @@ impl Compressor {
 
     /// Follows the loudness: down at once, up again slowly.
     fn listen(&mut self, loudness: f32) {
-        let wanted = if loudness <= 0.0001 { 1.0 } else { self.curve.bent(loudness) / loudness };
+        let wanted = if loudness <= 0.0001 {
+            1.0
+        } else {
+            self.curve.bent(loudness) / loudness
+        };
         if wanted > self.asked {
             let speed = (-decibels(wanted)).max(2.0) / (FORGET * RATE as f32);
-            self.asked = (self.asked + (wanted - self.asked) * (from_decibels(speed) - 1.0)).min(1.0);
+            self.asked = (self.asked
+                + (wanted - self.asked) * (from_decibels(speed) - 1.0))
+                .min(1.0);
         } else {
             self.asked = wanted;
         }
@@ -142,19 +160,26 @@ impl Compressor {
         let to_go = decibels(self.gain / to);
         if to > self.gain {
             self.furthest = 0.0;
-            let share = through(RELEASE_SHARES, (to_go.max(-12.0) + 12.0) / 4.0);
-            Pace::Up { factor: from_decibels(LET_GO / (share * RELEASE * RATE as f32)) }
+            let share =
+                through(RELEASE_SHARES, (to_go.max(-12.0) + 12.0) / 4.0);
+            Pace::Up {
+                factor: from_decibels(LET_GO / (share * RELEASE * RATE as f32)),
+            }
         } else {
             self.furthest = self.furthest.max(to_go);
             let left = 0.25 / self.furthest.max(0.5);
-            Pace::Down { to, share: 1.0 - left.powf(1.0 / (ATTACK * RATE as f32)) }
+            Pace::Down {
+                to,
+                share: 1.0 - left.powf(1.0 / (ATTACK * RATE as f32)),
+            }
         }
     }
 }
 
 /// The smoothest curve through four points that stand at 0, 1, 2 and 3, at `x`.
 fn through([a, b, c, d]: [f32; 4], x: f32) -> f32 {
-    let (once, twice, thrice) = (b - a, c - 2.0 * b + a, d - 3.0 * c + 3.0 * b - a);
+    let (once, twice, thrice) =
+        (b - a, c - 2.0 * b + a, d - 3.0 * c + 3.0 * b - a);
     a + x * (once + (x - 1.0) / 2.0 * (twice + (x - 2.0) / 3.0 * thrice))
 }
 
@@ -162,21 +187,30 @@ fn through([a, b, c, d]: [f32; 4], x: f32) -> f32 {
 mod tests {
     use super::*;
 
-    /// The loudest that comes out once a steady tone of this loudness has been heard for a second.
+    /// The loudest that comes out once a steady tone of this loudness has been
+    /// heard for a second.
     fn settled(loudness: f32) -> f32 {
         let mut box_ = Compressor::new();
         let tone = |n: usize| loudness * (n as f32 * 0.06).sin();
-        (0..RATE as usize).map(|n| box_.next([tone(n), 0.0])[0].abs()).skip(RATE as usize / 2).fold(0.0, f32::max)
+        (0..RATE as usize)
+            .map(|n| box_.next([tone(n), 0.0])[0].abs())
+            .skip(RATE as usize / 2)
+            .fold(0.0, f32::max)
     }
 
     #[test]
     fn the_curve_is_whole_and_ever_flatter() {
         let curve = Curve::new();
-        let bent: Vec<f32> = (0..400).map(|n| curve.bent(n as f32 / 100.0)).collect();
+        let bent: Vec<f32> =
+            (0..400).map(|n| curve.bent(n as f32 / 100.0)).collect();
         assert_eq!(bent[5], 0.05, "a quiet sound is left as it is");
-        let steps: Vec<f32> = bent.windows(2).map(|pair| pair[1] - pair[0]).collect();
+        let steps: Vec<f32> =
+            bent.windows(2).map(|pair| pair[1] - pair[0]).collect();
         assert!(steps.iter().all(|step| *step > 0.0), "louder stays louder");
-        assert!(steps.windows(2).all(|pair| pair[1] <= pair[0] + 1e-5), "each step up is smaller than the last");
+        assert!(
+            steps.windows(2).all(|pair| pair[1] <= pair[0] + 1e-5),
+            "each step up is smaller than the last"
+        );
     }
 
     #[test]

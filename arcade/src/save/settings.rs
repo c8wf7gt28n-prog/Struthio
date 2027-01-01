@@ -32,11 +32,12 @@ impl Volume {
     }
 }
 
-/// What the player flies in: the feathers of their bird and of the wings under their thumbs, and the crystal of the
-/// HUD and the deck.
+/// What the player flies in: the feathers of their bird and of the wings under
+/// their thumbs, and the crystal of the HUD and the deck.
 ///
-/// The bird hatched blue once, and whoever changed a setting then has BLUE in store without having chosen it. That
-/// name is no longer known, so they fly the bird as it hatches now; the blue one is still to be had, as azure.
+/// The bird hatched blue once, and whoever changed a setting then has BLUE in
+/// store without having chosen it. That name is no longer known, so they fly
+/// the bird as it hatches now; the blue one is still to be had, as azure.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Plumage {
     /// As it hatches: the bird on the box.
@@ -50,8 +51,14 @@ pub enum Plumage {
 }
 
 impl Plumage {
-    pub const ALL: [Plumage; 6] =
-        [Plumage::Cream, Plumage::Azure, Plumage::Ember, Plumage::Violet, Plumage::Jade, Plumage::Moon];
+    pub const ALL: [Plumage; 6] = [
+        Plumage::Cream,
+        Plumage::Azure,
+        Plumage::Ember,
+        Plumage::Violet,
+        Plumage::Jade,
+        Plumage::Moon,
+    ];
 
     /// What it is called, on the settings screen and in what is stored.
     pub fn name(self) -> &'static str {
@@ -72,7 +79,8 @@ impl Plumage {
 
     /// The one before, and before the first the last.
     pub fn previous(self) -> Plumage {
-        Plumage::ALL[(self as usize + Plumage::ALL.len() - 1) % Plumage::ALL.len()]
+        Plumage::ALL
+            [(self as usize + Plumage::ALL.len() - 1) % Plumage::ALL.len()]
     }
 
     fn named(name: &str) -> Option<Plumage> {
@@ -121,21 +129,37 @@ impl Settings {
     /// The settings stored text holds, with the default for each one it lacks.
     pub(super) fn read(text: Option<&str>) -> Settings {
         let defaults = Settings::default();
-        let Some(json) = text.and_then(|text| Json::read(text).ok()) else { return defaults };
-        let volume = |key: &str, default: Volume| {
-            let level = json.field(key).and_then(Json::number).and_then(|level| u8::try_from(level).ok());
-            level.filter(|level| *level <= Volume::LOUDEST).map_or(default, Volume::new)
+        let Some(json) = text.and_then(|text| Json::read(text).ok()) else {
+            return defaults;
         };
-        let switch = |key: &str, default: bool| json.field(key).and_then(Json::bool).unwrap_or(default);
+        let volume = |key: &str, default: Volume| {
+            let level = json
+                .field(key)
+                .and_then(Json::number)
+                .and_then(|level| u8::try_from(level).ok());
+            level
+                .filter(|level| *level <= Volume::LOUDEST)
+                .map_or(default, Volume::new)
+        };
+        let switch = |key: &str, default: bool| {
+            json.field(key).and_then(Json::bool).unwrap_or(default)
+        };
         Settings {
             sound: volume("sound", defaults.sound),
             music: volume("music", defaults.music),
             shake: switch("shake", defaults.shake),
-            reduced_flashing: switch("reducedFlashing", defaults.reduced_flashing),
+            reduced_flashing: switch(
+                "reducedFlashing",
+                defaults.reduced_flashing,
+            ),
             scanlines: switch("scanlines", defaults.scanlines),
             ghost: switch("ghost", defaults.ghost),
             vibration: switch("vibration", defaults.vibration),
-            plumage: json.field("plumage").and_then(Json::text).and_then(Plumage::named).unwrap_or(defaults.plumage),
+            plumage: json
+                .field("plumage")
+                .and_then(Json::text)
+                .and_then(Plumage::named)
+                .unwrap_or(defaults.plumage),
         }
     }
 
@@ -177,8 +201,19 @@ mod tests {
     #[test]
     fn with_nothing_stored_the_settings_are_the_defaults() {
         assert_eq!(Settings::read(None), Settings::default());
-        for junk in ["", "not json", "[]", "7", "{}", "{\"sound\":\"loud\",\"shake\":1}"] {
-            assert_eq!(Settings::read(Some(junk)), Settings::default(), "{junk}");
+        for junk in [
+            "",
+            "not json",
+            "[]",
+            "7",
+            "{}",
+            "{\"sound\":\"loud\",\"shake\":1}",
+        ] {
+            assert_eq!(
+                Settings::read(Some(junk)),
+                Settings::default(),
+                "{junk}"
+            );
         }
     }
 
@@ -195,7 +230,10 @@ mod tests {
             plumage: Plumage::Moon,
         };
         assert_eq!(Settings::read(Some(&changed.written())), changed);
-        assert_eq!(Settings::read(Some(&Settings::default().written())), Settings::default());
+        assert_eq!(
+            Settings::read(Some(&Settings::default().written())),
+            Settings::default()
+        );
     }
 
     #[test]
@@ -210,18 +248,34 @@ mod tests {
     #[test]
     fn a_bird_stored_as_blue_before_there_was_a_cream_one_hatches_cream() {
         let stored = r#"{"music":4,"plumage":"BLUE"}"#;
-        assert_eq!(Settings::read(Some(stored)), Settings { music: Volume::new(4), ..Settings::default() });
+        assert_eq!(
+            Settings::read(Some(stored)),
+            Settings { music: Volume::new(4), ..Settings::default() }
+        );
         assert_eq!(Settings::default().plumage, Plumage::Cream);
-        assert_eq!(Settings::read(Some(r#"{"plumage":"AZURE"}"#)).plumage, Plumage::Azure, "blue is still to be had");
+        assert_eq!(
+            Settings::read(Some(r#"{"plumage":"AZURE"}"#)).plumage,
+            Plumage::Azure,
+            "blue is still to be had"
+        );
     }
 
     #[test]
     fn a_setting_that_makes_no_sense_takes_its_default_and_the_rest_are_kept() {
-        let stored =
-            r#"{"sound":11,"music":4,"shake":"no","reducedFlashing":true,"ghost":null,"plumage":"PLAID","later":[1]}"#;
-        let expected = Settings { music: Volume::new(4), reduced_flashing: true, ..Settings::default() };
+        let stored = r#"{"sound":11,"music":4,"shake":"no","reducedFlashing":true,"ghost":null,"plumage":"PLAID","later":[1]}"#;
+        let expected = Settings {
+            music: Volume::new(4),
+            reduced_flashing: true,
+            ..Settings::default()
+        };
         assert_eq!(Settings::read(Some(stored)), expected);
-        assert_eq!(Settings::read(Some(r#"{"sound":-1,"music":0}"#)).music, Volume::SILENT);
-        assert_eq!(Settings::read(Some(r#"{"sound":-1,"music":0}"#)).sound, Volume::USUAL);
+        assert_eq!(
+            Settings::read(Some(r#"{"sound":-1,"music":0}"#)).music,
+            Volume::SILENT
+        );
+        assert_eq!(
+            Settings::read(Some(r#"{"sound":-1,"music":0}"#)).sound,
+            Volume::USUAL
+        );
     }
 }

@@ -24,7 +24,8 @@ use arcade::Arcade;
 use cabinet::Cabinet;
 use clock::Clock;
 
-/// How many frame pixels down a thumb must flick to dart: on a phone as far as in the old game.
+/// How many frame pixels down a thumb must flick to dart: on a phone as far as
+/// in the old game.
 const DART_TRAVEL: f32 = 22.0;
 
 /// STRUTHIO, ready for a host to run.
@@ -42,7 +43,8 @@ enum Stage {
     On(Box<Arcade>),
 }
 
-/// The art and the sounds being made ready, a piece each frame: the title first, to be looked at meanwhile.
+/// The art and the sounds being made ready, a piece each frame: the title
+/// first, to be looked at meanwhile.
 #[derive(Default)]
 struct Waking {
     title: Option<Title>,
@@ -51,7 +53,8 @@ struct Waking {
 }
 
 impl Waking {
-    /// Makes the next piece ready; after the last, hands over what the arcade is made of.
+    /// Makes the next piece ready; after the last, hands over what the arcade
+    /// is made of.
     fn step(&mut self) -> Option<(World, Title, Instrument)> {
         if self.title.is_none() {
             self.title = Some(Title::load());
@@ -60,7 +63,11 @@ impl Waking {
         } else if self.instrument.is_none() {
             self.instrument = Some(Instrument::build());
         } else {
-            return Some((self.world.finish()?, self.title.take()?, self.instrument.take()?));
+            return Some((
+                self.world.finish()?,
+                self.title.take()?,
+                self.instrument.take()?,
+            ));
         }
         None
     }
@@ -85,13 +92,14 @@ impl Struthio {
         }
     }
 
-    /// Fits the frame to the room and to the hands that play in it, and puts the wings under them.
-    /// True if the frame had to change for it.
+    /// Fits the frame to the room and to the hands that play in it, and puts
+    /// the wings under them. True if the frame had to change for it.
     fn lay_out(&mut self) -> bool {
         self.cabinet.fit();
         let another_frame = self.frame.height() != self.cabinet.layout.height;
         if another_frame {
-            self.frame = Surface::filled(FRAME_WIDTH, self.cabinet.layout.height, NIGHT);
+            self.frame =
+                Surface::filled(FRAME_WIDTH, self.cabinet.layout.height, NIGHT);
         }
         self.place_wing_pads();
         another_frame
@@ -99,24 +107,33 @@ impl Struthio {
 
     /// The wing pads are under the thumbs in flight and out of reach on a menu.
     fn place_wing_pads(&mut self) {
-        let place = |spot: Rect| [spot.x, spot.y, spot.w, spot.h].map(|side| side as f32);
+        let place = |spot: Rect| {
+            [spot.x, spot.y, spot.w, spot.h].map(|side| side as f32)
+        };
         let layout = &self.cabinet.layout;
-        self.cabinet.controls.set_wing_pads(match self.cabinet.controls.mode() {
-            Mode::Flying => WingPads {
-                left: place(layout.wings[0]),
-                right: place(layout.wings[1]),
-                both: place(layout.both),
-                dart_travel: Some(DART_TRAVEL),
+        self.cabinet.controls.set_wing_pads(
+            match self.cabinet.controls.mode() {
+                Mode::Flying => WingPads {
+                    left: place(layout.wings[0]),
+                    right: place(layout.wings[1]),
+                    both: place(layout.both),
+                    dart_travel: Some(DART_TRAVEL),
+                },
+                Mode::Menu => WingPads::OUT_OF_REACH,
             },
-            Mode::Menu => WingPads::OUT_OF_REACH,
-        });
+        );
     }
 
     /// Makes the next piece ready, and switches the arcade on after the last.
     fn wake(&mut self) {
         let Stage::Waking(waking) = &mut self.stage else { return };
         if let Some((world, title, instrument)) = waking.step() {
-            self.stage = Stage::On(Box::new(Arcade::new(world, title, &instrument, &mut self.cabinet)));
+            self.stage = Stage::On(Box::new(Arcade::new(
+                world,
+                title,
+                &instrument,
+                &mut self.cabinet,
+            )));
         }
     }
 }
@@ -154,7 +171,8 @@ impl Game for Struthio {
             arcade.begin_frame(now_ms);
             (0..ticks).for_each(|_| arcade.tick(&mut self.cabinet));
         }
-        // The parts of the picture move only once a tick has heard every touch where it was made.
+        // The parts of the picture move only once a tick has heard every touch
+        // where it was made.
         let waking = matches!(self.stage, Stage::Waking(_));
         let another_frame = (ticks > 0 || waking) && self.lay_out();
         let fresh_rows = match &mut self.stage {
@@ -166,7 +184,11 @@ impl Game for Struthio {
                 if another_frame {
                     arcade.stir();
                 }
-                arcade.draw(&mut self.frame, &self.cabinet, self.clock.share())?
+                arcade.draw(
+                    &mut self.frame,
+                    &self.cabinet,
+                    self.clock.share(),
+                )?
             }
         };
         Some(Frame { picture: &self.frame, fresh_rows })

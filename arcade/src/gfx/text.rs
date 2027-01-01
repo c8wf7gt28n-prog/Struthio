@@ -1,7 +1,8 @@
 //! Text, in the two hands of the box.
 //!
-//! What matters is written in heavy capitals, as HOME VIDEO GAME is on the cover, and the small print in light ones
-//! set wide apart, as ARCADE ADVENTURE is.
+//! What matters is written in heavy capitals, as HOME VIDEO GAME is on the
+//! cover, and the small print in light ones set wide apart, as ARCADE ADVENTURE
+//! is.
 //!
 //! ```
 //! use struthio::gfx::colour::{BLACK, rgb};
@@ -27,7 +28,8 @@ pub enum Align {
     Right,
 }
 
-/// One of the hands at one size. Make each a `static`: a letter is drawn when it is first wanted, and kept.
+/// One of the hands at one size. Make each a `static`: a letter is drawn when
+/// it is first wanted, and kept.
 pub struct Typeface {
     pen: Pen,
     /// Clear columns between two letters, and the columns of a space.
@@ -39,18 +41,33 @@ pub struct Typeface {
 impl Typeface {
     /// The heavy hand, its letters `height` pixels high.
     pub const fn heavy(height: i32) -> Typeface {
-        Typeface::new(height, share(height, 22), share(height, 10), share(height, 30))
+        Typeface::new(
+            height,
+            share(height, 22),
+            share(height, 10),
+            share(height, 30),
+        )
     }
 
     /// The light hand, its letters `height` pixels high.
     pub const fn light(height: i32) -> Typeface {
-        Typeface::new(height, share(height, 15), share(height, 30), share(height, 40))
+        Typeface::new(
+            height,
+            share(height, 15),
+            share(height, 30),
+            share(height, 40),
+        )
     }
 
     const fn new(height: i32, thick: i32, gap: i32, space: i32) -> Typeface {
         let edge = if height < 60 { 1 + height / 20 } else { 4 };
         let pen = Pen { height, thick, edge };
-        Typeface { pen, gap, space, pictures: [const { OnceLock::new() }; LETTERS.len()] }
+        Typeface {
+            pen,
+            gap,
+            space,
+            pictures: [const { OnceLock::new() }; LETTERS.len()],
+        }
     }
 
     /// The rows from the top of a letter to its foot.
@@ -63,18 +80,29 @@ impl Typeface {
         self.set(words, |_, _| ())
     }
 
-    /// The first of some typefaces, largest first, in which words are no wider than `width`; or else the last. Panics
-    /// if there is none to choose from.
-    pub fn that_fits<'a>(faces: &'a [Typeface], words: &str, width: i32) -> &'a Typeface {
+    /// The first of some typefaces, largest first, in which words are no wider
+    /// than `width`; or else the last. Panics if there is none to choose from.
+    pub fn that_fits<'a>(
+        faces: &'a [Typeface],
+        words: &str,
+        width: i32,
+    ) -> &'a Typeface {
         let fits = |face: &&Typeface| face.width(words) <= width;
-        faces.iter().find(fits).or(faces.last()).expect("there is a typeface to choose from")
+        faces
+            .iter()
+            .find(fits)
+            .or(faces.last())
+            .expect("there is a typeface to choose from")
     }
 
-    /// Sets words letter by letter: tells `put` which letter goes at which column, and answers where the last one ends.
+    /// Sets words letter by letter: tells `put` which letter goes at which
+    /// column, and answers where the last one ends.
     fn set(&self, words: &str, mut put: impl FnMut(usize, i32)) -> i32 {
         let (mut column, mut before) = (0, None);
         for character in words.chars() {
-            column += before.map_or(0, |before| self.gap + self.pen.pixels(apart(before, character)));
+            column += before.map_or(0, |before| {
+                self.gap + self.pen.pixels(apart(before, character))
+            });
             column += match place_of(character) {
                 Some(letter) => {
                     put(letter, column);
@@ -87,11 +115,14 @@ impl Typeface {
         column
     }
 
-    /// Words as the strokes of an SVG path, and how wide those are: for a page that writes them without the game.
+    /// Words as the strokes of an SVG path, and how wide those are: for a page
+    /// that writes them without the game.
     #[cfg(test)]
     pub(crate) fn path(&self, words: &str) -> (String, i32) {
         let mut path = String::new();
-        self.set(words, |letter, column| path += &self.pen.path(&LETTERS[letter].1, column));
+        self.set(words, |letter, column| {
+            path += &self.pen.path(&LETTERS[letter].1, column)
+        });
         (path, self.pen.thick)
     }
 
@@ -106,11 +137,24 @@ const fn share(height: i32, hundredths: i32) -> i32 {
 }
 
 impl Surface {
-    /// Writes one line of text with its top at `y`; `x` is its left edge, its centre or its right edge, as `align`
-    /// says. A character there is no letter for is left blank.
-    pub fn write(&mut self, words: &str, x: i32, y: i32, align: Align, face: &Typeface, ink: Pixel) {
-        let known = |character: char| character == ' ' || place_of(character).is_some();
-        debug_assert!(words.chars().all(known), "there is a character without a letter in {words:?}");
+    /// Writes one line of text with its top at `y`; `x` is its left edge, its
+    /// centre or its right edge, as `align` says. A character there is no
+    /// letter for is left blank.
+    pub fn write(
+        &mut self,
+        words: &str,
+        x: i32,
+        y: i32,
+        align: Align,
+        face: &Typeface,
+        ink: Pixel,
+    ) {
+        let known =
+            |character: char| character == ' ' || place_of(character).is_some();
+        debug_assert!(
+            words.chars().all(known),
+            "there is a character without a letter in {words:?}"
+        );
         let left = match align {
             Align::Left => x,
             Align::Centre => x - face.width(words) / 2,
@@ -118,7 +162,12 @@ impl Surface {
         };
         let margin = face.pen.margin();
         face.set(words, |letter, column| {
-            self.stamp(face.picture(letter), left + column - margin, y - margin, Stamp::OVER.inked(ink));
+            self.stamp(
+                face.picture(letter),
+                left + column - margin,
+                y - margin,
+                Stamp::OVER.inked(ink),
+            );
         });
     }
 }
@@ -126,8 +175,12 @@ impl Surface {
 /// A whole number with commas between its thousands.
 pub fn grouped(number: i64) -> String {
     let digits = number.unsigned_abs().to_string();
-    let groups: Vec<&str> =
-        digits.as_bytes().rchunks(3).rev().map(|group| std::str::from_utf8(group).expect("digits are text")).collect();
+    let groups: Vec<&str> = digits
+        .as_bytes()
+        .rchunks(3)
+        .rev()
+        .map(|group| std::str::from_utf8(group).expect("digits are text"))
+        .collect();
     let sign = if number < 0 { "-" } else { "" };
     format!("{sign}{}", groups.join(","))
 }
@@ -138,10 +191,17 @@ mod tests {
     use crate::gfx::Rect;
     use crate::gfx::colour::{BLACK, WHITE, rgb, scaled};
 
-    static FACES: [Typeface; 3] = [Typeface::heavy(40), Typeface::light(21), Typeface::light(14)];
+    static FACES: [Typeface; 3] =
+        [Typeface::heavy(40), Typeface::light(21), Typeface::light(14)];
     const GOLD: Pixel = rgb(0xFFC83C);
 
-    fn written(words: &str, x: i32, align: Align, face: &Typeface, ink: Pixel) -> Surface {
+    fn written(
+        words: &str,
+        x: i32,
+        align: Align,
+        face: &Typeface,
+        ink: Pixel,
+    ) -> Surface {
         let mut frame = Surface::filled(600, 80, BLACK);
         frame.write(words, x, 12, align, face, ink);
         frame
@@ -149,12 +209,16 @@ mod tests {
 
     /// The least rectangle that holds every pixel of a colour.
     fn inked(frame: &Surface, colour: Pixel) -> Rect {
-        let spots = (0..frame.height()).flat_map(|y| (0..frame.width()).map(move |x| (x, y)));
-        let marks: Vec<[i32; 2]> =
-            spots.filter(|(x, y)| frame.at(*x, *y) == colour).map(|(x, y)| [x as i32, y as i32]).collect();
+        let spots = (0..frame.height())
+            .flat_map(|y| (0..frame.width()).map(move |x| (x, y)));
+        let marks: Vec<[i32; 2]> = spots
+            .filter(|(x, y)| frame.at(*x, *y) == colour)
+            .map(|(x, y)| [x as i32, y as i32])
+            .collect();
         let [[left, right], [top, foot]] = [0, 1].map(|axis| {
             let along = marks.iter().map(|mark| mark[axis]);
-            [along.clone().min(), along.max()].map(|end| end.expect("something is written"))
+            [along.clone().min(), along.max()]
+                .map(|end| end.expect("something is written"))
         });
         Rect::new(left, top, right - left + 1, foot - top + 1)
     }
@@ -162,10 +226,17 @@ mod tests {
     #[test]
     fn a_line_is_as_large_as_it_says() {
         for face in &FACES {
-            // Upright strokes at both ends, so that the ink reaches the very edge.
+            // Upright strokes at both ends, so that the ink reaches the very
+            // edge.
             for words in ["HI", "HOME VIDEO GAMI", "I"] {
-                let ink = inked(&written(words, 20, Align::Left, face, GOLD), GOLD);
-                assert_eq!(ink, Rect::new(20, 12, face.width(words), face.height()), "{words} at {}", face.height());
+                let ink =
+                    inked(&written(words, 20, Align::Left, face, GOLD), GOLD);
+                assert_eq!(
+                    ink,
+                    Rect::new(20, 12, face.width(words), face.height()),
+                    "{words} at {}",
+                    face.height()
+                );
             }
             assert_eq!(face.width(""), 0);
         }
@@ -175,8 +246,16 @@ mod tests {
     fn alignment_names_the_left_the_centre_or_the_right() {
         for face in &FACES {
             let width = face.width("HI");
-            for (align, left) in [(Align::Left, 300), (Align::Centre, 300 - width / 2), (Align::Right, 300 - width)] {
-                assert_eq!(inked(&written("HI", 300, align, face, GOLD), GOLD).x, left, "{align:?}");
+            for (align, left) in [
+                (Align::Left, 300),
+                (Align::Centre, 300 - width / 2),
+                (Align::Right, 300 - width),
+            ] {
+                assert_eq!(
+                    inked(&written("HI", 300, align, face, GOLD), GOLD).x,
+                    left,
+                    "{align:?}"
+                );
             }
         }
     }
@@ -188,9 +267,19 @@ mod tests {
                 let frame = written(words, 20, Align::Left, face, WHITE);
                 frame.pixels().iter().filter(|pixel| **pixel == WHITE).count()
             };
-            for (left, right) in ('A'..='Z').flat_map(|left| ('A'..='Z').map(move |right| (left, right))) {
-                let [pair, apart] = [ink(&format!("{left}{right}")), ink(&format!("{left} {right}"))];
-                assert_eq!(pair, apart, "{left}{right} at {} pixels", face.height());
+            for (left, right) in ('A'..='Z')
+                .flat_map(|left| ('A'..='Z').map(move |right| (left, right)))
+            {
+                let [pair, apart] = [
+                    ink(&format!("{left}{right}")),
+                    ink(&format!("{left} {right}")),
+                ];
+                assert_eq!(
+                    pair,
+                    apart,
+                    "{left}{right} at {} pixels",
+                    face.height()
+                );
             }
         }
     }
@@ -212,23 +301,40 @@ mod tests {
     #[test]
     fn no_two_characters_look_alike() {
         for face in &FACES {
-            let pictures: Vec<Surface> = LETTERS.iter().map(|(_, letter)| face.pen.draw(letter)).collect();
+            let pictures: Vec<Surface> = LETTERS
+                .iter()
+                .map(|(_, letter)| face.pen.draw(letter))
+                .collect();
             for (n, (character, _)) in LETTERS.iter().enumerate() {
-                let twin = pictures[..n].iter().position(|other| *other == pictures[n]);
-                assert_eq!(twin.map(|n| LETTERS[n].0), None, "{character} at {} pixels", face.height());
+                let twin = pictures[..n]
+                    .iter()
+                    .position(|other| *other == pictures[n]);
+                assert_eq!(
+                    twin.map(|n| LETTERS[n].0),
+                    None,
+                    "{character} at {} pixels",
+                    face.height()
+                );
             }
         }
     }
 
     #[test]
     fn the_largest_typeface_that_fits_is_taken_and_the_smallest_if_none_does() {
-        let taken = |width| Typeface::that_fits(&FACES, "GAME OVER", width).height();
-        assert_eq!([600, FACES[0].width("GAME OVER") - 1, 10].map(taken), [40, 21, 14]);
+        let taken =
+            |width| Typeface::that_fits(&FACES, "GAME OVER", width).height();
+        assert_eq!(
+            [600, FACES[0].width("GAME OVER") - 1, 10].map(taken),
+            [40, 21, 14]
+        );
     }
 
     #[test]
     fn thousands_are_set_apart() {
         let written = [0, 7, 999, 1000, 12_450, 8_888_888, -1500].map(grouped);
-        assert_eq!(written, ["0", "7", "999", "1,000", "12,450", "8,888,888", "-1,500"]);
+        assert_eq!(
+            written,
+            ["0", "7", "999", "1,000", "12,450", "8,888,888", "-1,500"]
+        );
     }
 }

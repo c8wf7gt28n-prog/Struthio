@@ -67,7 +67,8 @@ impl Verification {
 
     /// Flies up to `ticks` more ticks of the flight.
     pub fn fly(mut self, ticks: usize) -> Verdict {
-        let slice = self.flown..self.claim.inputs.len().min(self.flown.saturating_add(ticks));
+        let slice = self.flown
+            ..self.claim.inputs.len().min(self.flown.saturating_add(ticks));
         for byte in &self.claim.inputs[slice.clone()] {
             step(&mut self.state, &Input::from_byte(*byte));
         }
@@ -87,7 +88,10 @@ mod tests {
     use super::*;
     use crate::flight::tests::flown;
 
-    fn verdict_in_slices(mut proof: Verification, slice: usize) -> (Verdict, usize) {
+    fn verdict_in_slices(
+        mut proof: Verification,
+        slice: usize,
+    ) -> (Verdict, usize) {
         let mut slices = 0;
         loop {
             slices += 1;
@@ -101,11 +105,14 @@ mod tests {
     #[test]
     fn a_recorded_flight_is_trusted_whatever_the_slice() {
         let flight = flown(31, 5000).1.flight().expect("whole");
-        for (slice, slices) in [(1, 5000), (999, 6), (5000, 1), (usize::MAX, 1)] {
+        for (slice, slices) in [(1, 5000), (999, 6), (5000, 1), (usize::MAX, 1)]
+        {
             let proof = Verification::of(flight.clone());
             assert_eq!(proof.ticks_left(), 5000);
             let (verdict, taken) = verdict_in_slices(proof, slice);
-            assert!(matches!(verdict, Verdict::Trusted(trusted) if trusted == flight));
+            assert!(
+                matches!(verdict, Verdict::Trusted(trusted) if trusted == flight)
+            );
             assert_eq!(taken, slices);
         }
     }
@@ -123,7 +130,10 @@ mod tests {
         let further = Flight { round: honest.round + 1, ..honest.clone() };
         let elsewhere = Flight { seed: 32, ..honest };
         for claim in [richer, further, elsewhere] {
-            assert!(matches!(verdict_in_slices(Verification::of(claim), 1200).0, Verdict::Refused));
+            assert!(matches!(
+                verdict_in_slices(Verification::of(claim), 1200).0,
+                Verdict::Refused
+            ));
         }
     }
 }

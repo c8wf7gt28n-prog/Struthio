@@ -35,12 +35,21 @@ fn main() {
     );
     write(&sheet(&islands), &directory.join("islands_sheet.png"));
     write(&tower(&islands), &directory.join("islands_tower.png"));
-    write(&glowing(islands.art(SHOWN_GLOWING)), &directory.join("islands_glow.png"));
+    write(
+        &glowing(islands.art(SHOWN_GLOWING)),
+        &directory.join("islands_glow.png"),
+    );
 }
 
 fn write(picture: &Surface, path: &Path) {
-    std::fs::write(path, png::encode(picture)).expect("the directory can be written to");
-    println!("{} ({} by {})", path.display(), picture.width(), picture.height());
+    std::fs::write(path, png::encode(picture))
+        .expect("the directory can be written to");
+    println!(
+        "{} ({} by {})",
+        path.display(),
+        picture.width(),
+        picture.height()
+    );
 }
 
 /// Every island side by side in shelves, in the order the tower numbers them.
@@ -60,7 +69,8 @@ fn sheet(islands: &Islands) -> Surface {
     for (number, [left, top]) in corners.into_iter().enumerate() {
         let art = islands.art(number);
         let walkable_top = (top - art.offset[1]) as usize;
-        let reach = left as usize - MARGIN / 2..left as usize + art.cutout.width() + MARGIN / 2;
+        let reach = left as usize - MARGIN / 2
+            ..left as usize + art.cutout.width() + MARGIN / 2;
         sheet.row_mut(walkable_top)[reach].fill(FAINT);
         blend(&mut sheet, &art.picture(), [left, top]);
         number_at(&mut sheet, number, [left - 12, walkable_top as i64 + 12]);
@@ -72,9 +82,15 @@ fn sheet(islands: &Islands) -> Surface {
 /// screen ends.
 fn tower(islands: &Islands) -> Surface {
     let whole = View { top: SUMMIT_TOP };
-    let mut tower = Surface::filled(TOWER_WIDTH, whole.row(FLOOR_TOP + SCREEN) as usize, NIGHT);
+    let mut tower = Surface::filled(
+        TOWER_WIDTH,
+        whole.row(FLOOR_TOP + SCREEN) as usize,
+        NIGHT,
+    );
     for screen in 1..(FLOOR_TOP + SCREEN - SUMMIT_TOP) / SCREEN {
-        tower.row_mut(whole.row(SUMMIT_TOP + screen * SCREEN) as usize).fill(FAINT);
+        tower
+            .row_mut(whole.row(SUMMIT_TOP + screen * SCREEN) as usize)
+            .fill(FAINT);
     }
     for (number, island) in ISLANDS.iter().enumerate() {
         let art: &IslandArt = islands.art(number);
@@ -82,7 +98,11 @@ fn tower(islands: &Islands) -> Surface {
         for place in art.places(spot, whole) {
             blend(&mut tower, &art.picture(), place);
         }
-        number_at(&mut tower, number, [column(spot[0]) + 4, whole.row(spot[1]) + 30]);
+        number_at(
+            &mut tower,
+            number,
+            [column(spot[0]) + 4, whole.row(spot[1]) + 30],
+        );
     }
     tower
 }
@@ -93,10 +113,13 @@ const SHOWN_GLOWING: usize = 6;
 /// One island dark, then with the glow of a beat landing on the crest of a
 /// breath, then its light alone at full strength.
 fn glowing(art: &IslandArt) -> Surface {
-    let (width, height) = (art.cutout.width() + MARGIN, art.cutout.height() + 2 * MARGIN);
+    let (width, height) =
+        (art.cutout.width() + MARGIN, art.cutout.height() + 2 * MARGIN);
     let mut shown = Surface::filled(3 * width + MARGIN, height, NIGHT);
     let crest = (0..252).map(|tick| glow_gain(tick, 1.0)).fold(0.0, f32::max);
-    for (place, (pictured, gain)) in [(true, 0.0), (true, crest), (false, 1.0)].into_iter().enumerate() {
+    for (place, (pictured, gain)) in
+        [(true, 0.0), (true, crest), (false, 1.0)].into_iter().enumerate()
+    {
         let corner = [(MARGIN + place * width) as i64, MARGIN as i64];
         if pictured {
             blend(&mut shown, &art.picture(), corner);
@@ -110,11 +133,14 @@ fn glowing(art: &IslandArt) -> Surface {
 /// the picture is taken to be wholly on the surface.
 fn light(onto: &mut Surface, glow: &Glow, [left, top]: [i64; 2], gain: f32) {
     for run in glow.runs() {
-        let row = &mut onto.row_mut(top as usize + run.y)[left as usize + run.x..];
+        let row =
+            &mut onto.row_mut(top as usize + run.y)[left as usize + run.x..];
         for (under, &light) in row.iter_mut().zip(run.light) {
             let (lit, mut colour) = (unpack(light), unpack(*under));
             for channel in 0..3 {
-                colour[channel] = (f32::from(colour[channel]) + f32::from(lit[channel]) * gain).min(255.0) as u8;
+                colour[channel] = (f32::from(colour[channel])
+                    + f32::from(lit[channel]) * gain)
+                    .min(255.0) as u8;
             }
             *under = Pixel::from_le_bytes(colour);
         }
@@ -124,9 +150,18 @@ fn light(onto: &mut Surface, glow: &Glow, [left, top]: [i64; 2], gain: f32) {
 /// Lays a picture over what is there, leaving out what falls off the edge.
 fn blend(onto: &mut Surface, picture: &Surface, [left, top]: [i64; 2]) {
     for (y, row) in picture.rows().enumerate() {
-        let Some(onto_row) = usize::try_from(top + y as i64).ok().filter(|&y| y < onto.height()) else { continue };
+        let Some(onto_row) =
+            usize::try_from(top + y as i64).ok().filter(|&y| y < onto.height())
+        else {
+            continue;
+        };
         for (x, &pixel) in row.iter().enumerate() {
-            let Some(onto_x) = usize::try_from(left + x as i64).ok().filter(|&x| x < onto.width()) else { continue };
+            let Some(onto_x) = usize::try_from(left + x as i64)
+                .ok()
+                .filter(|&x| x < onto.width())
+            else {
+                continue;
+            };
             let under = &mut onto.row_mut(onto_row)[onto_x];
             *under = over(pixel, *under);
         }
@@ -136,8 +171,11 @@ fn blend(onto: &mut Surface, picture: &Surface, [left, top]: [i64; 2]) {
 fn over(pixel: Pixel, under: Pixel) -> Pixel {
     let (top, bottom) = (unpack(pixel), unpack(under));
     let through = 255 - u32::from(top[3]);
-    let channel =
-        |index: usize| (u32::from(top[index]) + (u32::from(bottom[index]) * through + 127) / 255).min(255) as u8;
+    let channel = |index: usize| {
+        (u32::from(top[index])
+            + (u32::from(bottom[index]) * through + 127) / 255)
+            .min(255) as u8
+    };
     Pixel::from_le_bytes([channel(0), channel(1), channel(2), channel(3)])
 }
 
@@ -154,14 +192,23 @@ const DIGITS: [[u8; 5]; 10] = [
     [7, 5, 7, 5, 7],
     [7, 5, 7, 1, 7],
 ];
+
 const DOT: i64 = 3;
 
 fn number_at(onto: &mut Surface, number: usize, [left, top]: [i64; 2]) {
     for (place, digit) in number.to_string().bytes().enumerate() {
         for (row, dots) in DIGITS[(digit - b'0') as usize].iter().enumerate() {
-            for column in (0..3).filter(|column| dots >> (2 - column) & 1 == 1) {
-                let corner = [left + (place as i64 * 4 + column) * DOT, top + row as i64 * DOT];
-                blend(onto, &Surface::filled(DOT as usize, DOT as usize, INK), corner);
+            for column in (0..3).filter(|column| dots >> (2 - column) & 1 == 1)
+            {
+                let corner = [
+                    left + (place as i64 * 4 + column) * DOT,
+                    top + row as i64 * DOT,
+                ];
+                blend(
+                    onto,
+                    &Surface::filled(DOT as usize, DOT as usize, INK),
+                    corner,
+                );
             }
         }
     }

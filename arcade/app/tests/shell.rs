@@ -1,4 +1,5 @@
-//! A player with an app, and no phone around it: the game starts, is played with two thumbs, is put away and comes back.
+//! A player with an app, and no phone around it: the game starts, is played
+//! with two thumbs, is put away and comes back.
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -36,7 +37,8 @@ struct App {
     mixer: Mixer,
     notes: Notebook,
     frames: u32,
-    /// The height of the last picture, and the fewest rows that were ever new in one.
+    /// The height of the last picture, and the fewest rows that were ever new
+    /// in one.
     height: usize,
     fewest_rows: usize,
     loudest: f32,
@@ -47,13 +49,22 @@ impl App {
         let notes = Notebook::default();
         let (mut shell, mixer) = Shell::open(folder, false, notes.clone());
         shell.tell(Signal::Viewport { width: 390.0, height: 844.0 });
-        App { shell, mixer, notes, frames: 0, height: 0, fewest_rows: usize::MAX, loudest: 0.0 }
+        App {
+            shell,
+            mixer,
+            notes,
+            frames: 0,
+            height: 0,
+            fewest_rows: usize::MAX,
+            loudest: 0.0,
+        }
     }
 
     fn run(&mut self, frames: u32) {
         for _ in 0..frames {
             self.frames += 1;
-            let (height, fewest_rows) = (&mut self.height, &mut self.fewest_rows);
+            let (height, fewest_rows) =
+                (&mut self.height, &mut self.fewest_rows);
             self.shell.turn(f64::from(self.frames) * 1000.0 / 60.0, |frame| {
                 assert_eq!(frame.picture.width(), FRAME_WIDTH);
                 *height = frame.picture.height();
@@ -61,12 +72,21 @@ impl App {
             });
             let mut samples = [0.0; 1600];
             self.mixer.fill(&mut samples);
-            self.loudest = samples.iter().fold(self.loudest, |loudest, sample| loudest.max(sample.abs()));
+            self.loudest =
+                samples.iter().fold(self.loudest, |loudest, sample| {
+                    loudest.max(sample.abs())
+                });
         }
     }
 
     fn finger(&mut self, id: u32, phase: Phase, x: f32, y: f32) {
-        self.shell.tell(Signal::Pointer { id, phase, tool: Tool::Finger, x, y });
+        self.shell.tell(Signal::Pointer {
+            id,
+            phase,
+            tool: Tool::Finger,
+            x,
+            y,
+        });
     }
 
     fn tap(&mut self, (x, y): (f32, f32)) {
@@ -78,7 +98,11 @@ impl App {
 
     fn press(&mut self, code: &str) {
         for down in [true, false] {
-            self.shell.tell(Signal::Key { code: code.to_string(), down, repeat: false });
+            self.shell.tell(Signal::Key {
+                code: code.to_string(),
+                down,
+                repeat: false,
+            });
             self.run(4);
         }
     }
@@ -88,12 +112,17 @@ impl App {
     }
 
     fn said(&self, words: &str) -> bool {
-        self.notes.0.borrow().iter().any(|note| note.starts_with("say ") && note.contains(words))
+        self.notes
+            .0
+            .borrow()
+            .iter()
+            .any(|note| note.starts_with("say ") && note.contains(words))
     }
 }
 
 fn folder(name: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("struthio-shell-{}-{name}", std::process::id()));
+    let folder = std::env::temp_dir()
+        .join(format!("struthio-shell-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     folder
 }
@@ -101,7 +130,8 @@ fn folder(name: &str) -> PathBuf {
 /// So many frames bring the game past the name it opens on, to its title.
 const OPENING: u32 = 320;
 
-/// The first choice on a card, a wing and the pause sign, in pixels of the frame.
+/// The first choice on a card, a wing and the pause sign, in pixels of the
+/// frame.
 const FIRST_CHOICE: (f32, f32) = (384.0, 1440.0);
 const LEFT_WING: (f32, f32) = (189.0, 1449.0);
 const PAUSE: (f32, f32) = (719.0, 51.0);
@@ -128,7 +158,10 @@ fn a_run_is_played_put_away_and_taken_up_again() {
     app.tap(FIRST_CHOICE);
     app.run(30);
     assert!(app.said("PAUSED"), "the run waits where it was left");
-    assert_eq!(app.fewest_rows, 1264, "and beneath the card nothing is drawn again");
+    assert_eq!(
+        app.fewest_rows, 1264,
+        "and beneath the card nothing is drawn again"
+    );
     fs::remove_dir_all(folder).unwrap();
 }
 
@@ -162,6 +195,9 @@ fn a_phone_with_no_room_plays_all_the_same() {
     app.tap(FIRST_CHOICE);
     app.run(30);
     app.tap(PAUSE);
-    assert!(app.said("SAVES ARE OFF") && app.said("NOT SAVED"), "and the player is told");
+    assert!(
+        app.said("SAVES ARE OFF") && app.said("NOT SAVED"),
+        "and the player is told"
+    );
     fs::remove_file(file).unwrap();
 }

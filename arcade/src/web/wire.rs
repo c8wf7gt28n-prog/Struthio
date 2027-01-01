@@ -23,13 +23,26 @@ impl Reader<'_> {
             4 => Signal::Viewport { width: self.f32()?, height: self.f32()? },
             5 => Signal::Pointer {
                 id: self.u32()?,
-                phase: [Phase::Down, Phase::Move, Phase::Up, Phase::Cancel].get(self.u8()? as usize).copied()?,
-                tool: [Tool::Finger, Tool::Pen, Tool::Mouse].get(self.u8()? as usize).copied()?,
+                phase: [Phase::Down, Phase::Move, Phase::Up, Phase::Cancel]
+                    .get(self.u8()? as usize)
+                    .copied()?,
+                tool: [Tool::Finger, Tool::Pen, Tool::Mouse]
+                    .get(self.u8()? as usize)
+                    .copied()?,
                 x: self.f32()?,
                 y: self.f32()?,
             },
-            6 => Signal::Key { down: self.flag()?, repeat: self.flag()?, code: self.text()? },
-            7 => Signal::Pad { index: self.u8()?, standard: self.flag()?, buttons: self.u32()?, axes: self.axes()? },
+            6 => Signal::Key {
+                down: self.flag()?,
+                repeat: self.flag()?,
+                code: self.text()?,
+            },
+            7 => Signal::Pad {
+                index: self.u8()?,
+                standard: self.flag()?,
+                buttons: self.u32()?,
+                axes: self.axes()?,
+            },
             8 => Signal::PadGone { index: self.u8()? },
             9 => Signal::Focus(self.flag()?),
             10 => Signal::MusicAt(self.f64()?),
@@ -87,16 +100,26 @@ pub fn write(requests: Vec<Request>, out: &mut Vec<u8>) {
                 out.extend(sound.to_le_bytes());
                 out.extend(rate.to_le_bytes());
                 out.extend((samples.len() as u32).to_le_bytes());
-                out.extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
+                out.extend(
+                    samples.iter().flat_map(|sample| sample.to_le_bytes()),
+                );
             }
             Request::Play { sound, gain, pan, pitch } => {
                 out.push(1);
                 out.extend(sound.to_le_bytes());
-                out.extend([gain, pan, pitch].iter().flat_map(|number| number.to_le_bytes()));
+                out.extend(
+                    [gain, pan, pitch]
+                        .iter()
+                        .flat_map(|number| number.to_le_bytes()),
+                );
             }
             Request::Music(Music { playing, gain, brightness, glide_ms }) => {
                 out.extend([2, u8::from(playing)]);
-                out.extend([gain, brightness].iter().flat_map(|number| number.to_le_bytes()));
+                out.extend(
+                    [gain, brightness]
+                        .iter()
+                        .flat_map(|number| number.to_le_bytes()),
+                );
                 out.extend(glide_ms.to_le_bytes());
             }
             Request::Store { key, value } => {
@@ -119,8 +142,17 @@ pub fn write(requests: Vec<Request>, out: &mut Vec<u8>) {
             Request::Picture { name, picture } => {
                 out.push(7);
                 text(out, &name);
-                out.extend([picture.width(), picture.height()].iter().flat_map(|side| (*side as u32).to_le_bytes()));
-                out.extend(picture.pixels().iter().flat_map(|pixel| pixel.to_le_bytes()));
+                out.extend(
+                    [picture.width(), picture.height()]
+                        .iter()
+                        .flat_map(|side| (*side as u32).to_le_bytes()),
+                );
+                out.extend(
+                    picture
+                        .pixels()
+                        .iter()
+                        .flat_map(|pixel| pixel.to_le_bytes()),
+                );
             }
             Request::KeepPicture => out.push(8),
             // A page is left with the browser's own button, and has no extras.
@@ -150,7 +182,9 @@ mod tests {
         let mut bytes = worded(0, &["seed", "7"]);
         bytes.extend([2, 3, 9, 0, 0, 0, 9, 1, 11, 1]);
         bytes.extend([5, 4, 0, 0, 0, 2, 0]);
-        bytes.extend([1.5f32, -2.0].iter().flat_map(|number| number.to_le_bytes()));
+        bytes.extend(
+            [1.5f32, -2.0].iter().flat_map(|number| number.to_le_bytes()),
+        );
         bytes.extend([6, 1, 0]);
         bytes.extend(worded(b'K', &[]).iter().skip(1));
         text(&mut bytes, "KeyA");
@@ -162,7 +196,13 @@ mod tests {
                 Signal::Entropy(9),
                 Signal::Focus(true),
                 Signal::KeepsPictures(true),
-                Signal::Pointer { id: 4, phase: Phase::Up, tool: Tool::Finger, x: 1.5, y: -2.0 },
+                Signal::Pointer {
+                    id: 4,
+                    phase: Phase::Up,
+                    tool: Tool::Finger,
+                    x: 1.5,
+                    y: -2.0
+                },
                 Signal::Key { code: "KeyA".into(), down: true, repeat: false },
             ]
         );
@@ -171,8 +211,18 @@ mod tests {
     #[test]
     fn a_pad_carries_its_buttons_and_its_sticks() {
         let mut bytes = vec![7, 1, 1, 0b101, 0, 0, 0, 2];
-        bytes.extend([0.25f32, -1.0].iter().flat_map(|number| number.to_le_bytes()));
-        assert_eq!(signals(&bytes), [Signal::Pad { index: 1, standard: true, buttons: 5, axes: vec![0.25, -1.0] }]);
+        bytes.extend(
+            [0.25f32, -1.0].iter().flat_map(|number| number.to_le_bytes()),
+        );
+        assert_eq!(
+            signals(&bytes),
+            [Signal::Pad {
+                index: 1,
+                standard: true,
+                buttons: 5,
+                axes: vec![0.25, -1.0]
+            }]
+        );
     }
 
     #[test]
@@ -181,17 +231,35 @@ mod tests {
         for length in 0..whole.len() {
             assert_eq!(signals(&whole[..length]), [], "cut to {length} bytes");
         }
-        assert_eq!(signals(&[2, 99, 2]), [Signal::Forgetful], "an unknown kind ends it");
-        assert_eq!(signals(&[5, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0]), [], "a phase that does not exist");
+        assert_eq!(
+            signals(&[2, 99, 2]),
+            [Signal::Forgetful],
+            "an unknown kind ends it"
+        );
+        assert_eq!(
+            signals(&[5, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+            [],
+            "a phase that does not exist"
+        );
     }
 
     #[test]
     fn requests_are_written_in_order_with_their_kind_first() {
         let mut out = Vec::new();
-        write(vec![Request::Buzz { ms: 300 }, Request::Forget { key: "k".into() }, Request::KeepPicture], &mut out);
+        write(
+            vec![
+                Request::Buzz { ms: 300 },
+                Request::Forget { key: "k".into() },
+                Request::KeepPicture,
+            ],
+            &mut out,
+        );
         assert_eq!(out, [5, 44, 1, 4, 1, 0, 0, 0, b'k', 8]);
         out.clear();
-        write(vec![Request::Learn { sound: 2, rate: 48_000, samples: vec![0.5] }], &mut out);
+        write(
+            vec![Request::Learn { sound: 2, rate: 48_000, samples: vec![0.5] }],
+            &mut out,
+        );
         assert_eq!(out, [0, 2, 0, 0x80, 0xBB, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x3F]);
     }
 

@@ -24,11 +24,13 @@ pub enum Tower {
 pub enum Standing {
     /// Flown from its first tick: it counts for everything.
     Ranked,
-    /// Picked up from a save: its score counts, but there is no flight of it to keep.
+    /// Picked up from a save: its score counts, but there is no flight of it to
+    /// keep.
     Continued,
     /// A second chance taken in LAST FLIGHT: it counts for nothing.
     Practice,
-    /// Flown by the cabinet itself, to be watched: it counts for nothing and is never saved.
+    /// Flown by the cabinet itself, to be watched: it counts for nothing and is
+    /// never saved.
     Demo,
 }
 
@@ -55,7 +57,13 @@ impl Run {
     /// A new run on the tower of `seed`, with the ghost of `best` beside it.
     pub fn new(seed: u32, tower: Tower, best: Option<&Flight>) -> Run {
         let seed = seed.max(1);
-        Run::of(State::new(seed), tower, Standing::Ranked, Recorder::new(seed), best.map(at_the_gun))
+        Run::of(
+            State::new(seed),
+            tower,
+            Standing::Ranked,
+            Recorder::new(seed),
+            best.map(at_the_gun),
+        )
     }
 
     /// A run picked up where a save left it.
@@ -63,7 +71,13 @@ impl Run {
         if state.shell == Shell::Pause {
             state.shell = Shell::Play;
         }
-        Run::of(state, Tower::Fresh, Standing::Continued, Recorder::joining(), None)
+        Run::of(
+            state,
+            Tower::Fresh,
+            Standing::Continued,
+            Recorder::joining(),
+            None,
+        )
     }
 
     /// A run for the cabinet to fly.
@@ -76,15 +90,35 @@ impl Run {
         Run::of(chance.state, tower, Standing::Practice, chance.recorder, None)
     }
 
-    fn of(state: State, tower: Tower, standing: Standing, recorder: Recorder, ghost: Option<Ghost>) -> Run {
+    fn of(
+        state: State,
+        tower: Tower,
+        standing: Standing,
+        recorder: Recorder,
+        ghost: Option<Ghost>,
+    ) -> Run {
         let camera = Camera::on(&state);
-        let moving = Moving::from(Places::of(&state, ghost.as_ref().and_then(in_sight), camera.view()));
-        Run { state, tower, standing, camera, moving, recorder, ghost, profile: Profile::default() }
+        let moving = Moving::from(Places::of(
+            &state,
+            ghost.as_ref().and_then(in_sight),
+            camera.view(),
+        ));
+        Run {
+            state,
+            tower,
+            standing,
+            camera,
+            moving,
+            recorder,
+            ghost,
+            profile: Profile::default(),
+        }
     }
 
     /// Flies one tick, and says what happened in it.
     pub fn fly(&mut self, input: &Input) -> Vec<Event> {
-        // A round begins with the player's first move, and the ghost waits for it as the rivals do.
+        // A round begins with the player's first move, and the ghost waits for
+        // it as the rivals do.
         let under_way = self.state.climb.go;
         let events = self.recorder.step(&mut self.state, input);
         self.profile.note(&self.state, &events);
@@ -98,7 +132,11 @@ impl Run {
     /// A tick passes for the camera, and for nobody else.
     pub fn rest(&mut self) {
         let view = self.camera.follow(&self.state);
-        self.moving.on_to(Places::of(&self.state, self.ghost.as_ref().and_then(in_sight), view));
+        self.moving.on_to(Places::of(
+            &self.state,
+            self.ghost.as_ref().and_then(in_sight),
+            view,
+        ));
     }
 
     /// Where everything is with a `share`, 0 to 1, of the last tick gone.
@@ -117,7 +155,9 @@ impl Run {
 
     /// The whole flight so far, if this run may stand as a best flight.
     pub fn flight(&self) -> Option<Flight> {
-        (self.standing == Standing::Ranked && self.recorder.ranked()).then(|| self.recorder.flight()).flatten()
+        (self.standing == Standing::Ranked && self.recorder.ranked())
+            .then(|| self.recorder.flight())
+            .flatten()
     }
 
     /// The last of this run, to watch again.
@@ -131,8 +171,8 @@ fn in_sight(ghost: &Ghost) -> Option<&State> {
     ghost.state().filter(|state| state.player.active())
 }
 
-/// The ghost of a flight, wound on to the tick its own first round began: there it waits for the run
-/// beside it to begin, so that the two leave together.
+/// The ghost of a flight, wound on to the tick its own first round began: there
+/// it waits for the run beside it to begin, so that the two leave together.
 fn at_the_gun(flight: &Flight) -> Ghost {
     let mut ghost = Ghost::of(flight);
     while ghost.state().is_some_and(|state| !state.climb.go) {
@@ -147,7 +187,10 @@ mod tests {
     use crate::sim::state::Flap;
 
     fn flown(run: &mut Run, ticks: usize) {
-        let (flap, glide) = (Input { flap: Some(Flap::Straight), ..Input::default() }, Input::default());
+        let (flap, glide) = (
+            Input { flap: Some(Flap::Straight), ..Input::default() },
+            Input::default(),
+        );
         for tick in 0..ticks {
             run.fly(if tick % 9 == 0 { &flap } else { &glide });
         }
@@ -157,7 +200,8 @@ mod tests {
     fn a_new_run_is_ranked_and_keeps_its_flight() {
         let mut run = Run::new(7, Tower::Fresh, None);
         flown(&mut run, 300);
-        let flight = run.flight().expect("a run from its first tick has a flight");
+        let flight =
+            run.flight().expect("a run from its first tick has a flight");
         assert_eq!((flight.seed(), flight.summary().ticks), (7, 300));
         assert!(run.last_flight().is_some());
     }
@@ -172,7 +216,10 @@ mod tests {
         let mut second = Run::new(8, Tower::Fresh, Some(&best));
         assert!(second.ghost().is_some());
         flown(&mut second, 150);
-        assert_eq!(second.ghost().map(|ghost| ghost.player.body), Some(where_it_was));
+        assert_eq!(
+            second.ghost().map(|ghost| ghost.player.body),
+            Some(where_it_was)
+        );
         flown(&mut second, 50);
         assert!(second.ghost().is_none(), "the ghost ends with its recording");
     }
@@ -187,9 +234,16 @@ mod tests {
         let mut second = Run::new(8, Tower::Fresh, Some(&best));
         (0..300).for_each(|_| drop(second.fly(&glide)));
         let waiting = second.ghost().expect("the ghost is at the gun").tick;
-        assert_eq!(waiting, 41, "wound past its own wait, and no further while this run waits");
+        assert_eq!(
+            waiting, 41,
+            "wound past its own wait, and no further while this run waits"
+        );
         flown(&mut second, 60);
-        assert_eq!(second.ghost().map(|ghost| ghost.tick), Some(100), "then tick for tick from the first move");
+        assert_eq!(
+            second.ghost().map(|ghost| ghost.tick),
+            Some(100),
+            "then tick for tick from the first move"
+        );
     }
 
     #[test]
@@ -211,7 +265,10 @@ mod tests {
             replay.step();
         }
         let chance = Run::second_chance(replay.take_over(), run.tower);
-        assert_eq!((chance.standing, chance.tower), (Standing::Practice, Tower::Daily));
+        assert_eq!(
+            (chance.standing, chance.tower),
+            (Standing::Practice, Tower::Daily)
+        );
         assert!(chance.flight().is_none());
     }
 }

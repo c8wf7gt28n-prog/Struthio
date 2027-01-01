@@ -1,22 +1,26 @@
 //! Postures: how a jouster holds itself, joint by joint.
 //!
-//! Turns are in degrees from how the box shows it, anticlockwise as it is seen facing right: a positive tilt lifts the
-//! beak, a positive lance its point. Lengths are in pixels of the painting, in which a standing bird is some 400 tall.
+//! Turns are in degrees from how the box shows it, anticlockwise as it is seen
+//! facing right: a positive tilt lifts the beak, a positive lance its point.
+//! Lengths are in pixels of the painting, in which a standing bird is some 400
+//! tall.
 use crate::gfx::Point;
 
 /// How a jouster holds itself.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Posture {
-    /// How far the body is from where a standing bird carries it: ahead, and up.
+    /// How far the body is from where a standing bird carries it: ahead, and
+    /// up.
     pub body: Point,
-    /// The body's own turn; whatever is joined to it turns with it, except the legs.
+    /// The body's own turn; whatever is joined to it turns with it, except the
+    /// legs.
     pub tilt: f32,
     pub neck: f32,
     /// The head on the neck.
     pub head: f32,
     pub tail: f32,
-    /// How far it has turned its back to whoever watches: at 0 it is seen from its side, and at 1 it has a wing to
-    /// either side of it.
+    /// How far it has turned its back to whoever watches: at 0 it is seen from
+    /// its side, and at 1 it has a wing to either side of it.
     pub turned: f32,
     pub near_wing: Wing,
     pub far_wing: Wing,
@@ -27,12 +31,14 @@ pub struct Posture {
     pub lance: f32,
     pub cape: f32,
     pub ribbons: f32,
-    /// How far the cloth swings from side to side, and how far along a swing it is, in turns.
+    /// How far the cloth swings from side to side, and how far along a swing it
+    /// is, in turns.
     pub wind: f32,
     pub flutter: f32,
 }
 
-/// A wing: where its longest feather points from the shoulder, and where its shortest one does.
+/// A wing: where its longest feather points from the shoulder, and where its
+/// shortest one does.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Wing {
     pub span: Reach,
@@ -49,7 +55,8 @@ pub struct Reach {
 /// A leg, by where its foot is. How it bends to reach there is worked out.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Leg {
-    /// How far the foot is from flat on the ground below the hip of a standing bird: ahead, and up.
+    /// How far the foot is from flat on the ground below the hip of a standing
+    /// bird: ahead, and up.
     pub foot: Point,
     /// Where the toes point: 0 is flat on the ground, -90 straight down.
     pub toes: f32,
@@ -57,7 +64,10 @@ pub struct Leg {
 
 impl Wing {
     pub const fn new([far, way]: [f32; 2], [short, across]: [f32; 2]) -> Wing {
-        Wing { span: Reach { far, way }, chord: Reach { far: short, way: across } }
+        Wing {
+            span: Reach { far, way },
+            chord: Reach { far: short, way: across },
+        }
     }
 
     /// This wing swung round the shoulder.
@@ -68,9 +78,14 @@ impl Wing {
 
     /// Part of the way to another wing.
     pub fn towards(self, other: Wing, share: f32) -> Wing {
-        let between =
-            |from: Reach, to: Reach| Reach { far: along(from.far, to.far, share), way: along(from.way, to.way, share) };
-        Wing { span: between(self.span, other.span), chord: between(self.chord, other.chord) }
+        let between = |from: Reach, to: Reach| Reach {
+            far: along(from.far, to.far, share),
+            way: along(from.way, to.way, share),
+        };
+        Wing {
+            span: between(self.span, other.span),
+            chord: between(self.chord, other.chord),
+        }
     }
 
     /// The same wing on the other side of a bird that is seen from behind.
@@ -79,16 +94,23 @@ impl Wing {
         Wing { span: mirrored(self.span), chord: mirrored(self.chord) }
     }
 
-    /// Part of the way to a wing on the other side, as the bird turns round: the ends of the feathers cross over in
-    /// straight lines, and halfway there the wing is seen from its edge.
+    /// Part of the way to a wing on the other side, as the bird turns round:
+    /// the ends of the feathers cross over in straight lines, and halfway there
+    /// the wing is seen from its edge.
     pub fn turned_over(self, other: Wing, share: f32) -> Wing {
-        let across = |from: Reach, to: Reach| Reach::ending_at(between(from.end(), to.end(), share));
-        Wing { span: across(self.span, other.span), chord: across(self.chord, other.chord) }
+        let across = |from: Reach, to: Reach| {
+            Reach::ending_at(between(from.end(), to.end(), share))
+        };
+        Wing {
+            span: across(self.span, other.span),
+            chord: across(self.chord, other.chord),
+        }
     }
 }
 
 impl Reach {
-    /// Where it ends, seen from where it begins, on a surface whose rows run down.
+    /// Where it ends, seen from where it begins, on a surface whose rows run
+    /// down.
     pub fn end(self) -> Point {
         let (up, ahead) = self.way.to_radians().sin_cos();
         [self.far * ahead, -self.far * up]
@@ -105,14 +127,18 @@ impl Leg {
     }
 
     pub fn towards(self, other: Leg, share: f32) -> Leg {
-        Leg { foot: between(self.foot, other.foot, share), toes: along(self.toes, other.toes, share) }
+        Leg {
+            foot: between(self.foot, other.foot, share),
+            toes: along(self.toes, other.toes, share),
+        }
     }
 }
 
 impl Posture {
     /// Part of the way to another posture: 0 is this one and 1 the other.
     pub fn towards(self, other: Posture, share: f32) -> Posture {
-        let turn = |of: fn(&Posture) -> f32| along(of(&self), of(&other), share);
+        let turn =
+            |of: fn(&Posture) -> f32| along(of(&self), of(&other), share);
         Posture {
             body: between(self.body, other.body, share),
             tilt: turn(|posture| posture.tilt),
@@ -150,8 +176,13 @@ mod tests {
 
     #[test]
     fn a_reach_goes_the_way_it_says_on_a_surface_whose_rows_run_down() {
-        let end = |way: f32| Reach { far: 10.0, way }.end().map(|part| part.round() as i32);
-        assert_eq!([end(0.0), end(90.0), end(180.0), end(270.0)], [[10, 0], [0, -10], [-10, 0], [0, 10]]);
+        let end = |way: f32| {
+            Reach { far: 10.0, way }.end().map(|part| part.round() as i32)
+        };
+        assert_eq!(
+            [end(0.0), end(90.0), end(180.0), end(270.0)],
+            [[10, 0], [0, -10], [-10, 0], [0, 10]]
+        );
     }
 
     #[test]
@@ -162,13 +193,25 @@ mod tests {
     }
 
     #[test]
-    fn a_wing_turned_over_is_on_the_other_side_and_seen_from_its_edge_on_the_way() {
+    fn a_wing_turned_over_is_on_the_other_side_and_seen_from_its_edge_on_the_way()
+     {
         let raised = Wing::new([280.0, 150.0], [120.0, 240.0]);
         assert_eq!(raised.mirrored(), Wing::new([280.0, 30.0], [120.0, -60.0]));
-        let ends = |wing: Wing| [wing.span.end(), wing.chord.end()].map(|end| end.map(|part| part.round() as i32));
-        let turned = |share: f32| ends(raised.turned_over(raised.mirrored(), share));
-        assert_eq!((turned(0.0), turned(1.0)), (ends(raised), ends(raised.mirrored())));
-        assert_eq!(turned(0.5), [[0, -140], [0, 104]], "one line, as high and as low as the wing is");
+        let ends = |wing: Wing| {
+            [wing.span.end(), wing.chord.end()]
+                .map(|end| end.map(|part| part.round() as i32))
+        };
+        let turned =
+            |share: f32| ends(raised.turned_over(raised.mirrored(), share));
+        assert_eq!(
+            (turned(0.0), turned(1.0)),
+            (ends(raised), ends(raised.mirrored()))
+        );
+        assert_eq!(
+            turned(0.5),
+            [[0, -140], [0, 104]],
+            "one line, as high and as low as the wing is"
+        );
     }
 
     #[test]
@@ -210,14 +253,32 @@ mod tests {
             wind: 16.0,
             flutter: 18.0,
         };
-        assert_eq!((still.towards(moved, 0.0), still.towards(moved, 1.0)), (still, moved));
+        assert_eq!(
+            (still.towards(moved, 0.0), still.towards(moved, 1.0)),
+            (still, moved)
+        );
         let half = still.towards(moved, 0.5);
         assert_eq!(half.towards(moved, 1.0), moved);
-        let turns = [half.tilt, half.neck, half.tail, half.lean, half.lance, half.cape, half.ribbons, half.wind];
+        let turns = [
+            half.tilt,
+            half.neck,
+            half.tail,
+            half.lean,
+            half.lance,
+            half.cape,
+            half.ribbons,
+            half.wind,
+        ];
         assert_eq!(turns, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
         assert_eq!((half.body, half.flutter), ([4.0, 2.0], 9.0));
         assert_eq!((half.head, half.turned), (10.0, 0.5));
-        assert_eq!((half.near_wing, half.far_wing), (WING.swung(10.0), WING.swung(20.0)));
-        assert_eq!((half.near_leg, half.far_leg), (Leg::new(20.0, 10.0, -5.0), Leg::new(0.0, 0.0, 5.0)));
+        assert_eq!(
+            (half.near_wing, half.far_wing),
+            (WING.swung(10.0), WING.swung(20.0))
+        );
+        assert_eq!(
+            (half.near_leg, half.far_leg),
+            (Leg::new(20.0, 10.0, -5.0), Leg::new(0.0, 0.0, 5.0))
+        );
     }
 }
