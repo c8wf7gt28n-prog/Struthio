@@ -6,7 +6,9 @@
 // can ever run the code of another version. tools/build.sh works the version
 // out from the files and writes it here and into index.html.
 const VERSION = '2956431288';
-const COPY = `struthio-arcade-${VERSION}`;
+/** Every copy's name begins so, whatever its version. */
+const COPIES = 'struthio-arcade-';
+const COPY = COPIES + VERSION;
 const FILES = [
   './',
   `./struthio.js?v=${VERSION}`,
@@ -18,41 +20,55 @@ const FILES = [
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
 ];
-/** How long a slow network is waited for before the copy of the page is shown. */
+/** How long the network is waited for before the page comes from the copy. */
 const PATIENCE_MS = 4000;
 
 self.addEventListener('install', (event) => event.waitUntil(keepAll()));
 self.addEventListener('activate', (event) => event.waitUntil(takeOver()));
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
-  event.respondWith(request.mode === 'navigate' ? page(request) : file(request));
+  const isOurs = new URL(request.url).origin === location.origin;
+  if (request.method !== 'GET' || !isOurs) return;
+  const answer = request.mode === 'navigate' ? page : file;
+  event.respondWith(answer(request));
 });
 
 async function keepAll() {
   const copy = await caches.open(COPY);
-  await Promise.all(FILES.map(async (address) => {
-    const reply = await fetch(address, { cache: 'no-cache' });
-    if (!reply.ok) throw new Error(`${address} cannot be kept: ${reply.status}`);
-    await copy.put(address, direct(reply));
-  }));
+  await Promise.all(FILES.map((address) => keep(copy, address)));
   await self.skipWaiting();
 }
 
-/** Forgets the copies of older versions, the first of which was the game before this one. */
+async function keep(copy, address) {
+  const reply = await fetch(address, { cache: 'no-cache' });
+  if (!reply.ok) throw new Error(`${address} cannot be kept: ${reply.status}`);
+  await copy.put(address, direct(reply));
+}
+
+/** Safari takes no page from a service worker if a redirect led to it. */
+function direct(reply) {
+  return reply.redirected ? new Response(reply.body, reply) : reply;
+}
+
+/** Forgets older versions, the first of which was the game before this one. */
 async function takeOver() {
-  const others = (await caches.keys()).filter((name) => name.startsWith('struthio-arcade-') && name !== COPY);
-  await Promise.all(others.map((name) => caches.delete(name)));
+  const copies = await caches.keys();
+  const old = copies.filter((name) => name.startsWith(COPIES) && name !== COPY);
+  await Promise.all(old.map((name) => caches.delete(name)));
   await self.clients.claim();
 }
 
-/** The page comes from the network, so that everyone plays the newest version, or else from the copy. */
+/**
+ * The page comes from the network, so that everybody plays the newest version,
+ * or else from the copy.
+ */
 async function page(request) {
-  const late = new Promise((resolve) => setTimeout(resolve, PATIENCE_MS));
-  const reply = await Promise.race([fetch(request), late]).catch(() => undefined);
+  const late = new Promise((done) => setTimeout(done, PATIENCE_MS));
+  const reply = await Promise.race([fetch(request), late]).catch(() => null);
   return reply && reply.status < 500 ? reply : kept('./');
 }
 
+/** All else comes from the copy, where everything is of one version. */
 async function file(request) {
   return (await kept(request)) ?? fetch(request);
 }
@@ -60,9 +76,4 @@ async function file(request) {
 async function kept(what) {
   const copy = await caches.open(COPY);
   return copy.match(what);
-}
-
-/** Safari refuses a page from a service worker if a redirect led to it, as some hosts do. */
-function direct(reply) {
-  return reply.redirected ? new Response(reply.body, { status: reply.status, headers: reply.headers }) : reply;
 }

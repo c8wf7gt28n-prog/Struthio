@@ -24,8 +24,8 @@
 <meta name="apple-mobile-web-app-title" content="STRUTHIO">
 <title>STRUTHIO · ARCADE</title>
 <style>
-  /* The page is a dark room with one picture in it. The game draws everything
-     inside the picture; this only keeps the room still and the picture whole. */
+  /* The page is a dark room with one picture in it. The game draws all that is
+     in the picture; this only keeps the room still and the picture whole. */
   html, body {
     height: 100%;
     margin: 0;
@@ -43,8 +43,12 @@
   }
   #room {
     position: fixed;
-    /* All of the screen but for its camera. The bar at the foot of an iPhone lies over scenery. */
-    inset: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    /* All of the screen but for its camera. The bar at the foot of an iPhone
+       lies over scenery. */
+    top: env(safe-area-inset-top);
+    right: env(safe-area-inset-right);
+    bottom: 0;
+    left: env(safe-area-inset-left);
     display: grid;
     grid-template: 100% / 100%;
     place-items: center;
@@ -53,20 +57,29 @@
   #game, #waking { grid-area: 1 / 1; }
   #game {
     display: block;
-    /* Its size in the room is set by struthio.js: as large as fits, in its own shape. */
+    /* Its size in the room is set by struthio.js: as large as fits, in its own
+       shape. */
     touch-action: none;
     outline: none;
   }
-  /* What is free above the picture, beside a phone's camera: the picture's uppermost row goes on there, and fades into
-     the night. */
+  /* What is free above the picture, beside a phone's camera: the picture's
+     uppermost row goes on there, and fades into the night by the square of the
+     way up. */
   #sky {
     position: fixed;
     top: 0;
     pointer-events: none;
-    mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.06) 25%, rgb(0 0 0 / 0.25) 50%, rgb(0 0 0 / 0.56) 75%, black);
+    mask-image: linear-gradient(
+      transparent,
+      rgb(0 0 0 / 0.06) 25%,
+      rgb(0 0 0 / 0.25) 50%,
+      rgb(0 0 0 / 0.56) 75%,
+      black
+    );
   }
-  /* Until the game draws its first picture: the front of its box, out of focus, in the place and the shape the
-     picture will have. That is 768 across and, down, as many as the room is tall, but within these bounds. */
+  /* Until the game draws its first picture: the front of its box, out of focus,
+     in the place and the shape the picture will have. That is 768 across and,
+     down, as many as the room is tall, but within these bounds. */
   #waking {
     --shortest: 1264;
     --tallest: 1664;
@@ -79,7 +92,10 @@
     pointer-events: none;
     transition: opacity 0.4s, visibility 0s 0.4s;
   }
-  @media (pointer: coarse) and (orientation: portrait) { #waking { --shortest: 1480; } }
+  /* On a phone held upright there are 216 more at least, for the wings. */
+  @media (pointer: coarse) and (orientation: portrait) {
+    #waking { --shortest: 1480; }
+  }
   #waking::before {
     content: "";
     position: absolute;
@@ -87,8 +103,8 @@
     background: url(data:image/webp;base64,UklGRp4CAABXRUJQVlA4IJICAAAwDACdASoYACsAPpE8lkkloyGhKqoAsBIJbACdM0c3J8i5ZcS2lX1ReYD7QPfM9CG8S+gB0oK/BWt+lKgEqCGeeNn6n9gjdQBN1D6M9cB2nziyEQSzZOwa76VVJle0gtUvIAZZ+EIa/RYAAP7y6vona3UfOjgCH1t3THGq/MCmxtr0JbpdNF/aQRt1wWL1CL7r+pBj2EGKX7Tv5Yu/JAFXmqivvs9olnrYR6w6Exs8QJI5lpMXSj9z3EPKWIIry/Q9sDj232Cy8CCPLn8IAbplaWY0iPleW6aH0qfn9HN+xDLFWZGr59Y84XzBuucq//qen/wy4t5MHWrFMCxW+57C0A7E3ysT/w2rVSb9uFvcHKmQI3wwH2zZ3l/vS/dE1rBFVMtJZ0vkG1xEOHKFiDax/+huVvxnrZmzYhA2/8IAcg+DQ0codkcVPISw6L2oNiLiaXPJrg0Hh04V/OZISHbUOkmTxe9zkOv6dtCxSP5Gr8XMbzRXIlFtUORrv4SNMfVwtc8gCxYWnVyP9Z+v5jif8HGBGBS0S6JpQRQtebSDmUtEq6c/I6BvJCd9qV1MG3ZHJ0LJy/sL5BZ4okSlWEuiSS6JS23UfkGLBVCXRfJMXZFuaDUGcAvKXEKBOzy/WLhv/1YBe982mD42NnUa4l2riL2rDeEit6NVm32XlM6EBQfNpNDdzmlvSZOOYpPDkZ8tNPqop7CT4i14PZPBNQEYsf1+yNlXMRU54R4YMusBP5BlqP167ls/ObAH24PJoyW2d/kodAEkh/8QHX4140AuAQhovPvrcjsc9h7j+Bu/q8cKzchSPrtvdEP2zWCz/IEo2CQ69AcZ3cF5FGBdwcDTP9QO3z9JR389GY/myYjy24AA) top / 100% auto no-repeat;
     filter: blur(6px);
   }
-  /* The first words, drawn as the game draws them, where it goes on to write them itself. One of its tests
-     (ui::card) keeps the two alike. */
+  /* The first words, drawn as the game draws them, where it goes on to write
+     them itself. One of its tests (ui::card) keeps the two alike. */
   #waking svg {
     --pixel: calc(100cqw / 768);
     position: absolute;
@@ -113,7 +129,12 @@
   }
   #trouble[hidden] { display: none; }
   #trouble h1 { margin: 0; font-size: 1.4em; color: #ff5a36; }
-  #trouble p { margin: 0; max-width: 34em; color: #7c8aa8; overflow-wrap: anywhere; }
+  #trouble p {
+    margin: 0;
+    max-width: 34em;
+    color: #7c8aa8;
+    overflow-wrap: anywhere;
+  }
   #trouble button {
     font: inherit;
     letter-spacing: inherit;
@@ -135,7 +156,8 @@
 <body>
 <canvas id="sky" width="768" height="1" aria-hidden="true" hidden></canvas>
 <main id="room">
-  <canvas id="game" width="768" height="1264" tabindex="0" aria-label="STRUTHIO, the game"></canvas>
+  <canvas id="game" width="768" height="1264" tabindex="0"
+    aria-label="STRUTHIO, the game"></canvas>
   <p id="waking" role="status">
     <svg viewBox="0 0 313 21" role="img" aria-label="Waking the birds"><path d="M0.5 -4.5L5.8 19.2A0.8 0.8 0 0 0 7.3 19.3L10.7 5.6A0.8 0.8 0 0 1 12.3 5.6L15.7 19.3A0.8 0.8 0 0 0 17.2 19.2L22.5 -4.5M26.5 25.5L33.4 2.1A1.1 1.1 0 0 1 35.6 2.1L42.5 25.5M30.5 14.5L39.5 14.5M51.5 -1.5L51.5 22.5M52.5 12.5L66.5 -4.5M56.5 9.5L66.5 25.5M73.5 -1.5L73.5 22.5M83.5 22.5L83.5 2.2A0.8 0.8 0 0 1 85 1.8L96 19.2A0.8 0.8 0 0 0 97.5 18.8L97.5 -1.5M122 1.5L112.7 1.5A6.2 6.2 0 0 0 106.5 7.7L106.5 13.3A6.2 6.2 0 0 0 112.7 19.5L118.7 19.5A1.8 1.8 0 0 0 120.5 17.7L120.5 11.6A1.1 1.1 0 0 0 119.4 10.5L113.5 10.5M142 1.5L158 1.5M149.5 1.5L149.5 22.5M165.5 -1.5L165.5 22.5M178.5 -1.5L178.5 22.5M165.5 10.5L178.5 10.5M200 1.5L193.7 1.5A6.2 6.2 0 0 0 187.5 7.7L187.5 13.3A6.2 6.2 0 0 0 193.7 19.5L200 19.5M187.5 10.5L200 10.5M222.5 -1.5L222.5 22.5M222.5 1.5L230.2 1.5A4.3 4.3 0 0 1 234.5 5.8L234.5 6.2A4.3 4.3 0 0 1 230.2 10.5L222.5 10.5M222.5 10.5L230.8 10.5A4.7 4.7 0 0 1 235.5 15.2L235.5 14.8A4.7 4.7 0 0 1 230.8 19.5L222.5 19.5M244.5 -1.5L244.5 22.5M254.5 -1.5L254.5 22.5M254.5 1.5L262.6 1.5A5 5 0 0 1 267.5 6.5L267.5 6.6A5 5 0 0 1 262.6 11.5L254.5 11.5M260.5 11.5L268.5 25.5M276.5 -1.5L276.5 22.5M276.5 1.5L283.5 1.5A7 7 0 0 1 290.5 8.5L290.5 12.5A7 7 0 0 1 283.5 19.5L276.5 19.5M313 1.5L303.9 1.5A4.4 4.4 0 0 0 299.5 5.9L299.5 6.1A4.4 4.4 0 0 0 303.9 10.5L307 10.5A4.5 4.5 0 0 1 311.5 15L311.5 15A4.5 4.5 0 0 1 307 19.5L298 19.5"/></svg>
   </p>
