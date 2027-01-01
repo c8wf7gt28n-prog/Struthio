@@ -27,7 +27,7 @@ echo "version $version"
 ls -l struthio.wasm
 
 # What a web host needs.
-site="_headers index.html manifest.webmanifest struthio.js struthio.wasm sw.js assets/audio assets/icons assets/share-card.jpg"
+site="_headers index.html privacy.html manifest.webmanifest struthio.js struthio.wasm sw.js assets/audio assets/icons assets/share-card.jpg"
 
 rm -rf ../docs
 mkdir ../docs

@@ -68,6 +68,7 @@ or later) and for Android 11 or later. The game draws and sounds the same in
 all of them: only what holds it is another.
 
     app/android/apk.sh                  builds target/android/STRUTHIO.apk
+    app/android/bundle.sh               builds target/bundle/STRUTHIO.aab, for Google Play: see app/android/store
     open app/ios/Struthio.xcodeproj     on a Mac: name your team under Signing, and run it on your phone
 
 GitHub builds both whenever `app` changes, and plays them on simulated phones.
