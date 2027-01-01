@@ -4,7 +4,7 @@
 //! of it was in every 25th of a second.
 use struthio::audio::Instrument;
 use struthio::host::{Music, Request};
-use struthio_app::sound::{Mixer, Sound};
+use struthio_app::sound::{Jukebox, Mixer};
 
 /// A browser hands out its samples in blocks of so many, and starts sounds only
 /// between two of them.
@@ -183,7 +183,7 @@ fn compare(ours: &[[f32; 2]], browser: &[[f32; 2]]) {
 
 #[test]
 fn the_sounds() {
-    let (mut sound, mut mixer) = Sound::new();
+    let (mut sound, mut mixer) = Jukebox::new();
     for lesson in Instrument::build().lessons() {
         let Request::Learn { sound: id, rate, samples } = lesson else {
             panic!("not a lesson")
@@ -202,7 +202,7 @@ fn the_sounds() {
 
 #[test]
 fn the_music() {
-    let (mut sound, mut mixer) = Sound::new();
+    let (mut sound, mut mixer) = Jukebox::new();
     let ours = loudness(&mut mixer, MUSIC.len(), |block| match block {
         0 => sound.music(Music {
             playing: true,
