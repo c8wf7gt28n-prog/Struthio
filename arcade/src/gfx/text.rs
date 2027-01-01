@@ -122,11 +122,12 @@ impl Typeface {
     /// Sets words letter by letter: tells `put` which letter goes at which
     /// column, and answers where the last one ends.
     fn set(&self, words: &str, mut put: impl FnMut(usize, i32)) -> i32 {
-        let (mut column, mut before) = (0, None);
+        let mut column = 0;
+        let mut before = None;
         for character in words.chars() {
-            column += before.map_or(0, |before| {
-                self.gap + self.pen.pixels(apart(before, character))
-            });
+            if let Some(before) = before {
+                column += self.gap + self.pen.pixels(apart(before, character));
+            }
             column += match place_of(character) {
                 Some(letter) => {
                     put(letter, column);

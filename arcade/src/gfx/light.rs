@@ -6,7 +6,7 @@
 //! brightest, and stands on a [`Point`], which may lie between two pixels: a
 //! light that moves slowly moves smoothly.
 use super::colour::{lit, scaled};
-use super::plane::from_to;
+use super::plane::{from_to, moved};
 use super::{Pixel, Point, Rect, Surface};
 use std::ops::Range;
 
@@ -70,6 +70,8 @@ impl Surface {
                 1.0 - (away - radius).abs() / reach
             };
             let rim = across_at(radius + reach, down);
+            // Where it has no hole its two sides meet in the middle, and no
+            // pixel is in both.
             let hole = across_at((radius - reach).max(0.0), down);
             self.shine(row, x - rim..x - hole, x, light, near);
             self.shine(row, x + hole..x + rim, x, light, near);
@@ -110,12 +112,13 @@ impl Surface {
         width: i32,
         light: Pixel,
     ) {
-        let [across, down] = from_to(tail, head);
-        let steps = across.abs().max(down.abs()).ceil().max(1.0) as i32;
+        let way = from_to(tail, head);
+        let longer = way[0].abs().max(way[1].abs());
+        let steps = longer.ceil().max(1.0) as i32;
         for step in 1..=steps {
             let along = step as f32 / steps as f32;
-            let [x, y] = [tail[0] + across * along, tail[1] + down * along]
-                .map(|at| at.floor() as i32 - width / 2);
+            let [x, y] =
+                moved(tail, way, along).map(|at| at.floor() as i32 - width / 2);
             // Each dot falls on most of the last one, so that a pixel gets the
             // light of about `width` of them.
             let dot = scaled(light, (along * 255.0) as u32 / width as u32);
@@ -169,7 +172,8 @@ fn rows_about(
         .map(move |row| (row, row as f32 + 0.5 - height))
 }
 
-/// Those of so many pixels in a line whose middles lie from `from` up to `to`.
+/// Those of so many pixels in a line whose middles lie from `from` on and
+/// before `to`.
 fn middles_between(from: f32, to: f32, pixels: usize) -> Range<usize> {
     // What lies before the first pixel becomes 0 when it is made whole.
     let [start, end] =
