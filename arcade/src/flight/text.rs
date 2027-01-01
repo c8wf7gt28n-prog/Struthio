@@ -1,20 +1,22 @@
 //! A flight as text, for storage: one line of letters, digits and dots, safe
-//! to keep anywhere text is kept.
+//! to keep anywhere text is kept. This one takes a ring in three seconds:
 //!
 //! ```text
-//! FLIGHT1.2024.3600.1250.2.R.a57g2c12Fa3528.6a244670f388b08b
+//! FLIGHT1.1.200.500.1.R.o189Qxaa9.bebfd571fb6f736d
 //! ```
 //!
 //! Eight fields: the form's name and version, the seed, the ticks flown, the
 //! score, the round, `R` for a ranked flight or `P` for practice, the inputs,
 //! and a check on everything before it.
 //!
-//! The inputs are written as runs. A run is a letter for what the wings did in
-//! a tick, then how many ticks in a row they did it (nothing for one). The
+//! The inputs are written in letters. A letter stands for what the wings did in
+//! a tick, and a number after it says how many ticks in a row they did it. The
 //! letter is one of twenty, `a` to `t`: which sides were held (neither, left,
 //! right, both) and whether a wing beat (none, plain, left, right, straight).
 //! It is a capital when both wings beat together, and it follows an `x` for a
-//! dart to the left or a `y` for a dart to the right.
+//! dart to the left or a `y` for a dart to the right. The flight above holds
+//! and beats to the right for 189 ticks, beats both wings, darts to the left,
+//! and does nothing for nine.
 //!
 //! Every flight has exactly one text, and reading is strict: text that is not
 //! exactly what `Flight::to_text` writes is damaged.
@@ -37,8 +39,9 @@ pub(super) fn write(flight: &Flight) -> String {
     let Flight { seed, inputs, summary } = flight;
     let Summary { score, round, ranked } = summary;
     let rank = if *ranked { RANKED } else { PRACTICE };
-    let (ticks, runs) = (inputs.len(), runs_of(inputs));
-    let text = format!("{FORM}.{seed}.{ticks}.{score}.{round}.{rank}.{runs}");
+    let (ticks, letters) = (inputs.len(), letters_of(inputs));
+    let text =
+        format!("{FORM}.{seed}.{ticks}.{score}.{round}.{rank}.{letters}");
     let check = check_of(&text);
     format!("{text}.{check}")
 }
@@ -57,7 +60,7 @@ pub fn read(text: &str) -> Result<Verification, Damage> {
         return Err(Damage::Check);
     }
     let fields: Vec<&str> = text.split('.').collect();
-    let [_, seed, ticks, score, round, rank, runs] = fields[..] else {
+    let [_, seed, ticks, score, round, rank, letters] = fields[..] else {
         return Err(Damage::Check);
     };
     let (seed, ticks) = (number(seed)?, number(ticks)?);
@@ -70,7 +73,7 @@ pub fn read(text: &str) -> Result<Verification, Damage> {
     if round < 1 || ticks > LONGEST_FLIGHT_TICKS {
         return Err(Damage::Summary);
     }
-    let inputs = read_runs(runs, ticks).ok_or(Damage::Inputs)?;
+    let inputs = read_letters(letters, ticks).ok_or(Damage::Inputs)?;
     let summary = Summary { score, round, ranked };
     Ok(Verification::of(Flight { seed, inputs, summary }))
 }
@@ -127,37 +130,37 @@ fn number<N: FromStr>(digits: &str) -> Result<N, Damage> {
     digits.parse().map_err(|_| Damage::Summary)
 }
 
-/// The inputs of a flight, run by run.
-fn runs_of(inputs: &[u8]) -> String {
-    let mut runs = String::new();
-    for run in inputs.chunk_by(|a, b| a == b) {
-        let input = Input::from_byte(run[0]);
+/// The inputs of a flight in letters, each with its count.
+fn letters_of(inputs: &[u8]) -> String {
+    let mut letters = String::new();
+    for same in inputs.chunk_by(|a, b| a == b) {
+        let input = Input::from_byte(same[0]);
         match input.dart {
-            Some(Side::Left) => runs.push(DART_LEFT),
-            Some(Side::Right) => runs.push(DART_RIGHT),
+            Some(Side::Left) => letters.push(DART_LEFT),
+            Some(Side::Right) => letters.push(DART_RIGHT),
             None => {}
         }
-        runs.push(letter_of(&input));
-        if run.len() > 1 {
-            runs.push_str(&run.len().to_string());
+        letters.push(letter_of(&input));
+        if same.len() > 1 {
+            letters.push_str(&same.len().to_string());
         }
     }
-    runs
+    letters
 }
 
-/// Reads the runs of a flight of exactly `ticks` ticks.
-fn read_runs(runs: &str, ticks: usize) -> Option<Vec<u8>> {
+/// Reads the inputs of a flight of exactly `ticks` ticks from their letters.
+fn read_letters(letters: &str, ticks: usize) -> Option<Vec<u8>> {
     let mut inputs = Vec::with_capacity(ticks);
-    let mut runs = runs.chars();
-    while let Some(first) = runs.next() {
+    let mut letters = letters.chars();
+    while let Some(first) = letters.next() {
         let (dart, letter) = match first {
-            DART_LEFT => (Some(Side::Left), runs.next()?),
-            DART_RIGHT => (Some(Side::Right), runs.next()?),
+            DART_LEFT => (Some(Side::Left), letters.next()?),
+            DART_RIGHT => (Some(Side::Right), letters.next()?),
             letter => (None, letter),
         };
         let input = input_of(letter, dart)?.to_byte();
-        let count = read_count(&mut runs)?;
-        // One text for each flight: a run is never written in two parts.
+        let count = read_count(&mut letters)?;
+        // One text for each flight: the same tick twice in a row is one letter.
         if inputs.last() == Some(&input) || count > ticks - inputs.len() {
             return None;
         }
@@ -166,12 +169,13 @@ fn read_runs(runs: &str, ticks: usize) -> Option<Vec<u8>> {
     (inputs.len() == ticks).then_some(inputs)
 }
 
-/// How many ticks a run lasts. One that lasts a single tick does not say so.
-fn read_count(runs: &mut Chars) -> Option<usize> {
-    let text = runs.as_str();
+/// How many ticks the letter just read stands for. A letter for a single tick
+/// has no number.
+fn read_count(letters: &mut Chars) -> Option<usize> {
+    let text = letters.as_str();
     let end = text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len());
     let (digits, rest) = text.split_at(end);
-    *runs = rest.chars();
+    *letters = rest.chars();
     match digits {
         "" => Some(1),
         "0" | "1" => None,
@@ -221,6 +225,7 @@ fn input_of(letter: char, dart: Option<Side>) -> Option<Input> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::flight::Proof;
     use crate::flight::tests::{Dice, flown};
 
     fn all_inputs() -> impl Iterator<Item = Input> {
@@ -249,22 +254,21 @@ mod tests {
 
     #[test]
     fn the_text_in_this_module_s_notes_is_a_flight() {
-        let read =
-            read("FLIGHT1.2024.3600.1250.2.R.a57g2c12Fa3528.6a244670f388b08b")
-                .expect("undamaged");
-        assert_eq!(read.seed(), 2024);
+        let read = read("FLIGHT1.1.200.500.1.R.o189Qxaa9.bebfd571fb6f736d")
+            .expect("undamaged");
+        assert_eq!(read.seed(), 1);
         assert_eq!(
             read.summary(),
-            Summary { score: 1250, round: 2, ranked: true }
+            Summary { score: 500, round: 1, ranked: true }
         );
-        assert_eq!(read.inputs().len(), 3600);
+        assert_eq!(read.inputs().len(), 200);
         let both_wings = Input {
-            left: true,
-            flap: Some(Flap::Plain),
+            flap: Some(Flap::Straight),
             chord: true,
             ..Input::default()
         };
-        assert_eq!(read.inputs().nth(71), Some(both_wings));
+        assert_eq!(read.inputs().nth(189), Some(both_wings));
+        assert!(matches!(read.fly(200), Proof::Trusted(_)));
     }
 
     #[test]

@@ -117,7 +117,7 @@ const STRIKE_HEIGHT_PX: i64 = 8;
 /// ...and only when the joust is sure. Until then the pilot rises where it
 /// is, straight up, to this far above the rival.
 const RISE_ABOVE_PX: i64 = 12;
-/// It aims where the rival will be this many ticks on.
+/// It aims as far across as the rival will be this many ticks on.
 const LEAD_TICKS: i64 = 8;
 
 /// The course to come down on a rival from above, if it lies right for one.

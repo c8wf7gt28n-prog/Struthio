@@ -61,7 +61,8 @@ impl Spot {
     }
 }
 
-/// The gold ring once it is open; until then the nearest ring not yet taken.
+/// The gold ring once it is open; until then, of the rings not yet taken, the
+/// one that takes the least flying.
 pub(super) fn next_ring(state: &State, me: Spot) -> Spot {
     let spot = |[x, y]: [i64; 2]| Spot { x, y };
     let taken = |ring: usize| state.climb.ring_mask & (1 << ring) != 0;
@@ -82,7 +83,7 @@ struct Ledge {
     underside: i64,
 }
 
-/// An island this far beyond either end is still in the way of a wing tip.
+/// For this far beyond its ends an island is still in the way of a wing tip.
 const WING_ROOM_PX: i64 = 10;
 
 impl Ledge {
@@ -104,7 +105,7 @@ impl Ledge {
     }
 }
 
-/// The islands, without the ground, from the lowest up.
+/// The islands, without the ground. Of two in one column the lower comes first.
 fn islands(state: &State, me: Spot) -> impl Iterator<Item = Ledge> {
     let islands = state.platforms[GROUND + 1..].iter();
     islands.map(move |island| Ledge::seen_from(me, island))
@@ -129,7 +130,7 @@ pub(super) fn way_round(state: &State, me: Spot, aim: Spot) -> Option<Side> {
     Some(if -island.left < island.right { Side::Left } else { Side::Right })
 }
 
-/// It lands this far in from an island's edge.
+/// It lands at least this far in from an island's edge.
 const FOOTHOLD_PX: i64 = 8;
 /// It counts on gliding this far across for each pixel down, and this far
 /// besides. That is hopeful.
@@ -176,6 +177,7 @@ pub(super) fn roofed(state: &State, me: Spot, headroom: i64) -> bool {
 mod tests {
     use super::*;
     use crate::sim::tower::RING_SETS;
+    use crate::sim::{Input, step};
 
     #[test]
     fn the_shorter_way_round_crosses_the_seam() {
@@ -195,6 +197,20 @@ mod tests {
         assert_eq!(next_ring(&state, me), spot(RING_SETS[0][1]));
         state.climb.ring_mask = 0b11_1111;
         assert_eq!(next_ring(&state, me), spot(GOLD_RING));
+    }
+
+    #[test]
+    fn of_two_islands_in_one_column_the_lower_is_listed_first() {
+        let mut state = State::new(1);
+        for _ in 0..1000 {
+            step(&mut state, &Input::default());
+            for x in 0..WORLD_WIDTH_PX {
+                let column = islands(&state, Spot { x, y: 0 })
+                    .filter(Ledge::in_column)
+                    .map(|island| island.top);
+                assert!(column.is_sorted_by(|lower, higher| lower > higher));
+            }
+        }
     }
 
     #[test]

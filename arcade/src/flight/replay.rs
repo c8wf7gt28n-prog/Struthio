@@ -18,7 +18,7 @@ pub struct Replay {
     first: usize,
     next: usize,
     /// Where the picture is between the last two states: 0 is the one before,
-    /// and 1 is `state`, where it always is at full speed.
+    /// and 1 is `state`, where it begins.
     share: f64,
     /// Ticks of the clock since it began, whether one was flown in them or not.
     steps: usize,

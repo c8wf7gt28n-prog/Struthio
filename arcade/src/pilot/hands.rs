@@ -57,7 +57,7 @@ impl Detour {
     }
 }
 
-/// This close to the aim the stick is left alone, and so are the wings.
+/// This close is near enough: it lets go of the stick, and climbs no further.
 const NEAR_ENOUGH_PX: i64 = 3;
 
 impl Pilot {

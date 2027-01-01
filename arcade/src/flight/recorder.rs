@@ -17,7 +17,7 @@ pub struct Recorder {
     seed: Option<u32>,
     /// One `Input::to_byte` for each tick recorded.
     inputs: Vec<u8>,
-    /// Oldest first; never empty once a tick is recorded.
+    /// Oldest first.
     snapshots: VecDeque<Snapshot>,
     /// The recent ticks in which something big happened.
     big_moments: Vec<usize>,

@@ -73,7 +73,7 @@ const RESTED_BEATS: i64 = 48;
 /// A tired bird counts on climbing no more than this for each beat it can
 /// spare.
 const CLIMB_PX_A_BEAT: i64 = 8;
-/// With the ring this close nothing else matters.
+/// With the ring this close, strikes and eggs can wait.
 const RING_IN_HAND_PX: i64 = 30;
 
 impl Pilot {
@@ -120,7 +120,7 @@ impl Pilot {
 const EGG_ACROSS_PX: i64 = 80;
 const EGG_HEIGHT_PX: i64 = 70;
 
-/// The course to an egg, or to where a falling rider is about to become one.
+/// The course to an egg, or to a falling rider, who becomes one on landing.
 fn fetch(me: Spot, actor: &Actor) -> Option<Course> {
     let egg = Spot::of(&actor.body);
     let wanted = matches!(actor.life, Life::Egg | Life::Dismounted);

@@ -22,15 +22,15 @@ pub enum Skill {
 /// What a skill comes down to when flying.
 #[derive(Clone, Debug)]
 pub(super) struct Habits {
-    /// Ticks between one look at the screen and the next.
+    /// At least so many ticks go by from one look at the screen to the next.
     pub reaction_ticks: i64,
-    /// A wing beat comes up to this many ticks after it was wanted.
+    /// After a beat its wings rest up to this many ticks longer than they must.
     pub late_ticks: i64,
     /// Once the stick is pushed a way, it stays there at least this long.
     pub grip_ticks: i64,
     /// A rival's height is read wrong by up to this many pixels.
     pub misjudgement_px: i64,
-    /// Looks in a hundred after which the mind wanders, and the next comes late.
+    /// Looks in a hundred after which the mind wanders, and the next is late.
     pub lapses_percent: i64,
     /// With a rival coming down on it, it stops dead and rises straight up. A
     /// pilot that has not learned this gives way.
