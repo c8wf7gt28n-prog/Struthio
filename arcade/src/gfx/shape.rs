@@ -90,19 +90,10 @@ impl Surface {
 
     /// Fills a diamond: a square stood on its corner, `reach` pixels from its
     /// centre to each point.
-    pub fn diamond(
-        &mut self,
-        centre_x: i32,
-        centre_y: i32,
-        reach: i32,
-        colour: Pixel,
-    ) {
+    pub fn diamond(&mut self, (x, y): (i32, i32), reach: i32, colour: Pixel) {
         for row in -reach..=reach {
             let half = reach - row.abs();
-            self.fill(
-                Rect::new(centre_x - half, centre_y + row, 2 * half + 1, 1),
-                colour,
-            );
+            self.fill(Rect::new(x - half, y + row, 2 * half + 1, 1), colour);
         }
     }
 }
@@ -201,7 +192,7 @@ mod tests {
     #[test]
     fn a_diamond_is_widest_at_its_middle_and_comes_to_points() {
         let mut frame = Surface::filled(9, 9, BLACK);
-        frame.diamond(4, 4, 3, WHITE);
+        frame.diamond((4, 4), 3, WHITE);
         let lit = |y: usize| {
             frame.row(y).iter().filter(|pixel| **pixel == WHITE).count()
         };
@@ -209,6 +200,6 @@ mod tests {
             [lit(0), lit(1), lit(2), lit(4), lit(7), lit(8)],
             [0, 1, 3, 7, 1, 0]
         );
-        frame.diamond(0, 0, 40, WHITE);
+        frame.diamond((0, 0), 40, WHITE);
     }
 }

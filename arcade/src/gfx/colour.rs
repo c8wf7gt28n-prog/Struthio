@@ -4,6 +4,10 @@
 //! is, and how much it covers of what lies beneath it. Every pixel is
 //! premultiplied: its colour is already scaled by its cover, which is what
 //! makes laying one over another a multiply and an add.
+//!
+//! The game writes its colours down with [`rgb`], and with [`rgba`] where
+//! something shows through. [`opaque`] and [`premultiply`] make a pixel of the
+//! bytes of an image file, and [`pack`] of four that are ready.
 
 /// One pixel: red in the low byte, then green, blue and alpha in the high
 /// byte, the colour already multiplied by the alpha.

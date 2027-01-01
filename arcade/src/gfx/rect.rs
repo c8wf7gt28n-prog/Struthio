@@ -38,7 +38,7 @@ impl Rect {
         self.y + self.h
     }
 
-    /// Its middle. Of an even number of pixels that is the first after it.
+    /// The middle one of its pixels, or the one after the middle.
     pub const fn middle(&self) -> (i32, i32) {
         (self.x + self.w / 2, self.y + self.h / 2)
     }

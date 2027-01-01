@@ -39,15 +39,10 @@ const SWAY: f32 = 2.5;
 
 /// The shimmer at one of its flickers. They come round again without a seam.
 pub fn paint(flicker: usize) -> Surface {
-    let mut shimmer = Surface::new(ACROSS, ACROSS);
-    let pulse = PULSE[flicker];
-    for (y, row) in shimmer.rows_mut().enumerate() {
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let [shine, heart] =
-                light_at([x as f32 + 0.5, y as f32 + 0.5], pulse);
-            *pixel = over(dimmed(LIGHT, shine), dimmed(WHITE, heart));
-        }
-    }
+    let mut shimmer = Surface::painted(ACROSS, ACROSS, |at| {
+        let [shine, heart] = light_at(at, PULSE[flicker]);
+        over(dimmed(LIGHT, shine), dimmed(WHITE, heart))
+    });
     for (stream, (_, reach, _)) in STREAMS.iter().enumerate() {
         let spark = glint(*reach, LIGHT);
         let half = spark.width() as f32 / 2.0;

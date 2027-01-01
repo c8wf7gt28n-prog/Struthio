@@ -1,6 +1,5 @@
 //! Moving a picture by a few pixels: the jolt of a blow.
 use super::Surface;
-use std::cmp::Ordering;
 
 impl Surface {
     /// Moves the whole picture by (`dx`, `dy`) pixels. What is pushed off one
@@ -24,10 +23,10 @@ impl Surface {
             pixels.copy_within(from * width..(from + 1) * width, row * width);
         };
         // In this order none is lost before it has been copied.
-        match dy.cmp(&0) {
-            Ordering::Less => (0..height).for_each(renew),
-            Ordering::Equal => {}
-            Ordering::Greater => (0..height).rev().for_each(renew),
+        if dy < 0 {
+            (0..height).for_each(renew);
+        } else if dy > 0 {
+            (0..height).rev().for_each(renew);
         }
     }
 }

@@ -150,16 +150,24 @@ fn shading(towards: f32) -> Pixel {
     over(rgba(0x000000, of_255(dusk)), rgba(SHINE_COLOUR, of_255(shine)))
 }
 
-/// The bright line around a ball: away from the light, halfway round, and where
-/// the light falls on it.
-const EDGE: [Pixel; 3] = [rgb(0x1054B4), rgb(0x35C4FF), rgb(0xFFF4DA)];
-const EDGE_LIGHT: [f32; 3] = [0.45, 0.75, 1.0];
+/// The bright line around a ball, at one place: its colour, and how bright it
+/// is, of 1.
+struct Edge {
+    colour: Pixel,
+    bright: f32,
+}
+
+/// On the far side, halfway round, and where the light falls on it.
+const FAR: Edge = Edge { colour: rgb(0x1054B4), bright: 0.45 };
+const HALFWAY: Edge = Edge { colour: rgb(0x35C4FF), bright: 0.75 };
+const NEAR: Edge = Edge { colour: rgb(0xFFF4DA), bright: 1.0 };
 
 fn edge(facing: f32, line: f32) -> Pixel {
-    let side = if facing < 0.0 { 0 } else { 2 };
+    let end = if facing < 0.0 { FAR } else { NEAR };
     let along = facing.abs();
-    let strength = EDGE_LIGHT[1] + (EDGE_LIGHT[side] - EDGE_LIGHT[1]) * along;
-    dimmed(mix(EDGE[1], EDGE[side], of_255(along)), line * strength)
+    let colour = mix(HALFWAY.colour, end.colour, of_255(along));
+    let bright = HALFWAY.bright + (end.bright - HALFWAY.bright) * along;
+    dimmed(colour, line * bright)
 }
 
 #[cfg(test)]

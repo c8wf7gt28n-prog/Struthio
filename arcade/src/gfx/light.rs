@@ -31,23 +31,24 @@ impl Surface {
     /// `reach` pixels away.
     pub fn glow(&mut self, centre: Point, reach: f32, light: Pixel) {
         let [x, y] = centre;
-        let left =
+        let share =
             |away: f32| (-FALL_OFF * (away / reach) * (away / reach)).exp();
-        // Light that falls off like this is as bright as what is left of it
-        // across times what is left of it down: one line of it, dimmed for each
-        // row, is all of it. That matters, because a glow may fill the frame.
+        // The share of a light like this that comes to a point is the share
+        // that comes so far across, of the share that comes so far down. So it
+        // is enough to work out one line of it and to dim that for each row,
+        // which matters, because a glow may fill the frame.
         let columns = middles_between(x - reach, x + reach, self.width());
         let line: Vec<Pixel> = columns
             .clone()
-            .map(|column| dimmed(light, left(column as f32 + 0.5 - x)))
+            .map(|column| dimmed(light, share(column as f32 + 0.5 - x)))
             .collect();
         for (row, down) in rows_about(y, reach, self.height()) {
             let half = across_at(reach, down);
             let lit_up = middles_between(x - half, x + half, self.width());
-            let from = &line[lit_up.start - columns.start..][..lit_up.len()];
-            let share = of_255(left(down));
-            for (under, light) in self.row_mut(row)[lit_up].iter_mut().zip(from)
-            {
+            let from = &line[lit_up.start - columns.start..];
+            let share = of_255(share(down));
+            let run = &mut self.row_mut(row)[lit_up];
+            for (under, light) in run.iter_mut().zip(from) {
                 *under = lit(*under, scaled(*light, share));
             }
         }
@@ -81,8 +82,8 @@ impl Surface {
         // and comes to a point, which is half a pixel broad to be seen.
         let (broad, point) = (1.2 + arm / 26.0, 0.5);
         let ray = |along: f32, aside: f32| {
-            let left = (1.0 - along / arm).max(0.0);
-            left.sqrt() * (1.0 - aside / (broad * left + point)).max(0.0)
+            let rest = (1.0 - along / arm).max(0.0);
+            rest.sqrt() * (1.0 - aside / (broad * rest + point)).max(0.0)
         };
         for (row, down) in rows_about(y, arm, self.height()) {
             let down = down.abs();
@@ -121,7 +122,7 @@ impl Surface {
         }
     }
 
-    /// Adds as much light to every pixel of a rectangle.
+    /// Adds the same light to every pixel of a rectangle.
     fn light(&mut self, area: Rect, light: Pixel) {
         for (_, run) in self.runs_within(area) {
             run.iter_mut().for_each(|under| *under = lit(*under, light));
@@ -141,8 +142,8 @@ impl Surface {
     ) {
         let columns = middles_between(across.start, across.end, self.width());
         let first = columns.start as f32 + 0.5 - middle;
-        for (under, step) in self.row_mut(row)[columns].iter_mut().zip(0_i32..)
-        {
+        let run = &mut self.row_mut(row)[columns];
+        for (under, step) in run.iter_mut().zip(0_i32..) {
             let near = near(first + step as f32).max(0.0);
             *under = lit(*under, dimmed(light, near * near));
         }

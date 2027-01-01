@@ -21,7 +21,7 @@ pub fn direction(from: Point, to: Point) -> Point {
     if length > 0.0 { way.map(|part| part / length) } else { [1.0, 0.0] }
 }
 
-/// Where somebody is who has gone so many times a way from a point.
+/// A point moved along a way, so many `times` as far as that goes.
 pub fn moved(from: Point, way: Point, times: f32) -> Point {
     [from[0] + way[0] * times, from[1] + way[1] * times]
 }

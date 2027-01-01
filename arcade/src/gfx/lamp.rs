@@ -21,8 +21,8 @@ pub fn glint(reach: f32, light: Pixel) -> Surface {
     // A ray grows fainter and thinner towards its end: from two pixels to each
     // side of its middle to hardly more than a half.
     let ray = |along: f32, aside: f32| {
-        let left = (1.0 - along / reach).max(0.0);
-        left * left * (1.0 - aside / (0.6 + 1.4 * left)).max(0.0)
+        let rest = (1.0 - along / reach).max(0.0);
+        rest * rest * (1.0 - aside / (0.6 + 1.4 * rest)).max(0.0)
     };
     // The heart is white in the innermost twelfth of the reach, and gone a
     // little more than a third of the way out.
