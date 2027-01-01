@@ -72,7 +72,7 @@ fn main() {
             let ended = if flight.over { "game over" } else { "time up" };
             println!(
                 "{:<8} {:>4}  {:>7.1}  {:<9}  {:>5}  {:>7}  {:>6}  {:>8}  {:>5}  {:>4}  {:>7.1}  {:>7.1}",
-                skill.name(),
+                format!("{skill:?}"),
                 seed,
                 flight.minutes,
                 ended,

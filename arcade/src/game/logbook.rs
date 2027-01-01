@@ -6,7 +6,7 @@
 use super::cabinet::Cabinet;
 use super::comeback::Comeback;
 use super::run::{Run, Tower};
-use crate::flight::{self, Flight, Verdict, Verification};
+use crate::flight::{self, Flight, Proof, Verification};
 use crate::save::Memory;
 
 /// Ticks of a stored flight that are flown again in one while the title is up,
@@ -76,9 +76,9 @@ impl Logbook {
         let ticks = if haste { TICKS_IN_HASTE } else { TICKS_AT_LEISURE };
         if let Some(unproven) = self.unproven.take() {
             match unproven.fly(ticks) {
-                Verdict::Pending(rest) => self.unproven = Some(rest),
-                Verdict::Trusted(flight) => self.best = Some(flight),
-                Verdict::Refused => {}
+                Proof::Pending(rest) => self.unproven = Some(rest),
+                Proof::Trusted(flight) => self.best = Some(flight),
+                Proof::Refused => {}
             }
         } else if let Some(comeback) = &mut self.comeback {
             comeback.fly(ticks / WORK_OF_A_RUN, self.best.as_ref());
@@ -102,7 +102,7 @@ impl Logbook {
     /// tower takes its place.
     pub fn enter(&mut self, run: &Run, memory: &mut Memory) {
         let Some(flight) = run.flight() else { return };
-        if !flight.summary().beats(self.best(run.tower).map(Flight::summary)) {
+        if !flight.beats(self.best(run.tower)) {
             return;
         }
         match run.tower {

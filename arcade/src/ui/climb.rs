@@ -9,7 +9,7 @@ use super::palette::{
 
 use super::signs::{cross, hoop};
 use super::theme::Theme;
-use crate::flight::{Mark, Profile};
+use crate::flight::{Mark, Marked, Profile};
 use crate::gfx::colour::{mix, scaled};
 use crate::gfx::plane::{direction, dot, length_of};
 use crate::gfx::{Pixel, Point, Rect, Stamp, Surface, Typeface};
@@ -119,8 +119,8 @@ impl Climb {
             );
         }
         draw_line(frame, chart, profile, theme, shown);
-        for (moment, height, mark) in
-            profile.marks().take_while(|(moment, ..)| *moment <= shown)
+        for Marked { moment, height, mark } in
+            profile.marks().take_while(|marked| marked.moment <= shown)
         {
             let x = chart.x + (moment * chart.w as f32) as i32;
             let y = level_of(chart, height).round() as i32;

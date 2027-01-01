@@ -1,25 +1,9 @@
 //! The recorder of the run being flown. It keeps every tick's input, which is
 //! the whole flight, and a few recent snapshots of the state, so that the last
 //! seconds can be flown again without flying the run from its start.
-use super::{Flight, LONGEST_FLIGHT_TICKS};
+use super::{Flight, LONGEST_FLIGHT_TICKS, Summary};
 use crate::sim::{Event, Input, State, step};
 use std::collections::VecDeque;
-
-/// A snapshot of the state is kept every ten seconds of flight.
-pub(super) const SNAPSHOT_TICKS: usize = 600;
-/// The snapshots kept: the last thirty to forty seconds can be flown again.
-const SNAPSHOTS_KEPT: usize = 4;
-/// The longest replay there is: the thirty seconds a recorder can always reach
-/// back.
-pub const LONGEST_REPLAY_TICKS: usize = (SNAPSHOTS_KEPT - 1) * SNAPSHOT_TICKS;
-
-/// The state a run was in before one of its ticks.
-#[derive(Clone, Debug)]
-struct Snapshot {
-    /// How many ticks had been recorded.
-    tick: usize,
-    state: State,
-}
 
 /// Records a run as it is flown.
 ///
@@ -33,13 +17,19 @@ pub struct Recorder {
     seed: Option<u32>,
     /// One `Input::to_byte` for each tick recorded.
     inputs: Vec<u8>,
-    /// Oldest first; never empty once a tick is recorded.
+    /// Oldest first.
     snapshots: VecDeque<Snapshot>,
     /// The recent ticks in which something big happened.
     big_moments: Vec<usize>,
-    score: i64,
-    round: i64,
-    ranked: bool,
+    summary: Summary,
+}
+
+/// The state a run was in before one of its ticks.
+#[derive(Clone, Debug)]
+struct Snapshot {
+    /// How many ticks had been recorded.
+    tick: usize,
+    state: State,
 }
 
 impl Recorder {
@@ -50,9 +40,7 @@ impl Recorder {
             inputs: Vec::new(),
             snapshots: VecDeque::new(),
             big_moments: Vec::new(),
-            score: 0,
-            round: 1,
-            ranked: true,
+            summary: Summary { score: 0, round: 1, ranked: true },
         }
     }
 
@@ -66,12 +54,12 @@ impl Recorder {
     /// Flies one tick of the run, as `sim::step` does, and records it.
     pub fn step(&mut self, state: &mut State, input: &Input) -> Vec<Event> {
         self.snapshot_when_due(state);
-        self.inputs.push(input.to_byte());
         let events = step(state, input);
         if events.iter().any(is_big) {
-            self.big_moments.push(self.inputs.len() - 1);
+            self.big_moments.push(self.ticks());
         }
-        (self.score, self.round) = (state.score, state.climb.round);
+        self.inputs.push(input.to_byte());
+        self.summary = Summary::of(state, self.ranked());
         events
     }
 
@@ -82,21 +70,55 @@ impl Recorder {
 
     /// A run flown from its start by its player alone: not a second chance.
     pub fn ranked(&self) -> bool {
-        self.ranked
+        self.summary.ranked
     }
 
     /// The run so far as a flight. `None` if it was joined in the middle, or
     /// is longer than `LONGEST_FLIGHT_TICKS`.
     pub fn flight(&self) -> Option<Flight> {
-        let seed =
-            self.seed.filter(|_| self.inputs.len() <= LONGEST_FLIGHT_TICKS)?;
+        if self.ticks() > LONGEST_FLIGHT_TICKS {
+            return None;
+        }
+        let seed = self.seed?;
         Some(Flight {
             seed,
             inputs: self.inputs.clone(),
-            score: self.score,
-            round: self.round,
-            ranked: self.ranked,
+            summary: self.summary,
         })
+    }
+}
+
+/// The moments a replay slows down for: a rival unseated, a death, the gold
+/// ring.
+fn is_big(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::JoustWin { .. } | Event::PlayerDeath(_) | Event::GoldRing
+    )
+}
+
+/// A snapshot of the state is kept every ten seconds of flight.
+pub(super) const SNAPSHOT_TICKS: usize = 600;
+/// The snapshots kept: the last thirty to forty seconds can be flown again.
+const SNAPSHOTS_KEPT: usize = 4;
+/// The longest replay there is: the thirty seconds a recorder can always reach
+/// back.
+pub const LONGEST_REPLAY_TICKS: usize = (SNAPSHOTS_KEPT - 1) * SNAPSHOT_TICKS;
+
+impl Recorder {
+    /// Keeps the state before the first tick on record, and then one every ten
+    /// seconds. What is long past is let go.
+    fn snapshot_when_due(&mut self, state: &State) {
+        let tick = self.ticks();
+        if !tick.is_multiple_of(SNAPSHOT_TICKS) {
+            return;
+        }
+        self.snapshots.push_back(Snapshot { tick, state: state.clone() });
+        if self.snapshots.len() > SNAPSHOTS_KEPT {
+            self.snapshots.pop_front();
+            let earliest = self.snapshots[0].tick;
+            self.big_moments.retain(|moment| *moment >= earliest);
+        }
     }
 
     /// The earliest tick that can still be reached. `None`: nothing is
@@ -108,11 +130,7 @@ impl Recorder {
     /// The state the run was in before `tick`, flown again from the nearest
     /// snapshot.
     pub(super) fn state_before(&self, tick: usize) -> Option<State> {
-        let snapshot = self
-            .snapshots
-            .iter()
-            .rev()
-            .find(|snapshot| snapshot.tick <= tick)?;
+        let snapshot = self.snapshots.iter().rev().find(|s| s.tick <= tick)?;
         let mut state = snapshot.state.clone();
         for byte in self.inputs.get(snapshot.tick..tick)? {
             step(&mut state, &Input::from_byte(*byte));
@@ -129,45 +147,14 @@ impl Recorder {
     }
 
     /// Winds the record back to `tick`, where the run was in `state`, for a
-    /// player who takes over a replay there. What they fly from here is
-    /// practice.
+    /// player who takes over a replay there: `tick` is the next one to be
+    /// flown. What they fly from here is practice.
     pub(super) fn wind_back(&mut self, tick: usize, state: &State) {
         self.inputs.truncate(tick);
+        self.snapshots.retain(|snapshot| snapshot.tick < tick);
         self.big_moments.retain(|moment| *moment < tick);
-        self.snapshots.retain(|snapshot| snapshot.tick <= tick);
-        (self.score, self.round) = (state.score, state.climb.round);
-        self.ranked = false;
+        self.summary = Summary::of(state, false);
     }
-
-    fn snapshot_when_due(&mut self, state: &State) {
-        let tick = self.inputs.len();
-        let due = match self.snapshots.back() {
-            // The first tick on record, wherever in a run that is.
-            None => true,
-            Some(latest) => {
-                latest.tick != tick && tick.is_multiple_of(SNAPSHOT_TICKS)
-            }
-        };
-        if !due {
-            return;
-        }
-        self.snapshots.push_back(Snapshot { tick, state: state.clone() });
-        if self.snapshots.len() > SNAPSHOTS_KEPT {
-            self.snapshots.pop_front();
-        }
-        let earliest =
-            self.snapshots.front().map_or(0, |snapshot| snapshot.tick);
-        self.big_moments.retain(|moment| *moment >= earliest);
-    }
-}
-
-/// The moments a replay slows down for: a rival unseated, a death, the gold
-/// ring.
-fn is_big(event: &Event) -> bool {
-    matches!(
-        event,
-        Event::JoustWin { .. } | Event::PlayerDeath(_) | Event::GoldRing
-    )
 }
 
 #[cfg(test)]
@@ -183,7 +170,7 @@ mod tests {
         let flight =
             recorder.flight().expect("a run of no ticks is still a flight");
         assert_eq!(
-            (flight.seed(), flight.summary().ticks, flight.summary().round),
+            (flight.seed(), flight.inputs().len(), flight.summary().round),
             (3, 0, 1)
         );
     }
@@ -214,8 +201,8 @@ mod tests {
         assert!(flight.inputs().eq(inputs.iter().copied()));
         let summary = flight.summary();
         assert_eq!(
-            (summary.score, summary.round, summary.ticks, summary.ranked),
-            (state.score, state.climb.round, 4000, true)
+            (summary.score, summary.round, summary.ranked),
+            (state.score, state.climb.round, true)
         );
     }
 
@@ -242,6 +229,31 @@ mod tests {
             None,
             "older moments are let go"
         );
+    }
+
+    #[test]
+    fn a_record_wound_back_and_flown_again_is_the_record_it_was() {
+        let (mut state, mut recorder) = (State::new(8), Recorder::new(8));
+        let inputs: Vec<Input> =
+            wander(8).take(4 * SNAPSHOT_TICKS + 1).collect();
+        for input in &inputs {
+            recorder.step(&mut state, input);
+        }
+        let held = |recorder: &Recorder| {
+            let snapshots = recorder.snapshots.iter().map(|s| s.tick);
+            (snapshots.collect::<Vec<_>>(), recorder.big_moments.clone())
+        };
+        let (snapshots, big_moments) = held(&recorder);
+        // To the very tick of each snapshot, and of each big moment.
+        for tick in snapshots.iter().chain(&big_moments).copied() {
+            let mut state = recorder.state_before(tick).expect("in reach");
+            let mut again = recorder.clone();
+            again.wind_back(tick, &state);
+            for input in &inputs[tick..] {
+                again.step(&mut state, input);
+            }
+            assert_eq!(held(&again), held(&recorder), "wound back to {tick}");
+        }
     }
 
     #[test]

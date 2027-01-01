@@ -1,9 +1,9 @@
 //! How well a pilot flies: four skills, and the habits that tell them apart.
 //!
-//! Every pilot flies the same way. What changes with skill is how quickly it
-//! takes in the screen, how cleanly its wings keep time, how well it judges a
-//! rival's height, how often its mind wanders, and whether it has learned the
-//! uppercut.
+//! Every pilot flies the same way. What changes with skill is how often it
+//! looks at the screen, how cleanly its wings keep time, how soon it moves the
+//! stick again, how well it judges a rival's height, how often its mind
+//! wanders, and whether it has learned the uppercut.
 
 /// How good the pilot is, from a first coin to a cabinet's best player.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -19,74 +19,37 @@ pub enum Skill {
     Expert,
 }
 
+/// What a skill comes down to when flying.
+#[derive(Clone, Debug)]
+pub(super) struct Habits {
+    /// At least so many ticks go by from one look at the screen to the next.
+    pub reaction_ticks: i64,
+    /// After a beat its wings rest up to this many ticks longer than they must.
+    pub late_ticks: i64,
+    /// Once the stick is pushed a way, it stays there at least this long.
+    pub grip_ticks: i64,
+    /// A rival's height is read wrong by up to this many pixels.
+    pub misjudgement_px: i64,
+    /// Looks in a hundred after which the mind wanders, and the next is late.
+    pub lapses_percent: i64,
+    /// With a rival coming down on it, it stops dead and rises straight up. A
+    /// pilot that has not learned this gives way.
+    pub uppercuts: bool,
+}
+
 impl Skill {
     pub const ALL: [Skill; 4] =
         [Skill::Clumsy, Skill::Steady, Skill::Keen, Skill::Expert];
 
-    pub fn name(self) -> &'static str {
-        match self {
-            Skill::Clumsy => "clumsy",
-            Skill::Steady => "steady",
-            Skill::Keen => "keen",
-            Skill::Expert => "expert",
+    pub(super) fn habits(self) -> Habits {
+        let of = |by_skill: [i64; 4]| by_skill[self as usize];
+        Habits {
+            reaction_ticks: of([20, 14, 10, 7]),
+            late_ticks: of([6, 4, 2, 1]),
+            grip_ticks: of([10, 7, 5, 3]),
+            misjudgement_px: of([8, 5, 3, 1]),
+            lapses_percent: of([25, 12, 5, 1]),
+            uppercuts: self != Skill::Clumsy,
         }
     }
-
-    pub(super) fn habits(self) -> &'static Habits {
-        &HABITS[self as usize]
-    }
 }
-
-/// What a skill comes down to when flying.
-#[derive(Debug)]
-pub(super) struct Habits {
-    /// Ticks between one look at the screen and the next.
-    pub reaction_ticks: i64,
-    /// A wing beat comes up to this many ticks after it was wanted.
-    pub late_ticks: u32,
-    /// Once the stick is pushed a way, it stays there at least this long.
-    pub grip_ticks: i64,
-    /// A rival's height is read wrong by up to this many pixels.
-    pub misjudgement_px: u32,
-    /// Looks in a hundred after which the mind wanders, and the next come late.
-    pub lapses_percent: u32,
-    /// With a rival coming down on it, it stops dead and rises straight up,
-    /// which always wins. A pilot that has not learned this gives way.
-    pub uppercuts: bool,
-}
-
-/// In the order of `Skill`.
-static HABITS: [Habits; 4] = [
-    Habits {
-        reaction_ticks: 20,
-        late_ticks: 6,
-        grip_ticks: 10,
-        misjudgement_px: 8,
-        lapses_percent: 25,
-        uppercuts: false,
-    },
-    Habits {
-        reaction_ticks: 14,
-        late_ticks: 4,
-        grip_ticks: 7,
-        misjudgement_px: 5,
-        lapses_percent: 12,
-        uppercuts: true,
-    },
-    Habits {
-        reaction_ticks: 10,
-        late_ticks: 2,
-        grip_ticks: 5,
-        misjudgement_px: 3,
-        lapses_percent: 5,
-        uppercuts: true,
-    },
-    Habits {
-        reaction_ticks: 7,
-        late_ticks: 1,
-        grip_ticks: 3,
-        misjudgement_px: 1,
-        lapses_percent: 1,
-        uppercuts: true,
-    },
-];

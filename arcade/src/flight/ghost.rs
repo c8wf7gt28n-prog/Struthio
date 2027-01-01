@@ -2,7 +2,6 @@
 //! flies in a state of its own and never touches the live run: it is only a
 //! picture of where the best run was at this tick.
 use super::Flight;
-use crate::sim::state::Player;
 use crate::sim::{Input, State, step};
 
 /// A recorded flight flying again, one tick for each tick of the live run.
@@ -41,22 +40,15 @@ impl Ghost {
         self.flown == self.inputs.len()
     }
 
-    /// How many ticks the ghost has flown.
-    pub fn ticks_flown(&self) -> usize {
-        self.flown
-    }
-
-    /// The ghost's own world while it flies: everything needed to pose its
-    /// bird, and its score and round. `None` once the flight is over.
+    /// The ghost's own world while it flies. `None` once the flight is over.
     pub fn state(&self) -> Option<&State> {
         (!self.finished()).then_some(&self.state)
     }
 
-    /// The ghost's bird while there is one to draw: its place is `body`, in
-    /// the units of every `State`. `None` in the moment after one of its
-    /// deaths, when no bird is in sight, and once the flight is over.
-    pub fn bird(&self) -> Option<&Player> {
-        self.state().map(|state| &state.player).filter(|bird| bird.active())
+    /// Its world while its bird is there to be seen: not in the moment after
+    /// one of its deaths, and not once the flight is over.
+    pub fn in_sight(&self) -> Option<&State> {
+        self.state().filter(|state| state.player.active())
     }
 }
 
@@ -97,7 +89,7 @@ mod tests {
     #[test]
     fn the_ghost_ends_when_the_recording_does_and_stays_gone() {
         let (passed, best) = a_whole_run(5);
-        let ticks = best.summary().ticks;
+        let ticks = best.inputs().len();
         let mut ghost = Ghost::of(&best);
         (0..ticks - 1).for_each(|_| ghost.step());
         assert!(!ghost.finished() && ghost.state().is_some());
@@ -105,7 +97,7 @@ mod tests {
         (0..5000).for_each(|_| ghost.step());
         assert!(ghost.finished());
         assert_eq!(
-            (ghost.state(), ghost.bird(), ghost.ticks_flown()),
+            (ghost.state(), ghost.in_sight(), ghost.flown),
             (None, None, ticks)
         );
         assert_eq!(
@@ -125,7 +117,7 @@ mod tests {
                 ghost.step();
             }
         }
-        assert_eq!(ghost.ticks_flown(), 450);
+        assert_eq!(ghost.flown, 450);
         assert_eq!(ghost.state(), Some(&passed[450]));
     }
 
@@ -157,12 +149,12 @@ mod tests {
         let mut ghost = Ghost::of(&best);
         let mut seen = 0;
         for state in &passed[..passed.len() - 1] {
-            assert_eq!(ghost.bird().is_some(), state.player.active());
-            seen += usize::from(ghost.bird().is_some());
+            assert_eq!(ghost.in_sight().is_some(), state.player.active());
+            seen += usize::from(ghost.in_sight().is_some());
             ghost.step();
         }
         assert!(
-            seen > 0 && seen < best.summary().ticks,
+            seen > 0 && seen < best.inputs().len(),
             "the run had deaths, and a bird between them"
         );
     }
