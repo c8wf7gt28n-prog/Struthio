@@ -25,11 +25,21 @@ tap() { adb shell input tap $(($1 * width / 1000)) $(($2 * height / 1000)); }
 # Whether a picture is all of one colour: that packs into next to nothing.
 is_blank() { [ "$(stat -c %s "$pictures/$1.png")" -lt 100000 ]; }
 
+seen() { if is_blank "$1"; then echo "$1 shows nothing" && blank=yes; fi; }
+blank=
+
+# Changes how the phone looks, as a new wallpaper or theme does: Android then makes the activity anew. It is the camera
+# that an emulator can be given that comes and goes.
+change_looks() {
+    adb shell cmd overlay "$looks" com.android.internal.display.cutout.emulation.tall || true
+    if [ "$looks" = disable ]; then looks=enable; else looks=disable; fi
+}
+looks=disable
+
 is_in_front() { adb shell dumpsys activity activities | grep -i 'resumedactivity' | grep -q $app; }
 
 # Android tells everybody once how to get out of a full screen, and that lies over the game.
 adb shell settings put secure immersive_mode_confirmations confirmed
-# The newest emulator's first picture comes out black, whatever is on its screen: this is that one, of the home screen.
 adb exec-out screencap -p >"$pictures/00-before.png"
 adb install -r "$apk"
 # A player takes longer to find the icon than Android does to tell its parts of a new app.
@@ -40,7 +50,7 @@ IFS=x read -r width height < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0
 adb shell am start -W -n $activity
 process=$(adb shell pidof $app)
 look 01-title 8
-if is_blank 01-title; then echo "there is no title" && exit 1; fi
+seen 01-title
 look 02-it-plays-to-itself 22
 tap 500 500
 look 03-title-again 2
@@ -68,4 +78,28 @@ adb shell am start -W -n $activity
 look 11-opened-again 2
 is_in_front
 
+change_looks
+look 12-other-looks 4
+seen 12-other-looks
+change_looks
+look 13-the-old-looks 4
+seen 13-the-old-looks
+
+# The looks may change while the app is only just opening, too.
+for moment in 0.5 1 2 3; do
+    adb shell am force-stop $app
+    adb shell am start -n $activity
+    sleep $moment
+    change_looks
+    sleep 1
+    process=$(adb shell pidof $app)
+    look "14-other-looks-after-$moment" 4
+    if is_blank "14-other-looks-after-$moment"; then
+        seen "14-other-looks-after-$moment"
+        look "14-other-looks-after-$moment-and-later" 10
+        seen "14-other-looks-after-$moment-and-later"
+    fi
+done
+
 adb logcat -d -s RustStdoutStderr:V DEBUG:V AndroidRuntime:E | tee "$pictures/words.txt"
+[ -z "$blank" ]
