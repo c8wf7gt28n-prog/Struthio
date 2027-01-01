@@ -121,7 +121,7 @@ fn any_signal(dice: &mut Dice) -> Signal {
             2 => Signal::Focus(false),
             3 => Signal::Focus(true),
             4 => Signal::Entropy(1),
-            _ => Signal::Viewport { width: 0.0, height: f32::NAN },
+            _ => Signal::Room { width: 0.0, height: f32::NAN },
         },
     }
 }

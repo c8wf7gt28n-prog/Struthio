@@ -48,7 +48,7 @@ impl App {
     fn open(folder: &Path) -> App {
         let notes = Notebook::default();
         let (mut shell, mixer) = Shell::open(folder, false, notes.clone());
-        shell.tell(Signal::Viewport { width: 390.0, height: 844.0 });
+        shell.tell(Signal::Room { width: 390.0, height: 844.0 });
         App {
             shell,
             mixer,

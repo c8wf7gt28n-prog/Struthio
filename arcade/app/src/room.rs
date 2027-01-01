@@ -24,10 +24,7 @@ pub struct Place {
 impl Room {
     /// What the game is told about it.
     pub fn signal(&self) -> Signal {
-        Signal::Viewport {
-            width: self.width as f32,
-            height: self.height as f32,
-        }
+        Signal::Room { width: self.width as f32, height: self.height as f32 }
     }
 
     /// The place of a picture with so many rows.

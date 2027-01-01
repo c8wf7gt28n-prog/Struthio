@@ -3,7 +3,6 @@
 //! and this one agree on the record. New beside it is a table of the ten
 //! best, which starts out holding whatever record the old game left.
 use super::json::{Json, LARGEST_NUMBER};
-use crate::host::VERSION;
 use crate::sim::State;
 
 /// The table holds this many runs.
@@ -13,6 +12,8 @@ pub const DATE_LIMIT_CHARACTERS: usize = 16;
 
 const TABLE_FORMAT: &str = "struthio-arcade-table";
 const TABLE_VERSION: i64 = 1;
+/// The version of the game itself, for the old form: it says who wrote it.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// One finished run, as the table shows it.
 #[derive(Clone, PartialEq, Eq, Debug)]

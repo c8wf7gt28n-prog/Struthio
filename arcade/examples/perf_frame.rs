@@ -585,7 +585,7 @@ impl Hosted {
             name: "seed".into(),
             value: SEED.to_string(),
         });
-        game.signal(Signal::Viewport { width, height });
+        game.signal(Signal::Room { width, height });
         Hosted { game, now_ms: 1000.0 }
     }
 
