@@ -44,6 +44,7 @@ const BOB: f32 = 22.;
 /// How fast the parts of a figure that swing are moving.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Pace {
+    air: f32,
     chest: Vec2,
     turn: f32,
     head: f32,
@@ -71,6 +72,10 @@ impl Follow {
 const BODY: Follow = Follow(0.30, 0.62);
 const ON_FEET: Follow = Follow(0.30, 0.90);
 const ON_WING: Follow = Follow(0.60, 1.);
+/// How a staged bird comes round from one drawing to the next, and leaves
+/// its feet for one or comes down on them. One that is let go comes to
+/// itself as gently, for as many ticks.
+const POSED: (Follow, i64) = (Follow(0.14, 0.58), 12);
 const HEAD: Follow = Follow(0.30, 0.65);
 const TAIL: Follow = Follow(0.20, 0.42);
 const FEET: Follow = Follow(0.22, 0.50);
@@ -288,7 +293,15 @@ impl Track {
         // Wings that beat carry the rest of the bird with them.
         let beating = free || hovering;
         let (was, mut now, mut pace) = (self.figure.1, self.figure.1, self.pace);
-        now.air += (aim.air - now.air) * 0.5;
+        // A drawing may have a bird in the air that stands, or on its feet
+        // in the air. It takes its time between one and the other.
+        let posed = !free || s.tick - self.released < POSED.1;
+        if posed {
+            POSED.0.carry(&mut now.air, &mut pace.air, aim.air);
+        } else {
+            now.air += (aim.air - now.air) * 0.5;
+            pace.air = 0.;
+        }
 
         // The wings lead. They come down hard and rise at their ease, and
         // the hands trail the arms by as much as they move.
@@ -311,7 +324,13 @@ impl Track {
         let heave = if beating { HEAVE * now.lag } else { 0. };
         BODY.carry(&mut now.chest.x, &mut pace.chest.x, aim.chest.x);
         BODY.carry(&mut now.chest.y, &mut pace.chest.y, aim.chest.y - heave);
-        let turning = if flying { ON_WING } else { ON_FEET };
+        // Its lean in the air is a swing already, which the body keeps up
+        // with. From one drawing to the next it comes round at its ease.
+        let turning = match (posed, flying) {
+            (true, _) => POSED.0,
+            (false, true) => ON_WING,
+            (false, false) => ON_FEET,
+        };
         turning.carry(&mut now.turn, &mut pace.turn, aim.turn);
 
         // The head turns as the bird means it to, at its ease. Against the
@@ -337,8 +356,18 @@ impl Track {
         };
         TAIL.carry(&mut now.tail, &mut pace.tail, aim.tail - pumped);
         FEET.carry(&mut now.tuck, &mut pace.tuck, aim.tuck - 0.8 * pumped);
-        let reaching = if aim.down > now.down { 0.35 } else { 0.2 };
-        now.down += (aim.down - now.down) * reaching;
+        if !posed {
+            let reaching = if aim.down > now.down { 0.35 } else { 0.2 };
+            now.down += (aim.down - now.down) * reaching;
+        } else if now.air < 0.02 {
+            // A drawing of a bird on its feet does not say that they are
+            // down. One that has come to stand has them under it.
+            now.down = 1.;
+        } else if aim.down < now.down {
+            now.down += (aim.down - now.down) * 0.2;
+        }
+        // And one that comes down at its ease swings its legs under it
+        // as it does, and no sooner.
         // A foot on the ground stays where it was set: the stride of a
         // walking bird is told by the ground it has covered. One that
         // stops brings its feet together at its ease.
@@ -346,7 +375,7 @@ impl Track {
         now.stride += (aim.stride - now.stride) * if walking { 1. } else { 0.6 };
         now.step += (aim.step - now.step) * 0.6;
 
-        if flying {
+        if !posed && flying {
             // It will land with its wings as the air leaves them.
             (now.fold, now.open, now.wave, now.far) = (aim.fold, aim.open, aim.wave, aim.far);
             (pace.fold, pace.open, pace.wave) = (0., 0., 0.);
@@ -401,7 +430,7 @@ mod tests {
                 };
                 let events = rules.tick(&mut s, &input);
                 let act = rules.arena(&s).act;
-                cast.sample(&s, act, Staging::default(), &events);
+                cast.sample(&s, act, |_| None, &events);
                 let track = cast.pilot().expect("the pilot flies");
                 // A tick begins as the last one ended.
                 assert_eq!(track.pose(0., reduced).figure, track.figure.0);

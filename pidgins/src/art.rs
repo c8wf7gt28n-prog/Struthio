@@ -362,9 +362,6 @@ impl Art {
             Setting::Pilot(self.light()),
         )
     }
-    pub fn bird_rect(&self, role: usize, frame: usize, rect: Rect, flip: bool, tint: Color) {
-        self.birds.page(role, frame, rect, flip, tint)
-    }
     pub fn portrait(&self, role: usize, pose: usize, x: f32, y: f32, size: f32) {
         self.glimpse(role, pose, x, y, size, 1.)
     }

@@ -1,50 +1,94 @@
 //! An unseated rival's egg, and the bird that hatches from it.
 use super::*;
 
+/// The ticks a rival falls for once it is unseated, the first of them in
+/// which it is a dazed bird still, and the ticks its egg takes to hatch.
+const FALL: i64 = 30;
+const DAZE: i64 = 6;
+const HATCH: i64 = 60;
+
+/// The drawing an unseated rival holds itself as while it shows as a bird:
+/// dazed as it is knocked out of the air, and on its way out of its egg.
+pub(super) fn staged(rival: &Rival, still: bool) -> Option<usize> {
+    let timer = rival.timer;
+    match rival.lifecycle {
+        Life::Dismounted if timer > FALL - DAZE => Some(if still {
+            dazed(2.)
+        } else {
+            dazed((FALL - timer) as f32)
+        }),
+        Life::Hatching => Some(hatching(if still { 28. } else { (HATCH - timer) as f32 })),
+        _ => None,
+    }
+}
+
+/// The drawing of a dazed bird `t` ticks after it was unseated: knocked
+/// back, then its head in, then coming to.
+fn dazed(t: f32) -> usize {
+    if t < 2. {
+        174
+    } else if t < 4.6 {
+        193
+    } else {
+        192
+    }
+}
+
+/// The drawing of a bird `t` ticks into its way out of its egg. It comes
+/// up with its head in, looks about, cheeps, gathers itself and is off.
+fn hatching(t: f32) -> usize {
+    if t < 14. {
+        193
+    } else if t < 16. {
+        192
+    } else if t < 32. {
+        195
+    } else if t < 42. {
+        194
+    } else if t < 48. {
+        193
+    } else if t < 54. {
+        200
+    } else {
+        198
+    }
+}
+
 impl View<'_> {
-    pub(super) fn egg(&self, rival: &Rival, role: usize, x: f32, feet: f32) {
-        let flip = rival.facing == -1;
+    /// The egg of an unseated rival, or the bird while it shows as one,
+    /// holding itself as `pose`.
+    pub(super) fn egg(&self, rival: &Rival, role: usize, pose: Pose, x: f32, feet: f32) {
         let timer = rival.timer as f32;
         let frac = self.tick.fract();
         if rival.lifecycle == Life::Hatching {
-            self.hatch(
-                role,
-                flip,
-                x,
-                feet,
-                if self.still { 28. } else { 60. - timer + frac },
-            );
+            let t = if self.still {
+                28.
+            } else {
+                HATCH as f32 - timer + frac
+            };
+            self.hatch(role, pose, x, feet, t);
             return;
         }
         let falling = rival.lifecycle == Life::Dismounted;
         // Only the protected six ticks are a daze. From the very first
         // collectible tick onwards the whole egg must be visible.
-        if falling && timer > 24. {
-            let t = if self.still { 2. } else { 30. - timer + frac };
-            let k = (t / 6.).clamp(0., 1.);
-            let pose = if t < 2. {
-                174
-            } else if t < 4.6 {
-                193
+        if falling && rival.timer > FALL - DAZE {
+            let t = if self.still {
+                2.
             } else {
-                192
+                FALL as f32 - timer + frac
             };
+            let k = (t / DAZE as f32).clamp(0., 1.);
+            // The knock flattens it, and it comes back as it shrinks away.
             let squash = (k * PI * 1.6).sin() * 0.14;
-            let w = 36. * (1. + squash) - 5. * k;
-            let h = 36. * (1. - squash) - 6. * k;
+            let size = 36. - 5.5 * k;
             let base = feet - 2. * (PI * k).sin();
-            self.art.bird_rect(
-                role,
-                pose,
-                Rect::new(
-                    (x - w / 2.) * K,
-                    self.top + (base - h * 0.905) * K,
-                    w * K,
-                    h * K,
-                ),
-                flip,
-                WHITE,
-            );
+            let dazed = Pose {
+                stretch: pose.stretch * vec2(1. + squash, 1. - squash),
+                ..pose
+            };
+            let (px, py) = (x * K, self.top + center_y(base, size) * K);
+            self.art.flying_bird(role, dazed, px, py, size * K);
             for j in 0..3 {
                 let a = t * 0.24 + j as f32 * TAU / 3.;
                 let w = 8. + 1.3 * a.sin();
@@ -114,8 +158,8 @@ impl View<'_> {
         }
     }
 
-    fn hatch(&self, role: usize, flip: bool, x: f32, feet: f32, t: f32) {
-        let d = if flip { -1. } else { 1. };
+    fn hatch(&self, role: usize, pose: Pose, x: f32, feet: f32, t: f32) {
+        let d = if pose.flip { -1. } else { 1. };
         let rise = smooth(t / 10.);
         let dip = smooth((t - 10.) / 6.) - smooth((t - 16.) / 7.);
         let chirp = smooth((t - 30.) / 5.) - smooth((t - 35.) / 7.);
@@ -128,40 +172,19 @@ impl View<'_> {
             + 1.15 * crouch
             - 6. * jump
             + 2.85 * glide;
-        let pose = if t < 14. {
-            193
-        } else if t < 16. {
-            192
-        } else if t < 32. {
-            195
-        } else if t < 42. {
-            194
-        } else if t < 48. {
-            193
-        } else if t < 54. {
-            200
-        } else {
-            198
-        };
         let shell = 1. - smooth((t - 47.) / 10.);
         let height = shell * (1. - 0.08 * crouch);
         let rim = feet - 11.15 * height;
         self.stamp("egg6", x, rim, 24. * shell, 24. * height, 0., 1.);
-        self.art.bird(
-            role,
-            pose,
-            x * K,
-            self.top + (top + size / 2.) * K,
-            size * K,
-            flip,
-            WHITE,
-        );
+        let (px, py) = (x * K, self.top + (top + size / 2.) * K);
+        self.art.flying_bird(role, pose, px, py, size * K);
         self.stamp("egg4", x, rim, 24. * shell, 24. * height, 0., 1.);
         let toss = (PI * (t / 16.).clamp(0., 1.)).sin();
         let fly = smooth((t - 46.) / 10.);
         let hat = 24. * (1. - 0.38 * rise) * (1. - fly);
         let tilt = smooth((t - 15.) / 4.) - smooth((t - 29.) / 4.);
-        let crown = top + 4.4 + if pose == 193 { 1.25 } else { 0. };
+        // The cap of the shell sits lower on a head that is tucked in.
+        let crown = top + 4.4 + if hatching(t) == 193 { 1.25 } else { 0. };
         self.stamp(
             "egg5",
             x + d * (rise * 1.3 - 2. * toss - 10. * fly),
