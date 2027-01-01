@@ -10,11 +10,11 @@
 //! The wings are the left and right arrows (or A and D), the two wing pads
 //! under the thumbs, and a controller's stick or d-pad. Two wings pressed
 //! together are one hard, straight-up flap; so is the spot between them, Up, W,
-//! Space, Enter or any face button of a pad. When two presses are one beat is
-//! told in `thumbs.rs`. A downward flick on a wing pad, or Down or S, is a
-//! dart.
+//! Space, Enter, or a controller's face buttons, bumpers and triggers. When two
+//! presses are one beat is told in `thumbs.rs`. A downward flick on a wing pad,
+//! or Down or S, is a dart.
 //!
-//! What the session does with it:
+//! What the arcade does with it:
 //!
 //! - hands over every signal as it arrives, with the time of its frame:
 //!   `controls.hear(&signal, now_ms)`;
@@ -25,7 +25,7 @@
 //! - once for every tick flown, steps the rules with
 //!   `controls.tick(Bird::of(&state))`, and calls [`Controls::let_go`] when the
 //!   bird dies;
-//! - once a frame, reads [`Controls::moves`]: in flight there is only
+//! - once a tick, reads [`Controls::moves`]: in flight there is only
 //!   [`Move::Pause`]; on a menu, what each move means is the menu's business;
 //! - draws the pads lit by [`Controls::wing_held`], and chooses its prompts
 //!   (and whether to draw the pads at all) by [`Controls::device`].
@@ -78,9 +78,6 @@ use wings::Wings;
 pub use keys::is_wing_key;
 pub use thumbs::Grace;
 pub use wing_pads::WingPads;
-
-/// Moves nobody has asked for are kept up to this many; then the oldest go.
-const MOVES_KEPT: usize = 32;
 
 /// What the devices are being read for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -145,8 +142,8 @@ impl Bird {
 }
 
 /// Everything a player holds, presses and touches, read as wing beats or as
-/// moves on a menu. The session owns one, hands it every signal, and asks it
-/// for one `Input` a tick.
+/// moves on a menu. The arcade has one, hands it every signal, and asks it for
+/// one `Input` a tick.
 pub struct Controls {
     mode: Mode,
     device: Device,
@@ -167,6 +164,9 @@ pub struct Controls {
     pads_held: Option<Wings>,
     moves: Vec<Move>,
 }
+
+/// Moves nobody has asked for are kept up to this many; then the oldest go.
+const MOVES_KEPT: usize = 32;
 
 impl Controls {
     /// Controls on a menu, with nothing held and the wing pads lying over the
@@ -319,15 +319,14 @@ impl Controls {
     /// Wings were pressed in flight, by whatever means: that is a beat of
     /// their own, unless a single wing joins the other one's.
     fn press(&mut self, wings: Wings) {
-        if let Wings::One(side) = wings {
-            let first = side.other();
-            let first_held = self.held().is_some_and(|held| held.has(first));
-            if self.thumbs.join(side, self.now_ms, first_held) {
-                let in_the_air = self.thumbs.grace.late_wing;
-                return self.beats.straighten(first, in_the_air);
-            }
+        let Wings::One(side) = wings else { return self.beats.flap(wings) };
+        let first = side.other();
+        let first_held = self.held().is_some_and(|held| held.has(first));
+        if self.thumbs.join(side, self.now_ms, first_held) {
+            self.beats.straighten(first, self.thumbs.grace.in_the_air);
+        } else {
+            self.beats.flap(wings);
         }
-        self.beats.flap(wings);
     }
 
     /// The wings that are held, by all the devices together.

@@ -10,8 +10,9 @@ use crate::sim::state::Side;
 /// No more beats (or darts) than this wait at once; further presses are lost.
 const QUEUE_MAX: usize = 4;
 /// When the bird has not been able to take a beat for this many ticks in a
-/// row, all that wait are dropped, so that no press flaps long after it was
-/// made.
+/// row, all that wait are dropped. After a beat its wings rest for seven; one
+/// that cannot flap for longer is out of breath or out of sight, and is not to
+/// flap for a long forgotten press when it comes back.
 const FLAP_BUFFER_TICKS: u32 = 8;
 
 /// A wing beat for the rules.
@@ -34,7 +35,7 @@ pub enum Dart {
 #[derive(Default)]
 pub struct Beats {
     flaps: VecDeque<Wings>,
-    /// Ticks in a row that the bird could not flap in, and nothing new was
+    /// Ticks in a row in which the bird could not flap and nothing new was
     /// pressed.
     waited_ticks: u32,
     /// A second wing has come for a beat that has flown.
@@ -51,9 +52,10 @@ impl Beats {
         }
     }
 
-    /// The other wing has joined the last beat of this one. That becomes a
-    /// beat of both if it still waits, and if `in_the_air` allows it, even
-    /// when it has flown. Otherwise both wings beat after it.
+    /// The other wing has joined the beat that the `first` one asked for. If
+    /// that beat still waits, it becomes a beat of both. If it has flown, and
+    /// `in_the_air` allows it, it is straightened there. Otherwise a beat of
+    /// both follows it.
     pub fn straighten(&mut self, first: Side, in_the_air: bool) {
         match self.flaps.back_mut() {
             Some(last) if *last == Wings::One(first) => *last = Wings::Both,

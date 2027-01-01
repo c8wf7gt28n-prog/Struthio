@@ -5,25 +5,6 @@ use super::beats::Dart;
 use super::wings::Wings;
 use crate::sim::state::Side;
 
-/// The left pad where it lies when the frame is the playfield alone: the old
-/// game's wing region, three frame pixels to each of its own.
-const LEFT_WING_PAD: [f32; 4] = [24.0, 912.0, 336.0, 216.0];
-/// The right pad, likewise.
-const RIGHT_WING_PAD: [f32; 4] = [408.0, 912.0, 336.0, 216.0];
-
-/// A touch this close to a pad, in frame pixels, still means its wing: 18
-/// points on a phone 384 points wide, where a point is two frame pixels.
-const SLOP_PIXELS: f64 = 36.0;
-/// Unless told how far, a flick must travel down this share of the pad's
-/// smaller side to be a dart.
-const DART_SHARE: f64 = 0.10;
-/// A dart is a flick within 60 degrees of straight down: this is tan 60°,
-/// the most it may travel sideways for each pixel down.
-const DART_CONE: f64 = 1.7320508075688767;
-/// A flick more than 20 degrees off straight down chooses the dart's side:
-/// this is tan 20°.
-const DART_SIDE_CONE: f64 = 0.36397023426620234;
-
 /// Where thumbs land, each place as x, y, width and height in frame pixels.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct WingPads {
@@ -34,9 +15,16 @@ pub struct WingPads {
     /// it lies over them; with no size, there is none.
     pub both: [f32; 4],
     /// How far down a touch must flick to dart, in frame pixels. If nothing is
-    /// said it is a tenth of the pad's smaller side, as in the old game.
+    /// said, `DART_SHARE` decides.
     pub dart_travel: Option<f32>,
 }
+
+/// A touch this close to a pad, in frame pixels, still means its wing: 18
+/// points on a phone 384 points wide, where a point is two frame pixels.
+const SLOP_PIXELS: f64 = 36.0;
+/// The old game's rule for a dart: a flick must go this share of the pad's
+/// smaller side down.
+const DART_SHARE: f64 = 0.10;
 
 impl WingPads {
     /// Pads nobody can reach: for a menu, where a touch chooses instead.
@@ -54,12 +42,13 @@ impl WingPads {
         if Edges::of(self.both).holds(at) {
             return Some(Wings::Both);
         }
-        self.wing_at(at).map(Wings::One)
+        self.side_at(at).map(Wings::One)
     }
 
-    /// In the box around the two pads, the middle of the gap between them
-    /// decides. Outside, a touch close enough belongs to the nearer pad.
-    fn wing_at(&self, at: [f64; 2]) -> Option<Side> {
+    /// In the box around the two pads, to its very edges, the middle of the
+    /// gap between them decides. Outside, a touch close enough belongs to the
+    /// nearer pad.
+    fn side_at(&self, at: [f64; 2]) -> Option<Side> {
         let (left, right) = (Edges::of(self.left), Edges::of(self.right));
         if Edges::around(left, right).distance_to(at) == 0.0 {
             let middle = (left.right + right.left) / 2.0;
@@ -76,7 +65,7 @@ impl WingPads {
 
     /// The start of a touch on these wings that may turn into a flick.
     pub fn flick_from(&self, wings: Wings, landed: [f32; 2]) -> Flick {
-        let (pad, steep) = match wings {
+        let (pad, straight_down) = match wings {
             Wings::One(Side::Left) => (self.left, Dart::Towards(Side::Left)),
             Wings::One(Side::Right) => (self.right, Dart::Towards(Side::Right)),
             Wings::Both => (self.both, Dart::Ahead),
@@ -84,9 +73,15 @@ impl WingPads {
         let [_, _, width, height] = pad.map(f64::from);
         let travel =
             self.dart_travel.map_or(width.min(height) * DART_SHARE, f64::from);
-        Flick { landed: landed.map(f64::from), travel, steep }
+        Flick { landed: landed.map(f64::from), travel, straight_down }
     }
 }
+
+/// The left pad where it lies when the frame is the playfield alone: the old
+/// game's wing region, three frame pixels to each of its own.
+const LEFT_WING_PAD: [f32; 4] = [24.0, 912.0, 336.0, 216.0];
+/// The right pad, likewise.
+const RIGHT_WING_PAD: [f32; 4] = [408.0, 912.0, 336.0, 216.0];
 
 impl Default for WingPads {
     fn default() -> WingPads {
@@ -138,8 +133,15 @@ pub struct Flick {
     /// How far down it must go.
     travel: f64,
     /// The dart it is if it goes straight down.
-    steep: Dart,
+    straight_down: Dart,
 }
+
+/// A dart is a flick within 60 degrees of straight down: this is tan 60°,
+/// the most it may travel sideways for each pixel down.
+const DART_CONE: f64 = 1.7320508075688767;
+/// A flick more than 20 degrees off straight down chooses the dart's side:
+/// this is tan 20°.
+const DART_SIDE_CONE: f64 = 0.36397023426620234;
 
 impl Flick {
     /// The dart this touch asks for, once it has gone far enough down and not
@@ -149,9 +151,16 @@ impl Flick {
         let across = f64::from(at[0]) - self.landed[0];
         let down = f64::from(at[1]) - self.landed[1];
         let flicked = down >= self.travel && across.abs() <= down * DART_CONE;
-        let steep = across.abs() <= down * DART_SIDE_CONE;
-        let slant = if across < 0.0 { Side::Left } else { Side::Right };
-        flicked.then_some(if steep { self.steep } else { Dart::Towards(slant) })
+        if !flicked {
+            return None;
+        }
+        Some(if across.abs() <= down * DART_SIDE_CONE {
+            self.straight_down
+        } else if across < 0.0 {
+            Dart::Towards(Side::Left)
+        } else {
+            Dart::Towards(Side::Right)
+        })
     }
 }
 

@@ -9,34 +9,6 @@ use super::wings::Wings;
 use super::{Controls, Device, Mode, Move};
 use crate::sim::state::Side;
 
-// The sixteen buttons, the first one on the right.
-
-/// Any of these flaps: the four face buttons, the bumpers and the triggers.
-const FLAP_BUTTONS: u32 = 0b0000_0000_1111_1111;
-/// Select and Start on a pad with the standard layout.
-const START_BUTTONS_STANDARD: u32 = 0b0000_0011_0000_0000;
-/// On other pads Start may be any of four.
-const START_BUTTONS_RAW: u32 = 0b0000_1111_0000_0000;
-const DPAD_UP: u32 = 0b0001_0000_0000_0000;
-const DPAD_DOWN: u32 = 0b0010_0000_0000_0000;
-const DPAD_LEFT: u32 = 0b0100_0000_0000_0000;
-const DPAD_RIGHT: u32 = 0b1000_0000_0000_0000;
-
-/// A stick past this far from its centre points that way.
-const AXIS_ON: f64 = 0.5;
-/// A stick this close to zero has been seen at rest.
-const AXIS_CENTRED: f64 = 0.25;
-/// An axis that has never been seen at rest is believed for this many
-/// readings, then ignored: it is a trigger or a broken stick, not a direction.
-const AXIS_STUCK_POLLS: u32 = 45;
-/// A hat rests outside the range of a stick; an axis seen out here is a hat.
-const HAT_IDLE: f64 = 1.05;
-/// A hat reading this far past the end of the range still counts as a
-/// direction.
-const HAT_RANGE: f64 = 1.001;
-/// A hat's eight positions are seven steps, all the way from -1 to 1.
-const HAT_STEPS_TO_A_UNIT: f64 = 7.0 / 2.0;
-
 /// What the controllers say, one pad or all of them together.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Reading {
@@ -70,84 +42,6 @@ impl Reading {
             flap: self.flap && !before.flap,
             start: self.start && !before.start,
         }
-    }
-}
-
-/// One axis of one pad: what it reads, and what has been learnt about it.
-#[derive(Clone, Copy, Default)]
-struct PadAxis {
-    value: f64,
-    is_hat: bool,
-    centred: bool,
-    /// Readings away from the centre before it was ever seen centred.
-    off_polls: u32,
-}
-
-impl PadAxis {
-    fn watch(&mut self, value: f64) {
-        self.value = value;
-        if value.abs() > HAT_IDLE {
-            self.is_hat = true;
-        } else if value.abs() < AXIS_CENTRED {
-            self.centred = true;
-        } else if !self.centred {
-            self.off_polls = self.off_polls.saturating_add(1);
-        }
-    }
-
-    /// How far a stick is pushed this way; 0 from anything that is not one.
-    fn stick(&self) -> f64 {
-        let believed = self.centred || self.off_polls <= AXIS_STUCK_POLLS;
-        if believed && !self.is_hat { self.value } else { 0.0 }
-    }
-
-    /// Where a hat points. A hat is one axis with eight positions from -1 (up)
-    /// clockwise to 1 (up and left); at rest it reads something out of range.
-    fn hat(&self) -> Reading {
-        let points = self.is_hat && self.value.abs() <= HAT_RANGE;
-        if !points {
-            return Reading::default();
-        }
-        let position = ((self.value + 1.0) * HAT_STEPS_TO_A_UNIT).round() as u8;
-        Reading {
-            up: matches!(position, 7 | 0 | 1),
-            right: matches!(position, 1..=3),
-            down: matches!(position, 3..=5),
-            left: matches!(position, 5..=7),
-            ..Reading::default()
-        }
-    }
-}
-
-#[derive(Default)]
-struct Pad {
-    axes: Vec<PadAxis>,
-    reading: Reading,
-}
-
-impl Pad {
-    fn read(&mut self, standard: bool, buttons: u32, axes: &[f32]) {
-        self.axes.resize(axes.len(), PadAxis::default());
-        for (axis, value) in self.axes.iter_mut().zip(axes) {
-            axis.watch(f64::from(*value));
-        }
-        let stick = |index| self.axes.get(index).map_or(0.0, PadAxis::stick);
-        let (x, y) = (stick(0), stick(1));
-        let pressed = |mask: u32| buttons & mask != 0;
-        let sticks_and_buttons = Reading {
-            left: x < -AXIS_ON || pressed(DPAD_LEFT),
-            right: x > AXIS_ON || pressed(DPAD_RIGHT),
-            up: y < -AXIS_ON || pressed(DPAD_UP),
-            down: y > AXIS_ON || pressed(DPAD_DOWN),
-            flap: pressed(FLAP_BUTTONS),
-            start: pressed(if standard {
-                START_BUTTONS_STANDARD
-            } else {
-                START_BUTTONS_RAW
-            }),
-        };
-        let hats = self.axes.iter().map(PadAxis::hat);
-        self.reading = hats.fold(sticks_and_buttons, Reading::or);
     }
 }
 
@@ -185,6 +79,112 @@ impl Pads {
     }
 }
 
+/// One controller: its axes, as far as they are known by now, and what it says.
+#[derive(Default)]
+struct Pad {
+    axes: Vec<PadAxis>,
+    reading: Reading,
+}
+
+// The sixteen buttons, the first one on the right.
+
+/// Any of these flaps: the four face buttons, the bumpers and the triggers.
+const FLAP_BUTTONS: u32 = 0b0000_0000_1111_1111;
+/// Select and Start on a pad with the standard layout.
+const START_BUTTONS_STANDARD: u32 = 0b0000_0011_0000_0000;
+/// On other pads Start may be any of four.
+const START_BUTTONS_RAW: u32 = 0b0000_1111_0000_0000;
+const DPAD_UP: u32 = 0b0001_0000_0000_0000;
+const DPAD_DOWN: u32 = 0b0010_0000_0000_0000;
+const DPAD_LEFT: u32 = 0b0100_0000_0000_0000;
+const DPAD_RIGHT: u32 = 0b1000_0000_0000_0000;
+
+/// A stick past this far from its centre points that way.
+const AXIS_ON: f64 = 0.5;
+
+impl Pad {
+    fn read(&mut self, standard: bool, buttons: u32, axes: &[f32]) {
+        self.axes.resize(axes.len(), PadAxis::default());
+        for (axis, value) in self.axes.iter_mut().zip(axes) {
+            axis.watch(f64::from(*value));
+        }
+        let stick = |index| self.axes.get(index).map_or(0.0, PadAxis::stick);
+        let (x, y) = (stick(0), stick(1));
+        let pressed = |mask: u32| buttons & mask != 0;
+        let start_buttons =
+            if standard { START_BUTTONS_STANDARD } else { START_BUTTONS_RAW };
+        let sticks_and_buttons = Reading {
+            left: x < -AXIS_ON || pressed(DPAD_LEFT),
+            right: x > AXIS_ON || pressed(DPAD_RIGHT),
+            up: y < -AXIS_ON || pressed(DPAD_UP),
+            down: y > AXIS_ON || pressed(DPAD_DOWN),
+            flap: pressed(FLAP_BUTTONS),
+            start: pressed(start_buttons),
+        };
+        let hats = self.axes.iter().map(PadAxis::hat);
+        self.reading = hats.fold(sticks_and_buttons, Reading::or);
+    }
+}
+
+/// One axis of one pad: what it reads, and what has been learnt about it.
+#[derive(Clone, Copy, Default)]
+struct PadAxis {
+    value: f64,
+    is_hat: bool,
+    centred: bool,
+    /// Readings away from the centre before it was ever seen centred.
+    off_readings: u32,
+}
+
+/// A stick this close to zero has been seen at rest.
+const AXIS_CENTRED: f64 = 0.25;
+/// An axis that has never been seen at rest is believed for this many
+/// readings, then ignored: it is a trigger or a broken stick, not a direction.
+const AXIS_STUCK_READINGS: u32 = 45;
+/// A hat rests outside the range of a stick; an axis seen out here is a hat.
+const HAT_IDLE: f64 = 1.05;
+/// A hat reading this far past the end of the range still counts as a
+/// direction.
+const HAT_RANGE: f64 = 1.001;
+/// A hat's eight positions are seven steps, all the way from -1 to 1.
+const HAT_STEPS_TO_A_UNIT: f64 = 7.0 / 2.0;
+
+impl PadAxis {
+    fn watch(&mut self, value: f64) {
+        self.value = value;
+        if value.abs() > HAT_IDLE {
+            self.is_hat = true;
+        } else if value.abs() < AXIS_CENTRED {
+            self.centred = true;
+        } else if !self.centred {
+            self.off_readings = self.off_readings.saturating_add(1);
+        }
+    }
+
+    /// How far a stick is pushed this way; 0 from anything that is not one.
+    fn stick(&self) -> f64 {
+        let believed = self.centred || self.off_readings <= AXIS_STUCK_READINGS;
+        if believed && !self.is_hat { self.value } else { 0.0 }
+    }
+
+    /// Where a hat points. A hat is one axis with eight positions from -1 (up)
+    /// clockwise to 1 (up and left); at rest it reads something out of range.
+    fn hat(&self) -> Reading {
+        let points = self.is_hat && self.value.abs() <= HAT_RANGE;
+        if !points {
+            return Reading::default();
+        }
+        let position = ((self.value + 1.0) * HAT_STEPS_TO_A_UNIT).round() as u8;
+        Reading {
+            up: matches!(position, 7 | 0 | 1),
+            right: matches!(position, 1..=3),
+            down: matches!(position, 3..=5),
+            left: matches!(position, 5..=7),
+            ..Reading::default()
+        }
+    }
+}
+
 impl Controls {
     /// Acts on what all the controllers say together, against what they said
     /// before.
@@ -205,8 +205,10 @@ impl Controls {
                 (pressed.flap, Move::Accept),
             ],
         };
-        for (_, a_move) in moves.iter().filter(|(pressed, _)| *pressed) {
-            self.say(*a_move);
+        for &(made, a_move) in moves {
+            if made {
+                self.say(a_move);
+            }
         }
         // The left first: rocked over from the right within one reading, it
         // still finds the right wing held.
@@ -291,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn an_axis_that_never_centred_is_ignored_after_45_polls() {
+    fn an_axis_that_never_centred_is_ignored_after_45_readings() {
         let mut pads = Pads::default();
         for poll in 1..=45 {
             assert!(

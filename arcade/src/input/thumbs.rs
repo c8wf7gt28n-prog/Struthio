@@ -26,11 +26,11 @@ pub struct Grace {
     /// A second wing joins one that is still down if it comes within this many
     /// milliseconds of it.
     pub chord_ms: f64,
-    /// It joins a beat that has flown by straightening it in the air at once.
-    /// (Once the bird's wings have rested, which takes seven ticks, the rules
-    /// make that a straight beat of its own.) Without this, it waits until the
-    /// bird can flap again.
-    pub late_wing: bool,
+    /// A beat that has flown by then is straightened in the air, at once. (Once
+    /// the bird's wings have rested, which takes seven ticks, the rules make
+    /// that a straight beat of its own.) Without this, the second wing waits
+    /// until the bird can flap again.
+    pub in_the_air: bool,
     /// Ticks in which a wing that is left down of two does not steer.
     pub lift_ticks: u32,
 }
@@ -38,11 +38,11 @@ pub struct Grace {
 impl Grace {
     /// As this game has it.
     pub const GIVEN: Grace =
-        Grace { chord_ms: 160.0, late_wing: true, lift_ticks: 6 };
+        Grace { chord_ms: 160.0, in_the_air: true, lift_ticks: 6 };
 
     /// As the old game had it, whose recordings are flown with it.
     pub const NONE: Grace =
-        Grace { chord_ms: TAPS_MS, late_wing: false, lift_ticks: 0 };
+        Grace { chord_ms: TAPS_MS, in_the_air: false, lift_ticks: 0 };
 }
 
 /// What must be remembered of the thumbs to tell one beat from two.
@@ -83,8 +83,9 @@ impl Thumbs {
         joined
     }
 
-    /// The side the wings steer to in a tick that finds the bird facing one
-    /// way, and may bring the late wing of a beat that has flown.
+    /// The side to steer to in this tick, with these wings held and the bird
+    /// facing this way. `late_wing` says that the tick also brings the second
+    /// wing of a beat that has flown.
     pub fn steer(
         &mut self,
         held: Option<Wings>,
@@ -101,6 +102,7 @@ impl Thumbs {
             return self.faced.filter(|faced| *faced != facing);
         }
         match held {
+            // The quiet is kept whole for when one of them lifts.
             Some(Wings::Both) => None,
             _ if self.quiet_ticks > 0 => {
                 self.quiet_ticks -= 1;

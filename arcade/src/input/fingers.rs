@@ -9,10 +9,6 @@ use super::{Controls, Device, Mode, Move};
 use crate::host::Phase;
 use crate::sim::state::Side;
 
-/// A finger that lifts within this many frame pixels of where it landed has
-/// tapped; one that travelled further was doing something else.
-const TAP_SLOP_PIXELS: f32 = 30.0;
-
 /// A finger that is down, and what it is there for.
 #[derive(PartialEq)]
 pub enum Finger {
@@ -48,6 +44,10 @@ impl Finger {
         }
     }
 }
+
+/// A finger that lifts within this many frame pixels of where it landed has
+/// tapped; one that travelled further was doing something else.
+const TAP_SLOP_PIXELS: f32 = 30.0;
 
 impl Controls {
     /// A finger landed, moved or went, at a place in frame pixels.
@@ -88,10 +88,12 @@ impl Controls {
     /// Each finger darts at most once. If no more darts can wait, it may try
     /// again as it moves on.
     fn watch_for_dart(&mut self, id: u32, at: [f32; 2]) {
-        if let Some(Finger::Flapping { flick, darted: darted @ false, .. }) =
+        let Some(Finger::Flapping { flick, darted, .. }) =
             self.fingers.get_mut(&id)
-            && let Some(dart) = flick.dart(at)
-        {
+        else {
+            return;
+        };
+        if !*darted && let Some(dart) = flick.dart(at) {
             *darted = self.beats.dart(dart);
         }
     }
@@ -105,6 +107,7 @@ impl Controls {
                 if !self.menu_answered {
                     self.say(if left { Move::Left } else { Move::Right });
                 }
+                // Once the last has lifted, the menu can be answered anew.
                 self.menu_answered &= self.anybody_chooses();
             }
             (Mode::Menu, Finger::Pointing { landed: [x, y] })
