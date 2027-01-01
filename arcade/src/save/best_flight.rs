@@ -1,7 +1,9 @@
 //! The best flight on record, sealed for storage. The flight is another
 //! module's text and is kept exactly as given. The seal stands in front of it
 //! and carries its SHA-256, so a flight that comes back cut short or changed
-//! is dropped rather than flown as a ghost that goes wrong half way up.
+//! is dropped here. (It would be found out later as well: a flight has a check
+//! of its own, and is flown again before it is a ghost. The memory knows
+//! nothing of that. It gives back what it was given, or nothing.)
 use crate::fingerprint::fingerprint;
 
 /// A longer flight than this is not kept. An hour of play is far shorter.
