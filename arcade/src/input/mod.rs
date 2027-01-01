@@ -11,7 +11,8 @@
 //! under the thumbs, and a controller's stick or d-pad. Two wings pressed
 //! together are one hard, straight-up flap; so is the spot between them, Up, W,
 //! Space, Enter or any face button of a pad. When two presses are one beat is
-//! told in `thumbs.rs`. A downward flick on a wing pad, or Down or S, is a dart.
+//! told in `thumbs.rs`. A downward flick on a wing pad, or Down or S, is a
+//! dart.
 //!
 //! What the session does with it:
 //!
@@ -36,7 +37,9 @@
 //! use struthio::input::{Bird, Controls, Device, Mode, Move};
 //! use struthio::sim::state::{Flap, Side};
 //!
-//! let key = |code: &str| Signal::Key { code: code.into(), down: true, repeat: false };
+//! let key = |code: &str| {
+//!     Signal::Key { code: code.into(), down: true, repeat: false }
+//! };
 //! let mut controls = Controls::new(Device::Touch);
 //!
 //! // On a menu the keys choose.

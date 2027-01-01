@@ -33,7 +33,8 @@ pub enum Dart {
 #[derive(Default)]
 pub struct Beats {
     flaps: VecDeque<Wings>,
-    /// Ticks in a row that the bird could not flap in, with nothing new pressed.
+    /// Ticks in a row that the bird could not flap in, and nothing new was
+    /// pressed.
     waited_ticks: u32,
     /// A second wing has come for a beat that has flown.
     late_wing: bool,

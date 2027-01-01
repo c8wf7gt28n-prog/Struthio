@@ -101,11 +101,9 @@ impl Controls {
         let Some(finger) = self.fingers.remove(&id) else { return };
         match (self.mode, finger) {
             (Mode::Menu, Finger::Choosing { wings: Wings::One(side) }) => {
+                let left = side == Side::Left;
                 if !self.menu_answered {
-                    self.say(match side {
-                        Side::Left => Move::Left,
-                        Side::Right => Move::Right,
-                    });
+                    self.say(if left { Move::Left } else { Move::Right });
                 }
                 self.menu_answered &= self.anybody_chooses();
             }

@@ -24,7 +24,7 @@ use crate::sim::tower::{ALL_RINGS, GOLD_TAKEN, ISLAND_COUNT, ISLANDS, Island};
 
 /// The state as text.
 pub fn write(state: &State) -> String {
-    let mut text = String::with_capacity(8192);
+    let mut text = String::new();
     write_state(&mut text, state).expect("writing to a string");
     text
 }

@@ -148,17 +148,10 @@ impl Flick {
     pub fn dart(&self, at: [f32; 2]) -> Option<Dart> {
         let across = f64::from(at[0]) - self.landed[0];
         let down = f64::from(at[1]) - self.landed[1];
-        if down >= self.travel && across.abs() <= down * DART_CONE {
-            Some(if across.abs() <= down * DART_SIDE_CONE {
-                self.steep
-            } else if across < 0.0 {
-                Dart::Towards(Side::Left)
-            } else {
-                Dart::Towards(Side::Right)
-            })
-        } else {
-            None
-        }
+        let flicked = down >= self.travel && across.abs() <= down * DART_CONE;
+        let steep = across.abs() <= down * DART_SIDE_CONE;
+        let slant = if across < 0.0 { Side::Left } else { Side::Right };
+        flicked.then_some(if steep { self.steep } else { Dart::Towards(slant) })
     }
 }
 
