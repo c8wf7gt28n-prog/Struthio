@@ -2,7 +2,6 @@
 //! that has a picture.
 use super::colour::{WHITE, alpha, lit, over, rgba, scaled, tinted};
 use super::{Pixel, Rect, Surface};
-use std::ops::Range;
 
 /// How a picture is stamped. Start from `Stamp::REPLACE`, `Stamp::OVER` or
 /// `Stamp::LIGHT` and say what differs: `Stamp::OVER.faded(128).mirrored()`.
@@ -10,7 +9,7 @@ use std::ops::Range;
 pub struct Stamp {
     blend: Blend,
     /// Flipped left to right, as a rider that faces the other way.
-    mirror: bool,
+    pub(super) mirror: bool,
     /// Multiplied into every pixel: white changes nothing, a colour tints, a
     /// low alpha fades.
     tint: Pixel,
@@ -121,17 +120,16 @@ impl Surface {
 }
 
 impl Stamp {
-    /// Lays a row of pixels on a run of another, beginning at column `at` of
-    /// that, which may lie before it. Whatever falls outside it is not drawn.
+    /// Lays a row of pixels on a run of another row, the first of them `at` a
+    /// column of the run, or before it. Whatever falls outside is not drawn.
     pub(super) fn lay(self, pixels: &[Pixel], at: i32, run: &mut [Pixel]) {
         if at >= run.len() as i32 || at + pixels.len() as i32 <= 0 {
             return;
         }
-        let (hidden, from) = ((-at).max(0) as usize, at.max(0) as usize);
-        let run = &mut run[from..];
+        let run = &mut run[at.max(0) as usize..];
+        let hidden = (-at).max(0) as usize;
         if self.mirror {
-            // The last pixel comes first, so it is the last ones that are
-            // hidden.
+            // The last pixel comes first, so the hidden ones are the last.
             let seen = &pixels[..pixels.len() - hidden];
             self.lay_each(seen.iter().rev().copied(), run);
         } else {
@@ -149,12 +147,6 @@ impl Stamp {
         } else {
             self.blend.lay(pixels.map(|pixel| tinted(pixel, self.tint)), run);
         }
-    }
-
-    /// Where some columns of a picture so `wide` begin when it is seen: in a
-    /// mirror, as far from its left as they end from its right.
-    pub(super) fn beginning(self, columns: Range<usize>, wide: usize) -> usize {
-        if self.mirror { wide - columns.end } else { columns.start }
     }
 
     /// The same stamp for solid paint. Nothing shows through that, so it may as

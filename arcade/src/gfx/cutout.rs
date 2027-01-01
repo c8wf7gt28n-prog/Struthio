@@ -78,7 +78,7 @@ impl Cutout {
             paint: Vec::new(),
         };
         for row in picture.rows() {
-            for (columns, cover) in outline(row) {
+            for (columns, cover) in cut(row) {
                 cutout.stretches.push(Stretch {
                     paint: cutout.paint.len() as u32,
                     from: columns.start as u16,
@@ -93,7 +93,50 @@ impl Cutout {
         cutout.paint.shrink_to_fit();
         cutout
     }
+}
 
+/// A clear gap narrower than this is cheaper to blend across than to step over.
+const NARROWEST_GAP: usize = 8;
+/// A solid stretch shorter than this is blended with the soft edge beside it.
+const SHORTEST_SOLID: usize = 16;
+
+/// Cuts one row: the columns of each stretch of it that has paint on it, and
+/// how that covers them.
+fn cut(row: &[Pixel]) -> Vec<(Range<usize>, Cover)> {
+    let mut stretches: Vec<(Range<usize>, Cover)> = Vec::new();
+    let mut from = 0;
+    for alike in row.chunk_by(|a, b| cover_of(*a) == cover_of(*b)) {
+        let columns = from..from + alike.len();
+        from = columns.end;
+        let cover = match cover_of(alike[0]) {
+            None => continue,
+            Some(Cover::Solid) if alike.len() >= SHORTEST_SOLID => Cover::Solid,
+            Some(_) => Cover::Soft,
+        };
+        // Soft paint joins the soft paint before it, across a narrow gap if
+        // need be.
+        if cover == Cover::Soft
+            && let Some((last, Cover::Soft)) = stretches.last_mut()
+            && columns.start - last.end < NARROWEST_GAP
+        {
+            last.end = columns.end;
+        } else {
+            stretches.push((columns, cover));
+        }
+    }
+    stretches
+}
+
+/// How a pixel covers what lies beneath it, if there is any paint in it.
+fn cover_of(pixel: Pixel) -> Option<Cover> {
+    match pixel {
+        CLEAR => None,
+        _ if alpha(pixel) == 255 => Some(Cover::Solid),
+        _ => Some(Cover::Soft),
+    }
+}
+
+impl Cutout {
     pub fn width(&self) -> usize {
         self.width
     }
@@ -154,7 +197,13 @@ impl Cutout {
     /// that.
     fn lay_row_at(&self, row: usize, at: i32, how: Stamp, run: &mut [Pixel]) {
         for stretch in self.stretches_of(row) {
-            let from = how.beginning(stretch.columns(), self.width);
+            let columns = stretch.columns();
+            let from = if how.mirror {
+                // As far from the left as it ends from the right.
+                self.width - columns.end
+            } else {
+                columns.start
+            };
             let how = match stretch.cover {
                 Cover::Solid => how.of_solid_paint(),
                 Cover::Soft => how,
@@ -175,8 +224,8 @@ impl Surface {
     /// it may go over what is there or add its light to it, but it clears
     /// nothing around itself.
     pub fn lay(&mut self, cutout: &Cutout, (x, y): (i32, i32), how: Stamp) {
-        for ((left, row), run) in self.runs_within(cutout.bounds().moved(x, y))
-        {
+        let place = cutout.bounds().moved(x, y);
+        for ((left, row), run) in self.runs_within(place) {
             cutout.lay_row_at((row - y) as usize, x - left, how, run);
         }
     }
@@ -190,46 +239,6 @@ impl Surface {
     ) {
         let (right, down) = cutout.bounds().middle();
         self.lay(cutout, (x - right, y - down), how);
-    }
-}
-
-/// A clear gap narrower than this is cheaper to blend across than to step over.
-const NARROWEST_GAP: usize = 8;
-/// A solid stretch shorter than this is blended with the soft edge beside it.
-const SHORTEST_SOLID: usize = 16;
-
-/// The columns of each painted stretch of a row, and how it covers them.
-fn outline(row: &[Pixel]) -> Vec<(Range<usize>, Cover)> {
-    let mut outline: Vec<(Range<usize>, Cover)> = Vec::new();
-    let mut from = 0;
-    for alike in row.chunk_by(|a, b| cover_of(*a) == cover_of(*b)) {
-        let columns = from..from + alike.len();
-        from = columns.end;
-        let cover = match cover_of(alike[0]) {
-            None => continue,
-            Some(Cover::Solid) if alike.len() >= SHORTEST_SOLID => Cover::Solid,
-            Some(_) => Cover::Soft,
-        };
-        // Soft paint joins the soft paint before it, across a narrow gap if
-        // need be.
-        if cover == Cover::Soft
-            && let Some((last, Cover::Soft)) = outline.last_mut()
-            && columns.start - last.end < NARROWEST_GAP
-        {
-            last.end = columns.end;
-        } else {
-            outline.push((columns, cover));
-        }
-    }
-    outline
-}
-
-/// How a pixel covers what lies beneath it, if there is any paint in it.
-fn cover_of(pixel: Pixel) -> Option<Cover> {
-    match pixel {
-        CLEAR => None,
-        _ if alpha(pixel) == 255 => Some(Cover::Solid),
-        _ => Some(Cover::Soft),
     }
 }
 
