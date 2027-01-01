@@ -25,7 +25,7 @@ use super::signs;
 use super::theme::Theme;
 use crate::art::riders::{Move, Pose, Rider};
 use crate::art::rings::Rings;
-use crate::gfx::colour::mix;
+use crate::gfx::colour::{mix, of_255};
 use crate::gfx::{Rect, Stamp, Surface, Typeface, grouped};
 use crate::host::FRAME_WIDTH;
 use crate::save::Plumage;
@@ -331,7 +331,7 @@ impl Hud {
     ) {
         let right = strip.x
             + if notes.touch { BEFORE_THE_BUTTON } else { strip.w - MARGIN };
-        let throb = (notes.beat.clamp(0.0, 1.0) * 255.0) as u32;
+        let throb = of_255(notes.beat);
         let resting = if state.lives < FEW_LIVES {
             mix(LAVA, LAVA_PALE, throb)
         } else {

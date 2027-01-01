@@ -6,7 +6,7 @@ use crate::game::darkroom::{self, Darkroom};
 use crate::game::logbook::Awaited;
 use crate::game::screen::{self, Menu, Screen};
 use crate::game::words::{self, FilmNotes};
-use crate::gfx::colour::{BLACK, mix, rgba};
+use crate::gfx::colour::{BLACK, mix, of_255, rgba};
 use crate::gfx::{Rect, Surface};
 use crate::host::FRAME_WIDTH;
 use crate::input::Device;
@@ -24,8 +24,8 @@ use crate::view::world::Shot;
 
 /// How dark the veil behind a card is, of 255, and behind one with a picture of
 /// its own to show.
-const VEIL: u8 = 214;
-const THICK_VEIL: u8 = 236;
+const VEIL: u32 = 214;
+const THICK_VEIL: u32 = 236;
 /// The climb on the last card of a run unfolds in this many ticks.
 const UNFOLDING_TICKS: u64 = 100;
 /// While nobody touches a card its lit choice, which glows, is drawn once in so
@@ -378,10 +378,10 @@ fn eased(share: f32) -> f32 {
 /// after another.
 fn draw_six_rings(frame: &mut Surface, area: Rect, shown: f32) {
     let (radius, apart, line) = (area.h / 2, area.h * 3 / 2, 5);
-    let (centre, level) = (area.x + area.w / 2, area.y + area.h / 2);
+    let (centre, level) = area.middle();
     for ring in 0..6 {
         let x = centre + (2 * ring - 5) * apart / 2;
-        let lit = ((shown * 7.0 - ring as f32).clamp(0.0, 1.0) * 255.0) as u32;
+        let lit = of_255(shown * 7.0 - ring as f32);
         let round = |radius| {
             Rect::new(x - radius, level - radius, 2 * radius, 2 * radius)
         };

@@ -1,7 +1,8 @@
 //! A globe: a map wrapped right round a ball and seen from in front, as it
 //! turns in a light that does not.
-use super::colour::{CLEAR, mix, over, rgb, rgba, scaled};
-use super::{Cutout, Pixel, Rect, Stamp, Surface};
+use super::colour::{CLEAR, dimmed, mix, of_255, over, rgb, rgba};
+use super::plane::{dot, length_of};
+use super::{Cutout, Pixel, Point, Rect, Stamp, Surface};
 use std::f32::consts::{FRAC_1_SQRT_2, PI, TAU};
 
 /// A map on a ball.
@@ -34,7 +35,7 @@ impl Globe {
     /// apart.
     pub fn new(map: Surface, radius: f32) -> Globe {
         assert!(
-            map.width() as u32 * PARTS <= 1 << 16,
+            once_round(&map) <= 1 << 16,
             "a map of {} columns is too fine",
             map.width()
         );
@@ -60,9 +61,10 @@ impl Globe {
     /// Draws the globe `turn` turns round, its middle at (`x`, `y`). It may
     /// hang over the top or the foot of the surface, but not over its sides.
     pub fn draw(&self, onto: &mut Surface, (x, y): (i32, i32), turn: f32) {
-        let around = self.map.width() as u32 * PARTS;
-        let turned = turn.rem_euclid(1.0) * around as f32;
-        let turned = (around - turned as u32) % around;
+        let round = once_round(&self.map);
+        // The further it has turned, the further back on the map is what it
+        // shows: everything goes off to the right.
+        let turned = round - (turn.rem_euclid(1.0) * round as f32) as u32;
         let across = self.chords.len() as i32;
         let disc = Rect::new(x - across / 2, y - across / 2, across, across);
         for ((_, row), run) in onto.runs_within(disc) {
@@ -70,9 +72,13 @@ impl Globe {
             let map = self.map.row(chord.map_row);
             let ball = run[chord.left..].iter_mut();
             for (pixel, longitude) in ball.zip(&chord.longitudes) {
-                // Past the last column the map begins again.
                 let longitude = u32::from(*longitude) + turned;
-                let longitude = longitude.min(longitude.wrapping_sub(around));
+                // Past its last column the map begins again.
+                let longitude = if longitude < round {
+                    longitude
+                } else {
+                    longitude - round
+                };
                 *pixel = map[(longitude / PARTS) as usize];
             }
         }
@@ -82,20 +88,18 @@ impl Globe {
 
 impl Chord {
     /// The chord of a ball so far `down` from its middle, and what it shows of
-    /// a map. It has no gaps: its columns are those of the `places` that lie
-    /// less than half of it away from the middle.
+    /// a map. It lies in the middle of the `places` across the disc.
     fn new(down: f32, places: &[f32], map: &Surface) -> Chord {
         let half = (1.0 - down * down).sqrt();
-        let on_the_ball = |across: &&f32| across.abs() < half;
-        let around = (map.width() as u32 * PARTS) as f32;
+        let left = places.iter().filter(|across| **across <= -half).count();
         let longitude = |across: &f32| {
-            (((across / half).asin() / TAU + 0.5) * around) as u16
+            let turned_away = (across / half).asin() / TAU;
+            ((turned_away + 0.5) * once_round(map) as f32) as u16
         };
         Chord {
-            left: places.iter().take_while(|at| !on_the_ball(at)).count(),
-            longitudes: places
+            left,
+            longitudes: places[left..places.len() - left]
                 .iter()
-                .filter(on_the_ball)
                 .map(longitude)
                 .collect(),
             map_row: ((down.asin() / PI + 0.5) * map.height() as f32) as usize,
@@ -103,22 +107,27 @@ impl Chord {
     }
 }
 
-/// Pixels around the ball that the soft side of its line may reach.
-const AROUND: usize = 2;
+/// The whole way round a map, in parts of a column.
+fn once_round(map: &Surface) -> u32 {
+    map.width() as u32 * PARTS
+}
+
+/// How far beyond the ball the soft side of its line may reach, in pixels.
+const BEYOND: usize = 2;
 /// The light falls on it from the upper right.
-const LIGHT_FROM: [f32; 2] = [FRAC_1_SQRT_2, -FRAC_1_SQRT_2];
+const LIGHT_FROM: Point = [FRAC_1_SQRT_2, -FRAC_1_SQRT_2];
 
 /// What lies over a ball: dusk on its far side, a shine on its near one, and
 /// the line around it.
 fn light(radius: f32) -> Surface {
-    let side = 2 * (radius.ceil() as usize + AROUND);
+    let side = 2 * (radius.ceil() as usize + BEYOND);
     // The line is a pixel thicker for every seventy of radius.
     let thick = 1.2 + radius / 70.0;
-    Surface::painted_from_the_middle(side, |[right, down]| {
-        let away = (right * right + down * down).sqrt();
+    Surface::painted_from_the_middle(side, |from_the_middle| {
+        let away = length_of(from_the_middle);
         // From -1 on the far side to 1 on the near one: over the ball, and on
         // the line around it.
-        let towards = (right * LIGHT_FROM[0] + down * LIGHT_FROM[1]) / radius;
+        let towards = dot(from_the_middle, LIGHT_FROM) / radius;
         let facing = (towards * radius / away).clamp(-1.0, 1.0);
         let line =
             ((thick + 1.0) / 2.0 - (away - radius).abs()).clamp(0.0, 1.0);
@@ -138,7 +147,7 @@ fn shading(towards: f32) -> Pixel {
     // just inside the far one.
     let dusk = DUSK * (0.5 - 0.55 * towards).clamp(0.0, 1.0).powf(1.4);
     let shine = SHINE * towards.max(0.0).powi(3);
-    over(rgba(0x000000, share(dusk)), rgba(SHINE_COLOUR, share(shine)))
+    over(rgba(0x000000, of_255(dusk)), rgba(SHINE_COLOUR, of_255(shine)))
 }
 
 /// The bright line around a ball: away from the light, halfway round, and where
@@ -150,13 +159,7 @@ fn edge(facing: f32, line: f32) -> Pixel {
     let side = if facing < 0.0 { 0 } else { 2 };
     let along = facing.abs();
     let strength = EDGE_LIGHT[1] + (EDGE_LIGHT[side] - EDGE_LIGHT[1]) * along;
-    let colour = mix(EDGE[1], EDGE[side], u32::from(share(along)));
-    scaled(colour, u32::from(share(line * strength)))
-}
-
-/// A part of 1 as a part of 255.
-fn share(part: f32) -> u8 {
-    (part * 255.0) as u8
+    dimmed(mix(EDGE[1], EDGE[side], of_255(along)), line * strength)
 }
 
 #[cfg(test)]

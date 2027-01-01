@@ -35,8 +35,8 @@ const STRIPES_HELD: u32 = 110;
 const BEAT_STEPS: f32 = 5.0;
 /// Of 255: wings that lie over the world let it show, and wings nobody can flap
 /// yet are dim.
-const OVER_THE_WORLD: u8 = 170;
-const RESTING: u8 = 120;
+const OVER_THE_WORLD: u32 = 170;
+const RESTING: u32 = 120;
 /// The gauge is a hoop of light in the colour of the wing's sparks, so much
 /// whiter along its line, of 255. It shortens in this many steps.
 const GAUGE_CORE: u32 = 80;
@@ -93,7 +93,7 @@ struct Wings {
     tired: bool,
     /// The step of the beat.
     pulse: u32,
-    opacity: u8,
+    opacity: u32,
 }
 
 impl Deck {
@@ -221,7 +221,7 @@ impl Deck {
         });
         let line = mix(light, WHITE, GAUGE_CORE);
         let faded = |colour: Pixel, share: u32| {
-            scaled(colour, share * u32::from(wings.opacity) / 255)
+            scaled(colour, share * wings.opacity / 255)
         };
         for spot in &self.gauge[..lit_up] {
             let column = x + if mirrored { -1 - spot.x } else { spot.x };

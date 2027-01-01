@@ -5,15 +5,10 @@
 //! A light has a colour, whose opacity says how bright it is at its
 //! brightest, and stands on a [`Point`], which may lie between two pixels: a
 //! light that moves slowly moves smoothly.
-use super::colour::{lit, scaled};
+use super::colour::{dimmed, lit, of_255, scaled};
 use super::plane::{from_to, moved};
 use super::{Pixel, Point, Rect, Surface};
 use std::ops::Range;
-
-/// A light at some share of its strength, 0 to 1.
-pub fn dimmed(light: Pixel, share: f32) -> Pixel {
-    scaled(light, (share.clamp(0.0, 1.0) * 255.0) as u32)
-}
 
 /// A circle of light, or an ellipse of it.
 #[derive(Clone, Copy, Debug)]
@@ -50,7 +45,7 @@ impl Surface {
             let half = across_at(reach, down);
             let lit_up = middles_between(x - half, x + half, self.width());
             let from = &line[lit_up.start - columns.start..][..lit_up.len()];
-            let share = (left(down) * 255.0) as u32;
+            let share = of_255(left(down));
             for (under, light) in self.row_mut(row)[lit_up].iter_mut().zip(from)
             {
                 *under = lit(*under, scaled(*light, share));
@@ -121,7 +116,7 @@ impl Surface {
                 moved(tail, way, along).map(|at| at.floor() as i32 - width / 2);
             // Each dot falls on most of the last one, so that a pixel gets the
             // light of about `width` of them.
-            let dot = scaled(light, (along * 255.0) as u32 / width as u32);
+            let dot = scaled(light, of_255(along) / width as u32);
             self.light(Rect::new(x, y, width, width), dot);
         }
     }
@@ -149,7 +144,7 @@ impl Surface {
         for (under, step) in self.row_mut(row)[columns].iter_mut().zip(0_i32..)
         {
             let near = near(first + step as f32).max(0.0);
-            *under = lit(*under, scaled(light, (near * near * 255.0) as u32));
+            *under = lit(*under, dimmed(light, near * near));
         }
     }
 }

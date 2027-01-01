@@ -2,7 +2,7 @@
 //! the Milky Way, and the moon.
 use super::film::Soft;
 use super::glass::Glass;
-use crate::gfx::colour::{BLACK, lit, mix, rgb, scaled};
+use crate::gfx::colour::{BLACK, dimmed, lit, mix, of_255, rgb, scaled};
 use crate::gfx::{Pixel, Stamp, Surface, chance, soft_light};
 use crate::sim::tower::GOLD_RING;
 
@@ -63,8 +63,7 @@ fn draw_sky(night: &mut Surface, scale: f32) {
             .position(|(from, _)| *from > down)
             .unwrap_or(SKY.len() - 1);
         let ((from, upper), (to, lower)) = (SKY[next - 1], SKY[next]);
-        let sky =
-            mix(upper, lower, ((down - from) / (to - from) * 255.0) as u32);
+        let sky = mix(upper, lower, of_255((down - from) / (to - from)));
         for ((x, pixel), cloud) in row.iter_mut().enumerate().zip(clouds.row(y))
         {
             // A little noise keeps the soft slopes of light from showing steps.
@@ -135,8 +134,7 @@ fn fall(night: &mut Surface, [x, y]: [f32; 2], light: Pixel) {
                 && (0.0..night.height() as f32).contains(&row)
             {
                 let pixel = &mut night.row_mut(row as usize)[column as usize];
-                *pixel =
-                    lit(*pixel, scaled(light, (down * across * 255.0) as u32));
+                *pixel = lit(*pixel, dimmed(light, down * across));
             }
         }
     }

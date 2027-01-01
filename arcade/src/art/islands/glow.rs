@@ -1,6 +1,6 @@
 //! The islands' moving light: the cyan cores that burn a little brighter and
 //! dimmer in time with the music, and the heat that flows through their lava.
-use crate::gfx::colour::CLEAR;
+use crate::gfx::colour::{CLEAR, of_255};
 use crate::gfx::{Pixel, Surface};
 use std::ops::Range;
 
@@ -158,7 +158,7 @@ impl Flow {
         let heat = FIRST_SWELL * first + (1.0 - FIRST_SWELL) * second;
         // Squared: the swells are short and hot, and the stretches between them
         // long and dark.
-        ((EMBERS + (HOTTEST - EMBERS) * heat * heat) * 255.0) as u32
+        of_255(EMBERS + (HOTTEST - EMBERS) * heat * heat)
     }
 }
 

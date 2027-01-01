@@ -62,7 +62,7 @@ pub use cutout::Cutout;
 pub use ease::ease;
 pub use globe::Globe;
 pub use lamp::{glint, soft_light};
-pub use light::{Hoop, dimmed};
+pub use light::Hoop;
 pub use plane::Point;
 pub use rect::Rect;
 pub use stamp::Stamp;

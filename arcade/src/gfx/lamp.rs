@@ -1,6 +1,6 @@
 //! Two lights painted as pictures, to be made once and stamped wherever they are
 //! wanted. A light that is never the same size twice is drawn by `light`.
-use super::colour::{WHITE, over, scaled};
+use super::colour::{WHITE, dimmed, over, scaled};
 use super::plane::length_of;
 use super::{Pixel, Surface};
 
@@ -25,17 +25,14 @@ pub fn glint(reach: f32, light: Pixel) -> Surface {
         left * left * (1.0 - aside / (0.6 + 1.4 * left)).max(0.0)
     };
     // The heart is white in the innermost twelfth of the reach, and gone a
-    // third of the way out.
+    // little more than a third of the way out.
     let heart = |away: f32| (1.3 - away / (0.28 * reach)).clamp(0.0, 1.0);
     let side = 2 * (reach.ceil() as usize + 1);
     Surface::painted_from_the_middle(side, |from_the_middle| {
         let [x, y] = from_the_middle.map(f32::abs);
         let rays = ray(x, y).max(ray(y, x));
         let heart = heart(length_of([x, y]));
-        over(
-            scaled(light, (rays * 255.0) as u32),
-            scaled(WHITE, (heart * 255.0) as u32),
-        )
+        over(dimmed(light, rays), dimmed(WHITE, heart))
     })
 }
 

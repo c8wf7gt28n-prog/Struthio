@@ -2,7 +2,7 @@
 //! with the crystal and the gold of the islands. It cracks, its cracks fill
 //! with light, and in the end its cap comes off and the light stands out of it.
 use super::EggFrame;
-use crate::gfx::colour::{WHITE, mix, rgb, scaled};
+use crate::gfx::colour::{WHITE, mix, of_255, rgb, scaled};
 use crate::gfx::plane::{distance_to_line, from_to, length_of};
 use crate::gfx::{Pixel, Point, Surface, ease};
 
@@ -214,7 +214,7 @@ fn paint_open(egg: &mut Surface, shell: &Shell) {
         mix(
             mix(LIGHT, WHITE, 170),
             rgb(0x0A58B0),
-            (ease(0.2, 1.0, aside) * 255.0) as u32,
+            of_255(ease(0.2, 1.0, aside)),
         )
     });
     let beam = |[x, y]: Point| {
@@ -285,11 +285,7 @@ fn shaded(light: f32) -> Pixel {
         .unwrap_or(SHELL.len() - 1)
         .max(1);
     let [(from, darker), (to, lighter)] = [SHELL[upper - 1], SHELL[upper]];
-    mix(
-        darker,
-        lighter,
-        (((light - from) / (to - from)).clamp(0.0, 1.0) * 255.0) as u32,
-    )
+    mix(darker, lighter, of_255((light - from) / (to - from)))
 }
 
 /// Half the width of the shell at a height, which is less towards its top.

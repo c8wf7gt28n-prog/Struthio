@@ -11,7 +11,7 @@
 //! is land in sight, and it is seen to turn.
 use super::WIDTH;
 use crate::art::decode;
-use crate::gfx::colour::{CLEAR, rgba};
+use crate::gfx::colour::{CLEAR, of_255, rgba};
 use crate::gfx::{Cutout, Globe, Stamp, Surface};
 use std::f32::consts::SQRT_2;
 
@@ -86,7 +86,7 @@ fn halo() -> Cutout {
         let bright_side = 0.5 + (right - down) / (away * SQRT_2) / 2.0;
         let light =
             (least + (most - least) * bright_side * bright_side) * near * near;
-        rgba(HALO_COLOUR, (light * 255.0) as u8)
+        rgba(HALO_COLOUR, of_255(light))
     }))
 }
 

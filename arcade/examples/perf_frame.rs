@@ -20,7 +20,7 @@ use struthio::art::islands::{Islands, glow_gain};
 use struthio::art::look::Look;
 use struthio::art::riders::{self, Livery, Pose, Riders};
 use struthio::game::Struthio;
-use struthio::gfx::colour::{BLACK, lit, rgba, scaled};
+use struthio::gfx::colour::{BLACK, lit, of_255, rgba, scaled};
 use struthio::gfx::{Rect, Stamp, Surface, soft_light};
 use struthio::host::{FRAME_WIDTH, Game, Signal};
 use struthio::save::Plumage;
@@ -46,7 +46,7 @@ const DESKTOP: (f32, f32) = (1280.0, 800.0);
 /// The tower flown, the same every time.
 const SEED: u32 = 7;
 /// How dark a card's veil is, of 255: the arcade's own figure.
-const VEIL: u8 = 205;
+const VEIL: u32 = 205;
 /// Draws thrown away before the stopwatch starts.
 const WARMING_DRAWS: usize = 20;
 /// Draws timed with the cache warm, and with it emptied before each.
@@ -325,7 +325,7 @@ fn mottled(width: usize, height: usize) -> Surface {
         for (x, pixel) in row.iter_mut().enumerate() {
             *pixel = rgba(
                 (x * 0x01_02_03 + y * 0x03_01_02) as u32 & 0xFF_FFFF,
-                (x + y) as u8,
+                (x + y) as u32 % 256,
             );
         }
     }
@@ -440,7 +440,7 @@ fn draw_islands(
     view: View,
     glow: Glow,
 ) {
-    let gain = (glow_gain(state.tick, 0.5) * 255.0) as u32;
+    let gain = of_255(glow_gain(state.tick, 0.5));
     for (number, spot) in steady::islands(state).into_iter().enumerate() {
         let art = islands.art(number);
         for [left, top] in art.places(spot, view) {

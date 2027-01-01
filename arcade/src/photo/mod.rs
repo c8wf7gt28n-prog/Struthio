@@ -312,7 +312,8 @@ mod tests {
     #[test]
     fn a_soft_edge_in_full_light_is_no_brighter_than_it_is_there() {
         for cover in [1, 90, 128, 254, 255] {
-            let lit_up = by_light(rgba(0xE0F8FF, cover), 255, rgb(0xFFFFFF));
+            let lit_up =
+                by_light(rgba(0xE0F8FF, cover.into()), 255, rgb(0xFFFFFF));
             assert!(
                 unpack(lit_up).iter().all(|ink| *ink <= cover)
                     && unpack(lit_up)[3] == cover,
@@ -324,7 +325,7 @@ mod tests {
     #[test]
     fn the_mount_has_its_frame_where_the_glass_goes() {
         let (mount, glass) = (mount(768, 1364), Glass::of(768).area());
-        let (middle, level) = (glass.x + glass.w / 2, glass.y + glass.h / 2);
+        let (middle, level) = glass.middle();
         let around = [
             (glass.x - 6, level),
             (glass.right() + 5, level),

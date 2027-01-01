@@ -20,8 +20,8 @@ pub const fn rgb(hex: u32) -> Pixel {
 }
 
 /// The colour `0xRRGGBB` at an opacity of 0 to 255.
-pub const fn rgba(hex: u32, alpha: u8) -> Pixel {
-    scaled(rgb(hex), alpha as u32)
+pub const fn rgba(hex: u32, opacity: u32) -> Pixel {
+    scaled(rgb(hex), opacity)
 }
 
 /// A solid colour.
@@ -71,8 +71,8 @@ pub(crate) const PAIR: u32 = 0x00FF_00FF;
 /// 255.
 pub const fn scaled(pixel: Pixel, by: u32) -> Pixel {
     let low = divided_by_255((pixel & PAIR) * by);
-    let high = divided_by_255((pixel >> 8 & PAIR) * by);
-    low | high << 8
+    let high = divided_by_255(((pixel >> 8) & PAIR) * by);
+    low | (high << 8)
 }
 
 /// A pair of products of two bytes, each divided by 255 to the nearest whole
@@ -82,7 +82,19 @@ const fn divided_by_255(products: u32) -> u32 {
     /// Half of a whole, for each of the pair: it rounds to the nearest.
     const HALF: u32 = 0x0080_0080;
     let products = products + HALF;
-    (products + (products >> 8 & PAIR)) >> 8 & PAIR
+    let upper = (products >> 8) & PAIR;
+    ((products + upper) >> 8) & PAIR
+}
+
+/// A pixel, or a light, brought down to a `share` of itself, 0 to 1.
+pub fn dimmed(pixel: Pixel, share: f32) -> Pixel {
+    scaled(pixel, of_255(share))
+}
+
+/// A part of one as a part of 255, which is how pixels are measured out. Less
+/// than nothing is nothing, and more than all is all.
+pub fn of_255(part: f32) -> u32 {
+    (part.clamp(0.0, 1.0) * 255.0) as u32
 }
 
 /// `pixel` laid over `under`: all of the pixel, and as much of what is
@@ -95,7 +107,7 @@ pub const fn over(under: Pixel, pixel: Pixel) -> Pixel {
 pub const fn lit(under: Pixel, light: Pixel) -> Pixel {
     let low = (under & PAIR) + (light & PAIR);
     let high = ((under >> 8) & PAIR) + ((light >> 8) & PAIR);
-    stopped(low) | stopped(high) << 8
+    stopped(low) | (stopped(high) << 8)
 }
 
 /// A pair of channels, each brought back to full if a sum took it past.
@@ -110,7 +122,7 @@ pub const fn tinted(pixel: Pixel, by: Pixel) -> Pixel {
     const fn channel(pixel: Pixel, by: Pixel, at: u32) -> Pixel {
         // Divided by 255 as a pair is, without the masks that keep two apart:
         // the compiler does this for four pixels at a time.
-        let product = (pixel >> at & 0xFF) * (by >> at & 0xFF) + 128;
+        let product = ((pixel >> at) & 0xFF) * ((by >> at) & 0xFF) + 128;
         ((product + (product >> 8)) >> 8) << at
     }
     channel(pixel, by, 0)
@@ -127,7 +139,6 @@ pub const fn mix(from: Pixel, to: Pixel, along: u32) -> Pixel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::unpack;
 
     /// A spread of channel values that includes both ends.
     const STEPS: [u8; 9] = [0, 1, 2, 63, 127, 128, 200, 254, 255];
@@ -158,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn scaling_is_exact_division_divided_by_255() {
+    fn scaling_is_exact_division_by_255() {
         for channel in 0..=255u32 {
             for by in 0..=255u32 {
                 let want = (channel * by + 127) / 255;
@@ -222,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn tinting_is_exact_division_divided_by_255() {
+    fn tinting_is_exact_division_by_255() {
         for (channel, by) in every_two_bytes() {
             let want = ((u32::from(channel) * u32::from(by) + 127) / 255) as u8;
             let tint = pack(by, 255, by, by);

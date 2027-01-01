@@ -1,4 +1,4 @@
-//! A rectangle of frame pixels. It may lie partly or wholly off a surface:
+//! A rectangle of whole pixels. It may lie partly or wholly off a surface:
 //! drawing keeps only the part that is on it.
 use super::Point;
 
@@ -19,13 +19,13 @@ impl Rect {
     /// The least rectangle of whole pixels that holds some points, and whatever
     /// is up to `spare` pixels away from them.
     pub fn around(points: &[Point], spare: f32) -> Rect {
-        let [[left, right], [top, foot]] = [0, 1].map(|axis| {
+        let [[left, right], [top, bottom]] = [0, 1].map(|axis| {
             let along = points.iter().map(|point| point[axis]);
             let first = along.clone().fold(f32::INFINITY, f32::min) - spare;
             let last = along.fold(f32::NEG_INFINITY, f32::max) + spare;
             [first.floor() as i32, last.ceil() as i32]
         });
-        Rect::new(left, top, right - left, foot - top)
+        Rect::new(left, top, right - left, bottom - top)
     }
 
     /// The first column to its right.
@@ -36,6 +36,11 @@ impl Rect {
     /// The first row beneath it.
     pub const fn bottom(&self) -> i32 {
         self.y + self.h
+    }
+
+    /// Its middle. Of an even number of pixels that is the first after it.
+    pub const fn middle(&self) -> (i32, i32) {
+        (self.x + self.w / 2, self.y + self.h / 2)
     }
 
     pub const fn is_empty(&self) -> bool {

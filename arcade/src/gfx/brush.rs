@@ -1,7 +1,7 @@
 //! A brush for shapes that know their own edges. Such a shape says of any point
 //! how far it is outside, and less than nothing if it is inside. What a pixel
 //! holds follows from that, so that every edge is smooth.
-use super::colour::{over, scaled};
+use super::colour::{of_255, over, scaled};
 use super::{Pixel, Point, Rect, Surface};
 
 impl Surface {
@@ -25,7 +25,7 @@ impl Surface {
 /// How much of a pixel is covered, of 255, if its middle is so far outside an
 /// edge.
 pub fn covered(outside: f32) -> u32 {
-    ((0.5 - outside).clamp(0.0, 1.0) * 255.0) as u32
+    of_255(0.5 - outside)
 }
 
 #[cfg(test)]

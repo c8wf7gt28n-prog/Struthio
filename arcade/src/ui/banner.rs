@@ -110,7 +110,7 @@ impl Banner {
         if let Some(credit) = self.credit {
             let (half, dusk) = (
                 Rect { h: BAND_ROWS / 2, ..band },
-                rgba(0x000000, (strength * DUSK / 255) as u8),
+                rgba(0x000000, strength * DUSK / 255),
             );
             frame.shade(half, rgba(0x000000, 0), dusk);
             frame.shade(half.moved(0, half.h), dusk, rgba(0x000000, 0));

@@ -1,6 +1,6 @@
 //! The points that rise from where they were won.
 use super::air::{Passing, Sight, way};
-use crate::gfx::colour::{rgba, scaled};
+use crate::gfx::colour::{of_255, rgba};
 use crate::gfx::{Point, Typeface, grouped};
 
 /// What points are written in, and those worth shouting about.
@@ -79,8 +79,8 @@ impl Passing for Points {
         let figures = self.figures();
         let half = figures.width(&self.words) / 2;
         let risen = LEAP * (1.0 - (-LEAP_SHARE * age).exp()) + RISE * age;
-        let opacity = ((TICKS - age) / FADE_TICKS).min(1.0) * 255.0;
-        let ink = scaled(rgba(self.colour, 255), opacity as u32);
+        let opacity = of_255((TICKS - age) / FADE_TICKS);
+        let ink = rgba(self.colour, opacity);
         let place = sight.spots([self.at[0], self.at[1] - risen], 1.0).next();
         if let Some([x, y]) = place {
             // They are never cut off at an edge, nor lost among the figures of

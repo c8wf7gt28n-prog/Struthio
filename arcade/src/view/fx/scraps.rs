@@ -6,7 +6,7 @@
 //! the colours are those of whoever lost them.
 use super::air::{Drift, Passing, Sight, Throw};
 use crate::art::riders::Feathers;
-use crate::gfx::colour::{over, rgb, scaled};
+use crate::gfx::colour::{of_255, over, rgb, scaled};
 use crate::gfx::{Pixel, Point, Rect, Surface};
 use std::f32::consts::{PI, TAU};
 
@@ -265,8 +265,8 @@ impl Passing for Scrap {
 
     fn draw(&self, age: f32, sight: &mut Sight) {
         let (at, turn, flat) = self.pose(age);
-        let opacity = ((self.ticks - age) / FADE_TICKS).clamp(0.0, 1.0) * 255.0;
-        let inks = self.inks.map(|ink| scaled(ink, opacity as u32));
+        let opacity = of_255((self.ticks - age) / FADE_TICKS);
+        let inks = self.inks.map(|ink| scaled(ink, opacity));
         let shape = sight.shapes.shape(self.kind, turn, flat);
         for spot in sight.spots(at, SIDE as f32 / 2.0) {
             let corner = spot.map(|at| (at - SIDE as f32 / 2.0).round() as i32);

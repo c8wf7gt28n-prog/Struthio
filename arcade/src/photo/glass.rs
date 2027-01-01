@@ -1,7 +1,7 @@
 //! The window of the box, its three panes, and what of the tower is seen where
 //! through them.
 use crate::art::islands::Islands;
-use crate::gfx::colour::{mix, rgb, scaled};
+use crate::gfx::colour::{dimmed, mix, of_255, rgb};
 use crate::gfx::{Pixel, Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
 use crate::sim::tower::{ISLANDS, TOP_Y};
@@ -198,8 +198,8 @@ impl Edge {
             return painted;
         }
         let shade = DARKEST * (1.0 - (inside / self.shadow).max(0.0)).powi(2);
-        let glass = scaled(glass, ((1.0 - shade) * 255.0) as u32) | 0xFF00_0000;
-        mix(FRAME, glass, ((inside + 0.5).min(1.0) * 255.0) as u32)
+        let glass = dimmed(glass, 1.0 - shade) | 0xFF00_0000;
+        mix(FRAME, glass, of_255(inside + 0.5))
     }
 }
 

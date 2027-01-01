@@ -1,6 +1,6 @@
 //! Plain shapes: filled, shaded and rounded rectangles, and outlines.
 use super::brush::covered;
-use super::colour::{alpha, mix, over, scaled};
+use super::colour::{alpha, dimmed, mix, over};
 use super::plane::{from_to, length_of};
 use super::{Pixel, Point, Rect, Surface};
 
@@ -33,7 +33,7 @@ impl Surface {
         let last = (area.h - 1).max(1) as f32;
         for ((_, y), run) in self.runs_within(area) {
             let cover = cover((y - area.y) as f32 / last);
-            paint(run, scaled(colour, (cover * 255.0) as u32));
+            paint(run, dimmed(colour, cover));
         }
     }
 

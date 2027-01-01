@@ -18,7 +18,7 @@ use crate::art::rings::{
     RING_BURST_TICKS, RING_STAGGER_TICKS, RingKind, Rings,
 };
 
-use crate::gfx::colour::{lit, rgba, scaled};
+use crate::gfx::colour::{lit, of_255, rgba, scaled};
 use crate::gfx::{Hoop, Pixel, Rect, Stamp, Surface, Typeface, soft_light};
 use crate::sim::State;
 use crate::sim::event::Event;
@@ -57,7 +57,7 @@ const SHIELD_BLINKS: i64 = 48;
 /// A ring further than this from the frame, in its pixels, is not drawn.
 const RING_REACH: i32 = 150;
 /// How dark a scanline is, of 255, and how many frame rows apart they lie.
-const SCANLINE: u8 = 22;
+const SCANLINE: u32 = 22;
 const SCANLINE_ROWS: usize = 3;
 /// The ghost is its bird made of moonlight: added to the night behind it, so
 /// the night shows through.
@@ -437,7 +437,7 @@ impl World {
     }
 
     fn draw_islands(&self, frame: &mut Surface, state: &State, shot: &Shot) {
-        let gain = (glow_gain(state.tick, shot.beat) * 255.0) as u32;
+        let gain = of_255(glow_gain(state.tick, shot.beat));
         let whole = frame.bounds();
         for (number, spot) in shot.places.islands.into_iter().enumerate() {
             let art = self.islands.art(number);
@@ -472,7 +472,7 @@ impl World {
         };
         let light = (RING_LIGHT
             + RING_LIGHT_ON_THE_BEAT * shot.beat.clamp(0.0, 1.0))
-            as u8;
+            as u32;
         let waiting = state
             .rules()
             .rings

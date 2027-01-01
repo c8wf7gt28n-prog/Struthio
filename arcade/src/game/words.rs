@@ -37,7 +37,7 @@ const LIFE_NEWS_TICKS: u16 = 100;
 /// The dusk behind words: its rows above and below its middle, and how dark it
 /// is there.
 const DUSK_ROWS: i32 = 150;
-const DUSK: u8 = 190;
+const DUSK: u32 = 190;
 /// How far into the playfield the two bars reach that frame LAST FLIGHT: the
 /// one at the foot no further than to the crystal under the tower's ground.
 const FILM_BAR_ROWS: i32 = 72;
@@ -87,8 +87,7 @@ pub fn second_chance() -> Banner {
 /// Draws what the moment of a run calls for: how the round begins, or that the
 /// rider is on the way back.
 pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
-    let centre = playfield.x + playfield.w / 2;
-    let middle = playfield.y + playfield.h / 2;
+    let (centre, middle) = playfield.middle();
     if !state.climb.go {
         draw_dusk(frame, playfield, middle - 50);
         frame.write(

@@ -188,8 +188,8 @@ impl Surface {
         (x, y): (i32, i32),
         how: Stamp,
     ) {
-        let Rect { w, h, .. } = cutout.bounds();
-        self.lay(cutout, (x - w / 2, y - h / 2), how);
+        let (right, down) = cutout.bounds().middle();
+        self.lay(cutout, (x - right, y - down), how);
     }
 }
 
@@ -246,7 +246,7 @@ mod tests {
             for (x, pixel) in row.iter_mut().enumerate() {
                 *pixel = match (x * 7 + y * 13) % 40 {
                     0..=9 => CLEAR,
-                    10..=13 => rgba(0x40D6E8, (60 + x * 4) as u8),
+                    10..=13 => rgba(0x40D6E8, (60 + x * 4) as u32),
                     14..=16 => rgb(0xE4141C),
                     _ if (x / 5 + y) % 3 == 0 => CLEAR,
                     _ => rgb((x * 5) as u32 | (y as u32) << 12),

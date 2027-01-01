@@ -6,7 +6,7 @@
 //! They are never quite still. They brighten as a beat lands, a flap sends a
 //! light along them on the side of the wing that beat, and strength that was
 //! just spent glows for a moment before it is gone.
-use crate::gfx::colour::{mix, over, rgb, scaled};
+use crate::gfx::colour::{mix, of_255, over, rgb, scaled};
 use crate::gfx::{Pixel, Surface, ease};
 use crate::ui::palette::{LAVA, WHITE};
 use crate::ui::theme::Theme;
@@ -115,7 +115,7 @@ fn shine(along: f32, strength: &Strength, beat: f32, since: u32) -> Shine {
         (1.0 - (along - head).abs() / FLAP_COLUMNS).max(0.0) * FLAP_WHITE;
     let white = (beat.clamp(0.0, 1.0) * BEAT_WHITE + flap).min(1.0) * left
         + (glowing - left) * SPENT_WHITE;
-    Shine { lit: (glowing * 255.0) as u32, white: (white * 255.0) as u32 }
+    Shine { lit: of_255(glowing), white: of_255(white) }
 }
 
 /// How far from the middle of the frame the stripes are lit for so much

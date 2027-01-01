@@ -12,7 +12,7 @@ use std::f32::consts::TAU;
 use super::medal::{EDGE, Head, Medal};
 use super::palette::INK;
 use super::theme::Theme;
-use crate::gfx::colour::mix;
+use crate::gfx::colour::{mix, of_255};
 use crate::gfx::plane::length_of;
 use crate::gfx::{Point, Stamp, Surface, chance, covered};
 use wing::Feather;
@@ -188,7 +188,7 @@ pub fn gauge() -> Vec<Spot> {
             - (quarter - quarter.round()).abs() * TAU / 4.0 * GAUGE;
         let near = (1.0 - away / GAUGE_GLOWS).max(0.0)
             * (1.0 - gap / GAUGE_GLOWS).clamp(0.0, 1.0);
-        let glow = (near * near * GAUGE_GLOW * 255.0) as u32;
+        let glow = of_255(near * near * GAUGE_GLOW);
         (glow > 0).then(|| Spot {
             x,
             y,

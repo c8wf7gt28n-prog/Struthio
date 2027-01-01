@@ -8,7 +8,7 @@ use super::card::{Card, Choice, Tone};
 use super::palette::{CYAN, WHITE};
 use super::{plate, trim};
 use crate::art::decode;
-use crate::gfx::colour::{BLACK, lit, scaled, unpack};
+use crate::gfx::colour::{BLACK, lit, of_255, scaled, unpack};
 use crate::gfx::{Pixel, Rect, Stamp, Surface, soft_light};
 use crate::host::FRAME_WIDTH;
 
@@ -139,8 +139,7 @@ impl Title {
         for (lamp, light) in LAMPS.iter().zip(&self.glows) {
             let strength =
                 if lights.lively { lamp.strength(lights) } else { lamp.dim };
-            let how =
-                Stamp::LIGHT.tinted(lamp.colour, (strength * 255.0) as u8);
+            let how = Stamp::LIGHT.tinted(lamp.colour, of_255(strength));
             frame.stamp(
                 light,
                 (lamp.at.0 - lamp.reach, lamp.at.1 - lamp.reach),

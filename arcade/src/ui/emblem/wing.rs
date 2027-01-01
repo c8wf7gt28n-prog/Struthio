@@ -2,7 +2,7 @@
 //! the roots of the one before.
 use super::Medal;
 use crate::art::riders::Feathers;
-use crate::gfx::colour::{WHITE, mix};
+use crate::gfx::colour::{WHITE, mix, of_255};
 use crate::gfx::plane::{cross, direction, dot, from_to, length_of, moved};
 use crate::gfx::{Pixel, Point, chance, ease};
 use crate::ui::palette::INK;
@@ -127,7 +127,7 @@ impl Feather {
             if aside.abs() < 0.7 && along < 0.9 { 0.34 * along } else { 0.0 };
         light -= if aside < -0.4 * half { 0.26 } else { 0.0 };
         let ink = tone(inks, pale);
-        let share = (light.abs().min(1.0) * 255.0) as u32;
+        let share = of_255(light.abs());
         mix(ink, if light > 0.0 { WHITE } else { INK }, share)
     }
 
@@ -239,5 +239,5 @@ pub(super) fn inks([palest, pale, bright, deep]: &Feathers) -> Feathers {
 pub(super) fn tone(inks: &Feathers, pale: f32) -> Pixel {
     let along = (1.0 - pale.clamp(0.0, 1.0)) * (inks.len() - 1) as f32;
     let first = (along as usize).min(inks.len() - 2);
-    mix(inks[first], inks[first + 1], ((along - first as f32) * 255.0) as u32)
+    mix(inks[first], inks[first + 1], of_255(along - first as f32))
 }

@@ -2,7 +2,7 @@
 //! like the one that hangs over the window of the game's box. It stands on a
 //! hoop of light where the rider is going to stand, and sparks rise round it.
 use super::SHIMMER_FLICKERS;
-use crate::gfx::colour::{WHITE, over, rgb, scaled};
+use crate::gfx::colour::{WHITE, dimmed, of_255, over, rgb};
 use crate::gfx::plane::length_of;
 use crate::gfx::{Pixel, Point, Stamp, Surface, ease, glint};
 use std::f32::consts::PI;
@@ -45,9 +45,7 @@ pub fn paint(flicker: usize) -> Surface {
         for (x, pixel) in row.iter_mut().enumerate() {
             let [shine, heart] =
                 light_at([x as f32 + 0.5, y as f32 + 0.5], pulse);
-            let [shine, heart] = [shine, heart]
-                .map(|light| (light.clamp(0.0, 1.0) * 255.0) as u32);
-            *pixel = over(scaled(LIGHT, shine), scaled(WHITE, heart));
+            *pixel = over(dimmed(LIGHT, shine), dimmed(WHITE, heart));
         }
     }
     for (stream, (_, reach, _)) in STREAMS.iter().enumerate() {
@@ -59,11 +57,7 @@ pub fn paint(flicker: usize) -> Surface {
             // top.
             let seen = ease(HOOP[1], HOOP[1] - 12.0, place[1])
                 * ease(4.0, 30.0, place[1]);
-            shimmer.stamp(
-                &spark,
-                (x, y),
-                Stamp::OVER.faded((seen * 255.0) as u8),
-            );
+            shimmer.stamp(&spark, (x, y), Stamp::OVER.faded(of_255(seen)));
         }
     }
     shimmer

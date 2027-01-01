@@ -6,7 +6,7 @@ use std::f32::consts::{PI, TAU};
 
 use super::fresh;
 use crate::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings};
-use crate::gfx::colour::{mix, rgb};
+use crate::gfx::colour::{mix, of_255, rgb};
 use crate::gfx::{Globe, Pixel, Stamp, Surface, chance, soft_light};
 use crate::sim::state::Climb;
 
@@ -132,7 +132,7 @@ impl Round {
     ) {
         let open = climb.gold_open();
         let beat = motion.beat.clamp(0.0, 1.0);
-        let shine = (MOONSHINE[0] + MOONSHINE[1] * beat) as u8;
+        let shine = (MOONSHINE[0] + MOONSHINE[1] * beat) as u32;
         let moonlight = if open { GOLDLIGHT } else { MOONLIGHT };
         let light = Stamp::LIGHT.tinted(moonlight, shine);
         frame.stamp_centred(&self.halo, (x, y), light);
@@ -148,7 +148,7 @@ impl Round {
             if taken {
                 let shine =
                     RING_LIGHT + TAKEN_LIGHT * fresh(*since, RING_TICKS) / 255;
-                let light = Stamp::LIGHT.tinted(MOONLIGHT, shine as u8);
+                let light = Stamp::LIGHT.tinted(MOONLIGHT, shine);
                 frame.stamp_centred(&self.ring_light, place, light);
             }
             let ring = &self.rings[usize::from(taken)];
@@ -196,8 +196,8 @@ fn map() -> Surface {
                 chance((down / 2 * columns * FINE + along / 2) as u32, 0)
                     < SPECKS;
             let gold =
-                mix(GOLDEN, CRACKS, share(if speck { 0.8 } else { wire }));
-            *pixel = mix(mix(SEA, WIRES, share(wire)), gold, share(land));
+                mix(GOLDEN, CRACKS, of_255(if speck { 0.8 } else { wire }));
+            *pixel = mix(mix(SEA, WIRES, of_255(wire)), gold, of_255(land));
         }
     }
     map
@@ -221,10 +221,6 @@ fn land_at(along: usize, down: usize) -> f32 {
             + is_land(left + 1.0, row) * right_share
     };
     blend(above) * (1.0 - below_share) + blend(above + 1.0) * below_share
-}
-
-fn share(part: f32) -> u32 {
-    (part * 255.0) as u32
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 //! What a lens makes of the bright things of a night: the rings that were
 //! taken, and the places where the bird fell.
 use crate::flight::Mark;
-use crate::gfx::colour::{WHITE, lit, mix, scaled};
+use crate::gfx::colour::{WHITE, lit, mix, of_255, scaled};
 use crate::gfx::{Pixel, Stamp, Surface};
 use crate::ui::palette::{CYAN, GOLD, LAVA};
 use crate::ui::theme::Theme;
@@ -114,7 +114,7 @@ impl Flare {
             left * (1.0 - off.abs() / (0.35 + 1.1 * left)).max(0.0)
         };
         let hot = hoop.max(self.spikes * spike(dx, dy).max(spike(dy, dx)));
-        let [body, hot] = [body, hot].map(|light| (light * 255.0) as u32);
+        let [body, hot] = [body, hot].map(of_255);
         lit(
             scaled(self.colour, body),
             scaled(mix(self.colour, WHITE, hot * 3 / 4), hot),

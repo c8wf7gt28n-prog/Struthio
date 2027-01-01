@@ -39,7 +39,7 @@ impl Stamp {
     }
 
     /// The same stamp in a colour (`0xRRGGBB`) at an opacity of 0 to 255.
-    pub const fn tinted(self, hex: u32, opacity: u8) -> Stamp {
+    pub const fn tinted(self, hex: u32, opacity: u32) -> Stamp {
         self.inked(rgba(hex, opacity))
     }
 
@@ -49,8 +49,8 @@ impl Stamp {
     }
 
     /// The same stamp at an opacity of 0 to 255.
-    pub const fn faded(self, opacity: u8) -> Stamp {
-        self.inked(scaled(self.tint, opacity as u32))
+    pub const fn faded(self, opacity: u32) -> Stamp {
+        self.inked(scaled(self.tint, opacity))
     }
 
     /// The same stamp, flipped left to right.
@@ -73,8 +73,8 @@ impl Surface {
         (x, y): (i32, i32),
         how: Stamp,
     ) {
-        let Rect { w, h, .. } = picture.bounds();
-        self.stamp(picture, (x - w / 2, y - h / 2), how);
+        let (right, down) = picture.bounds().middle();
+        self.stamp(picture, (x - right, y - down), how);
     }
 
     /// Stamps as much of `picture` as falls `within` a rectangle, when its

@@ -135,8 +135,7 @@ impl Surface {
         area: Rect,
     ) -> impl Iterator<Item = ((i32, i32), &mut [Pixel])> {
         let seen = area.intersection(self.bounds());
-        // Of an area beside the surface no row may be asked: it would begin
-        // beyond the end of it.
+        // An area beside the surface would begin beyond the end of each row.
         let rows = if seen.is_empty() { 0..0 } else { seen.y..seen.bottom() };
         self.rows_mut().skip(seen.y as usize).zip(rows).map(move |(row, y)| {
             let columns = seen.x as usize..seen.right() as usize;
