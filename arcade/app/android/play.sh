@@ -22,17 +22,25 @@ look() {
 # A thumb at a point of the screen, in thousandths of its width and of its height.
 tap() { adb shell input tap $(($1 * width / 1000)) $(($2 * height / 1000)); }
 
+# Whether a picture is all of one colour: that packs into next to nothing.
+is_blank() { [ "$(stat -c %s "$pictures/$1.png")" -lt 100000 ]; }
+
 is_in_front() { adb shell dumpsys activity activities | grep -i 'resumedactivity' | grep -q $app; }
 
 # Android tells everybody once how to get out of a full screen, and that lies over the game.
 adb shell settings put secure immersive_mode_confirmations confirmed
+# The newest emulator's first picture comes out black, whatever is on its screen: this is that one, of the home screen.
+adb exec-out screencap -p >"$pictures/00-before.png"
 adb install -r "$apk"
+# A player takes longer to find the icon than Android does to tell its parts of a new app.
+sleep 5
 adb logcat -c
 IFS=x read -r width height < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')
 
 adb shell am start -W -n $activity
 process=$(adb shell pidof $app)
 look 01-title 8
+if is_blank 01-title; then echo "there is no title" && exit 1; fi
 look 02-it-plays-to-itself 22
 tap 500 500
 look 03-title-again 2
