@@ -108,7 +108,7 @@ impl Glide {
         Glide { now: value, to: value, share: 0.0 }
     }
 
-    /// Two thirds of the way are done after `seconds`.
+    /// Nearly two thirds of the way are done after `seconds`.
     fn towards(&mut self, to: f32, seconds: f32) {
         self.to = to;
         self.share = 1.0 - (-1.0 / samples(seconds)).exp();

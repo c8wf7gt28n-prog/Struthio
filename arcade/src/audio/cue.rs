@@ -14,8 +14,8 @@ pub(super) struct Cue {
     pub step_ms: Option<f64>,
     /// It is always played, however much is ringing.
     pub protected: bool,
-    /// Each playing is moved by up to this many semitones, so no two are quite
-    /// alike.
+    /// Each playing is moved by up to this many semitones, so that a sound heard
+    /// often is not always the same.
     pub jitter_semitones: u8,
     /// The sound is not begun again within this long. No sound is begun twice
     /// in the same frame: the two would only be one, louder.
