@@ -13,7 +13,8 @@
 //! A run is flown through its `Recorder`. A `Flight` is a run on record; as
 //! text it is one line of letters, digits and dots that can be kept anywhere,
 //! and text read back must fly to the score it claims before it is a `Flight`
-//! again.
+//! again. A `Profile` is a run seen from afar: the line of its climb, and the
+//! rings and the falls along it.
 //!
 //! ```
 //! use struthio::flight::{self, Ghost, Proof, Recorder, Replay};

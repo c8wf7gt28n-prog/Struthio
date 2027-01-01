@@ -113,8 +113,9 @@ fn speed_near(big_moments: &[usize], tick: usize) -> f64 {
 }
 
 /// What a player gets who takes over a replay: the run as it was at that
-/// tick, and its record wound back to there. The record is practice from now
-/// on (`Recorder::ranked` is false): it sets no record and is no ghost.
+/// tick, and its record wound back to there. What they fly from here is
+/// practice (`Recorder::ranked` is false): it is never the best flight, and so
+/// never a ghost.
 #[derive(Clone, Debug)]
 pub struct SecondChance {
     pub state: State,

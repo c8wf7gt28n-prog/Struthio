@@ -1,9 +1,9 @@
 //! How well a pilot flies: four skills, and the habits that tell them apart.
 //!
-//! Every pilot flies the same way. What changes with skill is how quickly it
-//! takes in the screen, how cleanly its wings keep time, how well it judges a
-//! rival's height, how often its mind wanders, and whether it has learned the
-//! uppercut.
+//! Every pilot flies the same way. What changes with skill is how often it
+//! looks at the screen, how cleanly its wings keep time, how soon it moves the
+//! stick again, how well it judges a rival's height, how often its mind
+//! wanders, and whether it has learned the uppercut.
 
 /// How good the pilot is, from a first coin to a cabinet's best player.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

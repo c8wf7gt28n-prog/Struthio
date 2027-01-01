@@ -29,10 +29,12 @@ impl Pilot {
     }
 }
 
-/// Standing over an aim that is below: this long walking off the island.
-const STEP_OFF_TICKS: i64 = 40;
+/// It steps off an island for an aim that is further below than this, and less
+/// than so far to one side...
 const STEP_OFF_BELOW_PX: i64 = 8;
 const STEP_OFF_ACROSS_PX: i64 = 30;
+/// ...and holds the stick to that side for this long.
+const STEP_OFF_TICKS: i64 = 40;
 
 impl Pilot {
     /// Sets off for one end of the island it stands on, when what it wants is
@@ -98,7 +100,7 @@ const LONG_CLIMB_PX: i64 = 40;
 /// ...and to break a fall faster than this when the aim is just below.
 pub(super) const FAST_FALL: i64 = 520;
 const JUST_BELOW_PX: i64 = 20;
-/// Going round something, it lets itself sink no faster than this.
+/// On a detour it lets itself sink no faster than this.
 const DETOUR_FALL: i64 = 300;
 /// Giving way, it keeps its wings beating until it rises this fast: every
 /// sideways beat is a shove out of the rival's path.

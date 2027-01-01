@@ -108,7 +108,7 @@ impl fmt::Display for Damage {
     }
 }
 
-/// The check is this many of the digits of a fingerprint.
+/// The check is a fingerprint cut short: its first digits, this many.
 const CHECK_DIGITS: usize = 16;
 
 fn check_of(text: &str) -> String {

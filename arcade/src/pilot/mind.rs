@@ -33,7 +33,7 @@ impl Pilot {
 const PATIENCE_TICKS: i64 = 240;
 /// So long, and it strays to one side, for luck...
 const STUCK_TICKS: i64 = 360;
-/// ...for at least this long, and by chance up to so much longer.
+/// ...for this long, and by chance for some part of so much longer.
 const STRAY_TICKS: i64 = 50;
 const STRAY_MORE_TICKS: i64 = 60;
 /// The count then goes on from here, so the next time it strays sooner.
