@@ -8,7 +8,7 @@ use super::spans::Spans;
 use super::tide::Lit;
 use super::waves::{fraction, hump, phase};
 use super::{PLATE_ROWS, WIDTH};
-use crate::gfx::surface::opaque;
+use crate::gfx::colour::opaque;
 use crate::gfx::{Cutout, Pixel, Stamp, Surface, ease};
 use std::f32::consts::TAU;
 

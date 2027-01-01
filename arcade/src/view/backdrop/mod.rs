@@ -253,7 +253,7 @@ fn plate_top(rest: f64, painted: usize, top: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
     use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
     /// Rows above the playfield in the test frames, and below it.

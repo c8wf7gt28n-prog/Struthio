@@ -13,7 +13,7 @@ impl Surface {
         outside: impl Fn(Point) -> f32,
         ink: impl Fn(Point) -> Pixel,
     ) {
-        let area = within.intersection(Rect::of(self));
+        let area = within.intersection(self.bounds());
         for (y, run) in self.runs_within(area) {
             for (x, pixel) in (area.x..).zip(run) {
                 let place = [x as f32 + 0.5, y as f32 + 0.5];
@@ -35,9 +35,8 @@ pub fn covered(outside: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, WHITE, rgb};
+    use crate::gfx::colour::{BLACK, WHITE, rgb, unpack};
     use crate::gfx::plane::length_of;
-    use crate::gfx::surface::unpack;
 
     /// How far a point is outside a ball of `radius` pixels about the middle of
     /// a surface of twenty by twenty.
@@ -48,7 +47,7 @@ mod tests {
     #[test]
     fn a_shape_covers_as_much_as_it_is_large_and_its_edge_is_smooth() {
         let mut frame = Surface::filled(20, 20, BLACK);
-        let whole = Rect::of(&frame);
+        let whole = frame.bounds();
         frame.brush(whole, ball(6.0), |_| WHITE);
         let shades: Vec<f32> = frame
             .pixels()

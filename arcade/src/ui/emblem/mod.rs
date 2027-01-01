@@ -210,7 +210,7 @@ pub fn gauge() -> Vec<Spot> {
 mod tests {
     use super::*;
     use crate::gfx::Pixel;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
     use crate::save::Plumage;
 
     /// Where a wing's picture has any colour, from its middle.

@@ -10,7 +10,7 @@ use struthio::art::rings::{
 };
 
 use struthio::gfx::Surface;
-use struthio::gfx::surface::unpack;
+use struthio::gfx::colour::unpack;
 
 /// The sines and cosines of two languages may differ in their last digit,
 /// which can tip a channel over a rounding: by one of 255, never more.

@@ -12,10 +12,10 @@
 //! the rows take turns. Each is lit once in `TURN` ticks and shows that light
 //! until its next turn comes, and a frame pays for one row in eight.
 use super::WIDTH;
-use crate::gfx::surface::pack;
+use crate::gfx::colour::pack;
 use crate::gfx::{Cutout, Pixel};
 #[cfg(test)]
-use crate::gfx::{Stamp, surface::CLEAR};
+use crate::gfx::{Stamp, colour::CLEAR};
 use std::f32::consts::TAU;
 
 /// How many ticks a row keeps the light it was given.
@@ -151,7 +151,7 @@ fn light(lit: &mut [Pixel], paint: &[Pixel], gains: &[Pixel]) {
 mod tests {
     use super::*;
     use crate::gfx::Surface;
-    use crate::gfx::surface::{opaque, premultiply, unpack};
+    use crate::gfx::colour::{opaque, premultiply, unpack};
 
     const ROWS: usize = 24;
 

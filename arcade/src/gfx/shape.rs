@@ -1,5 +1,5 @@
 //! Plain shapes: filled and shaded rectangles, outlines, and soft lights.
-use super::colour::{WHITE, mix, over, scaled};
+use super::colour::{WHITE, alpha, mix, over, scaled};
 use super::{Pixel, Rect, Surface};
 
 impl Surface {
@@ -119,28 +119,10 @@ impl Surface {
             );
         }
     }
-
-    /// The part of each row that lies inside `area`, with the row's number.
-    pub(super) fn runs_within(
-        &mut self,
-        area: Rect,
-    ) -> impl Iterator<Item = (i32, &mut [Pixel])> {
-        let seen = area.intersection(Rect::of(self));
-        let columns = if seen.is_empty() {
-            0..0
-        } else {
-            seen.x as usize..seen.right() as usize
-        };
-        let rows = if seen.is_empty() { 0..0 } else { seen.y..seen.bottom() };
-        self.rows_mut()
-            .skip(rows.start as usize)
-            .zip(rows)
-            .map(move |(row, y)| (y, &mut row[columns.clone()]))
-    }
 }
 
 fn paint(run: &mut [Pixel], colour: Pixel) {
-    if colour >> 24 == 255 {
+    if alpha(colour) == 255 {
         run.fill(colour);
     } else {
         run.iter_mut().for_each(|under| *under = over(*under, colour));
@@ -168,8 +150,7 @@ pub fn glow(radius: usize) -> Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, rgb, rgba};
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::{BLACK, rgb, rgba, unpack};
 
     #[test]
     fn a_fill_stays_inside_its_rectangle_and_inside_the_surface() {

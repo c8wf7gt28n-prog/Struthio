@@ -73,8 +73,7 @@ impl Surface {
     /// Stamps the whole of `picture` with its top-left corner at (`x`, `y`).
     /// Whatever falls outside this surface is not drawn.
     pub fn stamp(&mut self, picture: &Surface, x: i32, y: i32, how: Stamp) {
-        let whole = Rect::of(self);
-        self.stamp_within(picture, (x, y), how, whole);
+        self.stamp_within(picture, (x, y), how, self.bounds());
     }
 
     /// Stamps the whole of `picture` with its middle at (`x`, `y`).
@@ -97,8 +96,8 @@ impl Surface {
         how: Stamp,
         within: Rect,
     ) {
-        let place = Rect::of(picture).moved(x, y);
-        let seen = place.intersection(within).intersection(Rect::of(self));
+        let place = picture.bounds().moved(x, y);
+        let seen = place.intersection(within).intersection(self.bounds());
         let columns = how.columns_seen(place, seen);
         for (row, onto) in self.runs_within(seen) {
             let from = &picture.row((row - y) as usize)[columns.clone()];
@@ -121,7 +120,7 @@ impl Surface {
         onto: Rect,
         how: Stamp,
     ) {
-        let whole = Rect::of(picture);
+        let whole = picture.bounds();
         if whole.is_empty() {
             return;
         }
@@ -129,7 +128,7 @@ impl Surface {
             let across = (x - onto.x) * whole.w / onto.w;
             (if how.mirror { whole.w - 1 - across } else { across }) as usize
         };
-        let seen = onto.intersection(Rect::of(self));
+        let seen = onto.intersection(self.bounds());
         for (y, run) in self.runs_within(onto) {
             let from = picture.row(((y - onto.y) * whole.h / onto.h) as usize);
             let pixels = (seen.x..seen.right())

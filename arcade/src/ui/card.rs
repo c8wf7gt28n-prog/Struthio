@@ -573,8 +573,7 @@ fn draw_choice(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::BLACK;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::{BLACK, unpack};
     use crate::ui::title::WAKING;
 
     fn menu() -> Card {

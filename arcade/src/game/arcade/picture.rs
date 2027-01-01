@@ -87,14 +87,14 @@ impl Arcade {
             _ => {}
         }
         if self.curtain > 0 {
-            frame.fill(Rect::of(frame), rgba(0x000000, self.curtain));
+            frame.fill(frame.bounds(), rgba(0x000000, self.curtain));
         }
         Some(cabinet.layout.height)
     }
 
     /// His name, and nothing else.
     fn draw_made_for(&self, frame: &mut Surface) -> usize {
-        let everything = Rect::of(frame);
+        let everything = frame.bounds();
         frame.fill(everything, rgba(0x000000, 255));
         screen::made_for().draw(frame, everything, 0, 0.0);
         frame.fill(everything, rgba(0x000000, self.curtain));
@@ -126,7 +126,7 @@ impl Arcade {
                     &Lights { seconds, beat: self.beat(), lively },
                 );
                 if !self.is_on_the_box() {
-                    frame.fill(Rect::of(frame), rgba(0x000000, VEIL));
+                    frame.fill(frame.bounds(), rgba(0x000000, VEIL));
                 }
             }
             Backdrop::World => {
@@ -140,11 +140,11 @@ impl Arcade {
                 if let Some(card) = card {
                     let veil =
                         if card.exhibit_rows > 0 { THICK_VEIL } else { VEIL };
-                    frame.fill(Rect::of(frame), rgba(0x000000, veil));
+                    frame.fill(frame.bounds(), rgba(0x000000, veil));
                 }
                 self.draw_hud(frame, cabinet);
             }
-            Backdrop::Night => frame.fill(Rect::of(frame), rgba(0x000000, 255)),
+            Backdrop::Night => frame.fill(frame.bounds(), rgba(0x000000, 255)),
             Backdrop::Photograph => {
                 if let Some(darkroom) = &mut self.darkroom {
                     darkroom.draw(frame, &self.run.profile);

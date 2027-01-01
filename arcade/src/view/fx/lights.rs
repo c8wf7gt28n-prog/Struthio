@@ -123,16 +123,15 @@ impl Passing for Dust {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::BLACK;
-    use crate::gfx::surface::unpack;
-    use crate::gfx::{Rect, Surface};
+    use crate::gfx::Surface;
+    use crate::gfx::colour::{BLACK, unpack};
     use crate::view::fx::scraps::Shapes;
 
     /// How far from its middle a thing lights the frame, across, and how bright
     /// it is at its brightest.
     fn seen(thing: &impl Passing, age: f32) -> (i32, u8) {
         let mut frame = Surface::filled(768, 400, BLACK);
-        let field = Rect::of(&frame);
+        let field = frame.bounds();
         thing.draw(
             age,
             &mut Sight {

@@ -129,8 +129,7 @@ fn reach(strength: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::gfx::Pixel;
-    use crate::gfx::colour::BLACK;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::{BLACK, unpack};
     use crate::save::Plumage;
 
     const FRESH: Strength = Strength { left: 1.0, spent: 0.0, tired: false };

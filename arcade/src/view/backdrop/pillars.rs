@@ -6,7 +6,7 @@ use super::light::{FULL_GAIN, glow_of, lift};
 use super::tide::Lit;
 use super::waves::{hump, phase};
 use super::{PLAYFIELD_ROWS, WIDTH};
-use crate::gfx::surface::premultiply;
+use crate::gfx::colour::premultiply;
 use crate::gfx::{Cutout, Pixel, Stamp, Surface};
 
 /// Paint this solid, of 255, is stone: the night does not show through it.

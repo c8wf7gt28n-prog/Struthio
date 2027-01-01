@@ -129,7 +129,7 @@ pub fn draw_for_last_flight(
     layout: &Layout,
     film: &FilmNotes,
 ) {
-    let (whole, playfield) = (Rect::of(frame), layout.playfield);
+    let (whole, playfield) = (frame.bounds(), layout.playfield);
     let top = Rect { h: playfield.y + FILM_BAR_ROWS, ..whole };
     let sill = playfield.bottom() - FILM_FOOT_ROWS + layout.room_below();
     let foot = Rect { y: sill, h: whole.h - sill, ..whole };

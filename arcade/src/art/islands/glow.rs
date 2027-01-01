@@ -1,6 +1,6 @@
 //! The islands' moving light: the cyan cores that burn a little brighter and
 //! dimmer in time with the music, and the heat that flows through their lava.
-use crate::gfx::surface::CLEAR;
+use crate::gfx::colour::CLEAR;
 use crate::gfx::{Pixel, Surface};
 use std::ops::Range;
 
@@ -165,7 +165,7 @@ impl Flow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::pack;
+    use crate::gfx::colour::pack;
 
     #[test]
     fn light_is_kept_as_runs_of_neighbouring_pixels() {

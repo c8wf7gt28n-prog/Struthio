@@ -176,8 +176,7 @@ fn middles_between(from: f32, to: f32, pixels: usize) -> Range<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, WHITE, rgb};
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::{BLACK, WHITE, rgb, unpack};
 
     const MIDDLE: Point = [50.5, 50.5];
 

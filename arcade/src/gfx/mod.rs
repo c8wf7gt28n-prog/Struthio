@@ -39,6 +39,7 @@ pub mod surface;
 pub mod text;
 
 pub use affine::Affine;
+pub use colour::Pixel;
 pub use cutout::Cutout;
 pub use ease::ease;
 pub use glint::glint;
@@ -46,5 +47,5 @@ pub use globe::Globe;
 pub use plane::Point;
 pub use rect::Rect;
 pub use stamp::{Blend, Stamp};
-pub use surface::{Pixel, Surface};
+pub use surface::Surface;
 pub use text::{Lettering, Typeface};

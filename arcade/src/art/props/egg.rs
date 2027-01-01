@@ -4,7 +4,7 @@
 use super::EggFrame;
 use crate::gfx::colour::{WHITE, mix, rgb, scaled};
 use crate::gfx::plane::{direction, dot, length_of};
-use crate::gfx::{Pixel, Point, Rect, Surface, ease};
+use crate::gfx::{Pixel, Point, Surface, ease};
 
 /// An egg's picture is this many pixels square.
 const ACROSS: usize = 36;
@@ -118,7 +118,7 @@ pub fn paint(frame: EggFrame) -> Surface {
     };
     let shell = Shell::standing(tilt);
     let mut egg = Surface::new(ACROSS, ACROSS);
-    let whole = Rect::of(&egg);
+    let whole = egg.bounds();
     let shadow = |[x, y]: Point| {
         let away = length_of([
             (x - SHADOW_AT[0]) / SHADOW[0],
@@ -145,7 +145,7 @@ pub fn paint(frame: EggFrame) -> Surface {
 /// A shell and its flecks, as much of it as is not `gone`, which says how far a
 /// point is beyond a break.
 fn paint_shell(egg: &mut Surface, shell: &Shell, gone: impl Fn(Point) -> f32) {
-    let whole = Rect::of(egg);
+    let whole = egg.bounds();
     let outside = |at: Point| {
         let at = shell.seen(at);
         outside_the_shell(at).max(gone(at))
@@ -174,7 +174,7 @@ fn paint_cracks(
     cracks: &[&[Point]],
     lit: bool,
 ) {
-    let whole = Rect::of(egg);
+    let whole = egg.bounds();
     let mut paint = |reach: f32, ink: Pixel| {
         let outside = |at: Point| {
             let at = shell.seen(at);
@@ -198,7 +198,7 @@ fn paint_cracks(
 /// An egg that has opened: the far rim, the light that stands out of the shell,
 /// the near rim, and the cap above.
 fn paint_open(egg: &mut Surface, shell: &Shell) {
-    let whole = Rect::of(egg);
+    let whole = egg.bounds();
     let above =
         |rim: &'static [Point]| move |[x, y]: Point| height_of(rim, x) - y;
     let behind = |at: Point| {
@@ -336,7 +336,7 @@ fn height_of(rim: &[Point], x: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
 
     /// Which pixels of an egg are as good as solid, from left to right and from
     /// the top down.

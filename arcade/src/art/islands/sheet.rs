@@ -1,7 +1,7 @@
 //! The island sheet: ten painted masters, nine island looks and the ground,
 //! and where on each the walkable lip runs.
 use crate::gfx::Surface;
-use crate::gfx::surface::unpack;
+use crate::gfx::colour::unpack;
 use std::ops::Range;
 
 /// One painting on the sheet. From its top down: decoration that stands on

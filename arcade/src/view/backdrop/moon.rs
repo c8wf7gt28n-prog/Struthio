@@ -137,8 +137,7 @@ fn map() -> Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::BLACK;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::{BLACK, unpack};
 
     use crate::view::backdrop::{
         PAINTED_ROWS, PLAYFIELD_ROWS, painted as plate_of,

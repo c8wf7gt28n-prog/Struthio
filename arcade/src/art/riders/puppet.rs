@@ -16,9 +16,8 @@
 use super::livery::{Dress, Livery};
 use super::posture::{Leg, Posture, Wing};
 use crate::art::decode;
-use crate::gfx::colour::{PAIR, mix, over, rgb, scaled};
+use crate::gfx::colour::{CLEAR, PAIR, alpha, mix, over, rgb, scaled};
 use crate::gfx::plane::{direction, length_of};
-use crate::gfx::surface::CLEAR;
 use crate::gfx::{Affine, Pixel, Point, Rect, Surface};
 use std::f32::consts::TAU;
 use std::ops::Range;
@@ -401,7 +400,7 @@ impl Stage<'_> {
         let corners =
             [[0.0, -most], [w, -most], [0.0, h + most], [w, h + most]]
                 .map(|corner| place.of(corner));
-        let area = around(&corners).intersection(Rect::of(&self.picture));
+        let area = around(&corners).intersection(self.picture.bounds());
         self.painted = if self.painted.is_empty() {
             area
         } else {
@@ -472,7 +471,7 @@ impl Stage<'_> {
     /// The bird with a line of ink around it, cut out of the picture, and where
     /// its corner was.
     fn outlined(self) -> (Surface, [i32; 2]) {
-        let area = self.painted.grown(1).intersection(Rect::of(&self.picture));
+        let area = self.painted.grown(1).intersection(self.picture.bounds());
         let bird = self.picture.part(area);
         let mut outlined = bird.clone();
         let clear = vec![CLEAR; bird.width()];
@@ -490,7 +489,7 @@ impl Stage<'_> {
                 inked.iter_mut().zip(above.iter().zip(below).zip(sides))
             {
                 let ink = [above, below, right, left]
-                    .map(|pixel| pixel >> 24)
+                    .map(|pixel| alpha(*pixel))
                     .into_iter()
                     .fold(0, u32::max);
                 *pixel = over(scaled(INK, ink), *pixel);
@@ -607,7 +606,7 @@ fn around(points: &[Point]) -> Rect {
 /// Paint with this much of the night, of 255, lying on it. It covers as much as
 /// it did.
 const fn in_the_shade(paint: Pixel, strength: u32) -> Pixel {
-    mix(paint, scaled(NIGHT, paint >> 24), strength)
+    mix(paint, scaled(NIGHT, alpha(paint)), strength)
 }
 
 #[cfg(test)]
@@ -616,7 +615,7 @@ mod tests {
     use crate::art::riders::dance::posture;
     use crate::art::riders::livery::Livery;
     use crate::art::riders::pose::Pose;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
 
     fn far_apart(a: Point, b: Point) -> f32 {
         length_of([a[0] - b[0], a[1] - b[1]])
@@ -628,7 +627,7 @@ mod tests {
         let places = Part::ALL.map(|part| part.piece().on_the_sheet);
         for (n, place) in places.iter().enumerate() {
             assert_eq!(
-                place.intersection(Rect::of(&sheet)),
+                place.intersection(sheet.bounds()),
                 *place,
                 "{:?}",
                 Part::ALL[n]

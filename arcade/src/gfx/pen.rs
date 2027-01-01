@@ -302,7 +302,7 @@ impl Piece {
 mod tests {
     use super::*;
     use crate::gfx::alphabet::{LETTERS, place_of};
-    use crate::gfx::surface::{CLEAR, unpack};
+    use crate::gfx::colour::{CLEAR, unpack};
 
     const HEAVY: Pen = Pen { height: 40, thick: 9, edge: 3 };
     const LIGHT: Pen = Pen { height: 21, thick: 3, edge: 2 };

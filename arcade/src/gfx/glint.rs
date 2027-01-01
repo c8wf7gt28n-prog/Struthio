@@ -30,8 +30,7 @@ pub fn glint(reach: f32, light: Pixel) -> Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::rgb;
-    use crate::gfx::surface::{CLEAR, unpack};
+    use crate::gfx::colour::{CLEAR, rgb, unpack};
 
     #[test]
     fn a_glint_is_white_at_heart_and_fades_along_its_rays() {

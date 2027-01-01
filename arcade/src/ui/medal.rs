@@ -172,7 +172,7 @@ impl Medal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
 
     const METAL: [Pixel; 3] = [0xFFFF_FFFF, 0xFF80_8080, 0xFF40_4040];
 

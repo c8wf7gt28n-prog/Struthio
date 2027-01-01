@@ -1,6 +1,5 @@
 //! A rectangle of frame pixels. It may lie partly or wholly off a surface:
 //! drawing keeps only the part that is on it.
-use super::Surface;
 
 /// `w` pixels across and `h` down from its top-left corner at (`x`, `y`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -14,11 +13,6 @@ pub struct Rect {
 impl Rect {
     pub const fn new(x: i32, y: i32, w: i32, h: i32) -> Rect {
         Rect { x, y, w, h }
-    }
-
-    /// The whole of a surface.
-    pub fn of(surface: &Surface) -> Rect {
-        Rect::new(0, 0, surface.width() as i32, surface.height() as i32)
     }
 
     /// The first column to its right.

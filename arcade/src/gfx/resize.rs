@@ -1,6 +1,6 @@
 //! A picture made larger or smaller: for fitting art to the frame once, when it
 //! is loaded. Sprites are never resized as they are drawn.
-use super::surface::{pack, unpack};
+use super::colour::{pack, unpack};
 use super::{Pixel, Surface};
 
 /// Red, green, blue and alpha, on their way to being blended.

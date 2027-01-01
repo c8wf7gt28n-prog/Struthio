@@ -506,7 +506,7 @@ fn spring(along: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::art::decode;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
 
     /// The old game's four shockwaves of each kind, strongest first, are on
     /// this row of its recorded sheet.

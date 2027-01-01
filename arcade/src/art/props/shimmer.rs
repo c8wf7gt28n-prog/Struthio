@@ -118,7 +118,7 @@ fn hoop_at(at: Point) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
 
     #[test]
     fn a_shimmer_is_a_star_white_at_heart_that_stands_on_its_hoop() {

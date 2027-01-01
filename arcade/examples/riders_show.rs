@@ -10,7 +10,7 @@
 use std::path::Path;
 use std::time::Instant;
 use struthio::art::riders::{Gait, Livery, Picture, Pose, Riders};
-use struthio::gfx::surface::opaque;
+use struthio::gfx::colour::opaque;
 use struthio::gfx::{Pixel, Rect, Stamp, Surface, png};
 use struthio::sim::state::Side;
 use struthio::sim::{Input, State, step};

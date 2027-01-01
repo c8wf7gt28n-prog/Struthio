@@ -188,7 +188,7 @@ fn share(part: f32) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::{CLEAR, unpack};
+    use crate::gfx::colour::{CLEAR, unpack};
 
     /// A map with a white stripe from pole to pole down its middle, on black.
     fn striped() -> Surface {

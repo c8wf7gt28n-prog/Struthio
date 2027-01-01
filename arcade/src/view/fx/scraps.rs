@@ -284,7 +284,7 @@ fn paint(
     within: Rect,
 ) {
     let whole = Rect::new(left, top, SIDE as i32, SIDE as i32);
-    let seen = whole.intersection(within).intersection(Rect::of(frame));
+    let seen = whole.intersection(within).intersection(frame.bounds());
     for y in seen.y..seen.bottom() {
         let shades = &shape[(y - top) as usize][(seen.x - left) as usize..];
         let row = &mut frame.row_mut(y as usize)
@@ -407,7 +407,7 @@ mod tests {
         let shapes = Shapes::draw();
         let shown = |age: f32| {
             let mut frame = Surface::filled(768, 200, BLACK);
-            let field = Rect::of(&frame);
+            let field = frame.bounds();
             scrap.draw(
                 age,
                 &mut Sight {

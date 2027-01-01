@@ -1,52 +1,9 @@
-//! A picture in memory: premultiplied RGBA, row by row, in the byte order a
-//! browser canvas reads, so a finished frame reaches the screen untouched.
-
-/// One pixel: red in the low byte, then green, blue and alpha in the high
-/// byte, the colour already multiplied by the alpha.
-pub type Pixel = u32;
-
-/// Nothing at all: fully transparent.
-pub const CLEAR: Pixel = 0;
-
-/// A pixel from colour that is already multiplied by its alpha.
-pub const fn pack(red: u8, green: u8, blue: u8, alpha: u8) -> Pixel {
-    u32::from_le_bytes([red, green, blue, alpha])
-}
-
-/// The four bytes of a pixel: red, green, blue, alpha.
-pub const fn unpack(pixel: Pixel) -> [u8; 4] {
-    pixel.to_le_bytes()
-}
-
-/// A solid colour.
-pub const fn opaque(red: u8, green: u8, blue: u8) -> Pixel {
-    pack(red, green, blue, 255)
-}
-
-/// A pixel from a colour and how much of it there is, as image files store it.
-pub const fn premultiply(red: u8, green: u8, blue: u8, alpha: u8) -> Pixel {
-    /// The nearest whole number to `channel * alpha / 255`, with no division in
-    /// it.
-    const fn scale(channel: u8, alpha: u8) -> u8 {
-        let product = channel as u32 * alpha as u32 + 128;
-        ((product + (product >> 8)) >> 8) as u8
-    }
-    pack(scale(red, alpha), scale(green, alpha), scale(blue, alpha), alpha)
-}
-
-/// A pixel as image files store it: red, green, blue, alpha, the colour divided
-/// back out of the alpha.
-pub fn straight(pixel: Pixel) -> [u8; 4] {
-    let [red, green, blue, alpha] = unpack(pixel);
-    if alpha == 0 || alpha == 255 {
-        return [red, green, blue, alpha];
-    }
-    let divided = |channel: u8| {
-        ((u32::from(channel) * 255 + u32::from(alpha) / 2) / u32::from(alpha))
-            .min(255) as u8
-    };
-    [divided(red), divided(green), divided(blue), alpha]
-}
+//! A picture in memory: a grid of pixels, row after row from the top, in the
+//! byte order a browser canvas reads, so a finished frame reaches the screen
+//! untouched.
+use super::colour::{CLEAR, opaque, premultiply, straight};
+use super::{Pixel, Rect};
+use std::fmt;
 
 /// A rectangle of pixels.
 #[derive(Clone, PartialEq, Eq)]
@@ -71,38 +28,34 @@ impl Surface {
     /// the colour not yet multiplied by the alpha. Panics if there are not four
     /// for each pixel.
     pub fn from_rgba(width: usize, height: usize, rgba: &[u8]) -> Surface {
-        assert_eq!(
-            rgba.len(),
-            width * height * 4,
-            "a {width} by {height} picture is {} bytes",
-            width * height * 4
-        );
-        let pixels = rgba
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|&[red, green, blue, alpha]| {
-                premultiply(red, green, blue, alpha)
-            })
-            .collect();
-        Surface { width, height, pixels }
+        Surface::from_bytes(width, height, rgba, |[red, green, blue, alpha]| {
+            premultiply(red, green, blue, alpha)
+        })
     }
 
     /// A solid surface from red, green, blue bytes. Panics if there are not
     /// three for each pixel.
     pub fn from_rgb(width: usize, height: usize, rgb: &[u8]) -> Surface {
+        Surface::from_bytes(width, height, rgb, |[red, green, blue]| {
+            opaque(red, green, blue)
+        })
+    }
+
+    /// A surface whose every pixel is made from the next `EACH` bytes.
+    fn from_bytes<const EACH: usize>(
+        width: usize,
+        height: usize,
+        bytes: &[u8],
+        pixel: impl Fn([u8; EACH]) -> Pixel,
+    ) -> Surface {
+        let long = width * height * EACH;
         assert_eq!(
-            rgb.len(),
-            width * height * 3,
-            "a {width} by {height} picture is {} bytes",
-            width * height * 3
+            bytes.len(),
+            long,
+            "a {width} by {height} picture is {long} bytes"
         );
-        let pixels = rgb
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|&[red, green, blue]| opaque(red, green, blue))
-            .collect();
+        let (each, _) = bytes.as_chunks();
+        let pixels = each.iter().map(|bytes| pixel(*bytes)).collect();
         Surface { width, height, pixels }
     }
 
@@ -112,6 +65,15 @@ impl Surface {
 
     pub fn height(&self) -> usize {
         self.height
+    }
+
+    /// The whole of it, as a rectangle with its top-left corner at (0, 0).
+    pub fn bounds(&self) -> Rect {
+        Rect::new(0, 0, self.width as i32, self.height as i32)
+    }
+
+    pub fn at(&self, x: usize, y: usize) -> Pixel {
+        self.pixels[y * self.width + x]
     }
 
     /// Every pixel, row after row.
@@ -131,7 +93,8 @@ impl Surface {
         &mut self.pixels[y * self.width..(y + 1) * self.width]
     }
 
-    /// The rows from the top down.
+    /// The rows from the top down. A surface of no width has none, and
+    /// `chunks_exact` cannot cut rows of nothing.
     pub fn rows(&self) -> impl ExactSizeIterator<Item = &[Pixel]> {
         self.pixels.chunks_exact(self.width.max(1))
     }
@@ -140,8 +103,17 @@ impl Surface {
         self.pixels.chunks_exact_mut(self.width.max(1))
     }
 
-    pub fn at(&self, x: usize, y: usize) -> Pixel {
-        self.pixels[y * self.width + x]
+    /// The part of each row that lies inside `area`, with the row's number.
+    /// This is where shapes, stamps and cutouts are cut off at the edges.
+    pub(super) fn runs_within(
+        &mut self,
+        area: Rect,
+    ) -> impl Iterator<Item = (i32, &mut [Pixel])> {
+        let seen = area.intersection(self.bounds());
+        let rows = if seen.is_empty() { 0..0 } else { seen.y..seen.bottom() };
+        self.rows_mut().skip(seen.y as usize).zip(rows).map(move |(row, y)| {
+            (y, &mut row[seen.x as usize..seen.right() as usize])
+        })
     }
 
     /// The bytes an image file holds: red, green, blue, alpha, the colour
@@ -151,9 +123,9 @@ impl Surface {
     }
 }
 
-impl std::fmt::Debug for Surface {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Surface({} by {})", self.width, self.height)
+impl fmt::Debug for Surface {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(out, "Surface({} by {})", self.width, self.height)
     }
 }
 
@@ -175,21 +147,6 @@ mod tests {
             &[199, 100, 50, 128],
             "half-seen colour comes back within one step"
         );
-    }
-
-    #[test]
-    fn colour_is_multiplied_by_its_alpha_to_the_nearest_step() {
-        for (channel, alpha) in (0..=255u8)
-            .flat_map(|channel| (0..=255u8).map(move |alpha| (channel, alpha)))
-        {
-            let nearest =
-                (f64::from(channel) * f64::from(alpha) / 255.0).round() as u8;
-            assert_eq!(
-                premultiply(channel, 0, 0, alpha),
-                pack(nearest, 0, 0, alpha),
-                "{channel} by {alpha}"
-            );
-        }
     }
 
     #[test]

@@ -73,16 +73,15 @@ impl Passing for Glitter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, WHITE};
-    use crate::gfx::surface::unpack;
-    use crate::gfx::{Rect, Surface};
+    use crate::gfx::Surface;
+    use crate::gfx::colour::{BLACK, WHITE, unpack};
     use crate::view::fx::air::Drift;
     use crate::view::fx::scraps::Shapes;
 
     /// All the light a speck sheds at an age.
     fn shed(speck: &impl Passing, age: f32) -> u32 {
         let mut frame = Surface::filled(768, 300, BLACK);
-        let field = Rect::of(&frame);
+        let field = frame.bounds();
         let shapes = Shapes::draw();
         let mut sight = Sight {
             frame: &mut frame,

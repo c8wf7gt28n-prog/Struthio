@@ -223,11 +223,11 @@ fn main() {
         layer("the wings", |frame| deck.draw(frame, &layout, &hands, &pulse)),
         layer("dusk at both ends", |frame| dusk::draw(frame, &layout)),
         layer("veil over the frame", |frame| {
-            frame.fill(Rect::of(frame), rgba(0x000000, VEIL))
+            frame.fill(frame.bounds(), rgba(0x000000, VEIL))
         }),
         layer("card, paused", |frame| card.draw(frame, playfield, 0, 0.5)),
         layer("curtain over the frame", |frame| {
-            frame.fill(Rect::of(frame), rgba(0x000000, 128))
+            frame.fill(frame.bounds(), rgba(0x000000, 128))
         }),
     ];
 

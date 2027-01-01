@@ -233,8 +233,7 @@ fn share(part: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::BLACK;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::{BLACK, unpack};
 
     const STILL: Motion<'static> =
         Motion { moon_turn: 0.0, beat: 0.0, age: 0, taken: &[999; 6] };

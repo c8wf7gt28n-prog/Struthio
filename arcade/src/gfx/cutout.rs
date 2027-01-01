@@ -18,7 +18,7 @@
 //! frame.lay(&arrow, 10, 2, Stamp::OVER.mirrored(true));
 //! assert_eq!((frame.at(25, 3), frame.at(10, 3)), (rgb(0xFFC040), BLACK));
 //! ```
-use super::surface::CLEAR;
+use super::colour::{CLEAR, alpha};
 use super::{Blend, Pixel, Rect, Stamp, Surface, stamp};
 use std::ops::Range;
 
@@ -165,7 +165,7 @@ impl Cutout {
             // Nothing shows through solid paint, so it may as well take the
             // place of what it is laid over.
             let hides =
-                run.solid && how.blend == Blend::Over && how.tint >> 24 == 255;
+                run.solid && how.blend == Blend::Over && alpha(how.tint) == 255;
             let how = if hides {
                 Stamp { blend: Blend::Replace, ..how }
             } else {
@@ -191,7 +191,7 @@ impl Surface {
             "a cutout is laid over what is there, or as light"
         );
         let place = cutout.bounds().moved(x, y);
-        let seen = place.intersection(Rect::of(self));
+        let seen = place.intersection(self.bounds());
         let columns = how.columns_seen(place, seen);
         for (row, onto) in self.runs_within(seen) {
             cutout.lay_row((row - y) as usize, columns.clone(), how, onto);
@@ -250,7 +250,7 @@ enum Kind {
 fn kind(pixel: Pixel) -> Kind {
     match pixel {
         CLEAR => Kind::Clear,
-        _ if pixel >> 24 == 255 => Kind::Solid,
+        _ if alpha(pixel) == 255 => Kind::Solid,
         _ => Kind::Soft,
     }
 }
@@ -344,7 +344,7 @@ mod tests {
         {
             let cutout = Cutout::of(&picture);
             assert_eq!(cutout.picture(), picture);
-            assert_eq!(cutout.bounds(), Rect::of(&picture));
+            assert_eq!(cutout.bounds(), picture.bounds());
         }
     }
 

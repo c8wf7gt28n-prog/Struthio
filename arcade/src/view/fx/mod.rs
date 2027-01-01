@@ -16,7 +16,7 @@ use crate::art::riders::{Feathers, Livery, PLAYERS_OWN};
 use crate::gfx::chance::chance;
 use crate::gfx::colour::rgb;
 use crate::gfx::light::dimmed;
-use crate::gfx::{Pixel, Point, Rect, Surface};
+use crate::gfx::{Pixel, Point, Surface};
 use crate::sim::State;
 use crate::sim::event::{Award, Death, Event};
 use crate::sim::rules::BIRD;
@@ -569,7 +569,7 @@ impl Effects {
     /// Draws what is in the air over the world already drawn. The wide light of
     /// a blow is left out unless it may be `flashing`.
     pub fn draw(&self, frame: &mut Surface, shot: &Shot, flashing: bool) {
-        let field = Rect::of(frame);
+        let field = frame.bounds();
         let mut sight = Sight {
             frame,
             shapes: &self.shapes,

@@ -8,9 +8,8 @@ use super::card::{Card, Choice, Tone};
 use super::palette::{CYAN, WHITE};
 use super::{plate, trim};
 use crate::art::decode;
-use crate::gfx::colour::{BLACK, lit, scaled};
+use crate::gfx::colour::{BLACK, lit, scaled, unpack};
 use crate::gfx::shape::glow;
-use crate::gfx::surface::unpack;
 use crate::gfx::{Pixel, Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
 

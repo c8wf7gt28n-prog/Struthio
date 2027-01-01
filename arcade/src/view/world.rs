@@ -378,7 +378,7 @@ impl World {
         }
         self.draw_player(frame, state, shot);
         if shot.scanlines {
-            let whole = Rect::of(frame);
+            let whole = frame.bounds();
             for row in
                 (0..whole.h).skip(SCANLINE_ROWS - 1).step_by(SCANLINE_ROWS)
             {
@@ -440,7 +440,7 @@ impl World {
 
     fn draw_islands(&self, frame: &mut Surface, state: &State, shot: &Shot) {
         let gain = (glow_gain(state.tick, shot.beat) * 255.0) as u32;
-        let whole = Rect::of(frame);
+        let whole = frame.bounds();
         for (number, spot) in shot.places.islands.into_iter().enumerate() {
             let art = self.islands.art(number);
             for [left, top] in art.places(spot, shot.places.view) {
@@ -468,7 +468,7 @@ impl World {
     /// The rings there to be taken, each in its light, and those just taken
     /// flying apart.
     fn draw_rings(&self, frame: &mut Surface, state: &State, shot: &Shot) {
-        let whole = Rect::of(frame);
+        let whole = frame.bounds();
         let lay = |frame: &mut Surface, placed: Vec<Placed>| {
             placed.iter().for_each(|placed| placed.draw(frame));
         };

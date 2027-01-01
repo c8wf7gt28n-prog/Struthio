@@ -3,8 +3,7 @@
 //! each, and its green and alpha in another, so one multiplication serves two
 //! channels and nothing spills from one into the next.
 use crate::gfx::Pixel;
-use crate::gfx::colour::{PAIR, stopped};
-use crate::gfx::surface::{pack, unpack};
+use crate::gfx::colour::{PAIR, pack, stopped, unpack};
 
 /// The whole of a glow, in the 256ths that `lift` and `dim` count in.
 pub(super) const FULL_GAIN: u32 = 256;
@@ -61,7 +60,7 @@ pub(super) fn lit(pixel: Pixel, light: [u8; 3]) -> Pixel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::opaque;
+    use crate::gfx::colour::opaque;
 
     #[test]
     fn lift_adds_a_share_of_the_glow_and_stops_at_white() {

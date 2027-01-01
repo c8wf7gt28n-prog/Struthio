@@ -9,7 +9,7 @@
 use std::path::Path;
 use std::time::Instant;
 use struthio::art::islands::{Glow, IslandArt, Islands, glow_gain};
-use struthio::gfx::surface::{opaque, unpack};
+use struthio::gfx::colour::{opaque, unpack};
 use struthio::gfx::{Pixel, Surface, png};
 use struthio::sim::tower::{ISLAND_COUNT, ISLANDS};
 use struthio::view::camera::{FLOOR_TOP, SCREEN, SUMMIT_TOP, View, column};
