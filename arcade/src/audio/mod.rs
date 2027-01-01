@@ -10,15 +10,16 @@
 //! the big moments and muffles it while the game is paused or the rider is
 //! down. It also keeps the two volumes the player sets.
 //!
-//! | file       | what it is                                                   |
-//! |------------|--------------------------------------------------------------|
-//! | `voice`    | the ten voices, as a table                                   |
-//! | `note`     | one note on a voice, sample by sample                        |
-//! | `sound`    | the notes of each sound, and the instrument that plays them  |
-//! | `cue`      | how each sound stands beside the others                      |
-//! | `call`     | which sound an event calls for, from where and how high      |
-//! | `music`    | where the music loop is, and how loud and open it is to be   |
-//! | `director` | what is heard of all that, and when                          |
+//! | file       | what it is                                                  |
+//! |------------|-------------------------------------------------------------|
+//! | `voice`    | the ten voices, as a table                                  |
+//! | `note`     | one note on a voice, sample by sample                       |
+//! | `sound`    | the notes of each sound, and the instrument that plays them |
+//! | `tempo`    | the beat of the music, for all that keeps time with it      |
+//! | `cue`      | how each sound stands beside the others                     |
+//! | `call`     | which sound an event calls for, from where and how high     |
+//! | `music`    | how loud and how open the music should be                   |
+//! | `director` | what is heard of all that, and when                         |
 //!
 //! A session uses it like this:
 //!
@@ -47,7 +48,8 @@
 //! // The player turns the music down in the settings.
 //! director.set_music_volume(Volume::new(3));
 //! requests.extend(director.requests());
-//! assert!(matches!(requests.last(), Some(Request::Music(music)) if music.playing));
+//! let Some(Request::Music(music)) = requests.last() else { panic!() };
+//! assert!(music.playing);
 //! ```
 mod call;
 mod cue;
@@ -55,6 +57,7 @@ mod director;
 mod music;
 mod note;
 mod sound;
+mod tempo;
 mod voice;
 
 pub use director::{Director, Moment};

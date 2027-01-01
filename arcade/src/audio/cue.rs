@@ -1,7 +1,7 @@
 //! How each sound stands beside the others: what is heard first when much
 //! happens at once, what waits for the music, and what may be turned away.
-use super::music::BEAT_MS;
 use super::sound::Sound;
+use super::tempo::BEAT_MS;
 
 /// How one sound stands beside the others.
 pub(super) struct Cue {
@@ -14,8 +14,8 @@ pub(super) struct Cue {
     pub step_ms: Option<f64>,
     /// It is always played, however much is ringing.
     pub protected: bool,
-    /// Each playing is moved by up to this many semitones, so that a sound heard
-    /// often is not always the same.
+    /// Each playing is moved by up to this many semitones, so that a sound
+    /// heard often is not always the same.
     pub jitter_semitones: u8,
     /// The sound is not begun again within this long. No sound is begun twice
     /// in the same frame: the two would only be one, louder.

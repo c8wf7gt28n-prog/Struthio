@@ -1,17 +1,14 @@
-//! The music: where its loop is, for all that keeps time with it, and how loud
-//! and how open it should be. It opens with a run, goes next door while the game
-//! is paused and under water while the rider is down, and dips under the big
-//! moments.
+//! The music: how loud and how open it should be. It opens with a run, goes
+//! next door while the game is paused and under water while the rider is down,
+//! and dips under the big moments.
 use super::call::PLAYER;
 use crate::host::{Music, Request};
 use crate::save::Volume;
 use crate::sim::event::Event;
 use crate::sim::state::State;
 
-/// The music loop, as the director knows it.
+/// The music loop, as the director wants it.
 pub(super) struct MusicLoop {
-    /// Where it was last said to be.
-    heard: Option<Heard>,
     pub volume: Volume,
     pub occasion: Occasion,
     pub paused: bool,
@@ -20,12 +17,6 @@ pub(super) struct MusicLoop {
     dip: Option<Dip>,
     /// What the host was last asked for.
     asked: Music,
-}
-
-/// Where the loop was said to be, in milliseconds from its start, and when.
-struct Heard {
-    loop_ms: f64,
-    at_ms: f64,
 }
 
 /// What the session is showing, as far as the music cares.
@@ -37,21 +28,6 @@ pub(super) enum Occasion {
     Over,
 }
 
-/// The loop is at 120 beats a minute.
-pub(super) const BEAT_MS: f64 = 500.0;
-/// Its first beat lands this far into the file, measured from its hi-hats.
-const FIRST_BEAT_MS: f64 = 148.0;
-/// The loop is 160 seconds long; its last beat runs over the join into the
-/// first.
-const LOOP_MS: f64 = 160_000.0;
-/// How quickly the flash of a beat dies away: the old game's own figure.
-const BEAT_DECAY: f64 = 9.2;
-/// A step counts from this long before it lands: a sound held for it is then
-/// let go when it is nearer than half a frame, not only after it.
-const LEAD_MS: f64 = 8.0;
-/// With no word of the music for this long, it is taken to have stopped.
-const LOST_MS: f64 = 250.0;
-
 /// `Music`'s gain at the loudest volume. At the usual volume it is the old
 /// game's 0.56.
 const MUSIC_FULL_GAIN: f32 = 0.875;
@@ -62,7 +38,6 @@ impl MusicLoop {
     /// Silent, as at the title, until it is asked for.
     pub fn new() -> MusicLoop {
         MusicLoop {
-            heard: None,
             volume: Volume::USUAL,
             occasion: Occasion::Title,
             paused: false,
@@ -75,34 +50,6 @@ impl MusicLoop {
                 glide_ms: 0,
             },
         }
-    }
-
-    /// The host says that the loop is `loop_ms` from its start.
-    pub fn heard_at(&mut self, loop_ms: f64, now_ms: f64) {
-        self.heard = Some(Heard { loop_ms, at_ms: now_ms });
-    }
-
-    /// Where the loop is, in milliseconds from its start, if it is playing.
-    fn place(&self, now_ms: f64) -> Option<f64> {
-        let heard = self.heard.as_ref()?;
-        (now_ms - heard.at_ms < LOST_MS).then_some(heard.loop_ms)
-    }
-
-    /// Which step of the loop has begun, if it is playing, when each is
-    /// `step_ms` long.
-    pub fn step(&self, step_ms: f64, now_ms: f64) -> Option<i64> {
-        let into_the_beats = self.place(now_ms)? + LEAD_MS - FIRST_BEAT_MS;
-        let step = (into_the_beats / step_ms).floor() as i64;
-        Some(step.rem_euclid((LOOP_MS / step_ms) as i64))
-    }
-
-    /// 1 as a beat lands, dying away before the next, and 0 while no music
-    /// plays.
-    pub fn beat(&self, now_ms: f64) -> f32 {
-        let Some(loop_ms) = self.place(now_ms) else { return 0.0 };
-        let into_the_beat =
-            ((loop_ms - FIRST_BEAT_MS) / BEAT_MS).rem_euclid(1.0);
-        (-into_the_beat * BEAT_DECAY).exp() as f32
     }
 
     /// Starts an occasion afresh.
@@ -132,12 +79,14 @@ impl MusicLoop {
                 self.dip = Some(dip);
             }
         }
+
         if events.iter().any(|event| matches!(event, Event::PlayerDeath(_))) {
             self.fallen = true;
         } else if self.fallen && state.player.active() {
             self.fallen = false;
-            glide_ms.get_or_insert(RISE_GLIDE_MS);
+            glide_ms = glide_ms.or(Some(RISE_GLIDE_MS));
         }
+
         self.retuned(glide_ms?)
     }
 
@@ -202,8 +151,8 @@ struct Dip {
     release_ms: u16,
 }
 
-/// The dip an event calls for, if any, as the old game made them. Its curve went
-/// down to `depth`, and the music followed it half the way.
+/// The dip an event calls for, if any, as the old game made them. Its curve
+/// went down to `depth`, and the music followed it half the way.
 fn dip_under(event: &Event, now_ms: f64) -> Option<Dip> {
     let (depth, attack_ms, hold_ms, release_ms) = match *event {
         Event::Ring { .. } | Event::GoldRing => (0.82, 6, 12, 110),

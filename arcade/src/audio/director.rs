@@ -7,6 +7,7 @@ use super::cue::Cue;
 use super::music::{MusicLoop, Occasion, taper};
 use super::note::interval;
 use super::sound::{Instrument, Sound};
+use super::tempo::Tempo;
 use crate::host::Request;
 use crate::save::Volume;
 use crate::sim::event::Event;
@@ -78,6 +79,9 @@ const VOLUME_GLIDE_MS: u16 = 100;
 const MOST_RINGING: usize = 32;
 /// And this many of them could be notes that hold on.
 const MOST_SUSTAINED: usize = 10;
+/// What the jitter's dice begin with. Any number would do, were it always the
+/// same.
+const JITTER_SEED: u32 = 0x5712_0717;
 
 /// Decides what is heard. See the module's example for a session's use of it.
 pub struct Director {
@@ -85,6 +89,7 @@ pub struct Director {
     /// How loud the sounds are; the music has a volume of its own.
     volume: Volume,
     music: MusicLoop,
+    tempo: Tempo,
     /// What it knows of each sound, by id.
     known: [Known; Sound::ALL.len()],
     ringing: Vec<Ringing>,
@@ -131,10 +136,11 @@ impl Director {
             now_ms: 0.0,
             volume: Volume::USUAL,
             music: MusicLoop::new(),
+            tempo: Tempo::default(),
             known: Sound::ALL.map(known),
             ringing: Vec::new(),
             waiting: Vec::new(),
-            dice: 0x5712_0717,
+            dice: JITTER_SEED,
             requests: Vec::new(),
         }
     }
@@ -164,7 +170,7 @@ impl Director {
     /// `Signal::MusicAt`.
     pub fn music_at(&mut self, loop_ms: f64) {
         if loop_ms.is_finite() {
-            self.music.heard_at(loop_ms, self.now_ms);
+            self.tempo.heard_at(loop_ms, self.now_ms);
         }
         self.settle();
     }
@@ -172,7 +178,7 @@ impl Director {
     /// The music's beat, for the lights that keep time with it: 1 as it lands,
     /// dying away before the next, and 0 while no music plays.
     pub fn beat(&self) -> f32 {
-        self.music.beat(self.now_ms)
+        self.tempo.beat(self.now_ms)
     }
 
     /// Hears one tick of the rules: its events, and the state they left.
@@ -233,7 +239,7 @@ impl Director {
     fn settle(&mut self) {
         self.ringing.retain(|ringing| ringing.until_ms > self.now_ms);
         for waiting in std::mem::take(&mut self.waiting) {
-            let step = self.music.step(waiting.step_ms, self.now_ms);
+            let step = self.tempo.step(waiting.step_ms, self.now_ms);
             if step != Some(waiting.step) || self.now_ms >= waiting.give_up_ms {
                 self.play(waiting.call);
             } else {
@@ -251,7 +257,7 @@ impl Director {
     /// there is any.
     fn ask(&mut self, call: Call) {
         if let Some(step_ms) = Cue::of(call.sound).step_ms
-            && let Some(step) = self.music.step(step_ms, self.now_ms)
+            && let Some(step) = self.tempo.step(step_ms, self.now_ms)
         {
             let give_up_ms = self.now_ms + step_ms;
             self.waiting.push(Waiting { call, step_ms, step, give_up_ms });
@@ -289,7 +295,7 @@ impl Director {
     fn has_room(&self, sustained: bool) -> bool {
         let held = self.ringing.iter().filter(|ringing| ringing.sustained);
         self.ringing.len() < MOST_RINGING
-            && !(sustained && held.count() >= MOST_SUSTAINED)
+            && (!sustained || held.count() < MOST_SUSTAINED)
     }
 
     /// A whole number of semitones up or down, as the old game drew them.
@@ -304,7 +310,7 @@ impl Director {
 
 #[cfg(test)]
 mod tests {
-    use super::super::music::BEAT_MS;
+    use super::super::tempo::BEAT_MS;
     use super::*;
     use crate::host::Music;
     use crate::sim::event::Death;

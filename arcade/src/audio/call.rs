@@ -119,7 +119,7 @@ const WORLD_WIDTH_PX: i64 = 256;
 /// A rider's middle is this far right of where its body is counted from.
 const RIDER_MIDDLE_PX: i64 = 14;
 
-/// Where a body is heard that is counted from `x`.
+/// Where a body at `x` is heard.
 fn body_pan(x: i64) -> f32 {
     let subpixels_a_pixel = WRAP / WORLD_WIDTH_PX;
     let middle_px = (x / subpixels_a_pixel + RIDER_MIDDLE_PX) % WORLD_WIDTH_PX;
