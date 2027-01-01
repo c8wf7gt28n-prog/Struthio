@@ -7,8 +7,9 @@
 //!
 //! - A second wing that comes soon after the first joins its beat
 //!   ([`Thumbs::join`]).
-//! - If that beat has flown by then, it is straightened in the air, and the
-//!   bird, which has turned the way of its first wing, turns back.
+//! - If that beat has flown by then, it is straightened in the air. It has
+//!   turned the bird the way of its first wing; if that wing is still down, the
+//!   bird turns back.
 //! - When both are let go, the wing that is lifted last does not steer at once
 //!   ([`Thumbs::steer`]).
 //!

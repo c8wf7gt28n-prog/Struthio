@@ -196,8 +196,8 @@ impl Controls {
     }
 
     /// Something happened outside. `now_ms` is the time of the frame the
-    /// signal arrived in, on any steady millisecond clock; two wings are one
-    /// beat by it. Signals that are not about controls are ignored.
+    /// signal arrived in, on any steady clock: it decides whether two presses
+    /// are one beat. Signals that are not about controls are ignored.
     pub fn hear(&mut self, signal: &Signal, now_ms: f64) {
         self.now_ms = now_ms;
         match signal {
