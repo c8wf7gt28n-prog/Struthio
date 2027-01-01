@@ -30,7 +30,7 @@ pub(super) struct Habits {
     pub grip_ticks: i64,
     /// A rival's height is read wrong by up to this many pixels.
     pub misjudgement_px: i64,
-    /// Looks in a hundred after which the mind wanders, and the next come late.
+    /// Looks in a hundred after which the mind wanders, and the next comes late.
     pub lapses_percent: i64,
     /// With a rival coming down on it, it stops dead and rises straight up. A
     /// pilot that has not learned this gives way.

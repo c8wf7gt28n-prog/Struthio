@@ -6,17 +6,6 @@ use crate::sim::rules::BIRD;
 use crate::sim::state::{Body, Platform, Side};
 use crate::sim::tower::{CEILING_Y, GOLD_RING, GROUND};
 
-const WORLD_WIDTH_PX: i64 = WRAP / 256;
-/// The middle of a bird, from its top left corner; and from there, how far it
-/// is up to its head and down to its feet.
-const MIDDLE: Spot =
-    Spot { x: (BIRD.left + BIRD.right) / 2, y: (BIRD.top + BIRD.bottom) / 2 };
-const HEAD_PX: i64 = MIDDLE.y - BIRD.top;
-const FEET_PX: i64 = BIRD.bottom - MIDDLE.y;
-/// What a pixel of flying costs: across is cheap, height is not.
-const ACROSS_COST: i64 = 2;
-const HEIGHT_COST: i64 = 3;
-
 /// A place in the tower. Birds, riders and eggs are all placed by the middle
 /// of the bird that would stand where they are, so two on one spot touch.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -25,11 +14,22 @@ pub(super) struct Spot {
     pub y: i64,
 }
 
+const WORLD_WIDTH_PX: i64 = WRAP / 256;
+/// The middle of a bird, from the corner its body is placed by; and from there,
+/// how far it is up to its head and down to its feet.
+const MIDDLE_X: i64 = (BIRD.left + BIRD.right) / 2;
+const MIDDLE_Y: i64 = (BIRD.top + BIRD.bottom) / 2;
+const HEAD_PX: i64 = MIDDLE_Y - BIRD.top;
+const FEET_PX: i64 = BIRD.bottom - MIDDLE_Y;
+/// What a pixel of flying costs: across is cheap, height is not.
+const ACROSS_COST: i64 = 2;
+const HEIGHT_COST: i64 = 3;
+
 impl Spot {
     pub fn of(body: &Body) -> Spot {
         Spot {
-            x: body.x.div_euclid(256) + MIDDLE.x,
-            y: body.y.div_euclid(256) + MIDDLE.y,
+            x: body.x.div_euclid(256) + MIDDLE_X,
+            y: body.y.div_euclid(256) + MIDDLE_Y,
         }
     }
 
@@ -146,6 +146,7 @@ const TIRED_COST: i64 = 2;
 pub(super) fn perch(state: &State, me: Spot, goal: Spot, climb: i64) -> Spot {
     let foothold = |island: &Platform| {
         let Ledge { left, right, top, .. } = Ledge::seen_from(me, island);
+        // Straight up or down, or as near to that as there is ground.
         let across = 0i64.clamp(left + FOOTHOLD_PX, right - FOOTHOLD_PX);
         me.moved(across, top - FEET_PX)
     };

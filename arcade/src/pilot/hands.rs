@@ -1,4 +1,4 @@
-//! The pilot's hands: every tick they keep the course its eyes have set.
+//! The pilot's hands: every tick they keep the course its mind has set.
 use super::sight::Spot;
 use super::{Detour, Pilot, Purpose};
 use crate::sim::Input;
@@ -57,7 +57,7 @@ impl Detour {
     }
 }
 
-/// The stick is left alone this close to the aim, and the wings are.
+/// This close to the aim the stick is left alone, and so are the wings.
 const NEAR_ENOUGH_PX: i64 = 3;
 
 impl Pilot {
@@ -102,7 +102,7 @@ const JUST_BELOW_PX: i64 = 20;
 const DETOUR_FALL: i64 = 300;
 /// Giving way, it keeps its wings beating until it rises this fast: every
 /// sideways beat is a shove out of the rival's path.
-const SIDESTEP_SPEED: i64 = 100;
+const GIVE_WAY_SPEED: i64 = 100;
 
 impl Pilot {
     /// Whether the wings beat: when it falls faster than it lets itself, and
@@ -125,11 +125,12 @@ impl Pilot {
     }
 
     /// The fastest it lets itself fall, with the aim that far below. Less than
-    /// nothing is a climb.
+    /// nothing is a climb, and with `MAX_FALL` the wings stay still: nothing
+    /// falls faster.
     fn fall_allowed(&self, player: &Player, below: i64) -> i64 {
         match self.course.purpose {
             Purpose::Uppercut => -CLIMB_SPEED,
-            Purpose::GiveWay => -SIDESTEP_SPEED,
+            Purpose::GiveWay => -GIVE_WAY_SPEED,
             Purpose::Rest if player.grounded.is_some() => MAX_FALL,
             _ if below < -LONG_CLIMB_PX => -LONG_CLIMB_SPEED,
             _ if below < -NEAR_ENOUGH_PX => -CLIMB_SPEED,

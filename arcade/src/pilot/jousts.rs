@@ -15,6 +15,7 @@ pub(super) struct Rival {
 }
 
 impl Pilot {
+    /// Every rival in the saddle.
     pub(super) fn rivals(&mut self, state: &State) -> Vec<Rival> {
         let mounted = state.actors.iter().filter(|a| a.life == Life::Mounted);
         mounted.map(|a| self.judge(&a.body)).collect()
@@ -34,7 +35,8 @@ impl Pilot {
 const SAFE_SHIMMER_TICKS: i64 = 30;
 /// With less wing than this it keeps what is left: no fighting.
 pub(super) const WINDED_BEATS: i64 = 6;
-/// A joust is only surely won from this many pixels above the rival.
+/// A joust is only surely won from this many pixels above the rival, for it may
+/// yet beat its wings.
 const SURE_HEIGHT_PX: i64 = 6;
 /// A rival coming down can be met by rising straight up, with this much sky
 /// above clear of islands.
@@ -117,11 +119,8 @@ const STRIKE_HEIGHT_PX: i64 = 8;
 const RISE_ABOVE_PX: i64 = 12;
 /// It aims where the rival will be this many ticks on.
 const LEAD_TICKS: i64 = 8;
-/// A dart dives well on a rival this far below.
-const DART_BELOW_PX: RangeInclusive<i64> = 20..=44;
 
-/// The course to come down on a rival from above, if it is placed for one:
-/// with a dart, if the pilot is free to dive.
+/// The course to come down on a rival from above, if it lies right for one.
 pub(super) fn strike(player: &Player, rival: &Rival) -> Option<Course> {
     let me = Spot::of(&player.body);
     let (across, below) = (me.across(rival.spot), me.below(rival.spot));
@@ -134,10 +133,19 @@ pub(super) fn strike(player: &Player, rival: &Rival) -> Option<Course> {
     }
     let lead = (rival.vx * LEAD_TICKS).div_euclid(256);
     let aim = rival.spot.moved(lead, -STRIKE_HEIGHT_PX);
-    let free = player.grounded.is_none() && player.body.vy < FAST_FALL;
-    // The rules' own dart finds a rival in the cone below, on one side.
+    let dart = dart_side(player, across, below);
+    Some(Course { dart, ..Course::to(Purpose::Reach, aim) })
+}
+
+/// A dart dives well on a rival this far below.
+const DART_BELOW_PX: RangeInclusive<i64> = 20..=44;
+
+/// The side to dart down, with a rival that far across and below: the rules'
+/// own dart finds it there, in the cone under the bird.
+fn dart_side(player: &Player, across: i64, below: i64) -> Option<Side> {
+    // On its feet it cannot dive, and falling fast it does already.
+    let can_dive = player.grounded.is_none() && player.body.vy < FAST_FALL;
     let in_cone =
         DART_BELOW_PX.contains(&below) && across != 0 && across.abs() <= below;
-    let dart = (free && in_cone).then_some(Side::of(across));
-    Some(Course { dart, ..Course::to(Purpose::Reach, aim) })
+    (can_dive && in_cone).then_some(Side::of(across))
 }

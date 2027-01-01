@@ -1,4 +1,4 @@
-//! The pilot's eyes: what it makes of the screen each time it looks.
+//! The pilot's mind: what it makes of the screen each time it looks.
 use super::jousts::{WINDED_BEATS, strike};
 use super::sight::{self, Spot};
 use super::{Course, Detour, Pilot, Progress, Purpose};
@@ -28,19 +28,22 @@ impl Pilot {
     }
 }
 
-/// So long without getting nearer the ring, and it stops chasing rivals and
-/// eggs...
+/// So long without getting nearer the ring, and it leaves rivals and eggs
+/// alone.
 const PATIENCE_TICKS: i64 = 240;
-/// ...and so long, and it tries its luck to one side...
+/// So long, and it strays to one side, for luck...
 const STUCK_TICKS: i64 = 360;
-/// ...for so long and up to so much more. The count then goes on from here.
-const WANDER_TICKS: i64 = 50;
-const WANDER_MORE_TICKS: i64 = 60;
+/// ...for at least this long, and by chance up to so much longer.
+const STRAY_TICKS: i64 = 50;
+const STRAY_MORE_TICKS: i64 = 60;
+/// The count then goes on from here, so the next time it strays sooner.
 const UNSTUCK_TICKS: i64 = 200;
 /// Getting nearer by no more than this is not progress.
 const PROGRESS_PX: i64 = 2;
 
 impl Pilot {
+    /// Notes whether it has come nearer the ring. When it has not for too
+    /// long, it strays.
     fn follow_progress(&mut self, me: Spot, ring: Spot) {
         let distance = me.distance(ring);
         let so_far = &mut self.progress;
@@ -48,16 +51,17 @@ impl Pilot {
             *so_far = Progress { ring, nearest_px: distance, stalled_ticks: 0 };
         }
         if so_far.stalled_ticks > STUCK_TICKS && self.detour.is_none() {
+            // From here on any way out is progress.
             so_far.nearest_px = distance;
             so_far.stalled_ticks = UNSTUCK_TICKS;
-            self.wander();
+            self.stray();
         }
     }
 
     /// Flies off to one side for a while, whatever is there.
-    fn wander(&mut self) {
+    fn stray(&mut self) {
         let side = if self.draw(2) == 0 { Side::Left } else { Side::Right };
-        let ticks = WANDER_TICKS + self.draw(WANDER_MORE_TICKS);
+        let ticks = STRAY_TICKS + self.draw(STRAY_MORE_TICKS);
         self.detour = Some(Detour { side, ticks });
     }
 }
@@ -79,9 +83,8 @@ impl Pilot {
             self.resting = false;
         } else if wing < TIRED_BEATS && !self.resting {
             self.resting = true;
-            // The next look will find it nearer than this: its patience starts
-            // afresh.
-            self.progress.nearest_px = i64::MAX;
+            // Its patience starts afresh.
+            self.progress = Progress::default();
         }
     }
 

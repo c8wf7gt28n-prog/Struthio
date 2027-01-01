@@ -1,17 +1,17 @@
 //! A bird that flies itself: the attract mode and the long test flights.
 //!
 //! Once a tick the pilot is shown the game, and answers with the stick and the
-//! wings. It climbs for the rings, comes down on rivals it is above (with a
-//! dart, when one is placed for it), gives way to rivals above it (or, once it
-//! has learned to, meets them rising straight up, which beats any one of them),
+//! wings. It climbs for the rings, comes down on rivals below it (with a dart,
+//! when they lie right for one), gives way to rivals above it (or, once it has
+//! learned to, meets them rising straight up, which beats any one of them),
 //! fetches eggs, and lands to get its breath back. It flies like a person: it
 //! takes in the screen only every so often, its wing beats are a little late,
 //! it misjudges heights, and now and then its mind wanders. How much of each
 //! is its [`Skill`].
 //!
-//! Its eyes (`eyes.rs`) set a course each time it looks, and its hands
-//! (`hands.rs`) keep to it every tick. How it meets a rival is in `jousts.rs`,
-//! and how it reads the tower in `sight.rs`.
+//! Each time it looks, its mind (`mind.rs`) sets a course, and its hands
+//! (`hands.rs`) keep to it every tick. What it sees of the tower is in
+//! `sight.rs`, and how it meets a rival in `jousts.rs`.
 //!
 //! A pilot carries its own seeded chance, so the same pilot shown the same
 //! states always flies the same flight:
@@ -28,9 +28,9 @@
 //! }
 //! assert!(state.climb.go, "ten seconds in, it has long since taken off");
 //! ```
-mod eyes;
 mod hands;
 mod jousts;
+mod mind;
 mod sight;
 mod skill;
 
@@ -45,14 +45,16 @@ use skill::Habits;
 #[derive(Clone, Debug)]
 pub struct Pilot {
     habits: Habits,
+    /// Its own dice.
     chance: u32,
     /// Ticks until it looks at the screen again.
     looks_in: i64,
     course: Course,
     progress: Progress,
+    /// It grew tired, and is not yet rested.
     resting: bool,
     detour: Option<Detour>,
-    /// The side the stick is held to, and for how many ticks it must stay.
+    /// The side the stick is held to, and how many ticks it must stay there.
     stick: Option<Side>,
     grip: i64,
     /// Ticks until its wings are ready to beat again.
@@ -83,7 +85,8 @@ enum Purpose {
     Uppercut,
 }
 
-/// How the flight for a ring is going.
+/// How the flight for a ring is going. By default it is for no ring there is,
+/// and the next look begins it.
 #[derive(Clone, Debug, Default)]
 struct Progress {
     ring: Spot,
