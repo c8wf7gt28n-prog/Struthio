@@ -172,7 +172,7 @@ fn a_run_about_to_end() -> Vec<Signal> {
         life: Life::Mounted,
         body: above,
         facing: -1,
-        phase: 0,
+        plan: struthio::sim::rivals::Plan::default(),
         timer: 0,
         rng_draws: 0,
         awarded: Some(false),

@@ -4,12 +4,13 @@
 //! under that key; and a save that a forger has signed properly still cannot
 //! hold a state that panics the rules.
 use std::path::PathBuf;
+use struthio::fingerprint::fingerprint;
 use struthio::host::Signal;
 use struthio::save::json::Json;
 use struthio::save::run::{self, Rejected};
 use struthio::save::{Memory, Run, Saved, Seat, Settings, Slot};
 use struthio::sim::state::Flap;
-use struthio::sim::{Input, State, digest, step};
+use struthio::sim::{Input, State, step};
 
 /// A small generator of whole numbers, the same every run.
 struct Dice(u64);
@@ -293,8 +294,7 @@ fn forged(text: &str, dice: &mut Dice) -> String {
             ("checksum", Json::Text(checksum.into())),
         ])
     };
-    let checksum =
-        digest::sha256_hex(signed(&"0".repeat(64)).canonical().as_bytes());
+    let checksum = fingerprint(signed(&"0".repeat(64)).canonical().as_bytes());
     signed(&checksum).written()
 }
 

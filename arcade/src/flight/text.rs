@@ -20,8 +20,8 @@
 //! exactly what `Flight::to_text` writes is damaged.
 use super::verification::Verification;
 use super::{Flight, LONGEST_FLIGHT_TICKS};
+use crate::fingerprint::fingerprint;
 use crate::sim::Input;
-use crate::sim::digest::sha256_hex;
 use crate::sim::state::{Flap, Side};
 use std::fmt;
 
@@ -141,7 +141,7 @@ pub(super) fn write(flight: &Flight) -> String {
 }
 
 fn check_of(text: &[u8]) -> String {
-    let mut digest = sha256_hex(text);
+    let mut digest = fingerprint(text);
     digest.truncate(CHECK_DIGITS);
     digest
 }

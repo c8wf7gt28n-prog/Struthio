@@ -6,7 +6,7 @@
 //! exactly what the old game's physics found (`golden/layout.txt`).
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
-use struthio::sim::physics::{Area, platform_at};
+use struthio::sim::physics::Area;
 use struthio::sim::rules::{BIRD, FLAP_COOLDOWN};
 use struthio::sim::state::{Flap, Platform, Player};
 
@@ -65,9 +65,7 @@ struct Survey {
 impl Survey {
     fn at(tick: i64) -> Survey {
         let mut state = State::new(1);
-        state.platforms = std::array::from_fn(|i| {
-            platform_at(&ISLANDS[i], ISLANDS[i].offset() + tick)
-        });
+        state.platforms = ISLANDS.each_ref().map(|i| i.at(i.offset() + tick));
         let (programs, rings) = (programs(), rings());
         let mut survey = Survey::default();
         for from in 0..ISLAND_COUNT {

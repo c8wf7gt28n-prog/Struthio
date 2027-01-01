@@ -1,5 +1,5 @@
-//! How rivals fly: every class has its nerve, every ghost its idea of where to
-//! go.
+//! How rivals fly: every class has its nerve, and every ghost its own idea of
+//! where to go.
 use super::physics::short_way;
 use super::rng;
 use super::rules::*;
@@ -12,41 +12,22 @@ pub struct Intent {
     pub flap: bool,
 }
 
-/// A decision and how long it stands, packed into `Actor::phase`.
-#[derive(Clone, Copy)]
+/// What a rival has made up its mind to do, and for how long.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Plan {
-    /// Ticks until it thinks again.
-    window: i64,
+    /// Ticks it still stands after this one.
+    pub window: i64,
+    /// Ticks until its wings are ready to beat again.
     pub flap_cooldown: i64,
-    wants_flap: bool,
-    dir: i64,
+    pub wants_flap: bool,
+    /// Where it steers: -1 to the left, 1 to the right, 0 neither.
+    pub dir: i64,
 }
 
-impl Plan {
-    pub fn unpack(phase: i64) -> Plan {
-        Plan {
-            window: phase >> 7,
-            flap_cooldown: (phase >> 3) & 15,
-            wants_flap: phase & 4 != 0,
-            dir: [0, -1, 1, 0][(phase & 3) as usize],
-        }
-    }
-
-    fn pack(self) -> i64 {
-        let dir = match self.dir {
-            -1 => 1,
-            1 => 2,
-            _ => 0,
-        };
-        (self.window << 7)
-            | (self.flap_cooldown << 3)
-            | (i64::from(self.wants_flap) << 2)
-            | dir
-    }
-}
-
+/// One tick of a rival: it thinks again when its plan has run out, and beats
+/// its wings when it wants to and they are ready.
 pub fn fly(state: &mut State, index: usize) -> Intent {
-    let mut plan = Plan::unpack(state.actors[index].phase);
+    let mut plan = state.actors[index].plan;
     if plan.window == 0 {
         plan = decide(state, index);
     } else {
@@ -59,70 +40,95 @@ pub fn fly(state: &mut State, index: usize) -> Intent {
     } else {
         plan.flap_cooldown = (plan.flap_cooldown - 1).max(0);
     }
-    actor.phase = plan.pack();
+    actor.plan = plan;
     Intent { dir: plan.dir, flap }
 }
 
+/// A rival this close to the column it makes for does not steer.
+const NEAR_ENOUGH: i64 = 2 * 256;
+/// A hunting rival thinks again after this many ticks.
+const HUNTING_WINDOW: i64 = 4;
+/// Any other waits longer, by this much for every tier below the highest.
+const WINDOW_PER_TIER: i64 = 3;
+/// A rival whose feet are this little above the lava beats its wings, whatever
+/// it wanted.
+const LAVA_MARGIN_PX: i64 = 24;
+/// Inky mirrors the player about a point this far above it.
+const MIRROR_ABOVE_PX: i64 = 40;
+
 fn decide(state: &mut State, index: usize) -> Plan {
     let (player, active) = (state.player.body, state.player.active());
-    // A little above the player: where a lance wants to be.
-    let centre_y = player.y - 40 * 256;
-    let actor = &mut state.actors[index];
-    let hunting = actor.timer >= STALL_HUNT;
+    let mirror_y = player.y - MIRROR_ABOVE_PX * 256;
     let draw = rng::next(&mut state.rng);
+    let actor = &mut state.actors[index];
     actor.rng_draws += 1;
 
+    // Where it would like to be, and which way that is.
+    let hunting = actor.timer >= STALL_HUNT;
+    let ghost = if hunting { Ghost::Blinky } else { actor.ghost };
+    let (target_x, target_y) = target(ghost, &actor.body, &player, mirror_y);
     let (patience, climb_margin) = match actor.class {
         Class::Bounder => (24, -10),
         Class::Hunter => (12, -2),
         Class::Shadow => (8, 4),
     };
-    let ghost = if hunting { Ghost::Blinky } else { actor.ghost };
-    let (target_x, target_y) = target(ghost, &actor.body, &player, centre_y);
     let dx = short_way(actor.body.x, target_x);
-    let mut dir = if dx.abs() > 512 { dx.signum() } else { 0 };
+    let mut dir = if dx.abs() > NEAR_ENOUGH { dx.signum() } else { 0 };
     let mut wants_flap = target_y - actor.body.y < climb_margin * 256;
 
+    // Its mood: now and then it turns away, or beats its wings for no reason,
+    // and the lower its tier the more often it forgets to steer.
     let mood = draw & 15;
-    let second_thoughts = match actor.class {
+    let turns_away = match actor.class {
         Class::Bounder => mood == 0,
         Class::Hunter => false,
         Class::Shadow => mood & 3 == 0,
     };
-    if second_thoughts {
+    if turns_away {
         dir = -dir;
     }
     wants_flap |= mood == 15;
     if i64::from((draw >> 4) % 6) > actor.tier && !hunting {
         dir = 0;
     }
+
+    // With nobody there it waits, a little above where the player fell.
     if !active {
         dir = 0;
-        wants_flap = actor.body.y > centre_y;
+        wants_flap = actor.body.y > mirror_y;
     }
-    // Never into the lava.
-    wants_flap |= actor.body.y + 25 * 256 > (LAVA_Y_PX - 24) * 256;
-    let window =
-        if hunting { 4 } else { (patience + (5 - actor.tier) * 3).max(4) };
+    // And never into the lava.
+    let feet = actor.body.y + BIRD.bottom * 256;
+    wants_flap |= feet > (LAVA_Y_PX - LAVA_MARGIN_PX) * 256;
+
+    let slower = (HIGHEST_TIER - actor.tier) * WINDOW_PER_TIER;
+    let window = if hunting { HUNTING_WINDOW } else { patience + slower };
     Plan { window, flap_cooldown: 0, wants_flap, dir }
 }
 
-fn target(ghost: Ghost, me: &Body, player: &Body, centre_y: i64) -> (i64, i64) {
+/// Pinky and Inky look this many ticks ahead of the player.
+const LOOK_AHEAD: i64 = 4;
+/// Clyde, this near the player, makes for a corner this far above it.
+const SHY_PX: i64 = 72;
+const CORNERS_X_PX: [i64; 2] = [24, 232];
+const CORNER_ABOVE_PX: i64 = 70;
+
+/// Where a ghost would like to be: four ideas, after four famous ones.
+fn target(ghost: Ghost, me: &Body, player: &Body, mirror_y: i64) -> (i64, i64) {
     const CENTRE_X: i64 = 128 * 256;
-    const SHY_RADIUS: i64 = 72 * 256;
-    let ahead = (player.x + 4 * player.vx, player.y + 4 * player.vy);
+    let there = (player.x, player.y);
+    let ahead =
+        (player.x + LOOK_AHEAD * player.vx, player.y + LOOK_AHEAD * player.vy);
+    let near = short_way(me.x, player.x).abs() <= SHY_PX * 256
+        && (player.y - me.y).abs() <= SHY_PX * 256;
     match ghost {
-        Ghost::Blinky => (player.x, player.y),
+        Ghost::Blinky => there,
         Ghost::Pinky => ahead,
-        Ghost::Inky => (2 * CENTRE_X - ahead.0, 2 * centre_y - ahead.1),
-        Ghost::Clyde => {
-            let near = short_way(me.x, player.x).abs() <= SHY_RADIUS
-                && (player.y - me.y).abs() <= SHY_RADIUS;
-            if !near {
-                return (player.x, player.y);
-            }
-            let corner = if me.x < CENTRE_X { 24 } else { 232 };
-            (corner * 256, (player.y.div_euclid(256) - 70) * 256)
+        Ghost::Inky => (2 * CENTRE_X - ahead.0, 2 * mirror_y - ahead.1),
+        Ghost::Clyde if near => {
+            let corner = CORNERS_X_PX[usize::from(me.x >= CENTRE_X)];
+            (corner * 256, (player.y.div_euclid(256) - CORNER_ABOVE_PX) * 256)
         }
+        Ghost::Clyde => there,
     }
 }

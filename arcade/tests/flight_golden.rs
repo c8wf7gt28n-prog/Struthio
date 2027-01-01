@@ -5,13 +5,15 @@
 //! the bird's lives before every tick. That is a device of the tests and no
 //! part of the game, so those two prove the text and nothing else; the replay,
 //! the proof of a stored flight and the ghost are shown on the two mortal runs.
+mod digest;
+
 use struthio::flight::{
     self, Flight, Ghost, LONGEST_REPLAY_TICKS, Recorder, Replay, Verdict,
     Verification,
 };
 
 use struthio::sim::state::Shell;
-use struthio::sim::{Input, State, digest, step};
+use struthio::sim::{Input, State, step};
 
 /// A golden run: its name, the input byte of every tick, and its digest chain.
 struct Golden {

@@ -12,7 +12,6 @@
 use super::pose::{Move, Pose, UPRIGHT};
 use crate::sim::State;
 use crate::sim::physics::{self, WRAP, short_way};
-use crate::sim::rivals::Plan;
 use crate::sim::rules::{BIRD, FLAP_COOLDOWN};
 use crate::sim::state::{Actor, Body, Lava, Life, Platform};
 use crate::view::camera::ACROSS;
@@ -204,7 +203,7 @@ impl Doing {
     }
 
     fn rival(rival: &Actor, state: &State) -> Doing {
-        let cooldown = Plan::unpack(rival.phase).flap_cooldown;
+        let cooldown = rival.plan.flap_cooldown;
         Doing {
             tick: state.tick,
             body: rival.body,
@@ -564,7 +563,7 @@ mod tests {
             life: Life::Mounted,
             body: state.player.body,
             facing: 1,
-            phase: 0,
+            plan: crate::sim::rivals::Plan::default(),
             timer: 0,
             rng_draws: 0,
             awarded: None,

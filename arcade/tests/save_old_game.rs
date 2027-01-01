@@ -9,11 +9,13 @@
 //! that this is still what this game writes.
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use struthio::fingerprint;
 use struthio::host::{Request, Signal};
 use struthio::save::run::Rejected;
+use struthio::save::state;
 use struthio::save::{Memory, Run, Seat, Settings, Slot, Volume};
 use struthio::sim::state::{Flap, Shell};
-use struthio::sim::{Input, State, digest, step};
+use struthio::sim::{Input, State, step};
 
 /// How far every restored run was flown on.
 const FLOWN_ON_TICKS: i64 = 2400;
@@ -88,7 +90,7 @@ fn input(tick: i64) -> Input {
 
 /// The old game's fingerprint of a state.
 fn fingerprint(state: &State) -> String {
-    digest::sha256_hex(digest::state_json(state).as_bytes())
+    fingerprint::fingerprint(state::write(state).as_bytes())
 }
 
 /// A restored run flown on as the old game resumes it: off the pause screen

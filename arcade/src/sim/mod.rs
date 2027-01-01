@@ -1,6 +1,5 @@
 //! The game itself, without a picture or a sound: `step` turns a state and one
 //! input into the next state, sixty times a second, always the same way.
-pub mod digest;
 pub mod event;
 pub mod physics;
 pub mod rivals;

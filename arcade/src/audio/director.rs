@@ -1214,7 +1214,7 @@ mod tests {
             life: Life::Hatching,
             body: Body { x: 230 * 256, y: 0, vx: 0, vy: 0 },
             facing: 1,
-            phase: 0,
+            plan: crate::sim::rivals::Plan::default(),
             timer: 0,
             rng_draws: 0,
             awarded: Some(false),

@@ -562,7 +562,7 @@ mod tests {
                 vy: speed[1],
             },
             facing: 1,
-            phase: 0,
+            plan: crate::sim::rivals::Plan::default(),
             timer: 0,
             rng_draws: 0,
             awarded: Some(false),

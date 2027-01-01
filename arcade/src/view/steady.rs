@@ -70,7 +70,6 @@ fn carried(body: &Body, on: Option<usize>, state: &State) -> Spot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sim::physics::platform_at;
     use crate::sim::rules::BIRD;
     use crate::sim::tower::Axis;
 
@@ -88,8 +87,7 @@ mod tests {
     #[test]
     fn an_island_is_drawn_within_a_pixel_of_where_the_rules_have_it() {
         for (island, tick) in cycles() {
-            let (seen, felt) =
-                (place(island, tick), platform_at(island, tick).rect);
+            let (seen, felt) = (place(island, tick), island.at(tick).rect);
             let apart =
                 [0, 1].map(|axis| (seen[axis] - felt[axis] * SUBPIXELS).abs());
             assert!(
@@ -126,7 +124,7 @@ mod tests {
             })
             .expect("one bobs");
         for tick in 0..300 {
-            state.platforms[bobbing] = platform_at(&ISLANDS[bobbing], tick);
+            state.platforms[bobbing] = ISLANDS[bobbing].at(tick);
             state.player.body.y =
                 (state.platforms[bobbing].rect[1] - BIRD.bottom) * SUBPIXELS;
             state.player.grounded = Some(bobbing);

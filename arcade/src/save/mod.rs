@@ -67,6 +67,7 @@ mod records;
 pub mod run;
 mod settings;
 mod slots;
+pub mod state;
 
 pub use best_flight::FLIGHT_LIMIT_BYTES;
 
@@ -362,7 +363,7 @@ fn is_ours(key: &str) -> bool {
 mod tests {
     use super::*;
     use crate::sim::state::Flap;
-    use crate::sim::{Input, digest, step};
+    use crate::sim::{Input, step};
 
     /// The flight the old game's save tests fly.
     fn input(tick: i64) -> Input {
@@ -477,10 +478,7 @@ mod tests {
             .clone();
         fly(&mut flown_on, 3600..6000);
         fly(&mut restored, 3600..6000);
-        assert_eq!(
-            digest::state_json(&restored),
-            digest::state_json(&flown_on)
-        );
+        assert_eq!(state::write(&restored), state::write(&flown_on));
     }
 
     #[test]

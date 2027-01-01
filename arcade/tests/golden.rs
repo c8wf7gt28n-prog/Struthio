@@ -8,12 +8,13 @@
 //!
 //! The last test is the table of contents: every event the rules can send,
 //! and every turn of theirs that sends none, is on record somewhere.
+mod digest;
+
 use std::collections::BTreeMap;
 use struthio::save;
-use struthio::sim::event::Value;
 use struthio::sim::rules::STALL_HUNT;
 use struthio::sim::state::{Life, Shell};
-use struthio::sim::{Event, Input, State, digest, step};
+use struthio::sim::{Event, Input, State, step};
 
 /// The chain's link is on record after every this many ticks, and at the end.
 const LINK_EVERY: usize = 600;
@@ -135,20 +136,14 @@ fn tally<'a>(lines: impl Iterator<Item = &'a str>) -> Seen {
 
 /// An event's label: its type, and the field that says which sort it is.
 fn label(event: &Event) -> String {
-    let fields = event.fields();
+    let fields = digest::spelled(event);
     let text = |key: &str| {
-        fields.iter().find_map(|(name, value)| match value {
-            Value::Text(text) if *name == key => Some(*text),
-            _ => None,
-        })
+        let field = fields.iter().find(|(name, _)| *name == key);
+        field.map(|(_, value)| value.trim_matches('"'))
     };
     let kind = text("type").expect("every event has a type");
-    let gold = fields.iter().any(|(name, _)| *name == "gold").then_some("GOLD");
-    match ["kind", "cause", "reason", "side"]
-        .into_iter()
-        .find_map(text)
-        .or(gold)
-    {
+    let sort = ["kind", "cause", "reason", "side"].into_iter().find_map(text);
+    match sort.or(text("gold").map(|_| "GOLD")) {
         Some(sort) => format!("{kind}:{sort}"),
         None => kind.to_string(),
     }
@@ -169,7 +164,7 @@ fn moments(
     let brooding = |a: &struthio::sim::state::Actor| {
         a.life == Life::Mounted
             && a.timer >= STALL_HUNT - 1
-            && a.phase >> 7 == 0
+            && a.plan.window == 0
     };
     let cap = after.rules().cap;
     let waiting = after.climb.go

@@ -10,7 +10,7 @@
 //! pictures come at a ragged cadence (doubled, skipped, and after long stalls).
 use std::fmt::Write;
 use struthio::art::riders::{Gait, Move, Pose};
-use struthio::sim::digest::sha256_hex;
+use struthio::fingerprint;
 use struthio::sim::state::{Body, Life};
 use struthio::sim::{Event, Input, State, step};
 
@@ -74,7 +74,7 @@ fn poses(gait: &mut Gait, state: &State, hurt: bool) -> String {
 }
 
 fn fingerprint(text: &str) -> String {
-    sha256_hex(text.as_bytes())[..16].to_string()
+    fingerprint::fingerprint(text.as_bytes())[..16].to_string()
 }
 
 fn replay(

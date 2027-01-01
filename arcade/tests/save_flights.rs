@@ -2,10 +2,12 @@
 //! again, and every few hundred ticks the run is saved, the tab is closed,
 //! and the run that comes back flies on in place of the one that was saved.
 //! Each flight must still end on the last link of its recorded chain.
+mod digest;
+
 use std::collections::BTreeMap;
 use struthio::host::{Request, Signal};
 use struthio::save::{Memory, Seat, run};
-use struthio::sim::{Input, State, digest, step};
+use struthio::sim::{Input, State, step};
 
 /// Ticks between saves: not a divisor of any island's period, so the saves
 /// fall all round the islands' cycles.

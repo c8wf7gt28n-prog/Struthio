@@ -3,6 +3,8 @@
 //! round allows, none far from the player, none seen to arrive; the player
 //! always in the tower and on the screen; rounds that follow one another
 //! cleanly; and a run that can be saved and read back at any moment.
+mod digest;
+
 use std::collections::BTreeSet;
 use struthio::pilot::{Pilot, Skill};
 use struthio::save;
@@ -14,7 +16,7 @@ use struthio::sim::tower::{
     DESPAWN_DISTANCE, GROUND_Y, ISLANDS, RING_SETS, TOP_Y,
 };
 
-use struthio::sim::{State, digest, step};
+use struthio::sim::{State, step};
 use struthio::view::camera::{Camera, FLOOR_TOP, SCREEN, SUMMIT_TOP};
 
 /// Flights are saved at every checkpoint the rules ask for, and this often

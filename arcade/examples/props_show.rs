@@ -323,7 +323,7 @@ fn actor(life: Life, timer: i64) -> Actor {
         life,
         body: Body::default(),
         facing: 1,
-        phase: 0,
+        plan: struthio::sim::rivals::Plan::default(),
         timer,
         rng_draws: 0,
         awarded: None,

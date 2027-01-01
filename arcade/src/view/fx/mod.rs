@@ -646,7 +646,7 @@ mod tests {
             life: Life::Mounted,
             body,
             facing: 1,
-            phase: 0,
+            plan: crate::sim::rivals::Plan::default(),
             timer: 0,
             rng_draws: 0,
             awarded: None,

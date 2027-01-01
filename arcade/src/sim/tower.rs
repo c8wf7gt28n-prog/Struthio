@@ -1,8 +1,9 @@
 //! The tower: one hand-placed map, eight screens tall, from the grid floor to
 //! the moon; ten ring placements; and how each round gets harder.
 //!
-//! The world is 256 px wide and wraps. `y` runs from the ground up to the moon.
-use super::state::Class;
+//! The world is 256 px wide and wraps. `y` grows downwards: the ground is at
+//! 336 and the moon far below zero.
+use super::state::{Class, Platform};
 
 pub const GROUND_Y: i64 = 336;
 pub const TOP_Y: i64 = 360 - 8 * 192;
@@ -50,26 +51,22 @@ pub enum Axis {
     Down,
 }
 
-/// An island at rest, 8 pixels thick.
-const fn island(id: &'static str, [x, y, w]: [i64; 3], look: usize) -> Island {
-    Island { id, rect: [x, y, w, 8], look, mirror: false, swing: None }
-}
-
 impl Island {
-    const fn mirrored(self) -> Island {
-        Island { mirror: true, ..self }
-    }
-
-    /// It drifts from side to side.
-    const fn drifting(self, reach: i64, period: i64, offset: i64) -> Island {
-        let swing = Swing { axis: Axis::Across, reach, period, offset };
-        Island { swing: Some(swing), ..self }
-    }
-
-    /// It bobs up and down.
-    const fn bobbing(self, reach: i64, period: i64, offset: i64) -> Island {
-        let swing = Swing { axis: Axis::Down, reach, period, offset };
-        Island { swing: Some(swing), ..self }
+    /// Where it is, `tick` ticks into its swing.
+    pub fn at(&self, tick: i64) -> Platform {
+        let Some(Swing { axis, reach, period, .. }) = self.swing else {
+            return Platform { tick: 0, rect: self.rect };
+        };
+        let (tick, half) = (tick.rem_euclid(period), period / 2);
+        // Half the swing goes out and half comes back.
+        let out = if tick < half {
+            ease(tick, half)
+        } else {
+            256 - ease(tick - half, half)
+        };
+        let mut rect = self.rect;
+        rect[axis as usize] += reach * 2 * out / 256 - reach;
+        Platform { tick, rect }
     }
 
     /// Ticks of its swing that are over when a run begins.
@@ -77,7 +74,7 @@ impl Island {
         self.swing.map_or(0, |swing| swing.offset)
     }
 
-    /// What a save and a digest call the way it moves.
+    /// What a save calls the way it moves.
     pub fn motion(&self) -> &'static str {
         match self.swing.map(|swing| swing.axis) {
             None => "STATIC",
@@ -87,70 +84,101 @@ impl Island {
     }
 }
 
+/// The way gone after `age` of `whole` ticks, in parts of 256: it sets off
+/// gently and arrives gently.
+fn ease(age: i64, whole: i64) -> i64 {
+    let way = age * 256 / whole;
+    way * way * (3 * 256 - 2 * way) / (256 * 256)
+}
+
+/// A row of the table below: its name; x, y and width; the art it wears, and
+/// whether mirrored; how it swings. Every island is 8 pixels thick.
+const fn island(
+    id: &'static str,
+    [x, y, w]: [i64; 3],
+    look: usize,
+    mirror: bool,
+    swing: Option<Swing>,
+) -> Island {
+    Island { id, rect: [x, y, w, 8], look, mirror, swing }
+}
+
+const PLAIN: bool = false;
+const MIRRORED: bool = true;
+const STILL: Option<Swing> = None;
+
+/// From side to side: how far to either side, ticks there and back, and ticks
+/// of that which are over when a run begins.
+const fn drift(reach: i64, period: i64, offset: i64) -> Option<Swing> {
+    Some(Swing { axis: Axis::Across, reach, period, offset })
+}
+
+/// The same, up and down.
+const fn bob(reach: i64, period: i64, offset: i64) -> Option<Swing> {
+    Some(Swing { axis: Axis::Down, reach, period, offset })
+}
+
 pub const GROUND: usize = 0;
 pub const ISLAND_COUNT: usize = 43;
 
+#[rustfmt::skip]
 pub static ISLANDS: [Island; ISLAND_COUNT] = [
-    Island {
-        id: "GROUND",
-        rect: [0, GROUND_Y, 256, 16],
-        look: 0,
-        mirror: false,
-        swing: None,
-    },
+    Island { id: "GROUND", rect: [0, GROUND_Y, 256, 16], look: 0,
+             mirror: false, swing: STILL },
     // 1 Launch pad: low perches either side of the grid floor.
-    island("T01", [14, 284, 56], 5),
-    island("T02", [182, 280, 54], 4).mirrored(),
-    island("T03", [98, 236, 54], 7),
-    island("T04", [222, 196, 50], 2).mirrored().bobbing(5, 300, 40),
-    island("T05", [34, 188, 52], 1),
+    island("T01", [ 14,   284, 56], 5, PLAIN,    STILL),
+    island("T02", [182,   280, 54], 4, MIRRORED, STILL),
+    island("T03", [ 98,   236, 54], 7, PLAIN,    STILL),
+    island("T04", [222,   196, 50], 2, MIRRORED, bob( 5, 300,  40)),
+    island("T05", [ 34,   188, 52], 1, PLAIN,    STILL),
     // 2 Staircase: a rest island, then steps climbing left to right.
-    island("T06", [98, 148, 88], 9),
-    island("T07", [16, 106, 50], 3).mirrored().drifting(10, 360, 0),
-    island("T08", [200, 98, 50], 7).mirrored(),
-    island("T09", [68, 62, 46], 6).bobbing(6, 320, 120),
-    island("T10", [128, 20, 52], 2),
-    island("T11", [188, -24, 54], 4).mirrored().bobbing(5, 400, 200),
+    island("T06", [ 98,   148, 88], 9, PLAIN,    STILL),
+    island("T07", [ 16,   106, 50], 3, MIRRORED, drift(10, 360,   0)),
+    island("T08", [200,    98, 50], 7, MIRRORED, STILL),
+    island("T09", [ 68,    62, 46], 6, PLAIN,    bob( 6, 320, 120)),
+    island("T10", [128,    20, 52], 2, PLAIN,    STILL),
+    island("T11", [188,   -24, 54], 4, MIRRORED, bob( 5, 400, 200)),
     // 3 Twin columns: two ladders around an open central shaft.
-    island("T12", [18, -50, 52], 1),
-    island("T13", [196, -80, 50], 3).mirrored().bobbing(6, 340, 60),
-    island("T14", [32, -106, 48], 6),
-    island("T15", [186, -136, 54], 7).mirrored().drifting(8, 380, 150),
-    island("T16", [14, -162, 52], 2).mirrored(),
-    island("T17", [200, -192, 48], 6).mirrored().bobbing(6, 300, 220),
-    island("T18", [30, -218, 50], 3),
+    island("T12", [ 18,   -50, 52], 1, PLAIN,    STILL),
+    island("T13", [196,   -80, 50], 3, MIRRORED, bob( 6, 340,  60)),
+    island("T14", [ 32,  -106, 48], 6, PLAIN,    STILL),
+    island("T15", [186,  -136, 54], 7, MIRRORED, drift( 8, 380, 150)),
+    island("T16", [ 14,  -162, 52], 2, MIRRORED, STILL),
+    island("T17", [200,  -192, 48], 6, MIRRORED, bob( 6, 300, 220)),
+    island("T18", [ 30,  -218, 50], 3, PLAIN,    STILL),
     // 4 Rest and drift: a wide landing, then islands that move.
-    island("T19", [96, -256, 96], 9).mirrored(),
-    island("T20", [214, -306, 50], 2).drifting(12, 420, 0),
-    island("T21", [30, -314, 54], 5).mirrored(),
-    island("T22", [124, -360, 54], 4).bobbing(6, 460, 0),
-    island("T23", [30, -404, 50], 1).mirrored(),
+    island("T19", [ 96,  -256, 96], 9, MIRRORED, STILL),
+    island("T20", [214,  -306, 50], 2, PLAIN,    drift(12, 420,   0)),
+    island("T21", [ 30,  -314, 54], 5, MIRRORED, STILL),
+    island("T22", [124,  -360, 54], 4, PLAIN,    bob( 6, 460,   0)),
+    island("T23", [ 30,  -404, 50], 1, MIRRORED, STILL),
     // 5 Staircase back: right to left, across the wrap seam.
-    island("T24", [200, -414, 52], 7),
-    island("T25", [138, -458, 50], 3).mirrored().drifting(10, 360, 90),
-    island("T26", [76, -502, 52], 1),
-    island("T27", [214, -506, 76], 8).mirrored(),
-    island("T28", [14, -546, 54], 4).bobbing(6, 330, 30),
-    island("T29", [208, -590, 48], 6).mirrored().drifting(8, 340, 170),
+    island("T24", [200,  -414, 52], 7, PLAIN,    STILL),
+    island("T25", [138,  -458, 50], 3, MIRRORED, drift(10, 360,  90)),
+    island("T26", [ 76,  -502, 52], 1, PLAIN,    STILL),
+    island("T27", [214,  -506, 76], 8, MIRRORED, STILL),
+    island("T28", [ 14,  -546, 54], 4, PLAIN,    bob( 6, 330,  30)),
+    island("T29", [208,  -590, 48], 6, MIRRORED, drift( 8, 340, 170)),
     // 6 The void: open sky, one rest island and two stones.
-    island("T30", [92, -640, 92], 9),
-    island("T31", [196, -722, 46], 6).drifting(14, 380, 0),
-    island("T32", [24, -736, 50], 2).mirrored().bobbing(6, 360, 110),
+    island("T30", [ 92,  -640, 92], 9, PLAIN,    STILL),
+    island("T31", [196,  -722, 46], 6, PLAIN,    drift(14, 380,   0)),
+    island("T32", [ 24,  -736, 50], 2, MIRRORED, bob( 6, 360, 110)),
     // 7 Crown: an arc of islands with a drifting keystone above.
-    island("T33", [6, -812, 52], 5),
-    island("T34", [200, -816, 52], 4).mirrored(),
-    island("T35", [60, -862, 50], 7).drifting(8, 380, 0),
-    island("T36", [146, -866, 50], 1).mirrored().bobbing(6, 320, 160),
-    island("T37", [92, -912, 76], 8),
-    island("T38", [210, -948, 46], 3).mirrored().drifting(12, 340, 0),
+    island("T33", [  6,  -812, 52], 5, PLAIN,    STILL),
+    island("T34", [200,  -816, 52], 4, MIRRORED, STILL),
+    island("T35", [ 60,  -862, 50], 7, PLAIN,    drift( 8, 380,   0)),
+    island("T36", [146,  -866, 50], 1, MIRRORED, bob( 6, 320, 160)),
+    island("T37", [ 92,  -912, 76], 8, PLAIN,    STILL),
+    island("T38", [210,  -948, 46], 3, MIRRORED, drift(12, 340,   0)),
     // 8 Summit: side perches and the pedestal under the moon.
-    island("T39", [20, -990, 52], 2).drifting(8, 360, 250),
-    island("T40", [104, -1034, 46], 6).mirrored().bobbing(8, 400, 0),
-    island("T41", [8, -1086, 50], 3),
-    island("T42", [150, -1066, 92], 9).mirrored(),
+    island("T39", [ 20,  -990, 52], 2, PLAIN,    drift( 8, 360, 250)),
+    island("T40", [104, -1034, 46], 6, MIRRORED, bob( 8, 400,   0)),
+    island("T41", [  8, -1086, 50], 3, PLAIN,    STILL),
+    island("T42", [150, -1066, 92], 9, MIRRORED, STILL),
 ];
 
 /// Six ring centres for each round; after ten rounds they repeat.
+#[rustfmt::skip]
 pub static RING_SETS: [[[i64; 2]; 6]; 10] = [
     [[126, 204], [160, 70], [110, -150], [100, -316], [176, -560], [130, -760]],
     [[240, 240], [40, 30], [230, -240], [170, -520], [60, -690], [240, -880]],

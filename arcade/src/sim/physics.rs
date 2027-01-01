@@ -60,6 +60,11 @@ impl Area {
     }
 }
 
+/// The same column, counted from the seam of the world.
+pub fn wrapped(x: i64) -> i64 {
+    x.rem_euclid(WRAP)
+}
+
 /// From one x to another by the shorter way round.
 pub fn short_way(from: i64, to: i64) -> i64 {
     let dx = to - from;
@@ -123,7 +128,7 @@ pub fn integrate(
         0
     };
     let from = *body;
-    (body.x, body.y) = ((from.x + from.vx).rem_euclid(WRAP), from.y + from.vy);
+    (body.x, body.y) = (wrapped(from.x + from.vx), from.y + from.vy);
 
     let landed = kept_underfoot(body, mover, world)
         .or_else(|| first_top_crossed(&from, bounds, world));
@@ -139,7 +144,7 @@ pub fn integrate(
             body.vy = HEAD_BUMP_VY;
         }
     }
-    bounce(body, landed, bounds, world);
+    rebound(body, landed, bounds, world);
     landed
 }
 
@@ -198,14 +203,14 @@ fn bump_head(body: &mut Body, from: &Body, mover: &Mover, world: &[Platform]) {
                 (island.bottom - bounds.top * 256, HEAD_BUMP_VY);
             return;
         }
-        body.x = (body.x + nudge).rem_euclid(WRAP);
+        body.x = wrapped(body.x + nudge);
         now = Area::of(body.x, body.y, bounds);
     }
 }
 
 /// Sideways: a body bounces off whatever is still in its way, but for the
 /// island it `landed` on.
-fn bounce(
+fn rebound(
     body: &mut Body,
     landed: Option<usize>,
     bounds: &Bounds,
@@ -221,11 +226,9 @@ fn bounce(
         }
         let Some(shift) = now.shift_over(&island) else { continue };
         if body.vx > 0 {
-            body.x =
-                (island.left - bounds.right * 256 - shift).rem_euclid(WRAP);
+            body.x = wrapped(island.left - bounds.right * 256 - shift);
         } else if body.vx < 0 {
-            body.x =
-                (island.right - bounds.left * 256 - shift).rem_euclid(WRAP);
+            body.x = wrapped(island.right - bounds.left * 256 - shift);
         }
         body.vx = body.vx * WALL_BOUNCE_PERCENT / 100;
         now = Area::of(body.x, body.y, bounds);
@@ -245,20 +248,4 @@ fn corner_nudge(into_left: i64, into_right: i64, reach: i64) -> i64 {
 
 pub fn in_lava(body: &Body, bounds: &Bounds) -> bool {
     body.y + bounds.bottom * 256 >= LAVA_Y_PX * 256
-}
-
-/// An island `tick` ticks into its swing.
-pub fn platform_at(island: &Island, tick: i64) -> Platform {
-    let mut rect = island.rect;
-    let Some(Swing { axis, reach, period, .. }) = island.swing else {
-        return Platform { tick: 0, rect };
-    };
-    let (tick, half) = (tick.rem_euclid(period), period / 2);
-    let ease = |age: i64| {
-        let q = (age * 256 / half).clamp(0, 256);
-        q * q * (768 - 2 * q) / 65536
-    };
-    let q = if tick < half { ease(tick) } else { 256 - ease(tick - half) };
-    rect[axis as usize] += reach * 2 * q / 256 - reach;
-    Platform { tick, rect }
 }

@@ -4,27 +4,29 @@
 //! graphics API: a host hands it time and input, and gets back a finished
 //! picture, sounds to play and things to remember.
 //!
-//! | module   | what it is                                                         |
-//! |----------|--------------------------------------------------------------------|
-//! | `sim`    | the rules: one state, one input, one tick, in integers             |
-//! | `pilot`  | a bird that flies itself: the attract mode and the long test flights |
-//! | `flight` | flights on record: the replay of the last, the ghost of the best   |
-//! | `gfx`    | pixels: the surface everything is drawn on, and the ways of drawing |
-//! | `art`    | the pictures: the islands and the riders, ready to draw            |
-//! | `view`   | the world drawn: what a moment of the game looks like              |
-//! | `photo`  | the photograph of a run: the whole flight in one long exposure     |
-//! | `ui`     | the HUD, the deck and the words drawn around and over the world    |
-//! | `audio`  | the sounds, synthesised, and when to play them                     |
-//! | `input`  | fingers, keys and pads turned into wing beats                      |
-//! | `save`   | what outlives the tab: records, settings and the run in progress   |
-//! | `game`   | the game as a player meets it: screens, runs, sixty ticks a second |
-//! | `host`   | the boundary: what a host tells the game and what the game asks    |
-//! | `web`    | the one host there is today: a browser page                        |
+//! | module        | what it is                                                 |
+//! |---------------|------------------------------------------------------------|
+//! | `sim`         | the rules: one state, one input, one tick, in integers     |
+//! | `pilot`       | a bird that flies itself: the attract mode, the long tests |
+//! | `flight`      | flights on record: the replay, and the ghost of the best   |
+//! | `gfx`         | pixels: the surface, and every way of drawing on it        |
+//! | `art`         | the pictures: the islands and the riders, ready to draw    |
+//! | `view`        | the world drawn: what a moment of the game looks like      |
+//! | `photo`       | the photograph of a run: a whole flight in one exposure    |
+//! | `ui`          | the HUD, the deck and the words over the world             |
+//! | `audio`       | the sounds, made from nothing, and when to play them       |
+//! | `input`       | fingers, keys and pads turned into wing beats              |
+//! | `save`        | what outlives the tab: records, settings, the open run     |
+//! | `game`        | the game as a player meets it: screens, runs, the clock    |
+//! | `host`        | the boundary: what a host tells the game, and is asked     |
+//! | `web`         | the one host there is in here: a browser page              |
+//! | `fingerprint` | a text boiled down to 64 digits, so that damage shows      |
 //!
 //! Nothing below `host` knows a browser exists, and `sim` knows nothing but
 //! itself: the same inputs always fly the same flight.
 pub mod art;
 pub mod audio;
+pub mod fingerprint;
 pub mod flight;
 pub mod game;
 pub mod gfx;

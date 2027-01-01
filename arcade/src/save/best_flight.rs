@@ -2,7 +2,7 @@
 //! module's text and is kept exactly as given; the seal is a line in front of
 //! it carrying its SHA-256, so a flight that comes back cut short or changed
 //! is dropped rather than flown as a ghost that goes wrong half way up.
-use crate::sim::digest::sha256_hex;
+use crate::fingerprint::fingerprint;
 
 /// A longer flight than this is not kept. An hour of play is far shorter.
 pub const FLIGHT_LIMIT_BYTES: usize = 1024 * 1024;
@@ -15,7 +15,7 @@ const CHECKSUM_LENGTH: usize = 64;
 /// The flight as text to store, or `None` if it is too long to keep.
 pub fn seal(flight: &str) -> Option<String> {
     (flight.len() <= FLIGHT_LIMIT_BYTES)
-        .then(|| format!("{SEAL}{} {flight}", sha256_hex(flight.as_bytes())))
+        .then(|| format!("{SEAL}{} {flight}", fingerprint(flight.as_bytes())))
 }
 
 /// The flight that stored text holds, if it is whole and unchanged.
@@ -23,7 +23,7 @@ pub fn open(text: &str) -> Option<&str> {
     let flight = unsealed(text)?;
     let checksum = text.strip_prefix(SEAL)?.get(..CHECKSUM_LENGTH)?;
     (flight.len() <= FLIGHT_LIMIT_BYTES
-        && sha256_hex(flight.as_bytes()) == checksum)
+        && fingerprint(flight.as_bytes()) == checksum)
         .then_some(flight)
 }
 

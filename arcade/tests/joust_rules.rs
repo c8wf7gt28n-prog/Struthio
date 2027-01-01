@@ -34,7 +34,7 @@ fn contact(vx: i64, vy: i64, rival_above_px: i64) -> Outcome {
         life: Life::Mounted,
         body: Body { x: 120 * 256, y: (100 - rival_above_px) * 256, vx: 0, vy },
         facing: -1,
-        phase: 0,
+        plan: struthio::sim::rivals::Plan::default(),
         timer: 0,
         rng_draws: 0,
         awarded: Some(false),
