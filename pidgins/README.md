@@ -38,7 +38,7 @@ cargo xtask audit
 cargo test --locked --release --lib
 ```
 
-The audit checks for all 56 runtime resources. If the artwork is missing, check that `assets/art/birds/flight0.webp` exists and that there is only one `art` folder in the path.
+The audit checks for all 58 runtime resources. If the artwork is missing, check that `assets/art/birds/flight0.webp` exists and that there is only one `art` folder in the path.
 
 | Target | Build from source |
 | --- | --- |
@@ -57,9 +57,9 @@ Collect three Sparks in 19 seconds to start a duel. Hit your rival from above th
 
 ## Work on Pidgin
 
-The [bird studio](tools/birds/main.rs) maps the original [cover painting](tools/birds/painting/cover.webp) onto Pidgin’s [skeleton](tools/birds/painting/joints.rs). The raised wingspan is about 22% shorter than the earlier version. His face, vest and torso keep their proportions across the stroke. Every other bird is the same painting in its own feathers and vest, and each boss wears the head of its portrait. The [cast list](tools/birds/painting/casting.rs) says who wears what.
+The [bird studio](tools/birds/main.rs) maps the original [cover painting](tools/birds/painting/cover.webp) onto Pidgin’s [skeleton](tools/birds/painting/joints.rs). The raised wingspan is about 22% shorter than the earlier version. His face, vest and torso keep their proportions across the stroke. Every other bird is the same painting in its own feathers and vest, and each boss wears the head of its portrait. The [cast list](tools/birds/painting/casting.rs) says who wears what. The studio also paints the same face in other [moods](tools/birds/painting/moods.rs), eyes shutting and the [bill](tools/birds/painting/bill.rs) shutting, as small pieces the game lays over any pose.
 
-All 21 finished sheets are in `assets/art/birds`. To try a change, install FFmpeg with libwebp and render into a separate folder.
+All 22 finished sheets are in `assets/art/birds`. To try a change, install FFmpeg with libwebp and render into a separate folder.
 
 ```sh
 cargo xtask birds target/studio

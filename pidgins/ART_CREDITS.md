@@ -2,6 +2,12 @@
 
 R. A. Peddycoart created the original PIDGINS game and supplied its artwork and audio. Version 6.0 uses the Rust bird studio in `tools/birds` and the Rust production tools in `tools/xtask`. The following original credits are preserved for attribution and historical reference. Mentions of C++, JavaScript or older paths describe earlier releases.
 
+# PIDGINS 6.2 credits
+
+## A face in other moods
+
+The birds blink and shut their bills in 6.2. The lids are the ones the bird studio already painted for the few drawings that blink, in colours matched to the cover (`tools/birds/painting/expression.rs`). They can now close over any pose. The shut bill is the cover's own bill: its lower half is hinged along the line of the mouth and swung up under the upper half. Where the open mouth was, feathers from the cover's forehead are let in and blended into the feathers round them by Poisson image editing (Pérez, Gangnet and Blake, 2003), written out in `tools/birds/painting/bill.rs`. The pieces are in `assets/art/birds/moods.webp`, a row for each of the five birds that wear the cover's face, in that bird's own feathers.
+
 # PIDGINS 6.1 credits
 
 ## The sky above the cover

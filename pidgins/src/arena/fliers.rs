@@ -281,14 +281,17 @@ impl View<'_> {
             }
             let (px, py) = (x * K, self.top + cy * K);
             // A boss keeps the poses of its own choreography as painted.
-            let lean = track
-                .filter(|_| !entrance && !boss)
-                .and_then(|track| track.lean(alpha, self.still));
+            let free = track.filter(|_| !entrance && !boss);
+            let pose = Pose {
+                frame,
+                flip,
+                lean: free.and_then(|track| track.lean(alpha, self.still)),
+                mood: free.map_or_else(Mood::default, |track| track.mood(self.still)),
+            };
             if pilot.is_some() {
-                self.art.pilot(frame, px, py, size * K, flip, lean);
+                self.art.pilot(pose, px, py, size * K);
             } else {
-                self.art
-                    .flying_bird(role, frame, px, py, size * K, flip, lean);
+                self.art.flying_bird(role, pose, px, py, size * K);
             }
             if let Some(phase) = beat {
                 self.crest(s, x, cy, d, phase);

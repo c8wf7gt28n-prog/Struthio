@@ -85,14 +85,24 @@ pub fn birds(dest: &Path) -> Result {
     run(tool(icons).arg(&work.0).stdout(fs::File::create(&rgba)?))?;
     raw(&rgba, &work.path("icons.webp"), 1280, 1792, "92")?;
     files.push("icons.webp".into());
-    files.push("carriage.json".into());
+    // The studio says how large it made the sheet of moods.
+    let moods: serde_json::Value = serde_json::from_slice(&fs::read(work.path("moods.json"))?)?;
+    let side = |i: usize| moods["sheet"][i].as_u64().ok_or("the size of the moods");
+    raw(
+        &work.path("moods.rgba"),
+        &work.path("moods.webp"),
+        side(0)?,
+        side(1)?,
+        "96",
+    )?;
+    files.extend(["moods.webp", "moods.json", "carriage.json"].map(String::from));
     // Only replace existing art after all sheets are encoded.
     fs::create_dir_all(dest)?;
     for name in &files {
         fs::copy(work.path(name), dest.join(name))?;
     }
     println!(
-        "10 birds • 670 poses • 140 portraits • 21 sheets written to {}",
+        "10 birds • 670 poses • 140 portraits • 35 moods • 22 sheets written to {}",
         dest.display()
     );
     Ok(())

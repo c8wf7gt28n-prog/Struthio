@@ -8,6 +8,9 @@ use std::cell::RefCell;
 use std::num::NonZeroU32;
 use std::sync::LazyLock;
 
+mod faces;
+pub use faces::{Bill, Lids, Mood};
+
 macro_rules! pages {
     ($name:literal, $($id:literal),+) => { [$(include_bytes!(concat!("../../assets/art/birds/", $name, $id, ".webp")) as &[u8]),+] }
 }
@@ -65,6 +68,33 @@ impl Setting {
     }
 }
 
+/// How a bird holds itself in a drawing.
+#[derive(Clone, Copy)]
+pub struct Pose {
+    /// The frame of its animation.
+    pub frame: usize,
+    /// Whether it faces left.
+    pub flip: bool,
+    /// In the air, how far its body leans forward from upright, in
+    /// radians: it is turned about its chest to carry itself so. Without a
+    /// lean a pose is drawn as it was painted.
+    pub lean: Option<f32>,
+    /// What its face is doing.
+    pub mood: Mood,
+}
+
+impl Pose {
+    /// A pose as it was painted, with the face of the painting.
+    pub fn painted(frame: usize, flip: bool) -> Self {
+        Self {
+            frame,
+            flip,
+            lean: None,
+            mood: Mood::default(),
+        }
+    }
+}
+
 /// A bird's flight bank, and the soft shape of each of its drawings.
 struct Bank {
     role: usize,
@@ -85,11 +115,12 @@ impl Bank {
 
 pub(super) struct Birds {
     flying: [RefCell<Option<Bank>>; 6],
+    faces: faces::Faces,
     gallery: RefCell<Vec<Page>>,
     icons: Texture2D,
 }
 
-fn pose(frame: usize) -> usize {
+fn drawing(frame: usize) -> usize {
     if frame < 192 {
         POSES[frame]
     } else {
@@ -108,8 +139,9 @@ fn cell(index: usize, columns: usize, size: f32) -> Rect {
 
 /// How a pose carries the body, as the studio drew it: the body's turn from
 /// the attitude of the flight illustration, clockwise in radians, then where
-/// the chest rests in a cell of 96 and the scale of the painting there.
-type Carriage = [f32; 4];
+/// the chest rests in a cell of 96, the scale of the painting there, and
+/// how far the stroke of the wings has heaved the chest down from its rest.
+type Carriage = [f32; 5];
 static CARRIAGE: LazyLock<[Carriage; POSE_COUNT]> = LazyLock::new(|| {
     let rows: Vec<Carriage> =
         serde_json::from_slice(include_bytes!("../../assets/art/birds/carriage.json"))
@@ -140,8 +172,8 @@ fn flight_bounds(index: usize, rect: Rect) -> Rect {
 /// The chest stays where a standing bird's is, whatever the pose, so a body
 /// neither jumps nor tips over as one drawing follows another.
 fn aloft(index: usize, rect: Rect, flip: bool, lean: f32) -> (Rect, f32, Vec2) {
-    let [upright, rest_x, rest_y, standing] = CARRIAGE[0];
-    let [turn, x, y, scale] = CARRIAGE[index];
+    let [upright, rest_x, rest_y, standing, _] = CARRIAGE[0];
+    let [turn, x, y, scale, _] = CARRIAGE[index];
     let side = |x: f32| if flip { 96. - x } else { x };
     let unit = rect.w / 96.;
     let grown = unit * standing / scale;
@@ -283,25 +315,19 @@ impl Birds {
         let mut resident = (0..4).map(Bank::load);
         Self {
             flying: std::array::from_fn(|_| RefCell::new(resident.next())),
+            faces: faces::Faces::load(),
             gallery: RefCell::new(Vec::with_capacity(2)),
             icons: texture(ICONS),
         }
     }
-    /// A bird in `rect`, the box of a standing pose. One in the air that
-    /// leans `lean` radians forward from upright is turned about its chest
-    /// to carry its body so. Without a lean a pose is drawn as it was
-    /// painted.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw(
-        &self,
-        role: usize,
-        frame: usize,
-        rect: Rect,
-        flip: bool,
-        tint: Color,
-        setting: Setting,
-        lean: Option<f32>,
-    ) {
+    /// A bird in `rect`, the box of a standing pose.
+    pub fn draw(&self, role: usize, pose: Pose, rect: Rect, tint: Color, setting: Setting) {
+        let Pose {
+            frame,
+            flip,
+            lean,
+            mood,
+        } = pose;
         // The large title and gallery poses use the full portrait master.
         if setting == Setting::Page && matches!(frame, 194 | 195) {
             self.portrait(role, frame - 188, rect, flip, tint);
@@ -317,7 +343,7 @@ impl Birds {
             *page = Some(Bank::load(role));
         }
         let bank = page.as_ref().unwrap();
-        let index = pose(frame);
+        let index = drawing(frame);
         let side = rect.w;
         let (bounds, turn, about) = match lean {
             Some(lean) => aloft(index, rect, flip, lean),
@@ -331,8 +357,12 @@ impl Birds {
             about,
         };
         let (ink, halo) = (placed(&bank.ink), placed(&bank.halo));
+        let painted = || {
+            ink.plain(&bank.ink, tint);
+            self.faces.draw(role, index, mood, &ink, tint);
+        };
         let Some(Lighting { light, rim, wash }) = setting.lighting() else {
-            return ink.plain(&bank.ink, tint);
+            return painted();
         };
         let lit = |color: Color, strength: f32| Color {
             a: strength * tint.a,
@@ -351,7 +381,7 @@ impl Birds {
             .graded(&bank.halo, fall(1.7, 0.55, rim.1, light.below));
         halo.slipped(vec2(-0.004, -0.018) * side)
             .graded(&bank.halo, fall(-1.7, 0.62, rim.0, light.above));
-        ink.plain(&bank.ink, tint);
+        painted();
         // Across the bird, a little of both.
         halo.graded(&bank.halo, fall(-2.2, 0.5, wash.0, light.above));
         halo.graded(&bank.halo, fall(2., 0.45, wash.1, light.below));
@@ -447,11 +477,17 @@ mod tests {
     fn every_gesture_and_flight_drawing_is_addressable() {
         let mut used = [false; 67];
         for i in 0..202 {
-            used[pose(i)] = true;
+            used[drawing(i)] = true;
         }
         assert!(used.iter().all(|&u| u));
         assert_eq!(
-            [pose(0), pose(1), pose(6), pose(124), pose(201)],
+            [
+                drawing(0),
+                drawing(1),
+                drawing(6),
+                drawing(124),
+                drawing(201)
+            ],
             [0, 1, 3, 42, 66]
         );
     }

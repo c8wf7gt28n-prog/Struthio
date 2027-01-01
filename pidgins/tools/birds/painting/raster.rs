@@ -36,6 +36,11 @@ impl Film {
         let max_y = (p.y.max(q.y).max(r.y).ceil() as usize).min(self.size);
         let du = b.uv - a.uv;
         let dv = c.uv - a.uv;
+        // A sheet shows the bill as it was painted. The game shuts it.
+        let mood = moods::Mood {
+            lids: act.blink,
+            bill: 0.,
+        };
         for y in min_y..max_y {
             let dy = y as f64 + 0.5 - p.y;
             for x in min_x..max_x {
@@ -51,15 +56,14 @@ impl Film {
                     continue;
                 }
                 let uv = a.uv + du * s + dv * t;
-                let Some((mut col, alpha)) = art.sample(part, uv) else {
+                let seen = if part == Body {
+                    art.face(uv, mood)
+                } else {
+                    art.sample(part, uv)
+                };
+                let Some((col, alpha)) = seen else {
                     continue;
                 };
-                if let (Body, Some(lids)) = (part, &art.lids) {
-                    let shut = lids.shut(act.blink);
-                    if shut > 0. {
-                        col = expression::eyelids(uv.x, uv.y, col, shut, lids.frown, &art.feathers);
-                    }
-                }
                 let light = a.light + s * (b.light - a.light) + t * (c.light - a.light);
                 pixel.rgb = pixel.rgb * (1. - alpha) + col * (light * alpha);
                 pixel.alpha = pixel.alpha * (1. - alpha) + alpha;
@@ -100,12 +104,40 @@ impl Film {
 
 impl Action {
     /// How the pose carries the body, whichever bird is drawn in it.
-    pub(crate) fn carriage(&self) -> [f64; 4] {
+    pub(crate) fn carriage(&self) -> [f64; 5] {
         joints::Skeleton::new(self).carriage()
     }
     /// The pose, drawn from the role's own plate.
     pub(crate) fn draw(&self, role: Role, side: usize, ss: usize) -> Vec<u8> {
-        let size = ss * side;
+        self.film(role, ss * side).resolve(ss, self.grounded)
+    }
+    /// How much of a box of the body's painting the pose leaves in view:
+    /// the share of it that no wing is drawn over.
+    #[cfg(test)]
+    pub(super) fn in_view(&self, within: [f64; 4]) -> f64 {
+        let size = 192;
+        let film = self.film(Pidgin, size);
+        let pose = joints::Skeleton::new(self);
+        let [left, top, right, bottom] = within.map(|side| side as i32);
+        let (mut seen, mut all) = (0, 0);
+        for y in (top..bottom).step_by(2) {
+            for x in (left..right).step_by(2) {
+                let uv = v3(f64::from(x), f64::from(y), 0.);
+                if plate(Pidgin).sample(Body, uv).is_none() {
+                    continue;
+                }
+                let at = pose.deform(Body, uv).0 * (size as f64 / 96.);
+                let inside = at.x >= 0. && at.y >= 0. && at.x < size as f64 && at.y < size as f64;
+                // Each part is drawn in a layer of its own depth.
+                let over = |pixel: Pixel| (pixel.z / 1200.).round() as usize > Body as usize + 1;
+                all += 1;
+                seen +=
+                    usize::from(inside && !over(film.pixels[at.y as usize * size + at.x as usize]));
+            }
+        }
+        seen as f64 / f64::from(all.max(1))
+    }
+    fn film(&self, role: Role, size: usize) -> Film {
         let mut frame = Film {
             size,
             pixels: vec![Pixel::default(); size * size],
@@ -150,6 +182,6 @@ impl Action {
                 band.drain(0..cols + 1);
             }
         }
-        frame.resolve(ss, self.grounded)
+        frame
     }
 }

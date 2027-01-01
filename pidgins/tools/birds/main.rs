@@ -8,6 +8,7 @@ mod studio;
 mod surface;
 mod vector;
 
+use painting::moods::Moods;
 use rig::Bird;
 use std::{env, fs, io, path::PathBuf, thread};
 use studio::Studio;
@@ -150,21 +151,57 @@ fn main() -> io::Result<()> {
             eprintln!("Rendered {}", path.display());
         }
     }
+    let sheet = Moods::paint();
+    fs::write(output.join("moods.rgba"), &sheet.rgba)?;
+    fs::write(output.join("moods.json"), moods(&sheet))?;
     fs::write(output.join("carriage.json"), carriage())
 }
 
 /// How each of the 67 poses carries the body, for the game to hold a bird
-/// steady by its chest and turn it in the air: a row of the body's turn in
-/// radians, the chest's resting place in a cell of 96, and the painting's
-/// scale.
+/// steady by its chest and turn it in the air, and to find its face: a row
+/// of the body's turn in radians, the chest's resting place in a cell of
+/// 96, the painting's scale there, and how far the stroke has heaved the
+/// chest down from its rest.
 fn carriage() -> String {
     let rows: Vec<String> = (0..67)
         .map(|frame| {
-            let [turn, x, y, scale] = Bird::new(Pidgin, frame).pilot_action().carriage();
-            format!("[{turn:.5},{x:.4},{y:.4},{scale:.4}]")
+            let [turn, x, y, scale, heave] = Bird::new(Pidgin, frame).pilot_action().carriage();
+            format!("[{turn:.5},{x:.4},{y:.4},{scale:.4},{heave:.4}]")
         })
         .collect();
     format!("[\n{}\n]\n", rows.join(",\n"))
+}
+
+/// Where the pieces of a face lie, for the game to lay them over a drawing:
+/// the sheet's size and detail, the birds it has a row for and how far
+/// apart the rows are, each piece's box on the cover and its place in the
+/// first row, the point of the cover a pose carries, and how far each of
+/// the 67 poses has shut its own lids.
+fn moods(sheet: &Moods) -> String {
+    let pieces: Vec<String> = painting::moods::PIECES
+        .iter()
+        .zip(&sheet.places)
+        .map(|(piece, place)| {
+            let [x, y, wide, high] = place.cover;
+            let [across, down] = place.sheet;
+            format!(
+                "    \"{}\": [{x:.3},{y:.3},{wide:.3},{high:.3},{across},{down}]",
+                piece.name
+            )
+        })
+        .collect();
+    let list = |numbers: Vec<String>| numbers.join(",");
+    let [chest_x, chest_y] = painting::CHEST;
+    format!(
+        "{{\n  \"sheet\": [{},{}],\n  \"detail\": {},\n  \"birds\": [{}],\n  \"row\": {},\n  \"chest\": [{chest_x},{chest_y}],\n  \"pieces\": {{\n{}\n  }},\n  \"lids\": [{}]\n}}\n",
+        sheet.wide,
+        sheet.high,
+        painting::moods::DETAIL,
+        list(painting::moods::FACES.iter().map(|&role| (role as usize).to_string()).collect()),
+        sheet.row,
+        pieces.join(",\n"),
+        list((0..67).map(|frame| Bird::new(Pidgin, frame).pilot_action().blink.to_string()).collect()),
+    )
 }
 
 #[cfg(test)]

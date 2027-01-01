@@ -6,6 +6,7 @@ include!("frames.rs");
 mod birds;
 pub mod sky;
 use birds::Setting;
+pub use birds::{Bill, Lids, Mood, Pose};
 
 type Plates = (Texture2D, Texture2D);
 
@@ -364,56 +365,39 @@ impl Art {
     ) {
         self.birds.draw(
             role,
-            frame,
+            Pose::painted(frame, flip),
             Rect::new(cx - size / 2., cy - size / 2., size, size),
-            flip,
             tint,
             Setting::Page,
-            None,
         )
     }
     /// The light of the room whose plates are up.
     fn light(&self) -> Light {
         self.background.borrow().2
     }
-    /// One of the flock in a room. In the air it leans `lean` radians forward
-    /// from upright.
-    #[allow(clippy::too_many_arguments)]
-    pub fn flying_bird(
-        &self,
-        role: usize,
-        frame: usize,
-        cx: f32,
-        cy: f32,
-        size: f32,
-        flip: bool,
-        lean: Option<f32>,
-    ) {
+    /// One of the flock in a room.
+    pub fn flying_bird(&self, role: usize, pose: Pose, cx: f32, cy: f32, size: f32) {
         self.birds.draw(
             role,
-            frame,
+            pose,
             Rect::new(cx - size / 2., cy - size / 2., size, size),
-            flip,
             WHITE,
             Setting::Room(self.light()),
-            lean,
         )
     }
     /// Pidgin in a room, as the bird the player flies.
-    pub fn pilot(&self, frame: usize, cx: f32, cy: f32, size: f32, flip: bool, lean: Option<f32>) {
+    pub fn pilot(&self, pose: Pose, cx: f32, cy: f32, size: f32) {
         self.birds.draw(
             0,
-            frame,
+            pose,
             Rect::new(cx - size / 2., cy - size / 2., size, size),
-            flip,
             WHITE,
             Setting::Pilot(self.light()),
-            lean,
         )
     }
     pub fn bird_rect(&self, role: usize, frame: usize, rect: Rect, flip: bool, tint: Color) {
         self.birds
-            .draw(role, frame, rect, flip, tint, Setting::Page, None)
+            .draw(role, Pose::painted(frame, flip), rect, tint, Setting::Page)
     }
     pub fn portrait(&self, role: usize, pose: usize, x: f32, y: f32, size: f32) {
         self.birds.portrait(

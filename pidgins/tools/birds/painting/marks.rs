@@ -60,7 +60,7 @@ const NECK: &[(i32, i32)] = &[
 ];
 
 /// The bill, open, with the tongue.
-const BILL: &[(i32, i32)] = &[
+pub(super) const BILL: &[(i32, i32)] = &[
     (587, 259),
     (596, 251),
     (612, 244),

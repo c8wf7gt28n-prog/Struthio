@@ -162,12 +162,10 @@ impl View<'_> {
         let size = diameter(role) + arc * if i == 4 { 13. } else { 6. };
         self.art.flying_bird(
             role,
-            frame,
+            Pose::painted(frame, true),
             x * K,
             self.top + center_y(feet, size) * K,
             size * K,
-            true,
-            None,
         );
         if !self.still {
             for j in 0..3 {

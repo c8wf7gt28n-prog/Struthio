@@ -1,7 +1,7 @@
 //! Use one rigid transform from the crown to the hem, and hinge the wings
 //! at the armholes. All dimensions are in the original painting's pixels.
 use super::*;
-const CHEST: V = v3(466., 389., 0.);
+const CHEST: V = v3(super::CHEST[0], super::CHEST[1], 0.);
 const LEFT: V = v3(380., 354., 0.);
 const RIGHT: V = v3(612., 436., 0.);
 const FAR_HIP: V = v3(293., 569., 0.);
@@ -107,10 +107,12 @@ impl<'a> Skeleton<'a> {
         rig
     }
     /// How the pose carries the body: its turn from the attitude of the
-    /// illustration, where the chest rests in the cell, and the scale of the
-    /// painting there.
-    pub(super) fn carriage(&self) -> [f64; 4] {
-        [self.angle, self.seat.x, self.seat.y, self.scale]
+    /// illustration, where the chest rests in the cell, the scale of the
+    /// painting there, and how far down from its rest the chest is.
+    pub(super) fn carriage(&self) -> [f64; 5] {
+        let heave = self.origin.y - self.seat.y;
+        debug_assert!(self.origin.x == self.seat.x);
+        [self.angle, self.seat.x, self.seat.y, self.scale, heave]
     }
     fn project(&self, p: V) -> V {
         self.origin + (p - CHEST).pitch(self.angle) * self.scale

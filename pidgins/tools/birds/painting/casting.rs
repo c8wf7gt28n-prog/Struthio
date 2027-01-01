@@ -256,6 +256,9 @@ impl Casting {
             extent[Body as usize] = around(inked);
         }
         Plate {
+            // A crest stands on the forehead, where the throat's feathers
+            // come from, so they are taken from under it.
+            throat: self.lids.map(|_| bill::Throat::of(&limbs)),
             body,
             limbs,
             coverage,

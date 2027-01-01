@@ -6,6 +6,7 @@
 //! and vest. A boss wears the head of its own portrait and a rival a crest
 //! of the illustration's spare feathers. `casting` says who wears what.
 use super::*;
+mod bill;
 mod casting;
 mod colour;
 mod crest;
@@ -13,11 +14,14 @@ mod expression;
 mod heads;
 mod joints;
 mod marks;
+pub(super) mod moods;
 mod raster;
 mod torso;
 mod wings;
 use std::sync::OnceLock;
 
+/// The point of the cover that a pose carries the body by: the chest.
+pub(super) const CHEST: [f64; 2] = [466., 389.];
 const WIDTH: usize = 1024;
 const HEIGHT: usize = 641;
 const TOP: usize = 159;
@@ -110,6 +114,8 @@ struct Plate {
     lids: Option<expression::Lids>,
     /// The bird's feathers, which its lids are made of.
     feathers: Option<colour::Curve>,
+    /// What lies behind the open bill, for a bird that can shut it.
+    throat: Option<bill::Throat>,
 }
 
 /// Whether the role is drawn from the painting. Every role is. The toy

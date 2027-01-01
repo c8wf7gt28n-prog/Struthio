@@ -2,6 +2,7 @@
 //! in 60 Hz simulation ticks. Painting twice (e.g. on a 120 Hz phone) must
 //! never advance a stroke or consume the first frame of a turn.
 use super::{distance, interp, smooth};
+use crate::art::{Bill, Lids, Mood};
 use crate::sim::{across, Body, Class, Event, Lava, Life, Rival, Shell, Showdown, State, World};
 use std::collections::BTreeMap;
 use std::f32::consts::TAU;
@@ -38,16 +39,28 @@ const SOFT: &[usize] = &[0, 1, 6, 7, 8, 9];
 const NORMAL: &[usize] = &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const HARD: &[usize] = &[0, 1, 3, 4, 4, 5, 5, 6, 7, 7, 8, 9];
 
-fn perch(role: usize, t: usize) -> usize {
-    let [span, breath, blink, every, first, second, _] = EXPRESSIONS[role];
+/// How far a bird's own rhythm has shut its eyes at a tick. It blinks once
+/// in every cycle of its expressions, a little sooner or later each time,
+/// and in some cycles twice.
+fn blink(role: usize, t: usize) -> Lids {
+    let [span, _, blink, every, ..] = EXPRESSIONS[role];
     let (cycle, phase) = (t / span, t % span);
     let mut lid = phase as i64 - (blink + (cycle * 13) % 23) as i64;
     if cycle % every == 1 && lid >= 15 {
         lid -= 15;
     }
-    if (0..9).contains(&lid) {
-        return if (2..=6).contains(&lid) { 6 } else { HALF };
+    match lid {
+        2..=6 => Lids::Shut,
+        0..=8 => Lids::Half,
+        _ => Lids::Open,
     }
+}
+
+/// The drawing of a bird at rest on a perch. Its lids are not a drawing:
+/// they are laid over whichever one it is in.
+fn perch(role: usize, t: usize) -> usize {
+    let [span, breath, _, _, first, second, _] = EXPRESSIONS[role];
+    let (cycle, phase) = (t / span, t % span);
     let gesture = if cycle.is_multiple_of(2) {
         first
     } else {
@@ -302,6 +315,10 @@ fn carriage(s: &Sample) -> f32 {
 
 /// The ticks in which a tumbling bird goes head over heels once.
 const TUMBLE: i64 = 24;
+/// The ticks a pilot left standing takes to let its lids droop, and then
+/// to nod off.
+const DROWSY: i64 = 600;
+const ASLEEP: i64 = 840;
 
 /// The tick of the wing beat a bird is resting from, if it is.
 fn stroke(tick: i64, period: i64, cooldown: i64) -> i64 {
@@ -333,6 +350,12 @@ pub(super) struct Track {
     /// leans now, and how fast it is swinging.
     lean: (f32, f32),
     swing: f32,
+    /// The turn it last blinked at.
+    glance: i64,
+    /// The last tick on which it moved, or anything happened to it.
+    roused: i64,
+    /// How far its bill is shut, and the tick it last moved on.
+    bill: (Bill, i64),
 }
 
 impl Track {
@@ -343,9 +366,12 @@ impl Track {
             NEVER
         };
         let lean = if s.grounded { 0. } else { carriage(&s) };
-        Self {
+        let mut track = Self {
             lean: (lean, lean),
             swing: 0.,
+            glance: NEVER,
+            roused: s.tick,
+            bill: (Bill::Open, NEVER),
             last: Sample {
                 danger: false,
                 hurt: false,
@@ -366,7 +392,9 @@ impl Track {
             bank: NEVER,
             still: s.tick,
             worried: NEVER,
-        }
+        };
+        track.bill.0 = track.aim();
+        track
     }
 
     fn advance(&mut self, s: Sample, reduced: bool) {
@@ -414,6 +442,10 @@ impl Track {
             }
             if s.facing != p.facing {
                 self.turn = t;
+                // A bird blinks as it turns about, unless it has just done so.
+                if t - self.glance > 90 {
+                    self.glance = t;
+                }
                 if pilot
                     && !s.grounded
                     && !p.grounded
@@ -448,7 +480,101 @@ impl Track {
         if s.danger && !p.danger && t - self.worried > 70 {
             self.worried = t;
         }
+        if self.still == t || s.danger || s.reaction != Reaction::None {
+            self.roused = t;
+        }
         self.last = s;
+        // The bill opens as fast as a cheep and shuts at its ease.
+        let aim = self.aim();
+        if aim < self.bill.0 || (aim > self.bill.0 && t - self.bill.1 >= 3) {
+            self.bill = (self.bill.0.toward(aim), t);
+        }
+    }
+
+    /// How far a pilot that has been left standing, with nothing
+    /// happening to it, has dozed off.
+    fn dozing(&self) -> Lids {
+        let s = self.last;
+        match s.tick - self.roused {
+            _ if s.role != 0 => Lids::Open,
+            ASLEEP.. => Lids::Shut,
+            DROWSY.. => Lids::Half,
+            _ => Lids::Open,
+        }
+    }
+
+    /// How far shut the bird would have its bill just now. The laugh it
+    /// was painted with is for effort and for feeling: a beat of the wings,
+    /// a climb, a dive, a fright, a joy, a word. Gliding on, the bill eases
+    /// shut, and a bird at rest keeps it shut until it has something to say.
+    fn aim(&self) -> Bill {
+        let s = self.last;
+        let t = s.tick;
+        let stirred = s.tumble
+            || s.victory
+            || s.hurt
+            || t - self.hurt < 12
+            || t - self.worried < 30
+            || (s.reaction != Reaction::None && s.reaction_age < 24);
+        if stirred {
+            return Bill::Open;
+        }
+        if s.grounded {
+            return match self.pose(false).0 {
+                _ if self.dozing() != Lids::Open => Bill::Shut,
+                CHEEP | BEAM => Bill::Open,
+                READY | PECK => Bill::Ajar,
+                _ if t - self.land < 10 || s.vx.abs() > 20 => Bill::Ajar,
+                _ => Bill::Shut,
+            };
+        }
+        let rest = t - self.beat;
+        if rest < 12 || t - self.launch < 14 || s.vy < -360 || s.vy >= 650 {
+            Bill::Open
+        } else if s.poised {
+            Bill::Shut
+        } else if rest < 30 {
+            Bill::Ajar
+        } else if rest < 55 {
+            Bill::Half
+        } else {
+            Bill::Shut
+        }
+    }
+
+    /// How far the bird's eyes are shut just now.
+    fn lids(&self) -> Lids {
+        let s = self.last;
+        let t = s.tick;
+        // A knock shuts them tight, and so does a hard landing.
+        if t - self.hurt < 9 || (t - self.land < 6 && self.land_speed >= 640) {
+            return Lids::Shut;
+        }
+        if t - self.hurt < 12 {
+            return Lids::Half;
+        }
+        let glance = match t - self.glance {
+            1..=4 => Lids::Shut,
+            0..=6 => Lids::Half,
+            _ => Lids::Open,
+        };
+        blink(s.role, t as usize + s.offset)
+            .max(glance)
+            .max(self.dozing())
+    }
+
+    /// What the bird's face is doing. With motion reduced it keeps the face
+    /// it was painted with.
+    pub(super) fn mood(&self, reduced: bool) -> Mood {
+        if reduced {
+            return Mood::default();
+        }
+        let lids = self.lids();
+        Mood {
+            near: lids,
+            far: lids,
+            bill: self.bill.0,
+        }
     }
 
     pub(super) fn grounded(&self) -> bool {
@@ -962,6 +1088,116 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn every_bird_blinks_in_its_own_rhythm_whatever_drawing_it_is_in() {
+        for (role, [span, ..]) in EXPRESSIONS.into_iter().enumerate() {
+            let lids: Vec<Lids> = (0..40 * span).map(|t| blink(role, t)).collect();
+            // A blink is nine ticks: the lids drop, stay shut and lift.
+            let blinks: Vec<usize> = (1..lids.len())
+                .filter(|&t| lids[t - 1] == Lids::Open && lids[t] != Lids::Open)
+                .collect();
+            for &start in &blinks {
+                use Lids::{Half, Shut};
+                let shown = &lids[start..start + 9];
+                assert_eq!(
+                    shown,
+                    [Half, Half, Shut, Shut, Shut, Shut, Shut, Half, Half]
+                );
+            }
+            // Once in a cycle, and in some cycles twice.
+            let each = blinks.len() as f32 / 40.;
+            assert!(
+                (1.0..1.6).contains(&each),
+                "bird {role} blinks {each} times"
+            );
+            // No drawing of a perched bird has its lids in it.
+            assert!((0..40 * span).all(|t| perch(role, t) != 6));
+        }
+    }
+
+    /// The pilot's face, a tick on.
+    fn face(cast: &mut Cast, s: &mut State, tick: i64) -> Mood {
+        pilot(cast, s, tick, &[]);
+        cast.pilot().unwrap().mood(cast.reduced)
+    }
+
+    #[test]
+    fn a_beat_of_the_wings_opens_the_bill_and_a_glide_eases_it_shut() {
+        let mut s = state();
+        let mut cast = Cast::default();
+        s.player.body.vx = 300;
+        let mut bills = vec![];
+        for t in 0..200 {
+            // One beat at the hundredth tick of a long glide.
+            s.player.flap_cooldown = (107 - t).clamp(0, 7) * i64::from(t >= 100);
+            bills.push(face(&mut cast, &mut s, t).bill);
+        }
+        assert_eq!(
+            (bills[99], bills[103], bills[199]),
+            (Bill::Shut, Bill::Open, Bill::Shut)
+        );
+        // A stage at a time: open in three ticks, and shut in no fewer than nine.
+        for pair in bills.windows(2) {
+            assert!((pair[0] as i64 - pair[1] as i64).abs() <= 1, "{pair:?}");
+        }
+        let open = |from: usize| {
+            bills[from..]
+                .iter()
+                .take_while(|&&b| b != Bill::Shut)
+                .count()
+        };
+        assert!(
+            open(103) >= 12 + 9,
+            "shut {} ticks after the beat",
+            open(103)
+        );
+        cast.reduced = true;
+        assert_eq!(face(&mut cast, &mut s, 200), Mood::default());
+    }
+
+    #[test]
+    fn left_standing_the_pilot_nods_off_and_a_step_wakes_it() {
+        let mut s = state();
+        let mut cast = Cast::default();
+        s.player.grounded_platform_id = Some("deck".into());
+        s.world.platforms = vec![Perch {
+            id: "deck".into(),
+            phase: Motion::Static,
+            tick: 0,
+            rect: [0, 165, 256, 8],
+            collidable: true,
+        }];
+        let mut moods = vec![];
+        for t in 0..=ASLEEP + 60 {
+            moods.push(face(&mut cast, &mut s, t));
+        }
+        let lids = |t: i64| moods[t as usize].near;
+        // Awake it blinks, and no more than that.
+        assert!((0..DROWSY).filter(|&t| lids(t) != Lids::Open).count() < 60);
+        assert!((DROWSY..ASLEEP).all(|t| lids(t) >= Lids::Half));
+        assert!((ASLEEP..ASLEEP + 60).all(|t| lids(t) == Lids::Shut));
+        assert_eq!(moods[ASLEEP as usize + 20].bill, Bill::Shut);
+        // An egg won beside it wakes it, and so does a step.
+        let egg = Event::Egg {
+            actor: 1,
+            airborne: false,
+            x: 110,
+            y: 158,
+        };
+        let woken = ASLEEP + 61;
+        pilot(&mut cast, &mut s, woken, &[egg]);
+        assert_eq!(cast.pilot().unwrap().mood(false).near, Lids::Open);
+        let later: Vec<Lids> = (woken + 1..=woken + ASLEEP + 30)
+            .map(|t| face(&mut cast, &mut s, t).near)
+            .collect();
+        let blinking = later[..DROWSY as usize].iter();
+        assert!(blinking.filter(|&&lids| lids != Lids::Open).count() < 60);
+        assert_eq!(later.last(), Some(&Lids::Shut));
+        s.player.body.vx = 200;
+        let awake = (1..40).map(|t| face(&mut cast, &mut s, woken + ASLEEP + 30 + t));
+        assert!(awake.filter(|mood| mood.near == Lids::Open).count() > 25);
     }
 
     #[test]

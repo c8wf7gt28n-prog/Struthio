@@ -9,6 +9,7 @@
 * **Straight up looks straight up.** A beat of both wings climbs as it always did. The bird now climbs upright and beats its wings in time with the taps, where it used to be drawn flying sideways.
 * **A tumble in one piece.** A bird that tumbles turns head over heels smoothly. With reduced motion it keeps its three still drawings.
 * **Lit by the room.** The pilot's cream edge and the dark rim around every bird are gone; they made stickers of the paintings. Each room's light is read from its own background as it loads: sunlight with some of its sky in it from above, and its own dusk from below. A bird wears a soft glow along the top of its outline, shade along the bottom and a little of each across its feathers, level on the glass however it turns. The pilot gets more of it, so the eye still finds its own bird first. A small soft shape of every drawing carries the light, in place of the pilot's full-size edge.
+* **A face that lives.** Every drawing of a bird has the face of the cover: eyes wide, and the bill open in a laugh. The studio now cuts that face into small pieces in other moods, each eye half shut and shut and the bill shut by thirds, for the five birds that wear it (`assets/art/birds/moods.webp`, with `moods.json` to say where on the painting each piece lies). The game lays them over whatever drawing a bird is in, turned and scaled as the pose carries the head. So a bird blinks in its own rhythm in any pose, and blinks as it turns about. It shuts its eyes tight at a knock or a hard landing. Its bill opens for a beat of the wings, a climb, a dive, a fright or a cheep, and eases shut on a glide and at rest. A pilot left standing lets its lids droop after ten seconds and nods off after fourteen, until a step, a rival or a prize wakes it. A resting bird's blink used to be a drawing of its own, which moved the whole body for the length of the blink. The five bosses keep the faces of their portraits. With reduced motion every face stays as it was painted.
 
 ## New in 6.1
 
@@ -41,7 +42,7 @@
 * `cargo run --release --locked -- --capture DIR` photographs 58 screens along the recorded flights on Linux, for comparing one build with another. `--capture DIR iphone` photographs them on an iPhone’s glass, notch and home bar included.
 * `cargo run --release --locked -- --motion DIR 468 SCRIPT` flies a flight from a script on Linux and photographs every tick of it, with a note in `track.csv` of where the pilot’s feet are on the glass. The script has a letter for each tick: `u` beats both wings, `a` and `d` the left one and the right, `l` and `r` hold one down, `A` and `D` dart, and any other letter rests. Two builds flown from one script can be laid side by side, tick for tick.
 * `cargo xtask trailer` films the game on Linux: the title, the first film, a few seconds of every stage from the recorded climb, two rivals and three of the flock, on an iPhone’s glass, with the game’s own sound. It needs `xvfb-run` and FFmpeg, and writes `pidgins-trailer.mp4` in the target directory.
-* `cargo test --locked` runs 93 tests. The bird studio and the icon tool keep their own, as below.
+* `cargo test --locked` runs 106 tests. The bird studio keeps 23 of its own and the icon tool its own, as below.
 
 6.1 has not run on a real iPhone. The build is unsigned, and Apple’s simulator is as far as it has gone. The Android app has not been built or run in 6.1. Its code passes the compiler’s checks and the linter for Android, and no more is claimed for it.
 
@@ -110,7 +111,7 @@ cargo xtask birds target/rebuilt-birds
 cargo run --locked --release --example check_flock
 ```
 
-Use `cargo xtask birds` without an output argument to replace the in-game sheets. The tool checks all 21 sheets before installing them.
+Use `cargo xtask birds` without an output argument to replace the in-game sheets. The tool checks all 22 sheets before installing them, and installs the two maps beside them: `carriage.json`, how each pose carries the body, and `moods.json`, where the pieces of the face lie.
 
 ## Other 5.1 upgrades retained
 

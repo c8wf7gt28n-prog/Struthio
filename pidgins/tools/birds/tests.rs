@@ -18,10 +18,7 @@ fn bank_order_matches_runtime() {
         Bank::Face.poses(),
         GALLERY.into_iter().enumerate().collect::<Vec<_>>()
     );
-    assert_eq!(
-        (CAST.len() * 67, CAST.len() * GALLERY.len()),
-        (670, 140)
-    );
+    assert_eq!((CAST.len() * 67, CAST.len() * GALLERY.len()), (670, 140));
 }
 
 fn cell(studio: &mut Studio, role: Role, frame: i32) -> Vec<u8> {

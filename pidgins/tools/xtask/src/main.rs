@@ -175,7 +175,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result {
     Ok(())
 }
 /// The files the game is built from: art, sound, words and the world.
-const RESOURCES: usize = 56;
+const RESOURCES: usize = 58;
 
 fn assets() -> Result<Vec<PathBuf>> {
     for group in ["birds", "backgrounds", "arena"] {
