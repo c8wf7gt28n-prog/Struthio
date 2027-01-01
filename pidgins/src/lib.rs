@@ -17,7 +17,7 @@ mod ios;
 mod saves;
 mod story;
 mod ui;
-use art::{disc, gold, hex, navy, panel, texture, Art};
+use art::{disc, gold, hex, navy, panel, smooth, texture, Art};
 
 #[cfg(target_os = "android")]
 use android as platform;

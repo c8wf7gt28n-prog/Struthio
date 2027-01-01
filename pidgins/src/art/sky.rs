@@ -1,6 +1,7 @@
 //! The cover's sky, carried up past the painting's top edge. A phone's glass
 //! runs on above the field, behind its notch; the title fills it with more of
 //! the painting's own sky. The painting itself is not touched.
+use super::smooth;
 use image::{Rgba, RgbaImage};
 
 /// One texel of the sky to this many of the cover's pixels, each way. The sky
@@ -223,11 +224,6 @@ fn smoothed(line: &[Rgb], reach: usize) -> Vec<Rgb> {
             mean(&near)
         })
         .collect()
-}
-
-fn smooth(t: f32) -> f32 {
-    let t = t.clamp(0., 1.);
-    t * t * (3. - 2. * t)
 }
 
 #[cfg(test)]

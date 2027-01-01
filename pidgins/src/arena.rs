@@ -57,10 +57,6 @@ fn interp(old: f32, now: f32, a: f32) -> f32 {
 fn distance(dx: f32) -> f32 {
     (dx + 128.).rem_euclid(256.) - 128.
 }
-fn smooth(t: f32) -> f32 {
-    let t = t.clamp(0., 1.);
-    t * t * (3. - 2. * t)
-}
 
 pub struct Arena {
     decks: Decks,

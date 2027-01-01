@@ -1,7 +1,7 @@
 //! The flight art is rendered offline into independent role sheets.
 //! Keep only four regular roles, one boss, one extra character and two active
 //! portrait banks resident. The icon grid lets the Book show everyone at once.
-use super::{blit, texture, turned, POSES};
+use super::{blit, smooth, texture, Light, Placed, POSES};
 use ::image::RgbaImage;
 use macroquad::prelude::*;
 use std::cell::RefCell;
@@ -19,25 +19,72 @@ type Page = (usize, Texture2D);
 const POSE_COUNT: usize = 67;
 /// The portraits each bird has: poses 0, 1, 3 and 42, then the ten greetings.
 const PORTRAITS: usize = 14;
-/// The dark rim that parts a bird from the scenery behind it.
-const RIM: Color = Color::new(0.035, 0.08, 0.24, 0.40);
-/// The pilot's pale edge, between the bird and that rim.
-const EDGE: Color = Color::new(1., 0.97, 0.88, 0.96);
+/// The side of a drawing in a bank's halo.
+const HALO: u32 = 96;
 
 /// What a bird is shown against.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Setting {
     /// A page of the Book, or the title: the painting alone.
     Page,
-    /// A room, as one of the flock: a dark rim parts it from the scenery.
-    Room,
-    /// A room, as the pilot: a pale edge inside that rim, so that the eye
-    /// finds its own bird at once.
-    Pilot,
+    /// A room, as one of the flock, in the room's light.
+    Room(Light),
+    /// A room, as the pilot: in the same light, and more of it, so that the
+    /// eye finds its own bird at once.
+    Pilot(Light),
 }
+
+/// How a room's light lies on a bird. A painting has no ink line of its
+/// own, and a line around it would make a sticker of it. Light parts it
+/// from the scenery instead: a glow along the top of the silhouette, shade
+/// along the bottom, and a little of each across the bird itself.
+#[derive(Clone, Copy)]
+struct Lighting {
+    light: Light,
+    /// How strong the glow and the shade are behind the bird's outline.
+    rim: (f32, f32),
+    /// How strong they are across the bird.
+    wash: (f32, f32),
+}
+
+impl Setting {
+    fn lighting(self) -> Option<Lighting> {
+        match self {
+            Setting::Page => None,
+            Setting::Room(light) => Some(Lighting {
+                light,
+                rim: (0.55, 0.50),
+                wash: (0.10, 0.16),
+            }),
+            Setting::Pilot(light) => Some(Lighting {
+                light,
+                rim: (0.95, 0.55),
+                wash: (0.12, 0.14),
+            }),
+        }
+    }
+}
+
+/// A bird's flight bank, and the soft shape of each of its drawings.
+struct Bank {
+    role: usize,
+    ink: Texture2D,
+    halo: Texture2D,
+}
+
+impl Bank {
+    fn load(role: usize) -> Self {
+        let ink = fitted(bank(role));
+        Self {
+            role,
+            halo: upload(&halo(&ink)),
+            ink: upload(&ink),
+        }
+    }
+}
+
 pub(super) struct Birds {
-    flying: [RefCell<Option<Page>>; 6],
-    edge: Texture2D,
+    flying: [RefCell<Option<Bank>>; 6],
     gallery: RefCell<Vec<Page>>,
     icons: Texture2D,
 }
@@ -118,35 +165,62 @@ fn bank(role: usize) -> RgbaImage {
         .into_rgba8()
 }
 
-/// The pilot's pale edge: the outline of every drawing in its bank, grown
-/// by a hair and rounded off. Under the bird it parts the pilot from a busy
-/// room, as the white border of a sticker would, and leaves the painting
-/// as it is.
-fn grown(bank: &RgbaImage) -> RgbaImage {
+/// The halo of a bank: the shape of every drawing in it, small and soft and
+/// white, to be the glow and the shade of a room's light on the bird. It
+/// reaches a little way past the drawing and fades out there.
+fn halo(bank: &RgbaImage) -> RgbaImage {
     let size = bank.width() / 9;
-    let mut edge = RgbaImage::new(bank.width(), bank.height());
-    let mut cell = vec![0f32; (size * size) as usize];
-    for index in 0..POSE_COUNT {
-        let place = |i: usize| {
-            let (i, index) = (i as u32, index as u32);
-            (index % 9 * size + i % size, index / 9 * size + i / size)
-        };
+    let step = size / HALO;
+    let mut halo = RgbaImage::new(9 * HALO, bank.height() / step);
+    let mut cell = vec![0f32; (HALO * HALO) as usize];
+    for index in 0..POSE_COUNT as u32 {
+        let (left, top) = (index % 9, index / 9);
         for (i, v) in cell.iter_mut().enumerate() {
-            let (x, y) = place(i);
-            *v = bank.get_pixel(x, y)[3] as f32 / 255.;
+            let (x, y) = (i as u32 % HALO, i as u32 / HALO);
+            let block = (0..step * step).map(|k| {
+                let at = (
+                    left * size + x * step + k % step,
+                    top * size + y * step + k / step,
+                );
+                bank.get_pixel(at.0, at.1)[3] as f32
+            });
+            *v = block.sum::<f32>() / (255 * step * step) as f32;
         }
-        soften(&mut cell, size as usize, size as usize / 64);
-        // The softened outline keeps less of its ink the farther it is from
-        // the drawing, and the edge ends where it holds this much. A spread
-        // wing is shown larger, so its edge ends nearer to look as wide.
-        let hold = if spread(index) > 1. { 0.23 } else { 0.13 };
+        soften(&mut cell, HALO as usize, 1);
+        // A softened shape holds less of itself the farther out it is, as a
+        // bell curve falls. The halo ends a set way out and is whole a
+        // little way in. A spread wing is shown larger, so its halo ends
+        // nearer to look as wide.
+        let reach = 1. / spread(index as usize);
+        let (none, whole) = (bell(-1.45 * reach), bell(0.35 * reach));
         for (i, v) in cell.iter().enumerate() {
-            let (x, y) = place(i);
-            let cover = ((v - hold) / 0.1 + 0.5).clamp(0., 1.);
-            edge.put_pixel(x, y, [255, 255, 255, (255. * cover) as u8].into());
+            let (x, y) = (i as u32 % HALO, i as u32 / HALO);
+            // Nothing for a neighbouring drawing to pick up.
+            let inside = (1..HALO - 1).contains(&x) && (1..HALO - 1).contains(&y);
+            let cover = if inside {
+                ((v - none) / (whole - none)).clamp(0., 1.)
+            } else {
+                0.
+            };
+            let at = (left * HALO + x, top * HALO + y);
+            halo.put_pixel(at.0, at.1, [255, 255, 255, (255. * cover) as u8].into());
         }
     }
-    edge
+    halo
+}
+/// How much of a bell curve lies below `x` standard deviations.
+fn bell(x: f32) -> f32 {
+    // Abramowitz and Stegun 7.1.26, good to a part in a million.
+    let z = x.abs() / std::f32::consts::SQRT_2;
+    let t = 1. / (1. + 0.3275911 * z);
+    let poly =
+        t * (0.2548296 + t * (-0.2844967 + t * (1.4214137 + t * (-1.453152 + t * 1.0614054))));
+    let half = 0.5 * poly * (-z * z).exp();
+    if x < 0. {
+        half
+    } else {
+        1. - half
+    }
 }
 /// Blur a square drawing three times each way: near enough to a bell curve.
 fn soften(cell: &mut [f32], size: usize, reach: usize) {
@@ -164,9 +238,6 @@ fn soften(cell: &mut [f32], size: usize, reach: usize) {
     }
 }
 
-fn load_bank(role: usize) -> Texture2D {
-    upload(&fitted(bank(role)))
-}
 fn upload(img: &RgbaImage) -> Texture2D {
     Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img)
 }
@@ -208,13 +279,9 @@ fn halved(img: &RgbaImage) -> RgbaImage {
 }
 impl Birds {
     pub fn load() -> Self {
-        let pilot = fitted(bank(0));
-        let edge = upload(&grown(&pilot));
         // The four regular roles stay resident; the other slots fill on demand.
-        let resident = [upload(&pilot), load_bank(1), load_bank(2), load_bank(3)];
-        let mut resident = resident.into_iter().enumerate();
+        let mut resident = (0..4).map(Bank::load);
         Self {
-            edge,
             flying: std::array::from_fn(|_| RefCell::new(resident.next())),
             gallery: RefCell::new(Vec::with_capacity(2)),
             icons: texture(ICONS),
@@ -246,44 +313,48 @@ impl Birds {
             _ => 4,
         };
         let mut page = self.flying[slot].borrow_mut();
-        if page.as_ref().map(|p| p.0) != Some(role) {
-            *page = Some((role, load_bank(role)));
+        if page.as_ref().map(|bank| bank.role) != Some(role) {
+            *page = Some(Bank::load(role));
         }
-        let tex = &page.as_ref().unwrap().1;
+        let bank = page.as_ref().unwrap();
         let index = pose(frame);
-        let src = cell(index, 9, tex.width() / 9.);
-        let (rect, turn, chest) = match lean {
+        let side = rect.w;
+        let (bounds, turn, about) = match lean {
             Some(lean) => aloft(index, rect, flip, lean),
             None => (flight_bounds(index, rect), 0., rect.center()),
         };
-        let put = |tex: &Texture2D, by: Vec2, tint: Color| {
-            turned(tex, src, rect.offset(by), flip, tint, turn, chest + by)
+        let placed = |tex: &Texture2D| Placed {
+            src: cell(index, 9, tex.width() / 9.),
+            rect: bounds,
+            flip,
+            turn,
+            about,
         };
-        let faded = |color: Color| Color::new(color.r, color.g, color.b, color.a * tint.a);
-        // A narrow contact rim on the scenery side of the silhouette. A
-        // painting has no ink line of its own, so the rim is a firm one.
-        // The pilot's rim goes around its pale edge. The bird itself goes
-        // on top, once, at full opacity.
-        let outline = match setting {
-            Setting::Page => None,
-            Setting::Room => Some(tex),
-            Setting::Pilot => Some(&self.edge),
+        let (ink, halo) = (placed(&bank.ink), placed(&bank.halo));
+        let Some(Lighting { light, rim, wash }) = setting.lighting() else {
+            return ink.plain(&bank.ink, tint);
         };
-        if let Some(outline) = outline {
-            let d = rect.w * 0.022;
-            for (x, y) in [
-                (-d, 0.42 * d),
-                (d, 0.42 * d),
-                (0., -0.82 * d),
-                (0., 1.35 * d),
-            ] {
-                put(outline, vec2(x, y), faded(RIM));
-            }
-        }
-        if setting == Setting::Pilot {
-            put(&self.edge, Vec2::ZERO, faded(EDGE));
-        }
-        put(tex, Vec2::ZERO, tint)
+        let lit = |color: Color, strength: f32| Color {
+            a: strength * tint.a,
+            ..color
+        };
+        // Light falls from above and shade gathers below, level on the
+        // glass however the bird is turned. `height` runs from about -0.3
+        // at the top of a bird to 0.3 at its feet.
+        let height = |y: f32| (y - rect.center().y) / side;
+        let fall = |slope: f32, from: f32, strength: f32, color: Color| {
+            move |y: f32| lit(color, strength * smooth(from + height(y) * slope))
+        };
+        // Behind the bird the shade slips down and the glow up, and each
+        // shows along its own side of the outline.
+        halo.slipped(vec2(0.004, 0.026) * side)
+            .graded(&bank.halo, fall(1.7, 0.55, rim.1, light.below));
+        halo.slipped(vec2(-0.004, -0.018) * side)
+            .graded(&bank.halo, fall(-1.7, 0.62, rim.0, light.above));
+        ink.plain(&bank.ink, tint);
+        // Across the bird, a little of both.
+        halo.graded(&bank.halo, fall(-2.2, 0.5, wash.0, light.above));
+        halo.graded(&bank.halo, fall(2., 0.45, wash.1, light.below));
     }
     pub fn portrait(&self, role: usize, row: usize, rect: Rect, flip: bool, tint: Color) {
         debug_assert!(role < 10 && row < PORTRAITS);
@@ -339,27 +410,37 @@ mod tests {
         }
     }
     #[test]
-    fn the_pilots_edge_is_wider_than_the_pilot_and_stays_in_its_own_cell() {
+    fn a_halo_is_a_little_wider_than_its_drawing_and_stays_in_its_own_cell() {
         let full = bank(0);
         for bank in [halved(&full), full] {
-            let edge = grown(&bank);
-            let size = bank.width() / 9;
+            let halo = halo(&bank);
+            let step = bank.width() / 9 / HALO;
+            assert_eq!(halo.dimensions(), (9 * HALO, bank.height() / step));
             for pose in 0..POSE_COUNT as u32 {
-                let (left, top) = (pose % 9 * size, pose / 9 * size);
-                let covered = |img: &RgbaImage| {
-                    let cells = (0..size * size).map(|i| (left + i % size, top + i / size));
-                    cells.filter(|&(x, y)| img.get_pixel(x, y)[3] > 127).count()
-                };
-                let (ink, pale) = (covered(&bank), covered(&edge));
-                assert!(pale > ink + ink / 12, "pose {pose}: {pale} over {ink}");
-                assert!(pale < ink + ink / 2, "pose {pose}: {pale} over {ink}");
+                let (left, top) = (pose % 9 * HALO, pose / 9 * HALO);
+                let cells = || (0..HALO * HALO).map(|i| (left + i % HALO, top + i / HALO));
+                // A texel of the halo stands for a block of the drawing.
+                let ink =
+                    |x: u32, y: u32| bank.get_pixel(x * step + step / 2, y * step + step / 2)[3];
+                let drawn = cells().filter(|&(x, y)| ink(x, y) > 127).count();
+                let soft = cells()
+                    .filter(|&(x, y)| halo.get_pixel(x, y)[3] > 24)
+                    .count();
+                assert!(soft > drawn + drawn / 8, "pose {pose}: {soft} over {drawn}");
+                assert!(soft < drawn * 2, "pose {pose}: {soft} over {drawn}");
                 // Nothing for a neighbouring drawing to pick up.
-                for i in 0..size {
-                    for (x, y) in [(0, i), (size - 1, i), (i, 0), (i, size - 1)] {
-                        assert_eq!(edge.get_pixel(left + x, top + y)[3], 0, "pose {pose}");
+                for i in 0..HALO {
+                    for (x, y) in [(0, i), (HALO - 1, i), (i, 0), (i, HALO - 1)] {
+                        assert_eq!(halo.get_pixel(left + x, top + y)[3], 0, "pose {pose}");
                     }
                 }
             }
+        }
+    }
+    #[test]
+    fn the_bell_curve_is_the_one_in_the_tables() {
+        for (x, below) in [(-1.45, 0.07353), (0., 0.5), (0.35, 0.63683), (2., 0.97725)] {
+            assert!((bell(x) - below).abs() < 1e-4, "{x}: {}", bell(x));
         }
     }
     #[test]

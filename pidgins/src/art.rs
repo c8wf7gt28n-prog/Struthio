@@ -8,6 +8,50 @@ pub mod sky;
 use birds::Setting;
 
 type Plates = (Texture2D, Texture2D);
+
+/// The light of a room, read from its own painting: what falls on a bird
+/// from above, and the shade that gathers under it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Light {
+    pub above: Color,
+    pub below: Color,
+}
+
+impl Light {
+    /// The sky of a painting is its top third. The light is sunlight with
+    /// a quarter of that sky in it, and the shade is the whole painting at
+    /// dusk.
+    fn of(rear: &::image::RgbaImage) -> Self {
+        let mean = |rows: u32| {
+            let cells = (0..rows / 8).flat_map(|j| (0..rear.width() / 8).map(move |i| (i, j)));
+            let mut sum = [0f32; 3];
+            let mut count = 0.;
+            for (i, j) in cells {
+                let pixel = rear.get_pixel(i * 8, j * 8);
+                for (sum, level) in sum.iter_mut().zip(pixel.0) {
+                    *sum += level as f32 / 255.;
+                }
+                count += 1.;
+            }
+            sum.map(|sum| sum / count)
+        };
+        let (sky, all) = (mean(rear.height() / 3), mean(rear.height()));
+        let peak = sky.into_iter().fold(0.01, f32::max);
+        let (warm, dusk) = ([1., 0.94, 0.78], [0.03, 0.06, 0.20]);
+        let above: [f32; 3] = std::array::from_fn(|c| warm[c] * 0.75 + sky[c] / peak * 0.25);
+        let below: [f32; 3] = std::array::from_fn(|c| dusk[c] * 0.6 + all[c] * 0.12);
+        Self {
+            above: Color::new(above[0], above[1], above[2], 1.),
+            below: Color::new(below[0], below[1], below[2], 1.),
+        }
+    }
+}
+
+/// Ease from 0 to 1 as `t` does, slow at both ends.
+pub fn smooth(t: f32) -> f32 {
+    let t = t.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
 macro_rules! stage {
     ($i:literal) => {
         (
@@ -136,7 +180,7 @@ pub struct Art {
     pub wing: Texture2D,
     pub rush: Texture2D,
     pub flock: Texture2D,
-    background: RefCell<(usize, Plates)>,
+    background: RefCell<(usize, Plates, Light)>,
     pub map: Vec<Texture2D>,
 }
 pub fn blit(tex: &Texture2D, src: Option<Rect>, rect: Rect, flip: bool, tint: Color) {
@@ -153,23 +197,74 @@ pub fn blit(tex: &Texture2D, src: Option<Rect>, rect: Rect, flip: bool, tint: Co
         },
     );
 }
-/// A piece of a sheet, turned clockwise by `turn` radians about a point of
-/// the screen.
-fn turned(tex: &Texture2D, src: Rect, rect: Rect, flip: bool, tint: Color, turn: f32, about: Vec2) {
-    draw_texture_ex(
-        tex,
-        rect.x,
-        rect.y,
-        tint,
-        DrawTextureParams {
-            source: Some(src),
-            dest_size: Some(rect.size()),
-            flip_x: flip,
-            rotation: turn,
-            pivot: Some(about),
-            ..Default::default()
-        },
-    );
+/// A piece of a sheet on the glass, turned clockwise by `turn` radians
+/// about a point of it.
+#[derive(Clone, Copy)]
+struct Placed {
+    src: Rect,
+    rect: Rect,
+    flip: bool,
+    turn: f32,
+    about: Vec2,
+}
+
+impl Placed {
+    /// The piece moved across the glass, and its pivot with it.
+    fn slipped(self, by: Vec2) -> Self {
+        Self {
+            rect: self.rect.offset(by),
+            about: self.about + by,
+            ..self
+        }
+    }
+    /// Draw the piece in one colour.
+    fn plain(&self, tex: &Texture2D, tint: Color) {
+        draw_texture_ex(
+            tex,
+            self.rect.x,
+            self.rect.y,
+            tint,
+            DrawTextureParams {
+                source: Some(self.src),
+                dest_size: Some(self.rect.size()),
+                flip_x: self.flip,
+                rotation: self.turn,
+                pivot: Some(self.about),
+                ..Default::default()
+            },
+        );
+    }
+    /// Draw the piece in the colour `ink` gives each height of the glass.
+    /// The colours lie level however the piece is turned, as light from the
+    /// sky does.
+    fn graded(&self, tex: &Texture2D, ink: impl Fn(f32) -> Color) {
+        const ROWS: u16 = 6;
+        let (sin, cos) = self.turn.sin_cos();
+        let size = vec2(tex.width(), tex.height());
+        let mut mesh = Mesh {
+            vertices: Vec::with_capacity(((ROWS + 1) * (ROWS + 1)) as usize),
+            indices: Vec::with_capacity((ROWS * ROWS * 6) as usize),
+            texture: Some(tex.clone()),
+        };
+        for j in 0..=ROWS {
+            for i in 0..=ROWS {
+                let at = vec2(i as f32, j as f32) / ROWS as f32;
+                let across = if self.flip { 1. - at.x } else { at.x };
+                let uv = (self.src.point() + self.src.size() * vec2(across, at.y)) / size;
+                let arm = self.rect.point() + self.rect.size() * at - self.about;
+                let place = self.about + vec2(cos * arm.x - sin * arm.y, sin * arm.x + cos * arm.y);
+                mesh.vertices
+                    .push(Vertex::new(place.x, place.y, 0., uv.x, uv.y, ink(place.y)));
+                if i < ROWS && j < ROWS {
+                    let a = j * (ROWS + 1) + i;
+                    let b = a + ROWS + 1;
+                    mesh.indices
+                        .extend_from_slice(&[a, a + 1, b, b, a + 1, b + 1]);
+                }
+            }
+        }
+        draw_mesh(&mesh);
+    }
 }
 impl Art {
     pub async fn load() -> Self {
@@ -217,7 +312,9 @@ impl Art {
         progress!(0.64);
         let map = STAGES.iter().map(|s| texture(s.2)).collect();
         progress!(0.76);
-        let background = RefCell::new((0, (texture(STAGES[0].0), texture(STAGES[0].1))));
+        let rear = decoded(STAGES[0].0);
+        let plates = (uploaded(&rear), texture(STAGES[0].1));
+        let background = RefCell::new((0, plates, Light::of(&rear)));
         progress!(0.92);
         Self {
             medals: medals(),
@@ -245,13 +342,12 @@ impl Art {
             let (rear_tex, near_tex) = &cached.1;
             // Both layers have a fixed size across stages. Decode and upload one
             // at a time so the next chapter doesn't allocate a second GPU pair.
-            for (tex, bytes) in [(rear_tex, rear), (near_tex, near)] {
-                let pixels = ::image::load_from_memory(bytes)
-                    .expect("embedded stage")
-                    .into_rgba8();
-                tex.update_from_bytes(pixels.width(), pixels.height(), &pixels);
-            }
-            cached.0 = stage;
+            let pixels = decoded(rear);
+            rear_tex.update_from_bytes(pixels.width(), pixels.height(), &pixels);
+            let light = Light::of(&pixels);
+            let pixels = decoded(near);
+            near_tex.update_from_bytes(pixels.width(), pixels.height(), &pixels);
+            (cached.0, cached.2) = (stage, light);
         }
         Ref::map(self.background.borrow(), |cached| &cached.1)
     }
@@ -276,6 +372,10 @@ impl Art {
             None,
         )
     }
+    /// The light of the room whose plates are up.
+    fn light(&self) -> Light {
+        self.background.borrow().2
+    }
     /// One of the flock in a room. In the air it leans `lean` radians forward
     /// from upright.
     #[allow(clippy::too_many_arguments)]
@@ -295,7 +395,7 @@ impl Art {
             Rect::new(cx - size / 2., cy - size / 2., size, size),
             flip,
             WHITE,
-            Setting::Room,
+            Setting::Room(self.light()),
             lean,
         )
     }
@@ -307,7 +407,7 @@ impl Art {
             Rect::new(cx - size / 2., cy - size / 2., size, size),
             flip,
             WHITE,
-            Setting::Pilot,
+            Setting::Pilot(self.light()),
             lean,
         )
     }
