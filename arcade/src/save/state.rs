@@ -29,34 +29,37 @@ pub fn write(state: &State) -> String {
     text
 }
 
-fn write_state(o: &mut String, state: &State) -> fmt::Result {
+/// Where the lava lies, in subpixels: 256 to a pixel.
+const LAVA_Y: i64 = LAVA_Y_PX * 256;
+
+fn write_state(out: &mut String, state: &State) -> fmt::Result {
     #[rustfmt::skip]
     let State {
         tick, shell, next_actor_id, event_serial, score, lives, rng, player,
         climb, egg_chain, clean, deaths, life_bands, platforms, actors,
     } = state;
-    let (shell, lava_y) = (shell.name(), LAVA_Y_PX * 256);
-    write!(o, r#"{{"actors":["#)?;
+    let shell = shell.name();
+    write!(out, r#"{{"actors":["#)?;
     for (i, actor) in actors.iter().enumerate() {
-        o.push_str(if i > 0 { "," } else { "" });
-        write_actor(o, actor)?;
+        out.push_str(if i > 0 { "," } else { "" });
+        write_actor(out, actor)?;
     }
-    write!(o, r#"],"player":"#)?;
-    write_player(o, player)?;
-    write!(o, r#","rng":{{"gameplayState":{rng}}},"#)?;
-    write!(o, r#""run":{{"clean":{clean},"deaths":{deaths},"#)?;
-    write!(o, r#""eggChain":{egg_chain},"lifeBands":{life_bands}}},"#)?;
-    write!(o, r#""sim":{{"eventSerial":{event_serial},"lives":{lives},"#)?;
-    write!(o, r#""nextActorId":{next_actor_id},"score":{score},"#)?;
-    write!(o, r#""shell":"{shell}","tick":{tick}}},"tower":"#)?;
-    write_climb(o, climb)?;
-    write!(o, r#","version":{VERSION},"world":{{"lavaY":{lava_y},"#)?;
-    write!(o, r#""platforms":["#)?;
+    write!(out, r#"],"player":"#)?;
+    write_player(out, player)?;
+    write!(out, r#","rng":{{"gameplayState":{rng}}},"#)?;
+    write!(out, r#""run":{{"clean":{clean},"deaths":{deaths},"#)?;
+    write!(out, r#""eggChain":{egg_chain},"lifeBands":{life_bands}}},"#)?;
+    write!(out, r#""sim":{{"eventSerial":{event_serial},"lives":{lives},"#)?;
+    write!(out, r#""nextActorId":{next_actor_id},"score":{score},"#)?;
+    write!(out, r#""shell":"{shell}","tick":{tick}}},"tower":"#)?;
+    write_climb(out, climb)?;
+    write!(out, r#","version":{VERSION},"world":{{"lavaY":{LAVA_Y},"#)?;
+    write!(out, r#""platforms":["#)?;
     for (i, (island, now)) in ISLANDS.iter().zip(platforms).enumerate() {
-        o.push_str(if i > 0 { "," } else { "" });
-        write_island(o, island, now)?;
+        out.push_str(if i > 0 { "," } else { "" });
+        write_island(out, island, now)?;
     }
-    write!(o, "]}}}}")
+    write!(out, "]}}}}")
 }
 
 /// Counts and clocks: anything that only ever goes up from nothing.
@@ -108,22 +111,22 @@ fn extra_lives_are_settled(state: &State) -> bool {
     state.life_bands <= most && state.score < next_life_at(state.life_bands)
 }
 
-fn write_player(o: &mut String, player: &Player) -> fmt::Result {
+fn write_player(out: &mut String, player: &Player) -> fmt::Result {
     #[rustfmt::skip]
     let Player {
         body: Body { x, y, vx, vy }, grounded, facing, wing, flap_cooldown,
         footing_ticks, lava, lava_ticks, invulnerable,
     } = player;
     let lava = lava.name();
-    write!(o, r#"{{"facing":{facing},"flapCooldown":{flap_cooldown},"#)?;
-    write!(o, r#""footingTicks":{footing_ticks},"groundedPlatformId":"#)?;
+    write!(out, r#"{{"facing":{facing},"flapCooldown":{flap_cooldown},"#)?;
+    write!(out, r#""footingTicks":{footing_ticks},"groundedPlatformId":"#)?;
     match grounded {
-        Some(island) => write!(o, r#""{}""#, ISLANDS[*island].id)?,
-        None => write!(o, "null")?,
+        Some(island) => write!(out, r#""{}""#, ISLANDS[*island].id)?,
+        None => write!(out, "null")?,
     }
-    write!(o, r#","invulnerableTicks":{invulnerable},"#)?;
-    write!(o, r#""lavaPhase":"{lava}","lavaTicks":{lava_ticks},"#)?;
-    write!(o, r#""vx":{vx},"vy":{vy},"wing":{wing},"x":{x},"y":{y}}}"#)
+    write!(out, r#","invulnerableTicks":{invulnerable},"#)?;
+    write!(out, r#""lavaPhase":"{lava}","lavaTicks":{lava_ticks},"#)?;
+    write!(out, r#""vx":{vx},"vy":{vy},"wing":{wing},"x":{x},"y":{y}}}"#)
 }
 
 fn read_player(json: &Json) -> Option<Player> {
@@ -167,18 +170,20 @@ fn read_facing(fields: &mut Fields) -> Option<i64> {
     fields.number("facing", -1..=1).filter(|facing| *facing != 0)
 }
 
-fn write_climb(o: &mut String, climb: &Climb) -> fmt::Result {
+fn write_climb(out: &mut String, climb: &Climb) -> fmt::Result {
     #[rustfmt::skip]
     let Climb {
         round, ring_mask, kills, check, go, hold, cooldown, mercy,
     } = climb;
-    write!(o, r#"{{"check":{check},"cooldown":{cooldown},"#)?;
-    write!(o, r#""go":{go},"hold":{hold},"kills":{kills},"#)?;
-    write!(o, r#""mercy":{mercy},"ringMask":{ring_mask},"round":{round}}}"#)
+    write!(out, r#"{{"check":{check},"cooldown":{cooldown},"#)?;
+    write!(out, r#""go":{go},"hold":{hold},"kills":{kills},"#)?;
+    write!(out, r#""mercy":{mercy},"ringMask":{ring_mask},"round":{round}}}"#)
 }
 
 /// Every ring taken and the gold one too.
 const EVERY_RING: i64 = ALL_RINGS | GOLD_TAKEN;
+/// The old game's own bounds, in ticks. The rules ask for 75 and for 240 at
+/// the most.
 const LONGEST_HOLD: i64 = 600;
 const LONGEST_COOLDOWN: i64 = 1000;
 
@@ -205,7 +210,7 @@ fn read_climb(json: &Json) -> Option<Climb> {
     Some(climb)
 }
 
-fn write_actor(o: &mut String, actor: &Actor) -> fmt::Result {
+fn write_actor(out: &mut String, actor: &Actor) -> fmt::Result {
     #[rustfmt::skip]
     let Actor {
         id, kind, class, ghost, tier, life, body: Body { x, y, vx, vy },
@@ -213,17 +218,17 @@ fn write_actor(o: &mut String, actor: &Actor) -> fmt::Result {
     } = actor;
     let (class, ghost) = (class.name(), ghost.name());
     let (kind, life, phase) = (kind.name(), life.name(), packed(*plan));
-    write!(o, r#"{{"class":"{class}","facing":{facing},"#)?;
-    write!(o, r#""ghost":"{ghost}","id":{id},"#)?;
+    write!(out, r#"{{"class":"{class}","facing":{facing},"#)?;
+    write!(out, r#""ghost":"{ghost}","id":{id},"#)?;
     if let Some(awarded) = awarded {
-        write!(o, r#""joustAwarded":{awarded},"#)?;
+        write!(out, r#""joustAwarded":{awarded},"#)?;
     }
-    write!(o, r#""kind":"{kind}","lifecycle":"{life}","phase":{phase},"#)?;
-    write!(o, r#""rngDraws":{rng_draws},"tier":{tier},"timer":{timer},"#)?;
-    write!(o, r#""vx":{vx},"vy":{vy},"x":{x},"y":{y}}}"#)
+    write!(out, r#""kind":"{kind}","lifecycle":"{life}","phase":{phase},"#)?;
+    write!(out, r#""rngDraws":{rng_draws},"tier":{tier},"timer":{timer},"#)?;
+    write!(out, r#""vx":{vx},"vy":{vy},"x":{x},"y":{y}}}"#)
 }
 
-/// The most rivals, riders and eggs a save may hold.
+/// The most rivals, riders and eggs a save may hold, as in the old game.
 pub(super) const MOST_ACTORS: usize = 16;
 
 fn read_actors(json: &Json) -> Option<Vec<Actor>> {
@@ -284,14 +289,14 @@ fn unpacked(phase: i64) -> Plan {
 }
 
 fn write_island(
-    o: &mut String,
+    out: &mut String,
     island: &Island,
     now: &Platform,
 ) -> fmt::Result {
     let (id, phase) = (island.id, island.motion());
     let Platform { tick, rect: [x, y, w, h] } = now;
-    write!(o, r#"{{"collidable":true,"id":"{id}","phase":"{phase}","#)?;
-    write!(o, r#""rect":[{x},{y},{w},{h}],"tick":{tick}}}"#)
+    write!(out, r#"{{"collidable":true,"id":"{id}","phase":"{phase}","#)?;
+    write!(out, r#""rect":[{x},{y},{w},{h}],"tick":{tick}}}"#)
 }
 
 /// The islands where the save left them. The state keeps only what moves;
@@ -299,7 +304,7 @@ fn write_island(
 /// or the save is of some other tower.
 fn read_islands(world: &Json) -> Option<[Platform; ISLAND_COUNT]> {
     let mut fields = Fields::of(world)?;
-    fields.number("lavaY", LAVA_Y_PX * 256..=LAVA_Y_PX * 256)?;
+    fields.number("lavaY", LAVA_Y..=LAVA_Y)?;
     let list = fields.field("platforms")?.list()?;
     fields.end()?;
     if list.len() != ISLAND_COUNT {

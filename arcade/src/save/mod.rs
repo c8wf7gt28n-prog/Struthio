@@ -1,10 +1,10 @@
 //! What outlives the tab: records, settings and the run in progress.
 //!
 //! A host keeps text under keys and knows nothing of what it means. `Memory`
-//! is the game's side of that: the session gives it every `Signal` at
-//! start-up, asks it questions, tells it what has changed, and hands the
-//! `Request`s it leaves to the host. What is kept, and under which key, is the
-//! table in `keepsakes.rs`.
+//! is the game's side of that: the arcade gives it every `Signal`, asks it
+//! questions, tells it what has changed, and hands the `Request`s it leaves to
+//! the host. What is kept, and under which key, is the table in
+//! `keepsakes.rs`.
 //!
 //! ```
 //! use struthio::host::{Request, Signal};
@@ -86,8 +86,8 @@ pub struct Memory {
 
 impl Memory {
     /// Takes in a signal from the host. `Stored`, `NotStored` and `Forgetful`
-    /// matter here; any other signal is ignored, so the session may pass every
-    /// one along.
+    /// matter here; any other signal is ignored, so every one may be passed
+    /// along.
     pub fn hear(&mut self, signal: &Signal) {
         match signal {
             Signal::Stored { key, value } if Keepsake::is_under(key) => {
@@ -97,9 +97,10 @@ impl Memory {
             Signal::Forgetful => self.forgetful = true,
             Signal::NotStored { key } => {
                 // A run is no worse off without its flight.
-                self.unsaved |= Keepsake::OF_THE_RUN.iter().any(|part| {
-                    *part != Keepsake::RunFlight && part.key(self.seat) == *key
-                });
+                self.unsaved |= Keepsake::OF_THE_RUN
+                    .into_iter()
+                    .filter(|keepsake| *keepsake != Keepsake::RunFlight)
+                    .any(|keepsake| keepsake.key(self.seat) == *key);
             }
             _ => {}
         }
@@ -161,8 +162,8 @@ impl Memory {
 
     /// Forgets this seat's run in progress.
     pub fn clear_run(&mut self) {
-        for part in Keepsake::OF_THE_RUN {
-            self.forget(part);
+        for keepsake in Keepsake::OF_THE_RUN {
+            self.forget(keepsake);
         }
         self.recall();
     }

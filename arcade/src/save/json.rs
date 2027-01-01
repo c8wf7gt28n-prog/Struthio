@@ -217,41 +217,41 @@ impl<'a> Reader<'a> {
     }
 
     fn list(&mut self, depth: usize) -> Result<Vec<Json>, Flaw> {
-        self.between("[", "]", |reader, _| reader.value(depth))
+        let mut items = Vec::new();
+        self.expect("[")?;
+        while self.another("]", items.is_empty())? {
+            items.push(self.value(depth)?);
+        }
+        Ok(items)
     }
 
     fn object(&mut self, depth: usize) -> Result<Vec<(String, Json)>, Flaw> {
-        self.between("{", "}", |reader, fields| {
-            reader.skip_space();
-            let key = reader.string()?;
+        let mut fields: Vec<(String, Json)> = Vec::new();
+        self.expect("{")?;
+        while self.another("}", fields.is_empty())? {
+            let key = self.string()?;
             if fields.iter().any(|(name, _)| *name == key) {
                 return Err(Flaw::Repeated);
             }
-            reader.skip_space();
-            reader.expect(":")?;
-            Ok((key, reader.value(depth)?))
-        })
+            self.skip_space();
+            self.expect(":")?;
+            fields.push((key, self.value(depth)?));
+        }
+        Ok(fields)
     }
 
-    /// Everything between two brackets, with a comma after all but the last.
-    /// `item` reads one more, and is shown those before it.
-    fn between<T>(
-        &mut self,
-        open: &str,
-        close: &str,
-        item: impl Fn(&mut Self, &[T]) -> Result<T, Flaw>,
-    ) -> Result<Vec<T>, Flaw> {
-        self.expect(open)?;
+    /// Steps to the next item of a list or an object, if `close` does not end
+    /// it here. All but the first have a comma before them.
+    fn another(&mut self, close: &str, first: bool) -> Result<bool, Flaw> {
         self.skip_space();
-        let mut items = Vec::new();
-        while !self.take(close) {
-            if !items.is_empty() {
-                self.expect(",")?;
-            }
-            items.push(item(self, &items)?);
+        if self.take(close) {
+            return Ok(false);
+        }
+        if !first {
+            self.expect(",")?;
             self.skip_space();
         }
-        Ok(items)
+        Ok(true)
     }
 
     fn number(&mut self) -> Result<i64, Flaw> {

@@ -6,14 +6,6 @@ use super::json::{Json, LARGEST_NUMBER};
 use crate::host::VERSION;
 use crate::sim::State;
 
-/// The table holds this many runs.
-const TABLE_LENGTH: usize = 10;
-/// A date is kept to this many characters: "2026-12-25" is ten.
-const DATE_LIMIT_CHARACTERS: usize = 16;
-
-const TABLE_FORMAT: &str = "struthio-arcade-table";
-const TABLE_VERSION: i64 = 1;
-
 /// One finished run, as the table shows it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Entry {
@@ -23,11 +15,14 @@ pub struct Entry {
     /// Rivals unseated.
     pub rivals: i64,
     pub deaths: i64,
-    /// The day it was flown, as the session chose to write it.
+    /// The day it was flown, as the host writes it.
     pub date: String,
     /// It was flown on a daily tower.
     pub daily: bool,
 }
+
+/// A date is kept to this many characters: "2026-12-25" is ten.
+const DATE_LIMIT_CHARACTERS: usize = 16;
 
 impl Entry {
     /// The run a state has come to.
@@ -117,6 +112,12 @@ pub struct Records {
     others: Vec<(String, Json)>,
 }
 
+/// The table holds this many runs.
+const TABLE_LENGTH: usize = 10;
+/// What a stored table calls itself.
+const TABLE_FORMAT: &str = "struthio-arcade-table";
+const TABLE_VERSION: i64 = 1;
+
 impl Records {
     /// The records two stored texts hold: the old game's, and the table.
     /// Either may be missing or unreadable; what can be read is kept.
@@ -187,6 +188,8 @@ impl Records {
         .written()
     }
 
+    /// Whether the table has this run of the old game's record already. That
+    /// record does not say whether a run was daily, so score and round must do.
     fn holds(&self, entry: &Entry) -> bool {
         self.table
             .iter()

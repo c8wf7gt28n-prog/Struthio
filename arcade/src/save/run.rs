@@ -60,8 +60,8 @@ fn record(payload: &str, checksum: &str) -> String {
 fn checksum_of(payload: &str) -> String {
     let zeros = "0".repeat(CHECKSUM_DIGITS);
     let head = format!(r#"{{"checksum":"{zeros}","format":"{FORMAT}""#);
-    let version = FORMAT_VERSION;
-    let record = format!(r#"{head},"payload":{payload},"version":{version}}}"#);
+    let tail = format!(r#""version":{FORMAT_VERSION}}}"#);
+    let record = format!(r#"{head},"payload":{payload},{tail}"#);
     fingerprint(record.as_bytes())
 }
 
