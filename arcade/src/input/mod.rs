@@ -121,15 +121,18 @@ pub enum Move {
 /// What the controls must know about the bird to hand over a tick's input.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Bird {
-    /// The rules would act on a wing beat this tick. When they would not, the
-    /// beat waits a few ticks rather than being wasted.
+    /// It is ready for a wing beat. When it is not, a beat waits a few ticks
+    /// rather than being wasted.
     pub can_flap: bool,
     /// The way a dart goes when no side was chosen.
     pub facing: Side,
 }
 
 impl Bird {
-    /// The bird of a run as it stands before its next tick.
+    /// The bird of a run as it stands before its next tick. It is ready when
+    /// its wings have rested from the last beat, it has breath left, and it is
+    /// in sight. The rules let the wings rest first and look then, so they
+    /// would take a beat one tick sooner.
     pub fn of(state: &State) -> Bird {
         let player = &state.player;
         let ready =

@@ -16,7 +16,7 @@
 //! assert_eq!(best.field("score").and_then(Json::number), Some(4250));
 //! assert_eq!(best.canonical(), r#"{"round":2,"score":4250}"#);
 //! ```
-/// Longer text than this is not read. A saved run is about seven kilobytes.
+/// Longer text than this is not read. A saved run is four to six kilobytes.
 const TEXT_LIMIT_BYTES: usize = 256 * 1024;
 /// Lists and objects nested deeper than this are not read. A saved run nests
 /// six deep.

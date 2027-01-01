@@ -1,6 +1,6 @@
 //! The best flight on record, sealed for storage. The flight is another
-//! module's text and is kept exactly as given; the seal is a line in front of
-//! it carrying its SHA-256, so a flight that comes back cut short or changed
+//! module's text and is kept exactly as given. The seal stands in front of it
+//! and carries its SHA-256, so a flight that comes back cut short or changed
 //! is dropped rather than flown as a ghost that goes wrong half way up.
 use crate::fingerprint::fingerprint;
 

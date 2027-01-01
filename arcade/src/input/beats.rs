@@ -9,8 +9,9 @@ use crate::sim::state::Side;
 
 /// No more beats (or darts) than this wait at once; further presses are lost.
 const QUEUE_MAX: usize = 4;
-/// Beats the bird has not been able to take for this many ticks are dropped,
-/// so that a press never flaps long after it was made.
+/// When the bird has not been able to take a beat for this many ticks in a
+/// row, all that wait are dropped, so that no press flaps long after it was
+/// made.
 const FLAP_BUFFER_TICKS: u32 = 8;
 
 /// A wing beat for the rules.

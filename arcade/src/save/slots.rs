@@ -1,6 +1,6 @@
-//! Two slots and a pointer. Each save goes to the slot the pointer does not
-//! name, and only then is the pointer moved: a tab closed half way through a
-//! write costs that write and never the save before it.
+//! Two slots and a pointer. Each save goes to the slot that does not hold the
+//! last good one, and only then is the pointer moved there: a tab closed half
+//! way through a write costs that write and never the save before it.
 use super::run::{self, Rejected};
 use crate::sim::State;
 

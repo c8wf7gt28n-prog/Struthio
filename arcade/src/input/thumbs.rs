@@ -1,13 +1,15 @@
 //! Two thumbs that mean one beat.
 //!
-//! Both wings pressed as one are a hard flap, straight up. But no two thumbs
-//! land in the same tick, or lift in the same one, so a little is overlooked:
+//! Both wings pressed as one are a hard flap, straight up. But two thumbs
+//! seldom land in the same tick, or lift in the same one. Nobody is kept
+//! waiting for the second: the first wing beats at once, and what was wrong
+//! with that is put right.
 //!
-//! - a second wing that comes soon after the first joins its beat, and does
-//!   not make another ([`Thumbs::join`]);
-//! - if that beat has flown by then, it is straightened in the air, and the
-//!   bird, which has turned the way of its first wing, turns back;
-//! - when both are let go, the wing that is lifted last does not steer at once
+//! - A second wing that comes soon after the first joins its beat
+//!   ([`Thumbs::join`]).
+//! - If that beat has flown by then, it is straightened in the air, and the
+//!   bird, which has turned the way of its first wing, turns back.
+//! - When both are let go, the wing that is lifted last does not steer at once
 //!   ([`Thumbs::steer`]).
 //!
 //! A thumb is whatever presses a wing here: a finger, a key, a stick.
@@ -25,7 +27,9 @@ pub struct Grace {
     /// milliseconds of it.
     pub chord_ms: f64,
     /// It joins a beat that has flown by straightening it in the air at once.
-    /// Without this, it waits until the bird can flap again.
+    /// (Once the bird's wings have rested, which takes seven ticks, the rules
+    /// make that a straight beat of its own.) Without this, it waits until the
+    /// bird can flap again.
     pub late_wing: bool,
     /// Ticks in which a wing that is left down of two does not steer.
     pub lift_ticks: u32,
