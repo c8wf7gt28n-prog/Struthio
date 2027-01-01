@@ -172,7 +172,7 @@ mod tests {
             told.push(words(&show));
         }
         told.dedup();
-        assert_eq!(told[1].as_deref(), Some("6/6 · THE GOLD RING IS AT THE MOON"));
+        assert_eq!(told[1].as_deref(), Some("6/6 · DOC'S GOLD RING IS AT THE MOON"));
         assert_eq!(told[2..], [None]);
     }
 

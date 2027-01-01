@@ -26,7 +26,10 @@ pub const TEAM_OF_1982: [&str; 6] = [
     "GREG WEPNER · LEO LUDZIA",
 ];
 
-/// How long the makers that a ring is named for stay.
+/// Whom the gold ring is for, as the game is.
+const DOC: &str = "GEORGE A. SKELLY";
+
+/// How long those that a ring is named for stay.
 const RING_NEWS_TICKS: u16 = 110;
 /// How long the news of a round stays, and the news of one more life.
 const ROUND_NEWS_TICKS: u16 = 150;
@@ -52,7 +55,8 @@ pub fn banner_for(event: &Event) -> Option<Banner> {
     match *event {
         Event::ExtraLife { .. } => Some(Banner::new("EXTRA JOUST MARK", LIFE_NEWS_TICKS)),
         Event::Ring { order, .. } => Some(Banner::credit(TEAM_OF_1982[order as usize - 1], RING_NEWS_TICKS)),
-        Event::GoldRingOpen { .. } => Some(Banner::new("6/6 · THE GOLD RING IS AT THE MOON", ROUND_NEWS_TICKS)),
+        Event::GoldRingOpen { .. } => Some(Banner::new("6/6 · DOC'S GOLD RING IS AT THE MOON", ROUND_NEWS_TICKS)),
+        Event::GoldRing => Some(Banner::gold(DOC, RING_NEWS_TICKS)),
         Event::RoundClear { round, clean, .. } => {
             let unbeaten = if clean { " · NO LOSSES" } else { "" };
             Some(Banner::new(format!("ROUND {round} CLEAR{unbeaten}"), ROUND_NEWS_TICKS))
@@ -74,7 +78,7 @@ pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
         draw_dusk(frame, playfield, middle - 50);
         frame.write(&format!("ROUND {}", state.climb.round), centre, middle - 146, Align::Centre, &TITLE, CREAM);
         draw_ruled(frame, "FIND 6 RINGS", centre, middle - 32, CYAN);
-        frame.write("THEN THE GOLD RING AT THE MOON", centre, middle + 6, Align::Centre, &LINE, GOLD);
+        frame.write("THEN DOC'S GOLD RING AT THE MOON", centre, middle + 6, Align::Centre, &LINE, GOLD);
     } else if state.shell == Shell::Play && !state.player.active() {
         frame.write("READY", centre, middle - 40, Align::Centre, &CALL, CREAM);
     }
@@ -168,13 +172,13 @@ mod tests {
     #[test]
     fn all_the_news_there_is_leaves_room_for_the_stripes() {
         let cleared = Event::RoundClear { round: 88, blasted: 4, clean: true };
-        let news = [Event::ExtraLife { lives: 4 }, Event::GoldRingOpen { round: 88 }, cleared];
+        let news = [Event::ExtraLife { lives: 4 }, Event::GoldRingOpen { round: 88 }, Event::GoldRing, cleared];
         let banners = news
             .iter()
             .filter_map(banner_for)
             .chain((1..=6).filter_map(|order| banner_for(&Event::Ring { order, count: 6 })))
             .chain([second_chance()]);
-        assert_eq!(banners.inspect(|banner| assert!(!banner.outgrown(768), "{:?}", banner.words())).count(), 10);
+        assert_eq!(banners.inspect(|banner| assert!(!banner.outgrown(768), "{:?}", banner.words())).count(), 11);
     }
 
     #[test]

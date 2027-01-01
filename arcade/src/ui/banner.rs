@@ -27,24 +27,37 @@ const STRIPES: Stripes = Stripes { rows: 13, gap: 4 };
 const BESIDE: i32 = 26;
 const SHORTEST_STRIPE: i32 = 24;
 
+/// How a name is set.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Credit {
+    Cream,
+    /// In letters of gold, and larger.
+    Gold,
+}
+
 /// A line of news and how long it has left.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Banner {
     words: String,
     /// A credit has no band and no stripes: two lines of gold, and a little dusk to read it by.
-    credit: bool,
+    credit: Option<Credit>,
     age: u16,
     ticks: u16,
 }
 
 impl Banner {
     pub fn new(words: impl Into<String>, ticks: u16) -> Banner {
-        Banner { words: words.into(), credit: false, age: 0, ticks }
+        Banner { words: words.into(), credit: None, age: 0, ticks }
     }
 
     /// The names of those to whom something is owed.
     pub fn credit(names: impl Into<String>, ticks: u16) -> Banner {
-        Banner { credit: true, ..Banner::new(names, ticks) }
+        Banner { credit: Some(Credit::Cream), ..Banner::new(names, ticks) }
+    }
+
+    /// The name on the gold ring.
+    pub fn gold(name: impl Into<String>, ticks: u16) -> Banner {
+        Banner { credit: Some(Credit::Gold), ..Banner::new(name, ticks) }
     }
 
     pub fn words(&self) -> &str {
@@ -78,13 +91,16 @@ impl Banner {
     pub fn draw(&self, frame: &mut Surface, playfield: Rect) {
         let strength = self.strength();
         let band = Rect::new(playfield.x, playfield.y + playfield.h * HANGS_AT / 16, playfield.w, BAND_ROWS);
-        if self.credit {
+        if let Some(credit) = self.credit {
             let (half, dusk) = (Rect { h: BAND_ROWS / 2, ..band }, rgba(0x000000, (strength * DUSK / 255) as u8));
             frame.shade(half, rgba(0x000000, 0), dusk);
             frame.shade(half.moved(0, half.h), dusk, rgba(0x000000, 0));
-            let face = &LETTERS[2];
+            let (face, ink) = match credit {
+                Credit::Cream => (&LETTERS[2], CREAM),
+                Credit::Gold => (&LETTERS[0], GOLD),
+            };
             let (x, y) = (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
-            frame.write(&self.words, x, y, Align::Centre, face, scaled(CREAM, strength));
+            frame.write(&self.words, x, y, Align::Centre, face, scaled(ink, strength));
             // They set out fast and arrive slowly.
             let left = (GILT_TICKS - i32::from(self.age)).max(0);
             let reach = GILT_REACH - GILT_REACH * left * left / (GILT_TICKS * GILT_TICKS);
@@ -121,7 +137,7 @@ mod tests {
     #[test]
     fn a_long_banner_is_set_smaller_and_none_can_break_the_frame() {
         let mut frame = Surface::new(768, 400);
-        let mut banner = Banner::new("6/6 · THE GOLD RING IS AT THE MOON", 150);
+        let mut banner = Banner::new("6/6 · DOC'S GOLD RING IS AT THE MOON", 150);
         for _ in 0..30 {
             banner.tick();
         }
