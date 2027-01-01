@@ -9,6 +9,7 @@ mod surface;
 mod vector;
 
 use painting::moods::Moods;
+use painting::parts;
 use rig::DRAWINGS;
 use std::{env, fs, io, path::PathBuf, thread};
 use studio::Studio;
@@ -151,10 +152,76 @@ fn main() -> io::Result<()> {
             eprintln!("Rendered {}", path.display());
         }
     }
+    let places = parts::layout();
+    for role in CAST {
+        let path = output.join(format!("parts{}.rgba", role as usize));
+        fs::write(&path, parts::paint(role, &places))?;
+        eprintln!("Rendered {}", path.display());
+    }
+    fs::write(output.join("parts.json"), parts(&places))?;
+    fs::write(output.join("figures.json"), figures())?;
     let sheet = Moods::paint();
     fs::write(output.join("moods.rgba"), &sheet.rgba)?;
     fs::write(output.join("moods.json"), moods(&sheet))?;
     fs::write(output.join("carriage.json"), carriage())
+}
+
+/// Where the parts of the painting lie, for the game to move them itself:
+/// the side of a bird's sheet and its detail, and each part's box on the
+/// cover and the corner of that box on the sheet.
+fn parts(places: &[parts::Place; 6]) -> String {
+    let rows: Vec<String> = parts::NAMES
+        .iter()
+        .zip(places)
+        .map(|(name, place)| {
+            let [x, y, wide, high] = place.cover;
+            let [across, down] = place.sheet;
+            format!("    \"{name}\": [{x},{y},{wide},{high},{across},{down}]")
+        })
+        .collect();
+    format!(
+        "{{\n  \"side\": {},\n  \"detail\": {},\n  \"parts\": {{\n{}\n  }}\n}}\n",
+        parts::SIDE,
+        parts::DETAIL,
+        rows.join(",\n"),
+    )
+}
+
+/// Every drawing as the game's own skeleton takes it, with how far below
+/// its hip each foot reaches when it stands, and what that skeleton is held
+/// to: where this one carries a few points of the painting in each drawing,
+/// from the chest, in the cover's pixels.
+fn figures() -> String {
+    let probes: Vec<String> = painting::PROBES
+        .iter()
+        .map(|&(part, x, y)| format!("[\"{}\",{x},{y}]", parts::NAMES[part as usize]))
+        .collect();
+    let drawings: Vec<String> = (0..DRAWINGS)
+        .map(|drawing| {
+            let action = rig::action(drawing);
+            let told: Vec<String> = action
+                .figure()
+                .into_iter()
+                .map(|(name, value)| format!("\"{name}\":{value:.5}"))
+                .collect();
+            let carried: Vec<String> = action
+                .carried()
+                .into_iter()
+                .map(|[x, y]| format!("{x:.2},{y:.2}"))
+                .collect();
+            format!(
+                "    {{{},\"carried\":[{}]}}",
+                told.join(","),
+                carried.join(",")
+            )
+        })
+        .collect();
+    let [near, far] = painting::toes();
+    format!(
+        "{{\n  \"toes\": [{near:.3},{far:.3}],\n  \"probes\": [{}],\n  \"drawings\": [\n{}\n  ]\n}}\n",
+        probes.join(","),
+        drawings.join(",\n"),
+    )
 }
 
 /// How each drawing carries the body, for the game to hold a bird

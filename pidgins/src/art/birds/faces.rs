@@ -1,13 +1,14 @@
-//! A face in another mood. The sheets show every pose with the face of the
-//! cover painting: eyes wide, and the bill open in a laugh. The studio cut
-//! the same face into small pieces in other moods, with each eye half shut
-//! and shut and the bill shut by thirds, and says where on the painting
-//! each one lies. Laid over a drawing, turned and scaled as its pose
-//! carries the body, they let a bird blink and shut its bill in any pose.
-use super::{fitted, halved, upload, Placed, CARRIAGE};
-use ::image::RgbaImage;
+//! A face in another mood. A bird's sheet shows the face of the cover
+//! painting: eyes wide, and the bill open in a laugh. The studio cut the
+//! same face into small pieces in other moods, with each eye half shut and
+//! shut and the bill shut by thirds, and says where on the painting each
+//! one lies. Laid over the head and carried by its joints, they let a bird
+//! blink and shut its bill however it holds itself.
+use super::parts::{HIGH, PITCH, WIDE};
+use ::image::{imageops, RgbaImage};
 use macroquad::prelude::*;
 use serde::Deserialize;
+use std::sync::LazyLock;
 
 /// How far an eye has shut.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -50,6 +51,15 @@ pub struct Mood {
     pub bill: Bill,
 }
 
+impl Mood {
+    /// A face with both eyes shut, as the studio drew a blink.
+    pub const BLINK: Self = Self {
+        near: Lids::Shut,
+        far: Lids::Shut,
+        bill: Bill::Open,
+    };
+}
+
 /// A piece on the painting, in its pixels: left, top, width and height.
 /// Then its place in the first row of the studio's sheet, in texels.
 type Piece = [f32; 6];
@@ -76,133 +86,120 @@ struct Map {
     /// The birds that wear this face, a row of the sheet each, and how far
     /// apart the rows are.
     birds: Vec<usize>,
-    row: f32,
-    /// The point of the painting that a pose carries the body by.
-    chest: [f32; 2],
+    row: u32,
     pieces: Pieces,
-    /// Whether each drawing has shut its own lids.
-    lids: Vec<u8>,
 }
 
-impl Map {
-    fn read() -> Self {
-        serde_json::from_slice(include_bytes!("../../../assets/art/birds/moods.json"))
-            .expect("the map of the moods")
+/// Where a bird's own row of the studio's sheet goes on its texture, in
+/// texels: under the shapes of its parts.
+pub(super) const SHELF: [u32; 2] = [520, 444];
+
+/// A piece as a bird's texture holds it: a lattice of points of the
+/// painting, row by row, where each is on the texture, and the corners of
+/// its triangles.
+pub(super) struct Patch {
+    pub points: Vec<Vec2>,
+    pub texels: Vec<Vec2>,
+    pub corners: Vec<u16>,
+}
+
+impl Patch {
+    fn cut(piece: &Piece, detail: f32) -> Self {
+        let [left, top, wide, high, across, down] = *piece;
+        let cells = [wide, high].map(|side| (side / PITCH).ceil() as u16);
+        let place = vec2(SHELF[0] as f32 + across, SHELF[1] as f32 + down);
+        let size = vec2(WIDE as f32, HIGH as f32);
+        let lattice = (0..=cells[1]).flat_map(|j| (0..=cells[0]).map(move |i| (i, j)));
+        let (mut points, mut texels, mut corners) = (vec![], vec![], vec![]);
+        for (i, j) in lattice {
+            let within = vec2(wide, high) * vec2(i as f32, j as f32)
+                / vec2(cells[0] as f32, cells[1] as f32);
+            points.push(vec2(left, top) + within);
+            texels.push((place + within * detail) / size);
+            if i < cells[0] && j < cells[1] {
+                let a = j * (cells[0] + 1) + i;
+                let b = a + cells[0] + 1;
+                corners.extend([a, a + 1, b, b, a + 1, b + 1]);
+            }
+        }
+        Self {
+            points,
+            texels,
+            corners,
+        }
     }
-    /// The pieces that make a drawing's face into `mood`.
-    fn pieces(&self, index: usize, mood: Mood) -> impl Iterator<Item = &Piece> {
-        let pieces = &self.pieces;
-        // A drawing that has shut its own lids has nothing left to blink.
-        let open = self.lids[index] == 0;
-        let lids = move |lids, half, shut| match lids {
-            Lids::Half if open => Some(half),
-            Lids::Shut if open => Some(shut),
-            _ => None,
-        };
-        let bill = match mood.bill {
-            Bill::Open => None,
-            Bill::Ajar => Some(&pieces.bill_ajar),
-            Bill::Half => Some(&pieces.bill_half),
-            Bill::Shut => Some(&pieces.bill_shut),
-        };
-        [
-            lids(mood.near, &pieces.near_half, &pieces.near_shut),
-            lids(mood.far, &pieces.far_half, &pieces.far_shut),
-            bill,
-        ]
+}
+
+/// The face the studio cut up, as the game lays it.
+struct Face {
+    map: Map,
+    /// The two stages of the near eye's lids, then of the far eye's, then
+    /// the three of the bill.
+    patches: [Patch; 7],
+}
+
+static FACE: LazyLock<Face> = LazyLock::new(|| {
+    let map: Map = serde_json::from_slice(include_bytes!("../../../assets/art/birds/moods.json"))
+        .expect("the map of the moods");
+    let pieces = &map.pieces;
+    let patches = [
+        &pieces.near_half,
+        &pieces.near_shut,
+        &pieces.far_half,
+        &pieces.far_shut,
+        &pieces.bill_ajar,
+        &pieces.bill_half,
+        &pieces.bill_shut,
+    ]
+    .map(|piece| Patch::cut(piece, map.detail));
+    Face { map, patches }
+});
+
+/// The pieces that make the face of the painting into `mood`.
+pub(super) fn laid(mood: Mood) -> impl Iterator<Item = &'static Patch> {
+    let lids = |lids: Lids, half: usize| match lids {
+        Lids::Open => None,
+        Lids::Half => Some(half),
+        Lids::Shut => Some(half + 1),
+    };
+    let bill = match mood.bill {
+        Bill::Open => None,
+        Bill::Ajar => Some(4),
+        Bill::Half => Some(5),
+        Bill::Shut => Some(6),
+    };
+    [lids(mood.near, 0), lids(mood.far, 2), bill]
         .into_iter()
         .flatten()
-    }
-    /// Where a piece lies on the glass over the drawing `index` placed as
-    /// `under`: its middle, its size, and its turn about its middle.
-    fn placed(&self, piece: &Piece, index: usize, under: &Placed) -> (Vec2, Vec2, f32) {
-        let [turn, seat_x, seat_y, scale, heave] = CARRIAGE[index];
-        let [left, top, wide, high, ..] = *piece;
-        // In the drawing's cell of 96, as its pose carries the body.
-        let arm = vec2(left + wide / 2., top + high / 2.) - Vec2::from(self.chest);
-        let mut at = vec2(seat_x, seat_y + heave) + Vec2::from_angle(turn).rotate(arm) * scale;
-        let mut turn = turn;
-        if under.flip {
-            (at.x, turn) = (96. - at.x, -turn);
-        }
-        // On the glass, and round with the drawing.
-        let unit = under.rect.w / 96.;
-        let arm = under.rect.point() + at * unit - under.about;
-        (
-            under.about + Vec2::from_angle(under.turn).rotate(arm),
-            vec2(wide, high) * scale * unit,
-            turn + under.turn,
-        )
-    }
+        .map(|piece| &FACE.patches[piece])
 }
 
-pub(super) struct Faces {
-    map: Map,
-    sheet: Texture2D,
-    /// The studio's texels to one of this sheet's, each way.
-    coarse: f32,
+fn studio() -> RgbaImage {
+    ::image::load_from_memory(include_bytes!("../../../assets/art/birds/moods.webp"))
+        .expect("the sheet of moods")
+        .into_rgba8()
 }
 
-impl Faces {
-    pub(super) fn load() -> Self {
-        let studio =
-            ::image::load_from_memory(include_bytes!("../../../assets/art/birds/moods.webp"))
-                .expect("the sheet of moods")
-                .into_rgba8();
-        // The studio cut the pieces at a portrait's detail. A drawing in a
-        // flight bank shows the painting at half of that.
-        let mut sheet = fitted(halved(&studio));
-        bleed(&mut sheet);
-        let map = Map::read();
-        Self {
-            coarse: (map.sheet[0] / sheet.width()) as f32,
-            sheet: upload(&sheet),
-            map,
-        }
-    }
-    /// Lay `mood` over a drawing of `role` that was placed as `under`.
-    pub(super) fn draw(&self, role: usize, index: usize, mood: Mood, under: &Placed, tint: Color) {
-        let Some(row) = self.map.birds.iter().position(|&bird| bird == role) else {
-            return;
-        };
-        for piece in self.map.pieces(index, mood) {
-            let (middle, size, turn) = self.map.placed(piece, index, under);
-            let [_, _, wide, high, across, down] = *piece;
-            let source = Rect::new(
-                across,
-                down + row as f32 * self.map.row,
-                wide * self.map.detail,
-                high * self.map.detail,
-            );
-            draw_texture_ex(
-                &self.sheet,
-                middle.x - size.x / 2.,
-                middle.y - size.y / 2.,
-                tint,
-                DrawTextureParams {
-                    source: Some(Rect::new(
-                        source.x / self.coarse,
-                        source.y / self.coarse,
-                        source.w / self.coarse,
-                        source.h / self.coarse,
-                    )),
-                    dest_size: Some(size),
-                    flip_x: under.flip,
-                    rotation: turn,
-                    ..Default::default()
-                },
-            );
-        }
-    }
+/// Put a bird's own pieces on its texture, and say whether it has any:
+/// only the birds with the head of the painting wear its face.
+pub(super) fn paste(role: usize, texture: &mut RgbaImage) -> bool {
+    let map = &FACE.map;
+    let Some(row) = map.birds.iter().position(|&bird| bird == role) else {
+        return false;
+    };
+    let studio = studio();
+    let pieces = imageops::crop_imm(&studio, 0, row as u32 * map.row, map.sheet[0], map.row);
+    imageops::replace(texture, &*pieces, i64::from(SHELF[0]), i64::from(SHELF[1]));
+    true
 }
 
-/// Let the colour of every piece run two texels out into the clear around
-/// it. A texel drawn between a clear one and a coloured one takes half its
-/// colour from each, and the clear one's must not be black.
-fn bleed(sheet: &mut RgbaImage) {
+/// Let the colour of everything on a sheet run `reach` texels out into the
+/// clear around it. A texel drawn between a clear one and a coloured one
+/// takes half its colour from each, and the clear one's must not be black.
+pub(super) fn bleed(sheet: &mut RgbaImage, reach: usize) {
     let (wide, high) = (sheet.width() as usize, sheet.height() as usize);
     let mut coloured: Vec<bool> = sheet.pixels().map(|texel| texel[3] > 0).collect();
-    for _ in 0..2 {
+    for _ in 0..reach {
         let known = coloured.clone();
         for at in (0..wide * high).filter(|&at| !known[at]) {
             let (x, y) = (at % wide, at / wide);
@@ -236,13 +233,7 @@ fn bleed(sheet: &mut RgbaImage) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::art::birds::POSE_COUNT;
 
-    fn studio() -> RgbaImage {
-        ::image::load_from_memory(include_bytes!("../../../assets/art/birds/moods.webp"))
-            .unwrap()
-            .into_rgba8()
-    }
     fn every(pieces: &Pieces) -> [&Piece; 7] {
         [
             &pieces.near_half,
@@ -257,24 +248,25 @@ mod tests {
 
     #[test]
     fn the_map_is_of_the_sheet_and_every_piece_has_a_clear_edge() {
-        let (map, sheet) = (Map::read(), studio());
+        let (map, sheet) = (&FACE.map, studio());
         assert_eq!(map.sheet, [sheet.width(), sheet.height()]);
-        assert_eq!(map.lids.len(), POSE_COUNT);
         assert_eq!(map.birds, [0, 1, 2, 3, 9]);
-        assert_eq!(map.row as u32 * map.birds.len() as u32, sheet.height());
+        assert_eq!(map.row * map.birds.len() as u32, sheet.height());
+        assert!(SHELF[0] + sheet.width() <= WIDE && SHELF[1] + map.row <= HIGH);
         for piece in every(&map.pieces) {
             let [_, _, wide, high, across, down] = *piece;
-            let texels = [wide * map.detail, high * map.detail, across, down, map.row];
-            // Whole texels, and still whole when the sheet is halved twice.
-            let whole = |side: &f32| (side - side.round()).abs() < 1e-3 && side.round() % 4. == 0.;
+            let texels = [wide * map.detail, high * map.detail, across, down];
+            let whole = |side: &f32| (side - side.round()).abs() < 1e-3;
             assert!(texels.iter().all(whole), "{texels:?}");
-            let [wide, high, across, down, row] = texels.map(|side| side.round() as u32);
-            assert!(across + wide <= sheet.width() && down + high <= row);
+            let [wide, high, across, down] = texels.map(|side| side.round() as u32);
+            assert!(across + wide <= sheet.width() && down + high <= map.row);
             for bird in 0..map.birds.len() as u32 {
-                let alpha = |x: u32, y: u32| sheet.get_pixel(across + x, bird * row + down + y)[3];
+                let alpha =
+                    |x: u32, y: u32| sheet.get_pixel(across + x, bird * map.row + down + y)[3];
                 let mut changed = 0;
                 for (x, y) in (0..wide * high).map(|i| (i % wide, i / wide)) {
-                    // Two halvings leave one clear texel all round.
+                    // Shown at a quarter of its size, a piece still has a
+                    // clear texel all round, and none of its neighbour's.
                     let edge = x < 4 || y < 4 || x + 4 >= wide || y + 4 >= high;
                     assert!(!edge || alpha(x, y) == 0, "a piece spills at {x}, {y}");
                     changed += u32::from(alpha(x, y) > 200);
@@ -288,60 +280,56 @@ mod tests {
     }
 
     #[test]
-    fn a_piece_goes_where_its_pose_carries_the_face() {
-        let map = Map::read();
-        let eye = &map.pieces.near_shut;
-        let rect = Rect::new(100., 200., 96., 96.);
-        let under = |flip, turn| Placed {
-            src: Rect::default(),
-            rect,
-            flip,
-            turn,
-            about: vec2(130., 260.),
-        };
-        for index in 0..POSE_COUNT {
-            let [turn, x, y, scale, heave] = CARRIAGE[index];
-            let (middle, size, turned) = map.placed(eye, index, &under(false, 0.));
-            // As large as the pose draws the painting, and turned with it.
-            assert_eq!(size, vec2(eye[2], eye[3]) * scale);
-            assert_eq!(turned, turn);
-            // As far from the chest as on the painting.
-            let chest = rect.point() + vec2(x, y + heave);
-            let arm = vec2(eye[0] + eye[2] / 2., eye[1] + eye[3] / 2.) - Vec2::from(map.chest);
-            assert!((middle.distance(chest) - arm.length() * scale).abs() < 1e-3);
-            // A bird that faces left is the same bird in a mirror.
-            let (mirrored, same, back) = map.placed(eye, index, &under(true, 0.));
-            let across = 2. * rect.center().x - middle.x;
-            assert!((mirrored - vec2(across, middle.y)).length() < 1e-3);
-            assert_eq!((same, back), (size, -turn));
-            // A drawing turned in the air takes its face round with it.
-            let lean = 0.4;
-            let (swung, _, further) = map.placed(eye, index, &under(false, lean));
-            let about = under(false, lean).about;
-            assert!((swung.distance(about) - middle.distance(about)).abs() < 1e-3);
-            let swing = (middle - about).angle_between(swung - about);
-            assert!((swing - lean).abs() < 1e-4 && further == turn + lean);
+    fn a_patch_covers_its_piece_on_the_painting_and_on_the_texture() {
+        let map = &FACE.map;
+        let size = vec2(WIDE as f32, HIGH as f32);
+        for (piece, patch) in every(&map.pieces).into_iter().zip(&FACE.patches) {
+            let [left, top, wide, high, across, down] = *piece;
+            let (first, last) = (0, patch.points.len() - 1);
+            assert_eq!(patch.points[first], vec2(left, top));
+            assert!((patch.points[last] - vec2(left + wide, top + high)).length() < 1e-3);
+            let corner = vec2(SHELF[0] as f32 + across, SHELF[1] as f32 + down);
+            assert!((patch.texels[first] * size - corner).length() < 1e-3);
+            let far = corner + vec2(wide, high) * map.detail;
+            assert!((patch.texels[last] * size - far).length() < 1e-2);
+            // No cell is wider than a cell of the body under it.
+            assert!(patch.points[1].x - patch.points[0].x <= PITCH);
+            assert!(patch
+                .corners
+                .iter()
+                .all(|&corner| usize::from(corner) <= last));
+            assert_eq!(patch.corners.len() % 6, 0);
         }
-        // A standing bird holds its head up: the eye is above the chest.
-        assert!(map.placed(eye, 0, &under(false, 0.)).0.y < rect.y + CARRIAGE[0][2] - 15.);
     }
 
     #[test]
-    fn a_drawing_with_its_lids_shut_is_not_given_lids() {
-        let map = Map::read();
+    fn a_bird_with_another_head_has_no_pieces() {
+        let mut texture = RgbaImage::new(WIDE, HIGH);
+        assert!(!paste(4, &mut texture));
+        assert!(texture.pixels().all(|texel| texel[3] == 0));
+        assert!(paste(9, &mut texture));
+        let inked = |x: u32, y: u32| texture.get_pixel(x, y)[3] > 0;
+        let (wide, high) = (FACE.map.sheet[0], FACE.map.row);
+        for (x, y) in (0..WIDE * HIGH).map(|i| (i % WIDE, i / WIDE)) {
+            let shelf = (SHELF[0]..SHELF[0] + wide).contains(&x)
+                && (SHELF[1]..SHELF[1] + high).contains(&y);
+            assert!(shelf || !inked(x, y), "a piece off its shelf at {x}, {y}");
+        }
+        assert!((0..wide).any(|x| inked(SHELF[0] + x, SHELF[1] + high / 2)));
+    }
+
+    #[test]
+    fn a_mood_lays_only_the_pieces_that_change_the_painted_face() {
         let asleep = Mood {
             near: Lids::Shut,
             far: Lids::Half,
             bill: Bill::Shut,
         };
-        let count = |index| map.pieces(index, asleep).count();
-        let shut = map.lids.iter().position(|&lids| lids != 0).unwrap();
-        assert_eq!((count(0), count(shut)), (3, 1));
-        assert_eq!(map.pieces(0, Mood::default()).count(), 0);
-        assert!(std::ptr::eq(
-            map.pieces(shut, asleep).next().unwrap(),
-            &map.pieces.bill_shut
-        ));
+        let laid = |mood| -> Vec<*const Patch> { laid(mood).map(std::ptr::from_ref).collect() };
+        let patch = |piece: usize| std::ptr::from_ref(&FACE.patches[piece]);
+        assert_eq!(laid(asleep), [patch(1), patch(2), patch(6)]);
+        assert_eq!(laid(Mood::BLINK), [patch(1), patch(3)]);
+        assert!(laid(Mood::default()).is_empty());
     }
 
     #[test]
@@ -367,7 +355,7 @@ mod tests {
     fn colour_runs_out_into_the_clear_and_stays_clear() {
         let mut sheet = RgbaImage::new(7, 1);
         sheet.put_pixel(3, 0, [200, 100, 50, 255].into());
-        bleed(&mut sheet);
+        bleed(&mut sheet, 2);
         let texels: Vec<[u8; 4]> = sheet.pixels().map(|texel| texel.0).collect();
         let (clear, run) = ([0, 0, 0, 0], [200, 100, 50, 0]);
         assert_eq!(

@@ -15,6 +15,7 @@ mod heads;
 mod joints;
 mod marks;
 pub(super) mod moods;
+pub(super) mod parts;
 mod raster;
 mod torso;
 mod wings;
@@ -26,7 +27,7 @@ const WIDTH: usize = 1024;
 const HEIGHT: usize = 641;
 const TOP: usize = 159;
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Part {
+pub(crate) enum Part {
     DistantWing,
     Tail,
     RightFoot,
@@ -37,6 +38,27 @@ enum Part {
 use Part::*;
 
 const ORDER: [Part; 6] = [DistantWing, Tail, RightFoot, LeftFoot, Body, Wing];
+/// Points of the painting that the game's skeleton must carry as this one
+/// does: three to a wing, crown and hem of the body, the tail's tip and a
+/// toe of each foot.
+pub(crate) const PROBES: [(Part, f64, f64); 11] = [
+    (Body, 583., 219.),
+    (Body, 511., 521.),
+    (Wing, 316., 354.),
+    (Wing, 184., 344.),
+    (Wing, 54., 200.),
+    (DistantWing, 661., 436.),
+    (DistantWing, 795., 344.),
+    (DistantWing, 979., 63.),
+    (Tail, 208., 452.),
+    (LeftFoot, 200., 540.),
+    (RightFoot, 240., 600.),
+];
+/// How far below its hip each foot reaches when it stands, the near one
+/// first, in the cover's pixels.
+pub(crate) fn toes() -> [f64; 2] {
+    joints::Skeleton::toes()
+}
 impl Part {
     fn outline(self) -> &'static [(i32, i32)] {
         match self {

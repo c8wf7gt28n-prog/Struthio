@@ -11,6 +11,13 @@ const NEAR_HIP: V = v3(251., 515., 0.);
 const NEAR_FIT: f64 = 0.76;
 const FAR_FIT: f64 = 0.68;
 const RUMP: V = v3(259., 459., 0.);
+/// How far down a cell of 96 the toes of a standing bird rest.
+const TOE_LINE: f64 = 87.;
+/// Units of a cell to a pixel of the painting, for a bird on its feet.
+const STANDING: f64 = 0.1265;
+/// The turn that stands a foot of the painting, which trails in flight, on
+/// the ground.
+const STANCE: f64 = -1.819;
 pub(super) struct Skeleton<'a> {
     action: &'a Action,
     origin: V,
@@ -47,7 +54,7 @@ impl<'a> Skeleton<'a> {
                 51.24 + 0.28 * p.bob + 11. * (tilt + 0.58).max(0.),
                 0.,
             );
-            (tilt, chest, chest, 0.1265)
+            (tilt, chest, chest, STANDING)
         } else if (54..=56).contains(&p.frame) {
             (p.pitch, v3(48., 48., 0.), v3(48., 48., 0.), 0.078)
         } else {
@@ -98,7 +105,7 @@ impl<'a> Skeleton<'a> {
                 };
                 rig.contact[i] = v3(
                     ankle.x + 2.92 + s * 0.35 + s * p.stride * 4.4,
-                    87. - ext - lift,
+                    TOE_LINE - ext - lift,
                     0.,
                 );
             }
@@ -113,11 +120,69 @@ impl<'a> Skeleton<'a> {
         debug_assert!(self.origin.x == self.seat.x);
         [self.angle, self.seat.x, self.seat.y, self.scale, heave]
     }
+    /// The pose as the game's own skeleton takes it, which moves the parts
+    /// of the painting itself: every length in the cover's pixels, and a
+    /// choice this skeleton makes by the number of a drawing told outright.
+    /// A bird in the air is drawn smaller in its cell than one on its feet,
+    /// to fit a spread wing in. The game shows every drawing as large as a
+    /// standing bird, grown about the middle of its cell, and `zoom` says
+    /// by how much. The chest is told as it lies then, from the middle of
+    /// a standing bird's toe line.
+    pub(super) fn figure(&self) -> Vec<(&'static str, f64)> {
+        let a = self.action;
+        let middle = v3(48., 48., 0.);
+        let chest = (self.origin - middle) * (1. / self.scale)
+            + (middle - v3(48., TOE_LINE, 0.)) * (1. / STANDING);
+        let on = |told: bool| if told { 1. } else { 0. };
+        let perched = |told: f64, aloft: f64| if a.grounded { told } else { aloft };
+        let landing = (42..=44).contains(&a.frame);
+        let running = (31..=38).contains(&a.frame);
+        vec![
+            ("zoom", STANDING / self.scale),
+            ("air", on(!a.grounded)),
+            ("turn", self.angle),
+            ("x", chest.x),
+            ("y", chest.y),
+            // The wings of a bird in the air. Folded at its sides on a
+            // perch, they are as far down as a stroke takes them.
+            ("stroke", perched(1., self.stroke)),
+            ("lag", perched(0., self.lag)),
+            ("spread", perched(0., a.spread)),
+            ("bank", perched(0., a.bank)),
+            // Bound to the painting, a bird trails its feet as painted.
+            ("tuck", perched(0., if self.bind { 1. } else { a.lift })),
+            // The wings of a bird on its feet. One that comes down to its
+            // feet has them open.
+            ("fold", perched(a.flap, -0.05)),
+            ("open", perched(on(landing) * 0.52 * a.spread, 0.52)),
+            ("wave", perched(on(a.frame == 59) * a.wave, 0.)),
+            ("far", perched(on(matches!(a.frame, 42 | 43)), 1.)),
+            ("tail", perched(a.tail, 0.)),
+            ("stride", perched(a.stride, 0.)),
+            ("step", perched(on(running) * a.lift, 0.)),
+            ("blink", a.blink),
+        ]
+    }
+    /// How far below its hip each foot reaches when it stands, the near
+    /// one first, in the cover's pixels.
+    pub(super) fn toes() -> [f64; 2] {
+        [(LeftFoot, NEAR_HIP), (RightFoot, FAR_HIP)].map(|(part, hip)| {
+            part.outline()
+                .iter()
+                .map(|&(x, y)| (v3(x.into(), y.into(), 0.) - hip).pitch(STANCE).y)
+                .fold(0., f64::max)
+        })
+    }
+    /// Where the pose carries a point of a part, from the chest, in the
+    /// cover's pixels.
+    pub(super) fn carried(&self, part: Part, p: V) -> V {
+        (self.deform(part, p).0 - self.origin) * (1. / self.scale)
+    }
     fn project(&self, p: V) -> V {
         self.origin + (p - CHEST).pitch(self.angle) * self.scale
     }
     fn toe(&self, leg: V) -> V {
-        leg.pitch(-1.819) * self.scale
+        leg.pitch(STANCE) * self.scale
     }
     fn wing_fit(&self, near: bool) -> f64 {
         if near {

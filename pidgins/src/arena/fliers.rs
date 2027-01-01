@@ -282,16 +282,21 @@ impl View<'_> {
             let (px, py) = (x * K, self.top + cy * K);
             // A boss keeps the poses of its own choreography as painted.
             let free = track.filter(|_| !entrance && !boss);
-            let pose = Pose {
-                frame,
-                flip,
-                lean: free.and_then(|track| track.lean(alpha, self.still)),
-                stretch: free.map_or(Vec2::ONE, |track| {
-                    let (wide, tall) = track.build(alpha, self.still);
-                    vec2(wide * track.side(alpha, self.still), tall)
-                }),
-                mood: free.map_or_else(Mood::default, |track| track.mood(self.still)),
-            };
+            let mut pose = Pose::painted(frame, flip);
+            if let Some(track) = free {
+                if let Some(lean) = track.lean(alpha, self.still) {
+                    (pose.figure.turn, pose.figure.chest) = (UPRIGHT + lean, STANDING);
+                }
+                let (wide, tall) = track.build(alpha, self.still);
+                pose.stretch = vec2(wide * track.side(alpha, self.still), tall);
+                // A drawing that has shut its eyes keeps them shut.
+                let (painted, mood) = (pose.mood, track.mood(self.still));
+                pose.mood = Mood {
+                    near: mood.near.max(painted.near),
+                    far: mood.far.max(painted.far),
+                    ..mood
+                };
+            }
             if pilot.is_some() {
                 self.art.pilot(pose, px, py, size * K);
             } else {

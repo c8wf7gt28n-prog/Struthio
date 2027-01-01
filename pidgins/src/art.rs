@@ -6,7 +6,7 @@ include!("frames.rs");
 mod birds;
 pub mod sky;
 use birds::Setting;
-pub use birds::{Bill, Lids, Mood, Pose, TOES};
+pub use birds::{Bill, Figure, Lids, Mood, Pose, STANDING, TOES, UPRIGHT};
 
 type Plates = (Texture2D, Texture2D);
 
@@ -207,24 +207,6 @@ pub struct Art {
     background: RefCell<(usize, Plates, Light)>,
     pub map: Vec<Texture2D>,
 }
-/// Draw with everything `by` times as wide and as tall as it would be, about
-/// a point of the glass.
-fn stretched(about: Vec2, by: Vec2, draw: impl FnOnce()) {
-    if by == Vec2::ONE {
-        return draw();
-    }
-    let about = about.extend(0.);
-    let model = Mat4::from_translation(about)
-        * Mat4::from_scale(by.extend(1.))
-        * Mat4::from_translation(-about);
-    // SAFETY: the renderer belongs to the thread that paints, which is this
-    // one, and neither borrow of it outlives its own statement.
-    unsafe { get_internal_gl() }
-        .quad_gl
-        .push_model_matrix(model);
-    draw();
-    unsafe { get_internal_gl() }.quad_gl.pop_model_matrix();
-}
 pub fn blit(tex: &Texture2D, src: Option<Rect>, rect: Rect, flip: bool, tint: Color) {
     draw_texture_ex(
         tex,
@@ -239,77 +221,10 @@ pub fn blit(tex: &Texture2D, src: Option<Rect>, rect: Rect, flip: bool, tint: Co
         },
     );
 }
-/// A piece of a sheet on the glass, turned clockwise by `turn` radians
-/// about a point of it.
-#[derive(Clone, Copy)]
-struct Placed {
-    src: Rect,
-    rect: Rect,
-    flip: bool,
-    turn: f32,
-    about: Vec2,
-}
-
-impl Placed {
-    /// The piece moved across the glass, and its pivot with it.
-    fn slipped(self, by: Vec2) -> Self {
-        Self {
-            rect: self.rect.offset(by),
-            about: self.about + by,
-            ..self
-        }
-    }
-    /// Draw the piece in one colour.
-    fn plain(&self, tex: &Texture2D, tint: Color) {
-        draw_texture_ex(
-            tex,
-            self.rect.x,
-            self.rect.y,
-            tint,
-            DrawTextureParams {
-                source: Some(self.src),
-                dest_size: Some(self.rect.size()),
-                flip_x: self.flip,
-                rotation: self.turn,
-                pivot: Some(self.about),
-                ..Default::default()
-            },
-        );
-    }
-    /// Draw the piece in the colour `ink` gives each height of the glass.
-    /// The colours lie level however the piece is turned, as light from the
-    /// sky does.
-    fn graded(&self, tex: &Texture2D, ink: impl Fn(f32) -> Color) {
-        const ROWS: u16 = 6;
-        let (sin, cos) = self.turn.sin_cos();
-        let size = vec2(tex.width(), tex.height());
-        let mut mesh = Mesh {
-            vertices: Vec::with_capacity(((ROWS + 1) * (ROWS + 1)) as usize),
-            indices: Vec::with_capacity((ROWS * ROWS * 6) as usize),
-            texture: Some(tex.clone()),
-        };
-        for j in 0..=ROWS {
-            for i in 0..=ROWS {
-                let at = vec2(i as f32, j as f32) / ROWS as f32;
-                let across = if self.flip { 1. - at.x } else { at.x };
-                let uv = (self.src.point() + self.src.size() * vec2(across, at.y)) / size;
-                let arm = self.rect.point() + self.rect.size() * at - self.about;
-                let place = self.about + vec2(cos * arm.x - sin * arm.y, sin * arm.x + cos * arm.y);
-                mesh.vertices
-                    .push(Vertex::new(place.x, place.y, 0., uv.x, uv.y, ink(place.y)));
-                if i < ROWS && j < ROWS {
-                    let a = j * (ROWS + 1) + i;
-                    let b = a + ROWS + 1;
-                    mesh.indices
-                        .extend_from_slice(&[a, a + 1, b, b, a + 1, b + 1]);
-                }
-            }
-        }
-        draw_mesh(&mesh);
-    }
-}
 impl Art {
     pub async fn load() -> Self {
+        // Before anything is drawn: a bird's whole mesh goes in one batch.
+        gl_set_drawcall_buffer_capacity(birds::BATCH.0, birds::BATCH.1);
         macro_rules! asset {
             ($p:literal) => {
                 texture(include_bytes!(concat!("../assets/", $p)))
@@ -404,12 +319,12 @@ impl Art {
         flip: bool,
         tint: Color,
     ) {
-        self.birds.draw(
+        self.birds.page(
             role,
-            Pose::painted(frame, flip),
+            frame,
             Rect::new(cx - size / 2., cy - size / 2., size, size),
+            flip,
             tint,
-            Setting::Page,
         )
     }
     /// The light of the room whose plates are up.
@@ -437,8 +352,7 @@ impl Art {
         )
     }
     pub fn bird_rect(&self, role: usize, frame: usize, rect: Rect, flip: bool, tint: Color) {
-        self.birds
-            .draw(role, Pose::painted(frame, flip), rect, tint, Setting::Page)
+        self.birds.page(role, frame, rect, flip, tint)
     }
     pub fn portrait(&self, role: usize, pose: usize, x: f32, y: f32, size: f32) {
         self.glimpse(role, pose, x, y, size, 1.)

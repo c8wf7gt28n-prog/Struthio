@@ -107,6 +107,22 @@ impl Action {
     pub(crate) fn carriage(&self) -> [f64; 5] {
         joints::Skeleton::new(self).carriage()
     }
+    /// The pose as the game's own skeleton takes it.
+    pub(crate) fn figure(&self) -> Vec<(&'static str, f64)> {
+        joints::Skeleton::new(self).figure()
+    }
+    /// Where the pose carries each of the `PROBES`, from the chest, in the
+    /// cover's pixels: what the game's skeleton is held to.
+    pub(crate) fn carried(&self) -> Vec<[f64; 2]> {
+        let pose = joints::Skeleton::new(self);
+        PROBES
+            .iter()
+            .map(|&(part, x, y)| {
+                let at = pose.carried(part, v3(x, y, 0.));
+                [at.x, at.y]
+            })
+            .collect()
+    }
     /// The pose, drawn from the role's own plate.
     pub(crate) fn draw(&self, role: Role, side: usize, ss: usize) -> Vec<u8> {
         self.film(role, ss * side).resolve(ss, self.grounded)
