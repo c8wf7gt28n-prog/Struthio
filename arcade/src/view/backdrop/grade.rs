@@ -110,15 +110,10 @@ pub(super) fn mix(from: Light, to: Light, share: f32) -> Light {
 /// the `painted` ones the grid floor.
 pub(super) fn grade(plate: &Surface, painted: usize, depth: &Depth) -> Vec<Graded> {
     let rows = painted.max(2) as f32 - 1.0;
-    grade_in(|row| mood_at(1.0 - row as f32 / rows), plate, depth)
-}
-
-/// Grades a picture, each row of it in a mood of its own.
-pub(super) fn grade_in(mood: impl Fn(usize) -> Mood, picture: &Surface, depth: &Depth) -> Vec<Graded> {
     let curve = Curve::new();
-    let mut graded = Vec::with_capacity(picture.width() * picture.height());
-    for (y, row) in picture.rows().enumerate() {
-        let mood = mood(y);
+    let mut graded = Vec::with_capacity(plate.width() * plate.height());
+    for (y, row) in plate.rows().enumerate() {
+        let mood = mood_at(1.0 - y as f32 / rows);
         let grade = |[red, green, blue, alpha]: [u8; 4]| {
             let painted = [red, green, blue].map(|channel| curve.to_linear[channel as usize]);
             let old = depth.old.recede(painted).map(|light| curve.to_srgb(light));
