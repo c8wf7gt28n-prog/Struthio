@@ -144,6 +144,14 @@ You need Rust 1.89 or later with its browser target
 
 ## Release
 
+    STRUTHIO_KEYSTORE=… STRUTHIO_KEYSTORE_PASSWORD=… tools/release.sh
+
+builds all that is sold, into `dist/release`: the app for Google Play, and one
+zip for anybody who buys it elsewhere, with the game, the book of its source
+and the controller to print. The book and the controller are not in this
+repository: lay them in `extras`, as `book.pdf` and `controller.zip`.
+
+
 GitHub can serve the game itself: under Settings, Pages, choose this branch and
 the folder `/docs`, where `tools/build.sh` keeps a copy of the site.
 

@@ -1,6 +1,7 @@
 //! The screens of the game and what is on each one's card: the words, the
 //! choices, and what picking a choice does.
 use crate::gfx::text::grouped;
+use crate::host::Extra;
 use crate::save::{Run as Entry, Settings};
 use crate::ui::card::{Card, Choice, Mood, Row, Tone};
 use crate::ui::climb;
@@ -15,6 +16,8 @@ pub enum Screen {
     Demo,
     Records,
     Settings,
+    /// What comes with the game, to keep.
+    Extras,
     /// At the desk: a new run waits for the key that begins it.
     Ready,
     Flying,
@@ -47,6 +50,8 @@ pub enum Act {
     ToTitle,
     ToRecords,
     ToSettings,
+    ToExtras,
+    HandOver(Extra),
     /// Back to the screen the player came from.
     Back,
     /// Out of the game, where whatever runs it lets the player go.
@@ -160,6 +165,8 @@ pub struct Facts {
     pub flown: bool,
     /// The host can keep a picture for the player.
     pub keeps_pictures: bool,
+    /// The host has what comes with the game.
+    pub has_extras: bool,
     /// Nothing can be stored here: records last only as long as the visit.
     pub forgetful: bool,
     /// The run as it was last saved lasts only as long as the visit.
@@ -183,6 +190,7 @@ impl Screen {
             Screen::Title => title(facts),
             Screen::Records => (records(facts), vec![Act::Back], Some(Act::Back)),
             Screen::Settings => settings(facts),
+            Screen::Extras => extras(),
             Screen::Ready => ready(facts),
             Screen::Paused => (paused(facts), vec![Act::Resume, Act::ToSettings, Act::EndRun], Some(Act::Resume)),
             Screen::Over => over(facts),
@@ -285,11 +293,31 @@ fn settings(facts: &Facts) -> Laid {
         .into_iter()
         .map(|setting| (Choice::set_to(setting.name(), setting.shown(&facts.settings)), Act::Turn(setting)))
         .unzip();
+    if facts.has_extras {
+        choices.push(Choice::new("BOOK AND CONTROLLER"));
+        acts.push(Act::ToExtras);
+    }
     choices.push(Choice::new("BACK"));
     acts.push(Act::Back);
     let note = if facts.keys { "← → CHANGE A SETTING" } else { "TAP A SETTING TO CHANGE IT" };
     let card = Card { heading: "SETTINGS".into(), choices, note: small_print(note), ..Card::default() };
     (card, acts, Some(Act::Back))
+}
+
+/// What comes with the game where it is sold.
+fn extras() -> Laid {
+    let card = Card {
+        heading: "EXTRAS".into(),
+        lines: vec![("THEY COME WITH THE GAME".into(), Tone::Cyan), ("YOURS TO READ AND TO PRINT".into(), Tone::Plain)],
+        note: small_print("SAVED TO DOWNLOADS, IN STRUTHIO"),
+        ..Card::default()
+    };
+    let choices = [
+        (Choice::new("SAVE THE SOURCE BOOK"), Act::HandOver(Extra::Book)),
+        (Choice::new("SAVE THE CONTROLLER"), Act::HandOver(Extra::Controller)),
+        (Choice::new("BACK"), Act::ToSettings),
+    ];
+    chosen_from(card, choices, Some(Act::ToSettings))
 }
 
 fn paused(facts: &Facts) -> Card {
@@ -350,8 +378,16 @@ mod tests {
     use super::*;
     use crate::ui::Layout;
 
-    const WITH_A_MENU: [Screen; 7] =
-        [Screen::Title, Screen::Records, Screen::Settings, Screen::Ready, Screen::Paused, Screen::Over, Screen::Photo];
+    const WITH_A_MENU: [Screen; 8] = [
+        Screen::Title,
+        Screen::Records,
+        Screen::Settings,
+        Screen::Extras,
+        Screen::Ready,
+        Screen::Paused,
+        Screen::Over,
+        Screen::Photo,
+    ];
 
     #[test]
     fn every_menu_has_an_act_for_each_choice() {
@@ -384,10 +420,21 @@ mod tests {
         let endings = [Ending::Plain, Ending::NewHighScore, Ending::Practice];
         let layouts = [Layout::fit(390.0, 844.0, true), Layout::fit(1280.0, 800.0, false)];
         for facts in [Facts::default(), busy] {
-            for (which, ending) in (0..32).flat_map(|which| endings.map(|ending| (which, ending))) {
-                let [daily, keys, desk, keeps_pictures, forgetful] = [1, 2, 4, 8, 16].map(|bit| which & bit != 0);
+            for (which, ending) in (0..64).flat_map(|which| endings.map(|ending| (which, ending))) {
+                let [daily, keys, desk, keeps_pictures, forgetful, has_extras] =
+                    [1, 2, 4, 8, 16, 32].map(|bit| which & bit != 0);
                 let at_risk = forgetful;
-                let facts = Facts { ending, daily, keys, desk, keeps_pictures, forgetful, at_risk, ..facts.clone() };
+                let facts = Facts {
+                    ending,
+                    daily,
+                    keys,
+                    desk,
+                    keeps_pictures,
+                    has_extras,
+                    forgetful,
+                    at_risk,
+                    ..facts.clone()
+                };
                 for (screen, layout) in
                     WITH_A_MENU.into_iter().flat_map(|screen| layouts.map(|layout| (screen, layout)))
                 {
@@ -449,6 +496,15 @@ mod tests {
         assert_eq!(acts(Screen::Photo, Facts::default()), [Act::Back]);
         let kept = acts(Screen::Photo, Facts { keeps_pictures: true, ..Facts::default() });
         assert_eq!(kept, [Act::KeepPhoto, Act::Back]);
+    }
+
+    #[test]
+    fn the_extras_are_offered_only_where_there_are_any() {
+        let acts = |has_extras| {
+            Screen::Settings.menu(&Facts { has_extras, ..Facts::default() }).expect("the settings are a menu").acts
+        };
+        assert!(acts(true).contains(&Act::ToExtras));
+        assert!(!acts(false).contains(&Act::ToExtras));
     }
 
     #[test]

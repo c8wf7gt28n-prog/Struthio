@@ -16,9 +16,11 @@ rm -rf "$out" && mkdir -p "$out/base/manifest"
 build_libraries "$out/base" aarch64 x86_64
 
 "$tools/aapt2" compile --dir res -o "$out/res.zip"
+extras=$(pack_extras "$out/extras")
+mapfile -t extras <<<"$extras"
 "$tools/aapt2" link --proto-format -o "$out/packed.zip" -I "$platform" --manifest AndroidManifest.xml \
     --min-sdk-version $oldest_android --target-sdk-version $newest_android \
-    --version-name "$version" --version-code $version_code "$out/res.zip"
+    --version-name "$version" --version-code $version_code ${extras[0]:+"${extras[@]}"} "$out/res.zip"
 unzip -q "$out/packed.zip" -d "$out/base"
 mv "$out/base/AndroidManifest.xml" "$out/base/manifest/"
 (cd "$out/base" && zip -qr ../base.zip .)
@@ -39,5 +41,5 @@ bundletool build-apks --mode=universal --bundle="$out/STRUTHIO.aab" --output="$o
     --ks="$keystore" --ks-key-alias="$key" --ks-pass="file:$out/password"
 rm "$out/password"
 unzip -qp "$out/all.apks" universal.apk >"$out/STRUTHIO-from-bundle.apk"
-rm -r "$out"/{base,base.zip,res.zip,packed.zip,bundletool,all.apks}
+rm -rf "$out"/{base,base.zip,res.zip,packed.zip,bundletool,all.apks,extras}
 ls -l "$out"

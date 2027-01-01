@@ -28,6 +28,16 @@ build_libraries() {
     done
 }
 
+# What comes with the game where it is sold: the book of its source and the controller to print. They are not in the
+# repository, which anybody can read. Lay them in arcade/extras and the app is packed with them, and offers them under
+# its settings; without them it says nothing of any. Prints what aapt2 needs to be told.
+pack_extras() {
+    local into=$1 from=../../extras
+    [ -d "$from" ] || { echo "packed without the extras: there is no arcade/extras" >&2 && return; }
+    install -D -m 644 -t "$into" "$from/book.pdf" "$from/controller.zip"
+    printf '%s\n' -A "$into"
+}
+
 # Android updates an app only if the new one is signed with the same key as the old. STRUTHIO_KEYSTORE and
 # STRUTHIO_KEYSTORE_PASSWORD name yours; without them the app is signed with this computer's own key for trying things.
 keystore=${STRUTHIO_KEYSTORE:-$HOME/.android/debug.keystore}

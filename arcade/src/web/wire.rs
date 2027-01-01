@@ -123,8 +123,8 @@ pub fn write(requests: Vec<Request>, out: &mut Vec<u8>) {
                 out.extend(picture.pixels().iter().flat_map(|pixel| pixel.to_le_bytes()));
             }
             Request::KeepPicture => out.push(8),
-            // A page is left with the browser's own button.
-            Request::Leave => {}
+            // A page is left with the browser's own button, and has no extras.
+            Request::Leave | Request::HandOver(_) => {}
         }
     }
 }

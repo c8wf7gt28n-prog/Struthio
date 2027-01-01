@@ -7,7 +7,7 @@ use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
 use struthio::game::Struthio;
 use struthio::gfx::Surface;
-use struthio::host::{Frame, Game, Request, Signal};
+use struthio::host::{Extra, Frame, Game, Request, Signal};
 
 /// What a phone can do for the game beyond showing its pictures and playing its sounds.
 pub trait Phone {
@@ -19,6 +19,14 @@ pub trait Phone {
 
     /// Offers the player a picture, to keep or to send to somebody.
     fn offer(&self, name: &str, picture: &Surface);
+
+    /// Whether the app was packed with what comes with the game.
+    fn has_extras(&self) -> bool {
+        false
+    }
+
+    /// Gives the player one of them to keep.
+    fn hand_over(&self, _extra: Extra) {}
 
     /// Lets the player out of the game, if that is up to the game here.
     fn leave(&self);
@@ -57,6 +65,9 @@ impl<P: Phone> Shell<P> {
         }
         self.tell(Signal::Entropy(RandomState::new().hash_one(0) as u32));
         self.tell(Signal::KeepsPictures(true));
+        if self.phone.has_extras() {
+            self.tell(Signal::HasExtras);
+        }
     }
 
     pub fn tell(&mut self, signal: Signal) {
@@ -111,6 +122,7 @@ impl<P: Phone> Shell<P> {
                         self.phone.offer(name, picture);
                     }
                 }
+                Request::HandOver(extra) => self.phone.hand_over(extra),
                 Request::Leave => self.phone.leave(),
             }
         }

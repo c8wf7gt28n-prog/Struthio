@@ -18,6 +18,8 @@ pub struct Cabinet {
     pub calm: bool,
     /// The host can keep a picture for the player.
     pub keeps_pictures: bool,
+    /// The host has what comes with the game.
+    pub has_extras: bool,
     pub requests: Vec<Request>,
 }
 
@@ -32,6 +34,7 @@ impl Cabinet {
             seeds: Seeds { entropy: 1, asked: None, today: String::new() },
             calm: false,
             keeps_pictures: false,
+            has_extras: false,
             requests: Vec::new(),
         }
     }
@@ -45,6 +48,7 @@ impl Cabinet {
             Signal::Viewport { width, height } => self.room = (*width, *height),
             Signal::Pointer { tool, .. } => self.mouse = *tool == Tool::Mouse,
             Signal::KeepsPictures(keeps) => self.keeps_pictures = *keeps,
+            Signal::HasExtras => self.has_extras = true,
             _ => {}
         }
     }

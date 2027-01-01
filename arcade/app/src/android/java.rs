@@ -149,7 +149,7 @@ bind_java_type! {
     },
 }
 
-// A picture among the player's own, and a sheet that offers to send it.
+// A file among the player's own, and a sheet that offers to send it.
 
 bind_java_type! {
     pub ContentResolver => android.content.ContentResolver,
@@ -176,6 +176,17 @@ bind_java_type! {
 
 bind_java_type! {
     pub Images => android.provider.MediaStore::Images::Media,
+    type_map { Uri => android.net.Uri },
+    fields {
+        static external_content_uri {
+            sig = Uri,
+            name = "EXTERNAL_CONTENT_URI",
+        },
+    },
+}
+
+bind_java_type! {
+    pub Downloads => android.provider.MediaStore::Downloads,
     type_map { Uri => android.net.Uri },
     fields {
         static external_content_uri {

@@ -101,5 +101,25 @@ for moment in 0.5 1 2 3; do
     fi
 done
 
+# Where the app was packed with extras, the player gets each of them whole. The keys are those of tests/screens.rs.
+press() { for key in "$@"; do adb shell input keyevent "$key" && sleep 0.5; done; }
+if [ -d extras ]; then
+    adb shell pm clear $app
+    adb shell am start -W -n $activity
+    sleep 8
+    process=$(adb shell pidof $app)
+    press DPAD_DOWN DPAD_RIGHT ENTER DPAD_UP DPAD_UP ENTER
+    look 20-the-extras 1
+    press ENTER
+    look 21-the-book-is-saved 4
+    press BACK && sleep 2
+    press DPAD_DOWN ENTER
+    look 22-the-controller-is-saved 4
+    press BACK
+    adb shell ls -l /sdcard/Download/STRUTHIO
+    adb exec-out cat "'/sdcard/Download/STRUTHIO/STRUTHIO The Source Code.pdf'" | cmp - extras/book.pdf
+    adb exec-out cat "'/sdcard/Download/STRUTHIO/STRUTHIO Twin 432 controller.zip'" | cmp - extras/controller.zip
+fi
+
 adb logcat -d -s RustStdoutStderr:V DEBUG:V AndroidRuntime:E | tee "$pictures/words.txt"
 [ -z "$blank" ]

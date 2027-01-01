@@ -28,9 +28,16 @@ ALWAYS ONE MORE RUN
 • Plays with touch, a keyboard or a game controller
 
 YOURS, WHOLE
-No ads. No purchases. No account. No internet needed. Your runs stay on your phone.
+No ads. No in-app purchases. No account. No internet needed. Your runs stay on your phone.
 
-**Category**: Game, Arcade · **Free**, no ads, no in-app purchases
+IN THE BOX
+Under Settings, two extras to save and keep:
+• STRUTHIO: The Source Code, a 330-page book with every line of the game
+• The Twin 432 controller: 3D-print files for a phone grip with thumb scoops and a tuned sound chamber. It is made for an iPhone 13 mini; a STEP file is there to adapt it to other phones. You need a 3D printer.
+
+**Category**: Game, Arcade · **Paid, US$2.99**, no ads, no in-app purchases
+
+Set the price before the first release: Google Play never lets an app that was once free become a paid one. A paid app needs a payments profile in the Play Console.
 
 **Privacy policy**: https://c8wf7gt28n-prog.github.io/Struthio/privacy.html (once GitHub Pages is on)
 
@@ -52,5 +59,6 @@ No ads. No purchases. No account. No internet needed. Your runs stay on your pho
 
     STRUTHIO_KEYSTORE=… STRUTHIO_KEYSTORE_PASSWORD=… app/android/bundle.sh
 
-makes `target/bundle/STRUTHIO.aab`. Every upload needs a higher `version` in `Cargo.toml` than the last.
+makes `target/bundle/STRUTHIO.aab`, with the book and the controller in it if they are in `arcade/extras` (`book.pdf`
+and `controller.zip`). They are sold with the game, so they are not in the repository. Every upload needs a higher `version` in `Cargo.toml` than the last.
 The app's ID is `struthio.arcade`, and can never be changed after the first upload.

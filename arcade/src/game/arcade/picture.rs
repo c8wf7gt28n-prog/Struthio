@@ -224,7 +224,7 @@ impl Arcade {
         match self.screen {
             Screen::Title | Screen::Waiting => Backdrop::Box,
             Screen::Photo => Backdrop::Photograph,
-            Screen::Records | Screen::Settings if self.came_from == Screen::Title => Backdrop::Box,
+            Screen::Records | Screen::Settings | Screen::Extras if self.came_from == Screen::Title => Backdrop::Box,
             _ => Backdrop::World,
         }
     }

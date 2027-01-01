@@ -2,7 +2,7 @@
 //! screen and what the host is asked to remember.
 use struthio::flight::Recorder;
 use struthio::game::Struthio;
-use struthio::host::{Game, Phase, Request, Signal, Tool};
+use struthio::host::{Extra, Game, Phase, Request, Signal, Tool};
 use struthio::pilot::{Pilot, Skill};
 use struthio::save::Memory;
 use struthio::sim::State;
@@ -27,6 +27,8 @@ struct Visit {
     /// Pictures made ready to be kept, by name and size, and how often the player has kept one.
     pictures: Vec<(String, [usize; 2])>,
     kept: usize,
+    /// The extras the player asked for.
+    handed: Vec<Extra>,
 }
 
 impl Visit {
@@ -39,8 +41,16 @@ impl Visit {
         remembered.into_iter().for_each(|signal| game.signal(signal));
         game.signal(Signal::Entropy(5));
         game.signal(Signal::Viewport { width: 390.0, height: 844.0 });
-        let mut visit =
-            Visit { game, now_ms: 0.0, said: Vec::new(), stored: Vec::new(), heard: 0, pictures: Vec::new(), kept: 0 };
+        let mut visit = Visit {
+            game,
+            now_ms: 0.0,
+            said: Vec::new(),
+            stored: Vec::new(),
+            heard: 0,
+            pictures: Vec::new(),
+            kept: 0,
+            handed: Vec::new(),
+        };
         visit.wait(30);
         assert_eq!(visit.screens(), ["STRUTHIO"]);
         visit
@@ -70,6 +80,7 @@ impl Visit {
                 Request::Play { .. } => self.heard += 1,
                 Request::Picture { name, picture } => self.pictures.push((name, [picture.width(), picture.height()])),
                 Request::KeepPicture => self.kept += 1,
+                Request::HandOver(extra) => self.handed.push(extra),
                 _ => {}
             }
         }
@@ -247,6 +258,18 @@ fn the_last_fall_is_on_record_at_once_and_its_card_waits_for_the_feathers_to_set
     visit.tap(LEFT_WING);
     visit.tap(PAUSE);
     assert_eq!(visit.screens(), ["PAUSED"], "a flap once it has been read is a new run");
+}
+
+/// `app/android/play.sh` presses the same keys on a real phone.
+#[test]
+fn the_extras_are_behind_the_settings_and_lead_back_out_again() {
+    let mut visit = Visit::with(vec![Signal::HasExtras]);
+    ["ArrowDown", "ArrowRight", "Enter", "ArrowUp", "ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    assert_eq!(visit.screens(), ["SETTINGS", "EXTRAS"]);
+    ["Enter", "ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+    assert_eq!(visit.handed, [Extra::Book, Extra::Controller]);
+    ["Escape", "Escape"].iter().for_each(|key| visit.press(key));
+    assert_eq!(visit.screens(), ["SETTINGS", "STRUTHIO"]);
 }
 
 /// Flies for as long as makes a run worth a photograph, ends it, and takes the photograph.

@@ -70,6 +70,17 @@ pub enum Signal {
     MusicAt(f64),
     /// Whether the host can keep a picture for the player. It may find out late, or change its mind.
     KeepsPictures(bool),
+    /// The host was packed with what comes with the game, and can hand it over.
+    HasExtras,
+}
+
+/// What comes with the game where it is sold: the host has the files, and the game offers them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Extra {
+    /// The book of its source.
+    Book,
+    /// The grip that makes a controller of a phone, to print.
+    Controller,
 }
 
 /// The life of one touch.
@@ -113,6 +124,8 @@ pub enum Request {
     Picture { name: String, picture: Surface },
     /// The player wants to keep the last picture.
     KeepPicture,
+    /// The player wants this to keep. Only a host that said it has the extras is asked for one.
+    HandOver(Extra),
     /// The player went back from where there is nothing further back: out of the game.
     Leave,
 }

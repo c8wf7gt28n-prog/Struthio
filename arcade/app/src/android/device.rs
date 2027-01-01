@@ -1,7 +1,7 @@
 //! What the phone does for the game beyond showing and sounding, and what it says about itself.
 use super::java::{
-    Activity, AudioManager, Collections, ContentValues, GlobalSettings, Images, Intent, Rect, Uri, VibrationEffect,
-    Vibrator, WindowInsetsType,
+    Activity, AudioManager, Collections, ContentValues, Downloads, GlobalSettings, Images, Intent, Rect, Uri,
+    VibrationEffect, Vibrator, WindowInsetsType,
 };
 use crate::room::Room;
 use crate::shell::Phone;
@@ -9,14 +9,17 @@ use android_activity::AndroidApp;
 use jni::objects::{JCharSequence, JObject};
 use jni::sys::{jint, jobject};
 use jni::{Env, JavaVM, errors};
+use ndk::asset::Asset;
 use ndk::bitmap::{Bitmap, BitmapCompressError, BitmapCompressFormat, BitmapFormat, BitmapInfo};
 use ndk::data_space::DataSpace;
 use std::error::Error;
+use std::ffi::CStr;
 use std::fs::File;
-use std::io::Write;
+use std::io::{self, Write};
 use std::os::fd::FromRawFd;
 use std::thread;
 use struthio::gfx::Surface;
+use struthio::host::Extra;
 
 /// `VibrationEffect.EFFECT_TICK` and `EFFECT_CLICK`: what a phone's maker found to feel like one.
 const TICK: jint = 2;
@@ -88,15 +91,19 @@ impl Device {
         });
     }
 
-    /// Puts a picture among the player's own, and offers to send it to somebody.
-    fn keep(&self, name: &str, picture: &Surface) -> Result<(), Box<dyn Error>> {
-        let png = png_of(picture)?;
+    /// Puts a file among the player's own, and offers to send it to somebody or to open it.
+    fn keep(&self, about: &About<'_>, write: impl FnOnce(&mut File) -> io::Result<()>) -> Result<(), Box<dyn Error>> {
         self.with_activity(|env, activity| {
-            let (uri, mut file) = new_picture(env, activity, name)?;
-            file.write_all(&png)?;
+            let (uri, mut file) = new_file(env, activity, about)?;
+            write(&mut file)?;
             drop(file);
-            Ok(offer_to_send(env, activity, &uri)?)
+            Ok(offer_to_send(env, activity, &uri, about.kind)?)
         })
+    }
+
+    /// One of the files that the app was packed with, if it was.
+    fn packed(&self, extra: Extra) -> Option<Asset> {
+        self.app.asset_manager().open(packed_as(extra).1)
     }
 
     /// Asks Android something, on this thread.
@@ -157,8 +164,27 @@ impl Phone for Device {
     fn offer(&self, name: &str, picture: &Surface) {
         let (device, name, picture) = (self.clone(), name.to_string(), picture.clone());
         thread::spawn(move || {
-            if let Err(error) = device.keep(&name, &picture) {
+            let about = About { name: &name, kind: "image/png", folder: Folder::Pictures };
+            let kept =
+                png_of(&picture).map_err(Into::into).and_then(|png| device.keep(&about, |file| file.write_all(&png)));
+            if let Err(error) = kept {
                 eprintln!("the picture could not be kept: {error}");
+            }
+        });
+    }
+
+    fn has_extras(&self) -> bool {
+        [Extra::Book, Extra::Controller].into_iter().all(|extra| self.packed(extra).is_some())
+    }
+
+    fn hand_over(&self, extra: Extra) {
+        let device = self.clone();
+        thread::spawn(move || {
+            let Some(mut packed) = device.packed(extra) else { return };
+            let (name, _, kind) = packed_as(extra);
+            let about = About { name, kind, folder: Folder::Downloads };
+            if let Err(error) = device.keep(&about, |file| io::copy(&mut packed, file).map(drop)) {
+                eprintln!("{name} could not be kept: {error}");
             }
         });
     }
@@ -173,33 +199,63 @@ fn service<'local>(env: &mut Env<'local>, activity: &Activity<'_>, name: &str) -
     activity.get_system_service(env, name)
 }
 
-/// A new PNG file of this name among the player's pictures, still empty.
-fn new_picture<'local>(
+/// Where a file goes among the player's own.
+#[derive(Clone, Copy)]
+enum Folder {
+    Pictures,
+    Downloads,
+}
+
+/// A file for the player: its name, what Android calls its kind, and where it goes.
+struct About<'a> {
+    name: &'a str,
+    kind: &'a str,
+    folder: Folder,
+}
+
+/// What an extra is called among the player's files, where `common.sh` packed it in the app, and its kind.
+fn packed_as(extra: Extra) -> (&'static str, &'static CStr, &'static str) {
+    match extra {
+        Extra::Book => ("STRUTHIO The Source Code.pdf", c"book.pdf", "application/pdf"),
+        Extra::Controller => ("STRUTHIO Twin 432 controller.zip", c"controller.zip", "application/zip"),
+    }
+}
+
+/// A new file among the player's own, still empty.
+fn new_file<'local>(
     env: &mut Env<'local>,
     activity: &Activity<'_>,
-    name: &str,
+    about: &About<'_>,
 ) -> errors::Result<(Uri<'local>, File)> {
-    let about = ContentValues::new(env)?;
-    for (key, value) in [("_display_name", name), ("mime_type", "image/png"), ("relative_path", "Pictures/STRUTHIO")] {
+    let path = match about.folder {
+        Folder::Pictures => "Pictures/STRUTHIO",
+        Folder::Downloads => "Download/STRUTHIO",
+    };
+    let values = ContentValues::new(env)?;
+    for (key, value) in [("_display_name", about.name), ("mime_type", about.kind), ("relative_path", path)] {
         let (key, value) = (env.new_string(key)?, env.new_string(value)?);
-        about.put(env, key, value)?;
+        values.put(env, key, value)?;
     }
-    let (resolver, pictures) = (activity.get_content_resolver(env)?, Images::external_content_uri(env)?);
-    let uri = resolver.insert(env, pictures, about)?;
+    let resolver = activity.get_content_resolver(env)?;
+    let folder = match about.folder {
+        Folder::Pictures => Images::external_content_uri(env)?,
+        Folder::Downloads => Downloads::external_content_uri(env)?,
+    };
+    let uri = resolver.insert(env, folder, values)?;
     let to_write = env.new_string("w")?;
     let file = resolver.open_file_descriptor(env, &uri, to_write)?.detach_fd(env)?;
     // SAFETY: Java has let go of the file.
     Ok((uri, unsafe { File::from_raw_fd(file) }))
 }
 
-/// Shows the player whom, and with which of their apps, they can send the picture to.
-fn offer_to_send(env: &mut Env<'_>, activity: &Activity<'_>, picture: &Uri<'_>) -> errors::Result<()> {
+/// Shows the player whom, and with which of their apps, they can send the file to.
+fn offer_to_send(env: &mut Env<'_>, activity: &Activity<'_>, file: &Uri<'_>, kind: &str) -> errors::Result<()> {
     let send = env.new_string("android.intent.action.SEND")?;
-    let kind = env.new_string("image/png")?;
+    let kind = env.new_string(kind)?;
     let stream = env.new_string("android.intent.extra.STREAM")?;
     let intent = Intent::new(env, send)?;
     intent.set_type(env, kind)?;
-    intent.put_extra(env, stream, picture)?;
+    intent.put_extra(env, stream, file)?;
     intent.add_flags(env, MAY_BE_READ)?;
     let sheet = Intent::create_chooser(env, intent, JCharSequence::null())?;
     activity.start_activity(env, sheet)

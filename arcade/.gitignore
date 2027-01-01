@@ -1,4 +1,5 @@
 dist/
+extras/
 target/
 app/ios/build/
 xcuserdata/

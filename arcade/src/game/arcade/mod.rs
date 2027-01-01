@@ -454,10 +454,23 @@ impl Arcade {
                 self.curtain = 255;
                 self.open(Screen::Title, cabinet);
             }
+            Act::ToExtras => {
+                self.show.director.moment(Moment::Accept);
+                self.open(Screen::Extras, cabinet);
+            }
+            // The extras lie behind the settings, which still know where the player came from.
+            Act::ToSettings if self.screen == Screen::Extras => {
+                self.show.director.moment(Moment::Back);
+                self.open(Screen::Settings, cabinet);
+            }
             Act::ToRecords | Act::ToSettings => {
                 self.came_from = self.screen;
                 self.show.director.moment(Moment::Accept);
                 self.open(if act == Act::ToRecords { Screen::Records } else { Screen::Settings }, cabinet);
+            }
+            Act::HandOver(extra) => {
+                self.show.director.moment(Moment::Accept);
+                cabinet.requests.push(Request::HandOver(extra));
             }
             Act::Back => {
                 self.show.director.moment(Moment::Back);
@@ -591,6 +604,7 @@ impl Arcade {
             last_flight: self.run.state.tick > 0,
             flown: self.run.profile.ticks() >= SHORTEST_SHOWN_TICKS,
             keeps_pictures: cabinet.keeps_pictures,
+            has_extras: cabinet.has_extras,
             forgetful: cabinet.memory.is_forgetful(),
             at_risk: cabinet.memory.run_at_risk(),
             settings: cabinet.memory.settings(),
