@@ -25,6 +25,7 @@
 mod wire;
 
 use crate::game::Struthio;
+use crate::gfx::Pixel;
 use crate::host::{Frame, Game};
 use std::cell::RefCell;
 
@@ -41,7 +42,7 @@ struct Page {
 /// much of it is new.
 #[derive(Default)]
 struct Shown {
-    address: usize,
+    pixels: *const Pixel,
     width: usize,
     height: usize,
     fresh_rows: usize,
@@ -82,7 +83,7 @@ pub extern "C" fn struthio_frame(now_ms: f64) -> bool {
         let frame = page.game.frame(now_ms);
         if let Some(Frame { picture, fresh_rows }) = frame {
             page.shown = Shown {
-                address: picture.pixels().as_ptr().addr(),
+                pixels: picture.pixels().as_ptr(),
                 width: picture.width(),
                 height: picture.height(),
                 fresh_rows,
@@ -93,8 +94,8 @@ pub extern "C" fn struthio_frame(now_ms: f64) -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_picture() -> usize {
-    PAGE.with_borrow(|page| page.shown.address)
+pub extern "C" fn struthio_picture() -> *const Pixel {
+    PAGE.with_borrow(|page| page.shown.pixels)
 }
 
 #[unsafe(no_mangle)]
