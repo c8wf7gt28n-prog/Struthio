@@ -21,7 +21,7 @@ use crate::art::rings::{
 use crate::gfx::colour::{lit, rgba, scaled};
 use crate::gfx::light::Hoop;
 use crate::gfx::shape::glow;
-use crate::gfx::{Align, Pixel, Rect, Stamp, Surface, Typeface};
+use crate::gfx::{Pixel, Rect, Stamp, Surface, Typeface};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::rules::SHIMMER;
@@ -399,8 +399,7 @@ impl World {
         for place in riders::places(at, shot.places.view) {
             let (across, down) = place.middle();
             let centre = (across + shot.playfield.x, down + shot.playfield.y);
-            draw_light(
-                frame,
+            frame.stamp_centred(
                 &self.halo,
                 centre,
                 Stamp::LIGHT.inked(self.halo_ink),
@@ -489,8 +488,7 @@ impl World {
             .filter(|(_, order)| state.climb.ring_mask >> order & 1 == 0);
         for (&at, order) in waiting {
             if let Some(centre) = ring_centre(at, shot, whole) {
-                draw_light(
-                    frame,
+                frame.stamp_centred(
                     &self.ring_light,
                     centre,
                     Stamp::LIGHT.tinted(RING_CYAN, light),
@@ -510,8 +508,7 @@ impl World {
             // A ring whose arrival nobody saw (a replay, a run continued) is
             // simply there.
             let age = self.gold_born.map_or(-1, |born| self.ticks_since(born));
-            draw_light(
-                frame,
+            frame.stamp_centred(
                 &self.ring_light,
                 centre,
                 Stamp::LIGHT.tinted(RING_GOLD, light),
@@ -595,9 +592,7 @@ impl World {
                     words,
                     x,
                     y,
-                    Align::Centre,
-                    &GHOST_TAG,
-                    rgba(GHOST_TINT, 230),
+                    GHOST_TAG.centred(rgba(GHOST_TINT, 230)),
                 );
             }
         }
@@ -663,17 +658,6 @@ fn add_light(
             *under = lit(*under, scaled(*light, of(column)));
         }
     }
-}
-
-/// Draws a glow centred on a point of the frame.
-fn draw_light(
-    frame: &mut Surface,
-    glow: &Surface,
-    (x, y): (i32, i32),
-    light: Stamp,
-) {
-    let reach = glow.width() as i32 / 2;
-    frame.stamp(glow, x - reach, y - reach, light);
 }
 
 /// Where the centre of a ring at pixel `at` of the world is in the `whole`

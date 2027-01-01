@@ -66,7 +66,7 @@ impl Survey {
     fn at(tick: i64) -> Survey {
         let mut state = State::new(1);
         state.platforms = std::array::from_fn(|i| {
-            platform_at(&ISLANDS[i], ISLANDS[i].motion.offset() + tick)
+            platform_at(&ISLANDS[i], ISLANDS[i].offset() + tick)
         });
         let (programs, rings) = (programs(), rings());
         let mut survey = Survey::default();

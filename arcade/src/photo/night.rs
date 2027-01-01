@@ -117,9 +117,9 @@ fn draw_moon(night: &mut Surface, glass: &Glass, moon: &Surface) {
     let radius = MOON * glass.scale();
     for (reach, light) in [(3.4, 70), (1.7, 90)] {
         let halo = glow((radius * reach) as usize);
-        let [left, top] =
-            middle.map(|side| side as i32 - halo.width() as i32 / 2);
-        night.stamp(&halo, left, top, Stamp::LIGHT.tinted(0x8FB4FF, light));
+        let middle = (middle[0] as i32, middle[1] as i32);
+        let light = Stamp::LIGHT.tinted(0x8FB4FF, light);
+        night.stamp_centred(&halo, middle, light);
     }
     let moon = moon.resized((radius * 2.0) as usize, (radius * 2.0) as usize);
     let [left, top] = middle.map(|side| (side - radius) as i32);

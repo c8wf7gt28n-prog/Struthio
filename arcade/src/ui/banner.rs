@@ -6,7 +6,7 @@ use super::plate::close_in;
 use super::theme::SUNSET;
 use super::trim::Stripes;
 use crate::gfx::colour::{rgba, scaled};
-use crate::gfx::{Align, Rect, Surface, Typeface};
+use crate::gfx::{Rect, Surface, Typeface};
 
 /// A banner is set in the largest of these that fits.
 static LETTERS: [Typeface; 3] =
@@ -120,14 +120,7 @@ impl Banner {
             };
             let (x, y) =
                 (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
-            frame.write(
-                &self.words,
-                x,
-                y,
-                Align::Centre,
-                face,
-                scaled(ink, strength),
-            );
+            frame.write(&self.words, x, y, face.centred(scaled(ink, strength)));
             // They set out fast and arrive slowly.
             let left = (GILT_TICKS - i32::from(self.age)).max(0);
             let reach = GILT_REACH
@@ -151,14 +144,7 @@ impl Banner {
         );
         let (x, y) =
             (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
-        frame.write(
-            &self.words,
-            x,
-            y,
-            Align::Centre,
-            face,
-            scaled(CREAM, strength),
-        );
+        frame.write(&self.words, x, y, face.centred(scaled(CREAM, strength)));
     }
 }
 

@@ -8,13 +8,13 @@
 //!
 //! ```
 //! use struthio::gfx::colour::{BLACK, rgb};
-//! use struthio::gfx::{Align, Rect, Stamp, Surface, Typeface};
+//! use struthio::gfx::{Rect, Stamp, Surface, Typeface};
 //!
 //! let mut frame = Surface::filled(96, 48, BLACK);
 //! let badge = Surface::filled(8, 8, rgb(0xFFC040));
 //! frame.stamp(&badge, -4, 20, Stamp::OVER); // half of it is off the frame: it is simply not drawn
 //! frame.fill(Rect::new(0, 44, 96, 4), rgb(0x40D6E8));
-//! frame.write("11/11", 48, 8, Align::Centre, &Typeface::light(14), rgb(0xFFFFFF));
+//! frame.write("11/11", 48, 8, Typeface::light(14).centred(rgb(0xFFFFFF)));
 //! assert_eq!(frame.at(0, 24), rgb(0xFFC040));
 //! ```
 pub mod affine;
@@ -47,4 +47,4 @@ pub use plane::Point;
 pub use rect::Rect;
 pub use stamp::{Blend, Stamp};
 pub use surface::{Pixel, Surface};
-pub use text::{Align, Typeface};
+pub use text::{Lettering, Typeface};

@@ -89,21 +89,13 @@ impl Altimeter {
             playfield.y + TOP + ROWS - (height * f64::from(ROWS)) as i32
         };
         let mut centred = |picture: &Surface, level: i32, how: Stamp| {
-            frame.stamp(
-                picture,
-                middle - picture.width() as i32 / 2,
-                level - picture.height() as i32 / 2,
-                how,
-            );
+            frame.stamp_centred(picture, (middle, level), how);
         };
         centred(&self.line, row(0.5), Stamp::OVER);
         for (order, [_, y]) in state.rules().rings.iter().enumerate() {
             let taken = state.climb.ring_mask >> order & 1 == 1;
-            centred(
-                &self.rings[usize::from(taken)],
-                row(altitude(*y)),
-                Stamp::OVER,
-            );
+            let ring = &self.rings[usize::from(taken)];
+            centred(ring, row(altitude(*y)), Stamp::OVER);
         }
         if state.climb.gold_open() {
             centred(&self.rings[2], row(1.0) - MOON_ABOVE, Stamp::OVER);
@@ -113,13 +105,8 @@ impl Altimeter {
         {
             if let Some(flight) = flight.filter(|flight| flight.player.active())
             {
-                centred(
-                    &self.head,
-                    row(altitude(
-                        flight.player.body.y / 256 + MIDDLE_OF_A_BIRD,
-                    )),
-                    how,
-                );
+                let y = flight.player.body.y / 256 + MIDDLE_OF_A_BIRD;
+                centred(&self.head, row(altitude(y)), how);
             }
         }
     }

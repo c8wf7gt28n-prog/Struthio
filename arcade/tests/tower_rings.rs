@@ -9,7 +9,8 @@ use struthio::sim::physics::short_way;
 use struthio::sim::rules::BIRD;
 
 use struthio::sim::tower::{
-    CEILING_Y, GOLD_RING, GROUND_Y, ISLANDS, Island, Motion, RING_SETS, TOP_Y,
+    Axis, CEILING_Y, GOLD_RING, GROUND_Y, ISLANDS, Island, RING_SETS, Swing,
+    TOP_Y,
 };
 
 use struthio::sim::{State, step};
@@ -61,10 +62,10 @@ fn master(look: usize) -> [f64; 3] {
 fn painted(island: &Island) -> Painted {
     let [x, y, width, _] = island.rect.map(|n| n as f64);
     let [height, cap_top, spire_rows] = master(island.look);
-    let (sway, bob) = match island.motion {
-        Motion::Still => (0.0, 0.0),
-        Motion::Drift { amplitude, .. } => (amplitude as f64, 0.0),
-        Motion::Bob { amplitude, .. } => (0.0, amplitude as f64),
+    let (sway, bob) = match island.swing {
+        None => (0.0, 0.0),
+        Some(Swing { axis: Axis::Across, reach, .. }) => (reach as f64, 0.0),
+        Some(Swing { axis: Axis::Down, reach, .. }) => (0.0, reach as f64),
     };
     let scale = width / LIP_WIDTH[island.look - 1] / 2.0;
     Painted {

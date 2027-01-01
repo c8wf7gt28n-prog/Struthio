@@ -689,9 +689,8 @@ impl Tick<'_> {
             climb.cooldown = climb.cooldown.max(self.rules.replace_delay);
         }
         if self.s.player.active() && !self.died {
-            let still = |i: &usize| {
-                ISLANDS[*i].motion == Motion::Still && *i != climb.check
-            };
+            let still =
+                |i: &usize| ISLANDS[*i].swing.is_none() && *i != climb.check;
             if let Some(island) = self.s.player.grounded.filter(still) {
                 climb.check = island;
                 self.events.push(Event::Check { island });

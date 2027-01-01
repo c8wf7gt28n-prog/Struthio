@@ -57,7 +57,7 @@ pub use glow::{Flow, Glow, GlowRun, glow_gain};
 use crate::art::decode;
 use crate::art::look::Look;
 use crate::gfx::{Cutout, Surface};
-use crate::sim::tower::{ISLAND_COUNT, ISLANDS, Island, Motion};
+use crate::sim::tower::{Axis, ISLAND_COUNT, ISLANDS, Island, Swing};
 use crate::view::camera::{ACROSS, DOWN, View, column};
 use crate::view::steady::Spot;
 use bake::{Bake, Cut, bake};
@@ -253,9 +253,9 @@ fn clear_lines_below(island: &Island) -> i64 {
 /// drifts and that the world wraps.
 fn can_cross(one: &Island, other: &Island) -> bool {
     let span = |island: &Island| {
-        let drift = match island.motion {
-            Motion::Drift { amplitude, .. } => amplitude,
-            Motion::Still | Motion::Bob { .. } => 0,
+        let drift = match island.swing {
+            Some(Swing { axis: Axis::Across, reach, .. }) => reach,
+            _ => 0,
         };
         (island.rect[0] - drift, island.rect[0] + island.rect[2] + drift)
     };

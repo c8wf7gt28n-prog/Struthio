@@ -6,12 +6,12 @@
 //!
 //! ```
 //! use struthio::gfx::colour::{BLACK, rgb};
-//! use struthio::gfx::{Align, Surface, Typeface};
+//! use struthio::gfx::{Surface, Typeface};
 //!
 //! static LABEL: Typeface = Typeface::heavy(30);
 //!
 //! let mut frame = Surface::filled(200, 60, BLACK);
-//! frame.write("RESUME", 100, 15, Align::Centre, &LABEL, rgb(0xFBEBD3));
+//! frame.write("RESUME", 100, 15, LABEL.centred(rgb(0xFBEBD3)));
 //! assert!(frame.pixels().contains(&rgb(0xFBEBD3)));
 //! assert!(LABEL.width("RESUME") < 200);
 //! ```
@@ -20,9 +20,17 @@ use super::pen::Pen;
 use super::{Pixel, Stamp, Surface};
 use std::sync::OnceLock;
 
-/// Which point of a line of text its `x` names.
+/// How a line of text is written: in which typeface and ink, and which point of
+/// the line stands at the `x` it is given. A typeface makes one.
+#[derive(Clone, Copy)]
+pub struct Lettering<'a> {
+    face: &'a Typeface,
+    align: Align,
+    ink: Pixel,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Align {
+enum Align {
     Left,
     Centre,
     Right,
@@ -68,6 +76,21 @@ impl Typeface {
             space,
             pictures: [const { OnceLock::new() }; LETTERS.len()],
         }
+    }
+
+    /// Lettering that begins at its `x`.
+    pub const fn left(&self, ink: Pixel) -> Lettering<'_> {
+        Lettering { face: self, align: Align::Left, ink }
+    }
+
+    /// Lettering with its middle at its `x`.
+    pub const fn centred(&self, ink: Pixel) -> Lettering<'_> {
+        Lettering { face: self, align: Align::Centre, ink }
+    }
+
+    /// Lettering that ends at its `x`.
+    pub const fn right(&self, ink: Pixel) -> Lettering<'_> {
+        Lettering { face: self, align: Align::Right, ink }
     }
 
     /// The rows from the top of a letter to its foot.
@@ -137,23 +160,15 @@ const fn share(height: i32, hundredths: i32) -> i32 {
 }
 
 impl Surface {
-    /// Writes one line of text with its top at `y`; `x` is its left edge, its
-    /// centre or its right edge, as `align` says. A character there is no
-    /// letter for is left blank.
-    pub fn write(
-        &mut self,
-        words: &str,
-        x: i32,
-        y: i32,
-        align: Align,
-        face: &Typeface,
-        ink: Pixel,
-    ) {
-        let known =
-            |character: char| character == ' ' || place_of(character).is_some();
+    /// Writes one line of text with its top at `y`, and its left edge, its
+    /// middle or its right edge at `x`. A character there is no letter for is
+    /// left blank.
+    pub fn write(&mut self, words: &str, x: i32, y: i32, how: Lettering) {
+        let Lettering { face, align, ink } = how;
+        let known = |letter| letter == ' ' || place_of(letter).is_some();
         debug_assert!(
             words.chars().all(known),
-            "there is a character without a letter in {words:?}"
+            "no letter for all of {words:?}"
         );
         let left = match align {
             Align::Left => x,
@@ -161,13 +176,10 @@ impl Surface {
             Align::Right => x - face.width(words),
         };
         let margin = face.pen.margin();
+        let ink = Stamp::OVER.inked(ink);
         face.set(words, |letter, column| {
-            self.stamp(
-                face.picture(letter),
-                left + column - margin,
-                y - margin,
-                Stamp::OVER.inked(ink),
-            );
+            let picture = face.picture(letter);
+            self.stamp(picture, left + column - margin, y - margin, ink);
         });
     }
 }
@@ -195,15 +207,9 @@ mod tests {
         [Typeface::heavy(40), Typeface::light(21), Typeface::light(14)];
     const GOLD: Pixel = rgb(0xFFC83C);
 
-    fn written(
-        words: &str,
-        x: i32,
-        align: Align,
-        face: &Typeface,
-        ink: Pixel,
-    ) -> Surface {
+    fn written(words: &str, x: i32, how: Lettering) -> Surface {
         let mut frame = Surface::filled(600, 80, BLACK);
-        frame.write(words, x, 12, align, face, ink);
+        frame.write(words, x, 12, how);
         frame
     }
 
@@ -229,8 +235,7 @@ mod tests {
             // Upright strokes at both ends, so that the ink reaches the very
             // edge.
             for words in ["HI", "HOME VIDEO GAMI", "I"] {
-                let ink =
-                    inked(&written(words, 20, Align::Left, face, GOLD), GOLD);
+                let ink = inked(&written(words, 20, face.left(GOLD)), GOLD);
                 assert_eq!(
                     ink,
                     Rect::new(20, 12, face.width(words), face.height()),
@@ -246,16 +251,14 @@ mod tests {
     fn alignment_names_the_left_the_centre_or_the_right() {
         for face in &FACES {
             let width = face.width("HI");
-            for (align, left) in [
-                (Align::Left, 300),
-                (Align::Centre, 300 - width / 2),
-                (Align::Right, 300 - width),
+            for (how, left) in [
+                (face.left(GOLD), 300),
+                (face.centred(GOLD), 300 - width / 2),
+                (face.right(GOLD), 300 - width),
             ] {
-                assert_eq!(
-                    inked(&written("HI", 300, align, face, GOLD), GOLD).x,
-                    left,
-                    "{align:?}"
-                );
+                let align = how.align;
+                let ink = inked(&written("HI", 300, how), GOLD);
+                assert_eq!(ink.x, left, "{align:?}");
             }
         }
     }
@@ -264,7 +267,7 @@ mod tests {
     fn a_letter_never_covers_the_ink_of_the_one_before_it() {
         for face in &FACES {
             let ink = |words: &str| {
-                let frame = written(words, 20, Align::Left, face, WHITE);
+                let frame = written(words, 20, face.left(WHITE));
                 frame.pixels().iter().filter(|pixel| **pixel == WHITE).count()
             };
             for (left, right) in ('A'..='Z')
@@ -287,15 +290,15 @@ mod tests {
     #[test]
     fn a_line_can_be_seen_through() {
         let half = scaled(GOLD, 128);
-        let frame = written("H", 20, Align::Left, &FACES[0], half);
+        let frame = written("H", 20, FACES[0].left(half));
         assert_eq!(inked(&frame, crate::gfx::colour::over(BLACK, half)).h, 40);
     }
 
     #[test]
     fn text_off_the_surface_is_clipped_not_fatal() {
         let mut frame = Surface::filled(10, 10, BLACK);
-        frame.write("STRUTHIO", -30, -5, Align::Left, &FACES[1], WHITE);
-        frame.write("STRUTHIO", 500, 500, Align::Right, &FACES[1], WHITE);
+        frame.write("STRUTHIO", -30, -5, FACES[1].left(WHITE));
+        frame.write("STRUTHIO", 500, 500, FACES[1].right(WHITE));
     }
 
     #[test]

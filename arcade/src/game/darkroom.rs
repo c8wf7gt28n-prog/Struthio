@@ -168,8 +168,7 @@ impl Darkroom {
         if let (Some((light, [x, y])), false) =
             (photograph.lamp(), self.exposed(flight))
         {
-            let reach = light.width() as i32 / 2;
-            frame.stamp(light, left + x - reach, y - reach, Stamp::LIGHT);
+            frame.stamp_centred(light, (left + x, y), Stamp::LIGHT);
         }
     }
 }

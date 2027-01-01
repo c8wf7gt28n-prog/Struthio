@@ -16,7 +16,7 @@ use struthio::art::rings::{
 };
 
 use struthio::gfx::colour::rgb;
-use struthio::gfx::{Align, Pixel, Rect, Stamp, Surface, Typeface, png};
+use struthio::gfx::{Pixel, Rect, Stamp, Surface, Typeface, png};
 use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
 
 /// The night the game is played against.
@@ -168,7 +168,7 @@ impl Row<'_> {
     /// Starts a new row under a title.
     fn title(&mut self, title: &str) {
         self.y += self.height + if self.height > 0 { MARGIN } else { 0 };
-        self.sheet.write(title, MARGIN, self.y, Align::Left, &TITLE, TITLE_INK);
+        self.sheet.write(title, MARGIN, self.y, TITLE.left(TITLE_INK));
         (self.x, self.y, self.height) =
             (MARGIN, self.y + TITLE.height() + 10, 0);
     }
@@ -201,7 +201,7 @@ impl Row<'_> {
         if self.x + across > self.sheet.width() as i32 {
             self.new_line();
         }
-        self.sheet.write(label, self.x, self.y, Align::Left, &LABEL, LABEL_INK);
+        self.sheet.write(label, self.x, self.y, LABEL.left(LABEL_INK));
         let onto = Rect::new(self.x, self.y + LABEL_ROWS, width, height);
         let whole = Rect::of(self.sheet);
         self.sheet.stamp_stretched(picture, onto, Stamp::OVER, whole);
@@ -269,7 +269,7 @@ fn lives(props: &Props, rings: &Rings) -> Surface {
                 (format!("TAKEN {age}"), rings.burst(kind, centre, age))
             }
         };
-        strip.write(&label, x + 8, y + 4, Align::Left, &LABEL, LABEL_INK);
+        strip.write(&label, x + 8, y + 4, LABEL.left(LABEL_INK));
         lay(&mut strip, &placed);
     }
     for (cell, (life, timer)) in EGG_LIFE.into_iter().enumerate() {
@@ -278,9 +278,7 @@ fn lives(props: &Props, rings: &Rings) -> Surface {
             &format!("{life:?} {timer}").to_uppercase(),
             x + 8,
             y + 4,
-            Align::Left,
-            &LABEL,
-            LABEL_INK,
+            LABEL.left(LABEL_INK),
         );
         // The rider's cell at its own size, then shown three times larger.
         let mut rider_cell = Surface::filled(96, 96, GROUND);

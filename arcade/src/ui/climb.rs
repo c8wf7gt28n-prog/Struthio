@@ -12,7 +12,7 @@ use super::theme::Theme;
 use crate::flight::{Mark, Profile};
 use crate::gfx::colour::{mix, scaled};
 use crate::gfx::plane::{direction, dot, length_of};
-use crate::gfx::{Align, Pixel, Point, Rect, Stamp, Surface, Typeface};
+use crate::gfx::{Pixel, Point, Rect, Stamp, Surface, Typeface};
 
 static SMALL: Typeface = Typeface::light(18);
 static COUNTS: Typeface = Typeface::light(21);
@@ -94,14 +94,12 @@ impl Climb {
             WIDTH,
             ROWS,
         );
-        frame.write("YOUR CLIMB", chart.x, area.y, Align::Left, &SMALL, QUIET);
+        frame.write("YOUR CLIMB", chart.x, area.y, SMALL.left(QUIET));
         frame.write(
             &clock_time(profile.ticks()),
             chart.right(),
             area.y,
-            Align::Right,
-            &SMALL,
-            QUIET,
+            SMALL.right(QUIET),
         );
         // The heights that everything is measured against: the moon's, in
         // dashes, and the floor's.
@@ -117,26 +115,16 @@ impl Climb {
                 name,
                 chart.x - NAME_GAP,
                 level - SMALL.height() / 2 + 1,
-                Align::Right,
-                &SMALL,
-                QUIET,
+                SMALL.right(QUIET),
             );
         }
         draw_line(frame, chart, profile, theme, shown);
         for (moment, height, mark) in
             profile.marks().take_while(|(moment, ..)| *moment <= shown)
         {
-            let picture = self.picture(mark);
-            let (x, y) = (
-                chart.x + (moment * chart.w as f32) as i32,
-                level_of(chart, height).round() as i32,
-            );
-            frame.stamp(
-                picture,
-                x - picture.width() as i32 / 2,
-                y - picture.height() as i32 / 2,
-                Stamp::OVER,
-            );
+            let x = chart.x + (moment * chart.w as f32) as i32;
+            let y = level_of(chart, height).round() as i32;
+            frame.stamp_centred(self.picture(mark), (x, y), Stamp::OVER);
         }
         self.draw_counts(frame, (middle, chart.bottom() + COUNTS_GAP), profile);
     }
@@ -174,9 +162,7 @@ impl Climb {
                 words,
                 left + picture.width() as i32 + MARK_GAP,
                 top,
-                Align::Left,
-                &COUNTS,
-                CREAM,
+                COUNTS.left(CREAM),
             );
             left += wide(count) + COUNT_GAP;
         }

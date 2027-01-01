@@ -247,21 +247,11 @@ pub fn in_lava(body: &Body, bounds: &Bounds) -> bool {
     body.y + bounds.bottom * 256 >= LAVA_Y_PX * 256
 }
 
-impl Motion {
-    pub fn offset(self) -> i64 {
-        match self {
-            Motion::Still => 0,
-            Motion::Drift { offset, .. } | Motion::Bob { offset, .. } => offset,
-        }
-    }
-}
-
-/// An island `tick` ticks into its cycle.
+/// An island `tick` ticks into its swing.
 pub fn platform_at(island: &Island, tick: i64) -> Platform {
-    let (axis, amplitude, period) = match island.motion {
-        Motion::Still => return Platform { tick: 0, rect: island.rect },
-        Motion::Drift { amplitude, period, .. } => (0, amplitude, period),
-        Motion::Bob { amplitude, period, .. } => (1, amplitude, period),
+    let mut rect = island.rect;
+    let Some(Swing { axis, reach, period, .. }) = island.swing else {
+        return Platform { tick: 0, rect };
     };
     let (tick, half) = (tick.rem_euclid(period), period / 2);
     let ease = |age: i64| {
@@ -269,7 +259,6 @@ pub fn platform_at(island: &Island, tick: i64) -> Platform {
         q * q * (768 - 2 * q) / 65536
     };
     let q = if tick < half { ease(tick) } else { 256 - ease(tick - half) };
-    let mut rect = island.rect;
-    rect[axis] += amplitude * 2 * q / 256 - amplitude;
+    rect[axis as usize] += reach * 2 * q / 256 - reach;
     Platform { tick, rect }
 }

@@ -64,6 +64,17 @@ impl Surface {
         self.stamp_part(picture, Rect::of(picture), x, y, how);
     }
 
+    /// Stamps the whole of `picture` with its middle at (`x`, `y`).
+    pub fn stamp_centred(
+        &mut self,
+        picture: &Surface,
+        (x, y): (i32, i32),
+        how: Stamp,
+    ) {
+        let (across, down) = (picture.width() as i32, picture.height() as i32);
+        self.stamp(picture, x - across / 2, y - down / 2, how);
+    }
+
     /// Stamps the rectangle `part` of `picture` with its top-left corner at
     /// (`x`, `y`).
     pub fn stamp_part(

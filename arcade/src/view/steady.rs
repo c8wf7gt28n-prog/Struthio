@@ -7,7 +7,7 @@
 use crate::sim::State;
 use crate::sim::physics::{self, WRAP};
 use crate::sim::state::{Actor, Body};
-use crate::sim::tower::{ISLAND_COUNT, ISLANDS, Island, Motion};
+use crate::sim::tower::{ISLAND_COUNT, ISLANDS, Island, Swing};
 
 /// A place in the world, across and down, in the rules' subpixels: 256 to a
 /// pixel.
@@ -41,10 +41,8 @@ pub fn actor(state: &State, actor: &Actor) -> Spot {
 /// what is felt.
 fn place(island: &Island, tick: i64) -> Spot {
     let mut place = [island.rect[0] * SUBPIXELS, island.rect[1] * SUBPIXELS];
-    let (axis, amplitude, period) = match island.motion {
-        Motion::Still => return place,
-        Motion::Drift { amplitude, period, .. } => (0, amplitude, period),
-        Motion::Bob { amplitude, period, .. } => (1, amplitude, period),
+    let Some(Swing { axis, reach, period, .. }) = island.swing else {
+        return place;
     };
     // Half the cycle goes out and half comes back, each setting off and
     // arriving gently.
@@ -52,8 +50,8 @@ fn place(island: &Island, tick: i64) -> Spot {
     let way = (tick % half) as f64 / half as f64;
     let eased = way * way * (3.0 - 2.0 * way);
     let out = if tick < half { eased } else { 1.0 - eased };
-    place[axis] += ((amplitude * SUBPIXELS) as f64 * (2.0 * out - 1.0)) as i64
-        - SUBPIXELS / 2;
+    place[axis as usize] +=
+        ((reach * SUBPIXELS) as f64 * (2.0 * out - 1.0)) as i64 - SUBPIXELS / 2;
     place
 }
 
@@ -74,12 +72,10 @@ mod tests {
     use super::*;
     use crate::sim::physics::platform_at;
     use crate::sim::rules::BIRD;
+    use crate::sim::tower::Axis;
 
     fn period(island: &Island) -> i64 {
-        match island.motion {
-            Motion::Still => 1,
-            Motion::Drift { period, .. } | Motion::Bob { period, .. } => period,
-        }
+        island.swing.map_or(1, |swing| swing.period)
     }
 
     /// Every tick of every island's cycle.
@@ -125,7 +121,9 @@ mod tests {
         let mut state = State::new(1);
         let bobbing = ISLANDS
             .iter()
-            .position(|island| matches!(island.motion, Motion::Bob { .. }))
+            .position(|island| {
+                island.swing.is_some_and(|swing| swing.axis == Axis::Down)
+            })
             .expect("one bobs");
         for tick in 0..300 {
             state.platforms[bobbing] = platform_at(&ISLANDS[bobbing], tick);

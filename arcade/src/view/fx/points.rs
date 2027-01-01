@@ -2,7 +2,7 @@
 use super::air::{Passing, Sight, way};
 use crate::gfx::colour::{rgba, scaled};
 use crate::gfx::text::grouped;
-use crate::gfx::{Align, Point, Typeface};
+use crate::gfx::{Point, Typeface};
 
 /// What points are written in, and those worth shouting about.
 static FIGURES: [Typeface; 2] = [Typeface::heavy(24), Typeface::heavy(40)];
@@ -93,7 +93,7 @@ impl Passing for Points {
             let y = (y as i32 - figures.height())
                 .max(sight.clear_from + APART[1] as i32);
             if y + figures.height() < sight.field.bottom() {
-                sight.frame.write(&self.words, x, y, Align::Left, figures, ink);
+                sight.frame.write(&self.words, x, y, figures.left(ink));
             }
         }
     }

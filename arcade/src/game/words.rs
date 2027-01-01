@@ -2,7 +2,7 @@
 //! a round begins, the news of the run, the frame of LAST FLIGHT, and what
 //! the demonstration has to say.
 use crate::gfx::colour::{BLACK, mix, rgba};
-use crate::gfx::{Align, Pixel, Rect, Surface, Typeface};
+use crate::gfx::{Pixel, Rect, Surface, Typeface};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::Shell;
@@ -95,21 +95,17 @@ pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
             &format!("ROUND {}", state.climb.round),
             centre,
             middle - 146,
-            Align::Centre,
-            &TITLE,
-            CREAM,
+            TITLE.centred(CREAM),
         );
         draw_ruled(frame, "FIND 6 RINGS", centre, middle - 32, CYAN);
         frame.write(
             "THEN DOC'S GOLD RING AT THE MOON",
             centre,
             middle + 6,
-            Align::Centre,
-            &LINE,
-            GOLD,
+            LINE.centred(GOLD),
         );
     } else if state.shell == Shell::Play && !state.player.active() {
-        frame.write("READY", centre, middle - 40, Align::Centre, &CALL, CREAM);
+        frame.write("READY", centre, middle - 40, CALL.centred(CREAM));
     }
 }
 
@@ -155,9 +151,7 @@ pub fn draw_for_last_flight(
         "LAST FLIGHT",
         from,
         level - NAME.height() / 2,
-        Align::Left,
-        &NAME,
-        CREAM,
+        NAME.left(CREAM),
     );
     let run = (film.progress.clamp(0.0, 1.0) * top.w as f32) as i32;
     let line =
@@ -170,13 +164,11 @@ pub fn draw_for_last_flight(
             "FLAP TO TAKE OVER",
             centre,
             foot.y + 14,
-            Align::Centre,
-            &NAME,
-            CREAM,
+            NAME.centred(CREAM),
         );
     }
     let skip = if film.keys { "ESC SKIPS" } else { "PAUSE SKIPS" };
-    frame.write(skip, centre, foot.y + 62, Align::Centre, &LINE, QUIET);
+    frame.write(skip, centre, foot.y + 62, LINE.centred(QUIET));
 }
 
 /// Draws the words of the demonstration over the foot of the playfield: a
@@ -191,9 +183,9 @@ pub fn draw_for_demo(
     let (centre, level) =
         (playfield.x + playfield.w / 2, playfield.bottom() - 240);
     draw_dusk(frame, playfield, level + 30);
-    frame.write(tip, centre, level - 14, Align::Centre, &LINE, CREAM);
+    frame.write(tip, centre, level - 14, LINE.centred(CREAM));
     if blinks(age) {
-        frame.write(call, centre, level + 32, Align::Centre, &CALL, CREAM);
+        frame.write(call, centre, level + 32, CALL.centred(CREAM));
     }
 }
 

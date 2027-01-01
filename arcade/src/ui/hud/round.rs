@@ -135,38 +135,27 @@ impl Round {
         let open = climb.gold_open();
         let beat = motion.beat.clamp(0.0, 1.0);
         let shine = (MOONSHINE[0] + MOONSHINE[1] * beat) as u8;
-        centred(
-            frame,
-            &self.halo,
-            (x, y),
-            Stamp::LIGHT
-                .tinted(if open { GOLDLIGHT } else { MOONLIGHT }, shine),
-        );
+        let moonlight = if open { GOLDLIGHT } else { MOONLIGHT };
+        let light = Stamp::LIGHT.tinted(moonlight, shine);
+        frame.stamp_centred(&self.halo, (x, y), light);
         let width = frame.width();
         self.moon.draw(frame.pixels_mut(), width, (x, y), motion.moon_turn);
         if open {
-            centred(
-                frame,
-                &self.gold[(motion.age / BAND_TICKS) as usize % BAND_STEPS],
-                (x, y),
-                Stamp::OVER,
-            );
+            let step = (motion.age / BAND_TICKS) as usize % BAND_STEPS;
+            frame.stamp_centred(&self.gold[step], (x, y), Stamp::OVER);
         }
 
         for (ring, since) in motion.taken.iter().enumerate() {
             let place = (ring_from_the_middle(ring) + x, y);
             let taken = climb.ring_mask >> ring & 1 == 1;
             if taken {
-                let light =
+                let shine =
                     RING_LIGHT + TAKEN_LIGHT * fresh(*since, RING_TICKS) / 255;
-                centred(
-                    frame,
-                    &self.ring_light,
-                    place,
-                    Stamp::LIGHT.tinted(MOONLIGHT, light as u8),
-                );
+                let light = Stamp::LIGHT.tinted(MOONLIGHT, shine as u8);
+                frame.stamp_centred(&self.ring_light, place, light);
             }
-            centred(frame, &self.rings[usize::from(taken)], place, Stamp::OVER);
+            let ring = &self.rings[usize::from(taken)];
+            frame.stamp_centred(ring, place, Stamp::OVER);
         }
     }
 }
@@ -180,20 +169,6 @@ fn ring_from_the_middle(ring: usize) -> i32 {
     } else {
         (ring - half) * RINGS_APART + FIRST_RING
     }
-}
-
-fn centred(
-    frame: &mut Surface,
-    picture: &Surface,
-    (x, y): (i32, i32),
-    how: Stamp,
-) {
-    frame.stamp(
-        picture,
-        x - picture.width() as i32 / 2,
-        y - picture.height() as i32 / 2,
-        how,
-    );
 }
 
 /// The map of the moon: a dark sea, with a bright wire for every thirty

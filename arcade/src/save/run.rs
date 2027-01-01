@@ -31,7 +31,7 @@ use crate::sim::state::{
     Shell, State, VERSION,
 };
 
-use crate::sim::tower::{ISLAND_COUNT, ISLANDS, Motion};
+use crate::sim::tower::{ISLAND_COUNT, ISLANDS};
 use std::ops::RangeInclusive;
 
 /// What every saved run calls itself.
@@ -283,13 +283,8 @@ fn platforms(world: &Json) -> Option<[Platform; ISLAND_COUNT]> {
         platforms.iter_mut().zip(list).zip(&ISLANDS)
     {
         let mut fields = Fields::of(json)?;
-        let motion = match island.motion {
-            Motion::Still => "STATIC",
-            Motion::Drift { .. } => "DRIFT_X_SOFT",
-            Motion::Bob { .. } => "BOB_Y_SOFT",
-        };
         let named = fields.field("id")?.text()? == island.id
-            && fields.field("phase")?.text()? == motion;
+            && fields.field("phase")?.text()? == island.motion();
         let solid = fields.bool("collidable")?;
         let tick = fields.number("tick", COUNT)?;
         let rect = fields.field("rect")?.list()?;

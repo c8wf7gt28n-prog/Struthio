@@ -2,7 +2,7 @@
 //! only). Two runs with the same digests are the same run.
 use super::event::{Event, Value};
 use super::state::{State, VERSION};
-use super::tower::{ISLANDS, Motion};
+use super::tower::ISLANDS;
 use std::fmt::Write;
 
 /// The state as canonical JSON. This is also what a save holds.
@@ -145,11 +145,7 @@ fn write_state(o: &mut String, s: &State) -> std::fmt::Result {
     )?;
     for (i, (q, island)) in s.platforms.iter().zip(&ISLANDS).enumerate() {
         let comma = if i > 0 { "," } else { "" };
-        let phase = match island.motion {
-            Motion::Still => "STATIC",
-            Motion::Drift { .. } => "DRIFT_X_SOFT",
-            Motion::Bob { .. } => "BOB_Y_SOFT",
-        };
+        let phase = island.motion();
         let [x, y, w, h] = q.rect;
         write!(
             o,

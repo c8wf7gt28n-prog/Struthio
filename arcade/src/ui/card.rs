@@ -8,7 +8,7 @@
 use super::palette::{CREAM, CYAN, GOLD, LAVA, NIGHT, QUIET};
 use super::{plate, trim};
 use crate::gfx::colour::mix;
-use crate::gfx::{Align, Pixel, Rect, Surface, Typeface};
+use crate::gfx::{Pixel, Rect, Surface, Typeface};
 
 /// A heading is set in the largest of these that fits.
 static HEADINGS: [Typeface; 3] =
@@ -214,9 +214,7 @@ impl Card {
             &self.heading,
             centre,
             placed.heading,
-            Align::Centre,
-            self.heading_face(area),
-            ink,
+            self.heading_face(area).centred(ink),
         );
         self.draw_lines(frame, centre, placed.lines);
         self.draw_table(frame, centre, placed.table);
@@ -241,9 +239,7 @@ impl Card {
                 words,
                 area.x + area.w / 2,
                 level,
-                Align::Centre,
-                &LINE,
-                tone.colour(),
+                LINE.centred(tone.colour()),
             );
         }
     }
@@ -457,9 +453,7 @@ impl Card {
                     words,
                     centre,
                     top,
-                    Align::Centre,
-                    tone.face(),
-                    tone.colour(),
+                    tone.face().centred(tone.colour()),
                 );
             }
             top += tone.rows();
@@ -486,34 +480,21 @@ impl Card {
                 &rank,
                 left + PLACE_ENDS,
                 level(&DETAIL),
-                Align::Right,
-                &DETAIL,
-                QUIET,
+                DETAIL.right(QUIET),
             );
             frame.write(
                 number,
                 left + NUMBER_ENDS,
                 level(&NUMBER),
-                Align::Right,
-                &NUMBER,
-                ink,
+                NUMBER.right(ink),
             );
             frame.write(
                 detail,
                 left + DETAIL_BEGINS,
                 level(&DETAIL),
-                Align::Left,
-                &DETAIL,
-                ink,
+                DETAIL.left(ink),
             );
-            frame.write(
-                remark,
-                right,
-                level(&DETAIL),
-                Align::Right,
-                &DETAIL,
-                QUIET,
-            );
+            frame.write(remark, right, level(&DETAIL), DETAIL.right(QUIET));
         }
     }
 }
@@ -527,7 +508,7 @@ pub fn draw_ruled(
     top: i32,
     ink: Pixel,
 ) {
-    frame.write(words, centre, top, Align::Centre, &LINE, ink);
+    frame.write(words, centre, top, LINE.centred(ink));
     let column = Rect::new(
         centre - COLUMN / 2,
         top + (LINE.height() - RULE) / 2,
@@ -579,21 +560,14 @@ fn draw_choice(
         (&choice.label, choice.margin(), choice.face(spot));
     let level = spot.y + (spot.h - face.height()) / 2;
     if let Some(value) = &choice.value {
-        frame.write(label, spot.x + margin, level, Align::Left, face, ink);
-        frame.write(
-            value,
-            spot.right() - margin,
-            level,
-            Align::Right,
-            face,
-            GOLD,
-        );
+        frame.write(label, spot.x + margin, level, face.left(ink));
+        frame.write(value, spot.right() - margin, level, face.right(GOLD));
         return;
     }
     if glow.is_some() && choice.size != Size::Small {
         plate::lay_stripes(frame, spot, face.width(label));
     }
-    frame.write(label, spot.x + spot.w / 2, level, Align::Centre, face, ink);
+    frame.write(label, spot.x + spot.w / 2, level, face.centred(ink));
 }
 
 #[cfg(test)]

@@ -301,7 +301,7 @@ impl State {
             deaths: 0,
             life_bands: 0,
             platforms: std::array::from_fn(|i| {
-                physics::platform_at(&ISLANDS[i], ISLANDS[i].motion.offset())
+                physics::platform_at(&ISLANDS[i], ISLANDS[i].offset())
             }),
             actors: Vec::new(),
         }
