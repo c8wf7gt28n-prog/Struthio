@@ -15,8 +15,7 @@
 //! let arrow = Cutout::of(&arrow);
 //!
 //! let mut frame = Surface::filled(32, 8, BLACK);
-//! let whole = Rect::of(&frame);
-//! frame.lay(&arrow, 10, 2, Stamp::OVER.mirrored(true), whole);
+//! frame.lay(&arrow, 10, 2, Stamp::OVER.mirrored(true));
 //! assert_eq!((frame.at(25, 3), frame.at(10, 3)), (rgb(0xFFC040), BLACK));
 //! ```
 use super::surface::CLEAR;
@@ -182,36 +181,32 @@ impl Cutout {
 }
 
 impl Surface {
-    /// Lays a cutout with its top-left corner at (`x`, `y`). Only what falls
-    /// inside `within` is drawn. A cutout is paint and nothing else: it goes
-    /// over what is there or adds its light to it, and cannot clear what lies
-    /// around it.
-    pub fn lay(
-        &mut self,
-        cutout: &Cutout,
-        x: i32,
-        y: i32,
-        how: Stamp,
-        within: Rect,
-    ) {
+    /// Lays a cutout with its top-left corner at (`x`, `y`). Whatever falls
+    /// outside this surface is not drawn. A cutout is paint and nothing else:
+    /// it goes over what is there or adds its light to it, and cannot clear
+    /// what lies around it.
+    pub fn lay(&mut self, cutout: &Cutout, x: i32, y: i32, how: Stamp) {
         debug_assert!(
             how.blend != Blend::Replace,
             "a cutout is laid over what is there, or as light"
         );
-        let whole = cutout.bounds().moved(x, y);
-        let seen = whole.intersection(within).intersection(Rect::of(self));
-        if seen.is_empty() {
-            return;
+        let place = cutout.bounds().moved(x, y);
+        let seen = place.intersection(Rect::of(self));
+        let columns = how.columns_seen(place, seen);
+        for (row, onto) in self.runs_within(seen) {
+            cutout.lay_row((row - y) as usize, columns.clone(), how, onto);
         }
-        // A mirrored picture shows its far columns first.
-        let first =
-            if how.mirror { whole.right() - seen.right() } else { seen.x - x };
-        let columns = first as usize..(first + seen.w) as usize;
-        for line in seen.y..seen.bottom() {
-            let onto = &mut self.row_mut(line as usize)
-                [seen.x as usize..seen.right() as usize];
-            cutout.lay_row((line - y) as usize, columns.clone(), how, onto);
-        }
+    }
+
+    /// Lays a cutout with its middle at (`x`, `y`).
+    pub fn lay_centred(
+        &mut self,
+        cutout: &Cutout,
+        (x, y): (i32, i32),
+        how: Stamp,
+    ) {
+        let Rect { w, h, .. } = cutout.bounds();
+        self.lay(cutout, x - w / 2, y - h / 2, how);
     }
 }
 
@@ -312,8 +307,7 @@ mod tests {
                     (0, 99),
                 ] {
                     let (mut laid, mut stamped) = (sky(), sky());
-                    let whole = Rect::of(&laid);
-                    laid.lay(&cutout, x, y, how, whole);
+                    laid.lay(&cutout, x, y, how);
                     stamped.stamp(&leaf(), x, y, how);
                     assert!(laid == stamped, "{how:?} at {x}, {y}");
                 }
@@ -322,8 +316,8 @@ mod tests {
     }
 
     #[test]
-    fn nothing_is_laid_outside_the_window() {
-        let cutout = Cutout::of(&Surface::filled(40, 9, WHITE));
+    fn nothing_is_laid_outside_its_place() {
+        let cutout = Cutout::of(&Surface::filled(20, 5, WHITE));
         let window = Rect::new(8, 6, 20, 5);
         for how in [
             Stamp::OVER,
@@ -331,7 +325,7 @@ mod tests {
             Stamp::LIGHT.mirrored(true),
         ] {
             let mut frame = sky();
-            frame.lay(&cutout, 2, 4, how, window);
+            frame.lay(&cutout, 8, 6, how);
             for (y, row) in frame.rows().enumerate() {
                 for (x, pixel) in row.iter().enumerate() {
                     assert_eq!(

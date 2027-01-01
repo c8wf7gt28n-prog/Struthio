@@ -52,8 +52,7 @@ fn main() {
 
 /// Lays placed pictures on a sheet, one over the other.
 fn lay(sheet: &mut Surface, placed: &[Placed]) {
-    let whole = Rect::of(sheet);
-    placed.iter().for_each(|placed| placed.draw(sheet, whole));
+    placed.iter().for_each(|placed| placed.draw(sheet));
 }
 
 /// Every picture, in rows, each under its name. The smallest are shown again
@@ -203,8 +202,7 @@ impl Row<'_> {
         }
         self.sheet.write(label, self.x, self.y, LABEL.left(LABEL_INK));
         let onto = Rect::new(self.x, self.y + LABEL_ROWS, width, height);
-        let whole = Rect::of(self.sheet);
-        self.sheet.stamp_stretched(picture, onto, Stamp::OVER, whole);
+        self.sheet.stamp_stretched(picture, onto, Stamp::OVER);
         (self.x, self.height) =
             (self.x + across, self.height.max(height + LABEL_ROWS));
     }
@@ -287,12 +285,10 @@ fn lives(props: &Props, rings: &Rings) -> Surface {
             &mut rider_cell,
             &props.shown_for(&actor(life, timer), (0, 0), tick),
         );
-        let whole = Rect::of(&strip);
         strip.stamp_stretched(
             &rider_cell,
             Rect::new(x, y + LABEL_ROWS, CELL, CELL),
             Stamp::REPLACE,
-            whole,
         );
     }
     strip

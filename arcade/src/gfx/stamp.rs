@@ -1,6 +1,7 @@
 //! Stamping one picture onto another: every sprite, every layer, every light.
 use super::colour::{WHITE, lit, over, rgba, tinted};
 use super::{Pixel, Rect, Surface};
+use std::ops::Range;
 
 /// How a stamped pixel meets the pixel beneath it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -55,13 +56,25 @@ impl Stamp {
     pub const fn mirrored(self, mirror: bool) -> Stamp {
         Stamp { mirror, ..self }
     }
+
+    /// Which columns of a picture at this `place` are `seen`. A mirrored one
+    /// shows its far columns first.
+    pub(super) fn columns_seen(self, place: Rect, seen: Rect) -> Range<usize> {
+        let first = if self.mirror {
+            place.right() - seen.right()
+        } else {
+            seen.x - place.x
+        };
+        first as usize..(first + seen.w) as usize
+    }
 }
 
 impl Surface {
     /// Stamps the whole of `picture` with its top-left corner at (`x`, `y`).
     /// Whatever falls outside this surface is not drawn.
     pub fn stamp(&mut self, picture: &Surface, x: i32, y: i32, how: Stamp) {
-        self.stamp_part(picture, Rect::of(picture), x, y, how);
+        let whole = Rect::of(self);
+        self.stamp_within(picture, (x, y), how, whole);
     }
 
     /// Stamps the whole of `picture` with its middle at (`x`, `y`).
@@ -75,38 +88,21 @@ impl Surface {
         self.stamp(picture, x - across / 2, y - down / 2, how);
     }
 
-    /// Stamps the rectangle `part` of `picture` with its top-left corner at
-    /// (`x`, `y`).
-    pub fn stamp_part(
+    /// Stamps as much of `picture` as falls `within` a rectangle, when its
+    /// top-left corner is at (`x`, `y`).
+    pub fn stamp_within(
         &mut self,
         picture: &Surface,
-        part: Rect,
-        x: i32,
-        y: i32,
+        (x, y): (i32, i32),
         how: Stamp,
+        within: Rect,
     ) {
-        let part = part.intersection(Rect::of(picture));
-        let seen = Rect::new(x, y, part.w, part.h).intersection(Rect::of(self));
-        if seen.is_empty() {
-            return;
-        }
-        // The columns of the part that are seen; a mirrored part shows its far
-        // columns first.
-        let first = if how.mirror {
-            part.right() - (seen.right() - x)
-        } else {
-            part.x + (seen.x - x)
-        };
-        let columns = first as usize..(first + seen.w) as usize;
-        for row in 0..seen.h {
-            let from = &picture.row((part.y + seen.y - y + row) as usize)
-                [columns.clone()];
-            lay(
-                &mut self.row_mut((seen.y + row) as usize)
-                    [seen.x as usize..seen.right() as usize],
-                from,
-                how,
-            );
+        let place = Rect::of(picture).moved(x, y);
+        let seen = place.intersection(within).intersection(Rect::of(self));
+        let columns = how.columns_seen(place, seen);
+        for (row, onto) in self.runs_within(seen) {
+            let from = &picture.row((row - y) as usize)[columns.clone()];
+            lay(onto, from, how);
         }
     }
 
@@ -118,37 +114,27 @@ impl Surface {
     }
 
     /// Stamps `picture` stretched or squeezed to fill `onto`, taking for each
-    /// pixel the nearest one of the picture. Only what falls `within` is drawn.
+    /// pixel the nearest one of the picture.
     pub fn stamp_stretched(
         &mut self,
         picture: &Surface,
         onto: Rect,
         how: Stamp,
-        within: Rect,
     ) {
         let whole = Rect::of(picture);
-        let seen = onto.intersection(within).intersection(Rect::of(self));
-        if seen.is_empty() || whole.is_empty() {
+        if whole.is_empty() {
             return;
         }
         let column = |x: i32| {
-            let across = (i64::from(x - onto.x) * i64::from(whole.w)
-                / i64::from(onto.w)) as i32;
+            let across = (x - onto.x) * whole.w / onto.w;
             (if how.mirror { whole.w - 1 - across } else { across }) as usize
         };
-        for y in seen.y..seen.bottom() {
-            let from = picture.row(
-                (i64::from(y - onto.y) * i64::from(whole.h) / i64::from(onto.h))
-                    as usize,
-            );
-            let row = &mut self.row_mut(y as usize)
-                [seen.x as usize..seen.right() as usize];
-            meet(
-                row,
-                (seen.x..seen.right())
-                    .map(|x| tinted_if(from[column(x)], how.tint)),
-                how.blend,
-            );
+        let seen = onto.intersection(Rect::of(self));
+        for (y, run) in self.runs_within(onto) {
+            let from = picture.row(((y - onto.y) * whole.h / onto.h) as usize);
+            let pixels = (seen.x..seen.right())
+                .map(|x| tinted_if(from[column(x)], how.tint));
+            meet(run, pixels, how.blend);
         }
     }
 }
@@ -259,12 +245,14 @@ mod tests {
     #[test]
     fn a_part_is_cut_from_the_picture() {
         let mut frame = Surface::filled(4, 3, BLACK);
-        frame.stamp_part(&chart(), Rect::new(1, 1, 2, 1), 0, 0, Stamp::REPLACE);
+        let part = Rect::new(0, 0, 2, 1);
+        frame.stamp_within(&chart(), (-1, -1), Stamp::REPLACE, part);
         assert_eq!(
             [frame.at(0, 0), frame.at(1, 0), frame.at(2, 0)],
             [chart().at(1, 1), chart().at(2, 1), BLACK]
         );
-        frame.stamp_part(&chart(), Rect::new(2, 0, 5, 5), 0, 2, Stamp::REPLACE);
+        let part = Rect::new(0, 2, 5, 5);
+        frame.stamp_within(&chart(), (-2, 2), Stamp::REPLACE, part);
         assert_eq!(
             [frame.at(0, 2), frame.at(1, 2)],
             [chart().at(2, 0), BLACK],
@@ -300,13 +288,8 @@ mod tests {
     #[test]
     fn a_stretched_stamp_fills_its_rectangle_and_clips() {
         let mut frame = Surface::filled(8, 4, BLACK);
-        let whole = Rect::of(&frame);
-        frame.stamp_stretched(
-            &chart(),
-            Rect::new(-2, 0, 12, 4),
-            Stamp::REPLACE,
-            whole,
-        );
+        let onto = Rect::new(-2, 0, 12, 4);
+        frame.stamp_stretched(&chart(), onto, Stamp::REPLACE);
         assert_eq!(
             frame.at(0, 0),
             chart().at(0, 0),
@@ -318,25 +301,25 @@ mod tests {
             &chart(),
             Rect::new(0, 0, 6, 2),
             Stamp { mirror: true, ..Stamp::REPLACE },
-            whole,
         );
         assert_eq!(frame.at(0, 0), chart().at(2, 0));
+    }
 
+    #[test]
+    fn a_stretched_stamp_stays_inside_its_rectangle_and_inside_the_surface() {
         let mut frame = Surface::filled(8, 4, BLACK);
-        frame.stamp_stretched(
-            &chart(),
-            Rect::new(-2, 0, 12, 4),
-            Stamp::REPLACE,
-            Rect::new(0, 1, 8, 2),
-        );
+        frame.stamp_stretched(&chart(), Rect::new(-2, 1, 9, 2), Stamp::REPLACE);
         assert_eq!(
-            (frame.at(2, 0), frame.at(2, 3)),
-            (BLACK, BLACK),
+            [frame.at(2, 0), frame.at(2, 3), frame.at(7, 1)],
+            [BLACK; 3],
             "nothing is drawn outside the bounds"
         );
+        let mut smaller = Surface::filled(3, 1, BLACK);
+        let moved = Rect::new(-4, 0, 9, 2);
+        smaller.stamp_stretched(&chart(), moved, Stamp::REPLACE);
         assert_eq!(
-            frame.at(2, 1),
-            chart().at(1, 0),
+            smaller,
+            frame.part(Rect::new(2, 1, 3, 1)),
             "and what is within them stays where it was"
         );
     }

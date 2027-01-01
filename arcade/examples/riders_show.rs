@@ -132,13 +132,11 @@ fn lay(
     facing: Side,
 ) {
     let (left, top) = picture.corner(standing, facing);
-    let whole = Rect::of(page);
     page.lay(
         picture.cutout(),
         left,
         top,
         Stamp::OVER.mirrored(facing == Side::Left),
-        whole,
     );
 }
 

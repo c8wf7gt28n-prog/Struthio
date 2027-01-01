@@ -221,14 +221,7 @@ impl Photograph {
         }
         let row = Rect::new(area.x, area.y + row as i32, area.w, 1);
         for (thing, [x, y]) in &self.in_front {
-            let seen = Rect::of(thing).moved(*x, *y).intersection(row);
-            self.print.stamp_part(
-                thing,
-                seen.moved(-x, -y),
-                seen.x,
-                seen.y,
-                Stamp::OVER,
-            );
+            self.print.stamp_within(thing, (*x, *y), Stamp::OVER, row);
         }
     }
 }

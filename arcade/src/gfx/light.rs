@@ -33,80 +33,52 @@ pub struct Hoop {
 impl Surface {
     /// Adds a soft round light: brightest at its centre and nothing at its rim,
     /// `reach` pixels away.
-    pub fn glow(
-        &mut self,
-        centre: Point,
-        reach: f32,
-        light: Pixel,
-        within: Rect,
-    ) {
-        let field = within.intersection(Rect::of(self));
-        let columns =
-            columns_between(centre[0] - reach, centre[0] + reach, field);
+    pub fn glow(&mut self, centre: Point, reach: f32, light: Pixel) {
+        let [x, y] = centre;
+        let left =
+            |away: f32| (-FALL_OFF * (away / reach) * (away / reach)).exp();
         // Light that falls off like this is as bright as what is left of it
         // across times what is left of it down: one line of it, dimmed for each
         // row, is all of it. That matters, because a glow may fill the frame.
-        let left =
-            |away: f32| (-FALL_OFF * (away / reach) * (away / reach)).exp();
+        let columns = middles_between(x - reach, x + reach, self.width());
         let line: Vec<Pixel> = columns
             .clone()
-            .map(|x| dimmed(light, left(x as f32 + 0.5 - centre[0])))
+            .map(|column| dimmed(light, left(column as f32 + 0.5 - x)))
             .collect();
-        for (row, down) in rows_about(centre[1], reach, field) {
+        for (row, down) in rows_about(y, reach, self.height()) {
             let half = across_at(reach, down);
-            let lit_up =
-                columns_between(centre[0] - half, centre[0] + half, field);
-            let from =
-                &line[lit_up.start - columns.start..lit_up.end - columns.start];
+            let lit_up = middles_between(x - half, x + half, self.width());
+            let from = &line[lit_up.start - columns.start..][..lit_up.len()];
             let share = (left(down) * 255.0) as u32;
-            self.row_mut(row)[lit_up].iter_mut().zip(from).for_each(
-                |(under, &light)| {
-                    *under = lit(*under, scaled(light, share));
-                },
-            );
+            for (under, light) in self.row_mut(row)[lit_up].iter_mut().zip(from)
+            {
+                *under = lit(*under, scaled(*light, share));
+            }
         }
     }
 
     /// Adds a circle of light, brightest along its line.
-    pub fn hoop(
-        &mut self,
-        centre: Point,
-        hoop: Hoop,
-        light: Pixel,
-        within: Rect,
-    ) {
+    pub fn hoop(&mut self, centre: Point, hoop: Hoop, light: Pixel) {
+        let [x, y] = centre;
         let Hoop { radius, reach, squash } = hoop;
-        let field = within.intersection(Rect::of(self));
-        for (row, down) in
-            rows_about(centre[1], (radius + reach) * squash, field)
-        {
+        let high = (radius + reach) * squash;
+        for (row, down) in rows_about(y, high, self.height()) {
             let down = down / squash;
-            let (rim, hole) = (
-                across_at(radius + reach, down),
-                across_at((radius - reach).max(0.0), down),
-            );
-            for (left, right) in [(-rim, -hole), (hole, rim)] {
-                let columns =
-                    columns_between(centre[0] + left, centre[0] + right, field);
-                self.shine(row, columns, centre[0], light, |across| {
-                    1.0 - ((across * across + down * down).sqrt() - radius)
-                        .abs()
-                        / reach
-                });
-            }
+            let near = |across: f32| {
+                let away = (across * across + down * down).sqrt();
+                1.0 - (away - radius).abs() / reach
+            };
+            let rim = across_at(radius + reach, down);
+            let hole = across_at((radius - reach).max(0.0), down);
+            self.shine(row, x - rim..x - hole, x, light, near);
+            self.shine(row, x + hole..x + rim, x, light, near);
         }
     }
 
     /// Adds a star with four points, each `arm` pixels from its centre: the
     /// gleam on the box.
-    pub fn star(
-        &mut self,
-        centre: Point,
-        arm: f32,
-        light: Pixel,
-        within: Rect,
-    ) {
-        let field = within.intersection(Rect::of(self));
+    pub fn star(&mut self, centre: Point, arm: f32, light: Pixel) {
+        let [x, y] = centre;
         // An arm is as broad as this at the heart of the star, to each side,
         // and comes to a point.
         let broad = 1.2 + arm / 26.0;
@@ -114,17 +86,15 @@ impl Surface {
             let left = (1.0 - along / arm).max(0.0);
             left.sqrt() * (1.0 - aside / (broad * left + 0.5)).max(0.0)
         };
-        for (row, down) in rows_about(centre[1], arm, field) {
+        for (row, down) in rows_about(y, arm, self.height()) {
             let down = down.abs();
             let half = if down < broad + 0.5 { arm } else { broad + 0.5 };
-            let columns =
-                columns_between(centre[0] - half, centre[0] + half, field);
-            self.shine(row, columns, centre[0], light, |across| {
+            self.shine(row, x - half..x + half, x, light, |across| {
                 let across = across.abs();
                 ray(across, down).max(ray(down, across))
             });
         }
-        self.glow(centre, arm * 0.3, light, within);
+        self.glow(centre, arm * 0.3, light);
     }
 
     /// Adds a line of light `width` pixels across, from nothing at its `tail`
@@ -135,37 +105,40 @@ impl Surface {
         head: Point,
         width: i32,
         light: Pixel,
-        within: Rect,
     ) {
         let [across, down] = [head[0] - tail[0], head[1] - tail[1]];
         let steps = across.abs().max(down.abs()).ceil().max(1.0) as i32;
         for step in 1..=steps {
             let along = step as f32 / steps as f32;
-            let corner = [tail[0] + across * along, tail[1] + down * along]
+            let [x, y] = [tail[0] + across * along, tail[1] + down * along]
                 .map(|at| at.floor() as i32 - width / 2);
-            let dot = Rect::new(corner[0], corner[1], width, width)
-                .intersection(within);
             // Each dot falls on most of the last one, so that a pixel gets the
             // light of about `width` of them.
-            self.light(
-                dot,
-                scaled(light, (along * 255.0) as u32 / width as u32),
-            );
+            let dot = scaled(light, (along * 255.0) as u32 / width as u32);
+            self.light(Rect::new(x, y, width, width), dot);
         }
     }
 
-    /// Adds light to some columns of a row: the square of what `near` says, 0
-    /// to 1, for a pixel so far across from `middle`. Squared, light gathers
-    /// where it is brightest and fades out softly.
+    /// Adds as much light to every pixel of a rectangle.
+    fn light(&mut self, area: Rect, light: Pixel) {
+        for (_, run) in self.runs_within(area) {
+            run.iter_mut().for_each(|under| *under = lit(*under, light));
+        }
+    }
+
+    /// Adds light to a stretch of a row: the square of what `near` says, 0 to
+    /// 1, for a pixel so far across from `middle`. Squared, light gathers where
+    /// it is brightest and fades out softly.
     #[inline(always)]
     fn shine(
         &mut self,
         row: usize,
-        columns: Range<usize>,
+        across: Range<f32>,
         middle: f32,
         light: Pixel,
         near: impl Fn(f32) -> f32,
     ) {
+        let columns = middles_between(across.start, across.end, self.width());
         let first = columns.start as f32 + 0.5 - middle;
         for (under, step) in self.row_mut(row)[columns].iter_mut().zip(0_i32..)
         {
@@ -181,30 +154,23 @@ fn across_at(radius: f32, down: f32) -> f32 {
     (radius * radius - down * down).max(0.0).sqrt()
 }
 
-/// The rows of `field` whose middles are within `reach` of a height, each with
-/// how far below it that is.
+/// Those of so many `rows` whose middles are within `reach` of a height, each
+/// with how far below it that is.
 fn rows_about(
     height: f32,
     reach: f32,
-    field: Rect,
+    rows: usize,
 ) -> impl Iterator<Item = (usize, f32)> {
-    let rows = span(height - reach, height + reach, field.y..field.bottom());
-    rows.map(move |row| (row, row as f32 + 0.5 - height))
+    middles_between(height - reach, height + reach, rows)
+        .map(move |row| (row, row as f32 + 0.5 - height))
 }
 
-/// The columns of `field` whose middles lie from `left` up to `right`.
-fn columns_between(left: f32, right: f32, field: Rect) -> Range<usize> {
-    span(left, right, field.x..field.right())
-}
-
-/// The pixels whose middles lie from `from` up to `to`, of those `among` them;
-/// none if there are none.
-fn span(from: f32, to: f32, among: Range<i32>) -> Range<usize> {
-    let [start, end] = [from, to].map(|at| {
-        ((at - 0.5).ceil() as i32)
-            .clamp(among.start, among.end.max(among.start))
-    });
-    start as usize..end.max(start) as usize
+/// Those of so many pixels in a line whose middles lie from `from` up to `to`.
+fn middles_between(from: f32, to: f32, pixels: usize) -> Range<usize> {
+    // What lies before the first pixel becomes 0 when it is made whole.
+    let [start, end] =
+        [from, to].map(|at| ((at - 0.5).ceil() as usize).min(pixels));
+    start..end.max(start)
 }
 
 #[cfg(test)]
@@ -213,7 +179,6 @@ mod tests {
     use crate::gfx::colour::{BLACK, WHITE, rgb};
     use crate::gfx::surface::unpack;
 
-    const FIELD: Rect = Rect { x: 0, y: 0, w: 101, h: 101 };
     const MIDDLE: Point = [50.5, 50.5];
 
     fn dark() -> Surface {
@@ -238,7 +203,7 @@ mod tests {
     #[test]
     fn a_glow_is_brightest_in_the_middle_and_gone_at_the_rim() {
         let mut frame = dark();
-        frame.glow(MIDDLE, 30.0, WHITE, FIELD);
+        frame.glow(MIDDLE, 30.0, WHITE);
         assert!(at(&frame, 50, 50) > 250);
         assert!(
             at(&frame, 60, 50) > at(&frame, 70, 50) && at(&frame, 70, 50) > 0
@@ -265,7 +230,6 @@ mod tests {
             MIDDLE,
             Hoop { radius: 30.0, reach: 4.0, squash: 1.0 },
             WHITE,
-            FIELD,
         );
         assert!(
             [(80, 50), (20, 50), (50, 80), (50, 20), (71, 71)]
@@ -289,7 +253,6 @@ mod tests {
             MIDDLE,
             Hoop { radius: 40.0, reach: 5.0, squash: 0.25 },
             WHITE,
-            FIELD,
         );
         assert!(at(&frame, 90, 50) > 180 && at(&frame, 50, 60) > 120);
         assert!(frame.rows().take(38).flatten().all(|pixel| *pixel == BLACK));
@@ -302,7 +265,6 @@ mod tests {
             MIDDLE,
             Hoop { radius: 3.0, reach: 6.0, squash: 1.0 },
             rgb(0x404040),
-            FIELD,
         );
         let brightest =
             frame.pixels().iter().map(|pixel| unpack(*pixel)[1]).max();
@@ -312,7 +274,7 @@ mod tests {
     #[test]
     fn a_star_has_four_equal_arms_and_nothing_between_them() {
         let mut frame = dark();
-        frame.star(MIDDLE, 48.0, WHITE, FIELD);
+        frame.star(MIDDLE, 48.0, WHITE);
         assert_eq!(at(&frame, 50, 50), 255);
         assert!(
             [(80, 50), (20, 50), (50, 80), (50, 20)]
@@ -329,17 +291,27 @@ mod tests {
     #[test]
     fn a_streak_brightens_from_its_tail_to_its_head() {
         let mut frame = dark();
-        frame.streak([20.0, 80.0], [60.0, 40.0], 2, WHITE, FIELD);
+        frame.streak([20.0, 80.0], [60.0, 40.0], 2, WHITE);
         let along: Vec<u8> = [25, 40, 55].map(|x| at(&frame, x, 99 - x)).into();
         assert!(along.is_sorted() && along[0] > 0, "{along:?}");
-        frame.streak(MIDDLE, MIDDLE, 3, WHITE, FIELD);
+        frame.streak(MIDDLE, MIDDLE, 3, WHITE);
         assert!(at(&frame, 50, 50) > 0, "a thing that stands still is a dot");
     }
 
     #[test]
-    fn no_light_falls_outside_its_field_wherever_it_stands() {
+    fn light_adds_up_and_stops_at_white() {
+        let mut frame = Surface::filled(2, 1, rgb(0x20F000));
+        frame.light(Rect::new(0, 0, 1, 1), rgb(0x302010));
+        assert_eq!(
+            [frame.at(0, 0), frame.at(1, 0)],
+            [rgb(0x50FF10), rgb(0x20F000)]
+        );
+    }
+
+    #[test]
+    fn a_small_frame_shows_its_part_of_a_light_wherever_that_stands() {
         let field = Rect::new(20, 30, 50, 40);
-        let mut frame = dark();
+        let (mut small, mut whole) = (Surface::filled(50, 40, BLACK), dark());
         for centre in [
             [0.0, 0.0],
             [20.0, 30.0],
@@ -348,29 +320,21 @@ mod tests {
             [45.0, 900.0],
             [45.0, 50.0],
         ] {
-            frame.glow(centre, 70.0, WHITE, field);
-            frame.hoop(
-                centre,
-                Hoop { radius: 25.0, reach: 9.0, squash: 0.5 },
-                WHITE,
-                field,
-            );
-            frame.star(centre, 60.0, WHITE, field);
-            frame.streak(centre, [90.0, 90.0], 3, WHITE, field);
+            for (frame, [left, top]) in
+                [(&mut small, [20.0, 30.0]), (&mut whole, [0.0, 0.0])]
+            {
+                let at = [centre[0] - left, centre[1] - top];
+                frame.glow(at, 70.0, WHITE);
+                frame.hoop(
+                    at,
+                    Hoop { radius: 25.0, reach: 9.0, squash: 0.5 },
+                    WHITE,
+                );
+                frame.star(at, 60.0, WHITE);
+                frame.streak(at, [90.0 - left, 90.0 - top], 3, WHITE);
+            }
+            assert_eq!(small.pixels(), whole.part(field).pixels());
         }
-        let inside =
-            |x: usize, y: usize| (20..70).contains(&x) && (30..70).contains(&y);
-        let spots = (0..101).flat_map(|y| (0..101).map(move |x| (x, y)));
-        assert!(
-            spots
-                .clone()
-                .filter(|(x, y)| !inside(*x, *y))
-                .all(|(x, y)| frame.at(x, y) == BLACK)
-        );
-        assert!(
-            spots
-                .filter(|(x, y)| inside(*x, *y))
-                .any(|(x, y)| frame.at(x, y) != BLACK)
-        );
+        assert!(small.pixels().iter().any(|pixel| *pixel != BLACK));
     }
 }

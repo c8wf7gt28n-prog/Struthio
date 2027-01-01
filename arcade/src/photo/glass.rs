@@ -136,13 +136,8 @@ impl Glass {
         for row in 0..rows as i32 {
             let reach = half * (1.0 - row as f32 / rows);
             let left = (half - reach).round() as i32;
-            let part = Rect::new(
-                at[0] + left,
-                at[1] + row,
-                (2.0 * reach).round() as i32,
-                1,
-            );
-            tip.stamp_part(cover, part, left, row, Stamp::REPLACE);
+            let run = Rect::new(left, row, (2.0 * reach).round() as i32, 1);
+            tip.stamp_within(cover, (-at[0], -at[1]), Stamp::REPLACE, run);
         }
         (tip, at)
     }

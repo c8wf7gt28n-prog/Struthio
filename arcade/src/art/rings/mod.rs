@@ -12,13 +12,13 @@
 //! ```
 //! use struthio::art::rings::{RING_BURST_TICKS, RingKind, Rings};
 //! use struthio::gfx::colour::BLACK;
-//! use struthio::gfx::{Rect, Surface};
+//! use struthio::gfx::Surface;
 //!
 //! let rings = Rings::load();
 //! let mut frame = Surface::filled(300, 300, BLACK);
 //! // A cyan ring long since arrived, centred on the frame, at tick 40.
 //! for placed in rings.live(RingKind::Cyan, (150, 150), 40, 1000) {
-//!     placed.draw(&mut frame, Rect::new(0, 0, 300, 300));
+//!     placed.draw(&mut frame);
 //! }
 //! assert_ne!(frame.at(150, 121), BLACK, "the band passes over the middle of the ring");
 //! assert!(rings.burst(RingKind::Cyan, (150, 150), RING_BURST_TICKS).is_empty(), "the burst is over");

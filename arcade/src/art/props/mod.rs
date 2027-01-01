@@ -106,24 +106,12 @@ impl<'a> Placed<'a> {
             != (self.picture.width() as i32, self.picture.height() as i32)
     }
 
-    /// Draws as much of it as falls `within`.
-    pub fn draw(&self, frame: &mut Surface, within: Rect) {
+    pub fn draw(&self, frame: &mut Surface) {
         if self.is_stretched() {
-            return frame.stamp_stretched(
-                self.picture,
-                self.onto,
-                self.how,
-                within,
-            );
+            frame.stamp_stretched(self.picture, self.onto, self.how);
+        } else {
+            frame.stamp(self.picture, self.onto.x, self.onto.y, self.how);
         }
-        let seen = self.onto.intersection(within);
-        frame.stamp_part(
-            self.picture,
-            seen.moved(-self.onto.x, -self.onto.y),
-            seen.x,
-            seen.y,
-            self.how,
-        );
     }
 }
 

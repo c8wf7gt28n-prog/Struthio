@@ -406,12 +406,7 @@ impl World {
             );
             if shield > 0 {
                 let centre = [centre.0 as f32, centre.1 as f32];
-                frame.hoop(
-                    centre,
-                    SHIELD,
-                    scaled(self.feather_light, shield),
-                    Rect::of(frame),
-                );
+                frame.hoop(centre, SHIELD, scaled(self.feather_light, shield));
             }
         }
         for passed in &self.trail {
@@ -458,7 +453,7 @@ impl World {
                 if shown.is_empty() {
                     continue;
                 }
-                frame.lay(&art.cutout, left, top, Stamp::OVER, whole);
+                frame.lay(&art.cutout, left, top, Stamp::OVER);
                 if shot.lively {
                     let flow = Flow::of(number, state.tick);
                     add_light(frame, &art.glow, (left, top), shown, |_| gain);
@@ -475,7 +470,7 @@ impl World {
     fn draw_rings(&self, frame: &mut Surface, state: &State, shot: &Shot) {
         let whole = Rect::of(frame);
         let lay = |frame: &mut Surface, placed: Vec<Placed>| {
-            placed.iter().for_each(|placed| placed.draw(frame, whole));
+            placed.iter().for_each(|placed| placed.draw(frame));
         };
         let light = (RING_LIGHT
             + RING_LIGHT_ON_THE_BEAT * shot.beat.clamp(0.0, 1.0))
@@ -547,7 +542,6 @@ impl World {
         shot: &Shot,
     ) {
         let Some(at) = shot.places.actor(actor.id) else { return };
-        let whole = Rect::of(frame);
         for cell in riders::places(at, shot.places.view) {
             let corner = (
                 cell.left as i32 + shot.playfield.x,
@@ -556,7 +550,7 @@ impl World {
             self.props
                 .shown_for(actor, corner, tick)
                 .iter()
-                .for_each(|placed| placed.draw(frame, whole));
+                .for_each(|placed| placed.draw(frame));
         }
     }
 
@@ -601,8 +595,7 @@ impl World {
     fn draw_rider(&self, frame: &mut Surface, mount: &Mount, shot: &Shot) {
         let side = Side::of(mount.facing);
         let picture = self.riders.picture(mount.livery, mount.pose);
-        let (ink, whole) =
-            (mount.ink.mirrored(side == Side::Left), Rect::of(frame));
+        let ink = mount.ink.mirrored(side == Side::Left);
         for place in riders::places(mount.at, shot.places.view) {
             let (left, top) = picture.corner(place.standing(), side);
             frame.lay(
@@ -610,7 +603,6 @@ impl World {
                 left + shot.playfield.x,
                 top + shot.playfield.y,
                 ink,
-                whole,
             );
         }
     }

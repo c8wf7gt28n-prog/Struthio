@@ -37,7 +37,6 @@ impl Passing for Spark {
                 spot,
                 self.across,
                 light,
-                sight.field,
             );
         }
     }
@@ -66,7 +65,6 @@ impl Passing for Glitter {
                 spot,
                 self.arm * strength,
                 dimmed(self.light, strength),
-                sight.field,
             );
         }
     }

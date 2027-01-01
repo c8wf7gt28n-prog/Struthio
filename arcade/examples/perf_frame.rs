@@ -455,7 +455,7 @@ fn draw_islands(
             if shown.is_empty() {
                 continue;
             }
-            frame.lay(&art.cutout, left, top, Stamp::OVER, playfield);
+            frame.lay(&art.cutout, left, top, Stamp::OVER);
             if glow == Glow::Unlit {
                 continue;
             }
@@ -498,7 +498,6 @@ fn draw_riders(riders: &Riders, frame: &mut Surface, playfield: Rect) {
                 left + playfield.x,
                 top + playfield.y,
                 ink,
-                playfield,
             );
         }
     }

@@ -348,7 +348,7 @@ impl Hud {
         let jouster = self.jouster.picture(self.bearing());
         let (x, y) = jouster
             .corner((left - JOUSTER_AHEAD, strip.y + JOUSTER_AT), Side::Right);
-        frame.lay(jouster.cutout(), x, y, Stamp::OVER, strip);
+        frame.lay(jouster.cutout(), x, y, Stamp::OVER);
         if notes.touch {
             let light = if notes.pausable { 255 } else { 70 };
             let button = Stamp::OVER.inked(CREAM).faded(light);

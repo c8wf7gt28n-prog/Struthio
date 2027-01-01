@@ -9,7 +9,7 @@ use super::trim::Stripes;
 use crate::gfx::colour::{lit, mix, over, scaled};
 use crate::gfx::plane::length_of;
 use crate::gfx::shape::glow;
-use crate::gfx::{Cutout, Pixel, Rect, Stamp, Surface, ease};
+use crate::gfx::{Cutout, Pixel, Stamp, Surface, ease};
 use crate::save::Plumage;
 
 /// How much light falls on what a thumb holds, of 255, and how far it is
@@ -149,11 +149,11 @@ impl Deck {
     /// The stripes that run in to the wings, the dark behind those, and the
     /// light they cast.
     fn light_up(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
-        let (whole, [wing, both]) = (Rect::of(frame), &self.shades);
-        lay_centred(frame, both, layout.both_centre(), Stamp::OVER, whole);
-        layout.wing_centres().into_iter().for_each(|centre| {
-            lay_centred(frame, wing, centre, Stamp::OVER, whole)
-        });
+        let [wing, both] = &self.shades;
+        frame.lay_centred(both, layout.both_centre(), Stamp::OVER);
+        for centre in layout.wing_centres() {
+            frame.lay_centred(wing, centre, Stamp::OVER);
+        }
         for (side, centre) in layout.wing_centres().into_iter().enumerate() {
             let held = wings.pictures[side] > 0;
             let white =
@@ -163,13 +163,7 @@ impl Deck {
         for (centre, picture) in
             layout.wing_centres().into_iter().zip(wings.pictures)
         {
-            lay_centred(
-                frame,
-                &self.halos[picture],
-                centre,
-                Stamp::LIGHT,
-                whole,
-            );
+            frame.lay_centred(&self.halos[picture], centre, Stamp::LIGHT);
         }
     }
 
@@ -199,19 +193,18 @@ impl Deck {
 
     /// The two wings, their gauges, and the winged point between them.
     fn draw_wings(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
-        let whole = Rect::of(frame);
         let ink = Stamp::OVER.faded(wings.opacity);
         let light = if wings.tired { LAVA } else { self.theme.spark };
         for (side, (x, y)) in layout.wing_centres().into_iter().enumerate() {
             let picture = wings.pictures[side];
             let y = y + if picture > 0 { PRESS } else { 0 };
-            lay_centred(frame, &self.wings[side][picture], (x, y), ink, whole);
+            frame.lay_centred(&self.wings[side][picture], (x, y), ink);
             self.light_gauge(frame, (x, y), side == 1, wings, light);
         }
         let held = wings.pictures.iter().all(|picture| *picture > 0);
         let (x, y) = layout.both_centre();
         let y = y + if held { PRESS } else { 0 };
-        lay_centred(frame, &self.both[usize::from(held)], (x, y), ink, whole);
+        frame.lay_centred(&self.both[usize::from(held)], (x, y), ink);
     }
 
     /// The gauge around the wing whose middle is at (`x`, `y`), as far as it is
@@ -282,18 +275,6 @@ fn shade([whole, gone]: [f32; 2]) -> Cutout {
     Cutout::of(&shade)
 }
 
-/// Lays a cutout with its middle at `centre`.
-fn lay_centred(
-    frame: &mut Surface,
-    cutout: &Cutout,
-    (x, y): (i32, i32),
-    how: Stamp,
-    within: Rect,
-) {
-    let Rect { w, h, .. } = cutout.bounds();
-    frame.lay(cutout, x - w / 2, y - h / 2, how, within);
-}
-
 /// A picture flipped left to right.
 fn flipped(picture: &Surface) -> Surface {
     let mut flipped = Surface::new(picture.width(), picture.height());
@@ -311,6 +292,7 @@ fn tinted(picture: &Surface, tint: Pixel) -> Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::Rect;
     use crate::gfx::colour::BLACK;
 
     const RELAXED: Hands = Hands {
