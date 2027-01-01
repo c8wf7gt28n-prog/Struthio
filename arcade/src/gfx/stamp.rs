@@ -120,8 +120,9 @@ impl Surface {
 }
 
 impl Stamp {
-    /// Lays a row of pixels on a run of another row, the first of them `at` a
-    /// column of the run, or before it. Whatever falls outside is not drawn.
+    /// Lays a row of pixels on a run of another, beginning at column `at` of
+    /// that, or before it if `at` is negative. Whatever falls outside is not
+    /// drawn.
     pub(super) fn lay(self, pixels: &[Pixel], at: i32, run: &mut [Pixel]) {
         if at >= run.len() as i32 || at + pixels.len() as i32 <= 0 {
             return;

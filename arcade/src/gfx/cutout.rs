@@ -65,7 +65,7 @@ impl Cutout {
     /// Cuts a picture out along its outline.
     ///
     /// # Panics
-    /// If the picture is wider than any frame: 65,535 pixels.
+    /// If the picture is more than 65,535 pixels wide.
     pub fn of(picture: &Surface) -> Cutout {
         assert!(
             picture.width() <= usize::from(u16::MAX),

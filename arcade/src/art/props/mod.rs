@@ -18,7 +18,7 @@
 //!     // Where the world view puts the rider's cell: here, simply a corner of the frame.
 //!     let cell = (0, 0);
 //!     for placed in props.shown_for(actor, cell, state.tick) {
-//!         frame.stamp(placed.picture, placed.onto.x, placed.onto.y, placed.how);
+//!         placed.draw(&mut frame);
 //!     }
 //! }
 //! assert_eq!(props.egg(EggFrame::Whole).width(), 36);

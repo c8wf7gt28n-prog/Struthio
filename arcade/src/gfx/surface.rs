@@ -159,7 +159,7 @@ impl Surface {
 
     /// The bytes an image file holds: red, green, blue, alpha, the colour
     /// divided back out of the alpha.
-    pub fn to_rgba(&self) -> Vec<u8> {
+    pub(super) fn to_rgba(&self) -> Vec<u8> {
         self.pixels.iter().flat_map(|&pixel| straight(pixel)).collect()
     }
 }

@@ -41,7 +41,7 @@ impl Affine {
 
     /// This move with `point` for its corner: the point is carried as the
     /// corner was, and everything else goes with it.
-    pub fn about(self, point: Point) -> Affine {
+    fn about(self, point: Point) -> Affine {
         Affine::carried(point.map(|place| -place))
             .then(self)
             .then(Affine::carried(point))
