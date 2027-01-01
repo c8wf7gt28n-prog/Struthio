@@ -164,7 +164,7 @@ impl Director {
     /// `Signal::MusicAt`.
     pub fn music_at(&mut self, loop_ms: f64) {
         if loop_ms.is_finite() {
-            self.music.is_at(loop_ms, self.now_ms);
+            self.music.heard_at(loop_ms, self.now_ms);
         }
         self.settle();
     }

@@ -78,7 +78,7 @@ impl MusicLoop {
     }
 
     /// The host says that the loop is `loop_ms` from its start.
-    pub fn is_at(&mut self, loop_ms: f64, now_ms: f64) {
+    pub fn heard_at(&mut self, loop_ms: f64, now_ms: f64) {
         self.heard = Some(Heard { loop_ms, at_ms: now_ms });
     }
 
