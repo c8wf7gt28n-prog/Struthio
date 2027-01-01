@@ -51,7 +51,7 @@ define_class!(
     impl Stage {
         /// Called with every beat of the screen.
         #[unsafe(method(turn:))]
-        fn turn(&self, metronome: &CADisplayLink) {
+        fn draw(&self, metronome: &CADisplayLink) {
             let now_ms = metronome.targetTimestamp() * 1000.0;
             let mut play = self.ivars().play.borrow_mut();
             let slower = play.turn(now_ms, |frame| self.show(frame.picture));
@@ -187,7 +187,7 @@ impl Stage {
             msg_send![super(Stage::alloc(main_thread).set_ivars(parts)), init]
         };
         stage.furnish();
-        stage.introduce_itself(main_thread);
+        stage.introduce_itself();
         stage.start_the_metronome();
         stage
     }
@@ -205,7 +205,8 @@ impl Stage {
 
     /// For players who hear the screen read: this view reads itself out, and
     /// wants every touch.
-    fn introduce_itself(&self, main_thread: MainThreadMarker) {
+    fn introduce_itself(&self) {
+        let main_thread = self.mtm();
         self.setIsAccessibilityElement(true, main_thread);
         self.setAccessibilityLabel(
             Some(&NSString::from_str("STRUTHIO")),
@@ -234,7 +235,7 @@ impl Stage {
     }
 
     /// The game can be seen: it is drawn.
-    pub fn draw(&self) {
+    pub fn wake(&self) {
         self.keep_time(true);
     }
 
@@ -257,17 +258,17 @@ impl Stage {
         self.keep_time(false);
     }
 
-    fn keep_time(&self, on: bool) {
-        if let Some(metronome) = self.ivars().metronome.get() {
-            metronome.setPaused(!on);
-        }
-    }
-
     /// The game is over for good. (Its metronome holds on to it until it is
     /// told not to.)
     pub fn strike(&self) {
         if let Some(metronome) = self.ivars().metronome.get() {
             metronome.invalidate();
+        }
+    }
+
+    fn keep_time(&self, on: bool) {
+        if let Some(metronome) = self.ivars().metronome.get() {
+            metronome.setPaused(!on);
         }
     }
 

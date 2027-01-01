@@ -96,7 +96,7 @@ define_class!(
 
         #[unsafe(method(sceneWillEnterForeground:))]
         fn can_be_seen(&self, _scene: &UIScene) {
-            self.with_the_stage(Stage::draw);
+            self.with_the_stage(Stage::wake);
         }
 
         #[unsafe(method(sceneDidBecomeActive:))]
