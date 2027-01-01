@@ -71,7 +71,10 @@ function frame(game, now) {
   obey(game);
 }
 
-/** Making room for the inbox can move the memory: so the view comes after. */
+/**
+ * To make room for the inbox, the game's memory may have to grow, and every
+ * view of it that was taken before is then empty. So first where, then a view.
+ */
 function deliver(game) {
   const inbox = game.struthio_inbox(waiting.length);
   new Uint8Array(game.memory.buffer, inbox, waiting.length).set(waiting);
@@ -94,7 +97,10 @@ function show(game) {
   byId('waking').hidden = true;
 }
 
-/** Writing the outbox can move it too: first how much there is, then where. */
+/**
+ * The memory may grow as the game writes, too. So first how much it wrote,
+ * then where, and then a view.
+ */
 function obey(game) {
   const length = game.struthio_requests();
   const address = game.struthio_outbox();
@@ -262,8 +268,8 @@ function listen(game) {
 }
 
 function tellThePointer(event) {
-  // The browser is told to do nothing of its own, and so does not do this. A
-  // game inside another page hears no keys without the focus.
+  // A browser that is told to do nothing of its own gives no focus either, and
+  // without it a game inside another page hears no keys.
   if (event.type === 'pointerdown') canvas.focus({ preventScroll: true });
   const phase = PHASES.indexOf(event.type);
   const tool = TOOLS[event.pointerType] ?? TOOLS.mouse;
@@ -395,7 +401,10 @@ function announce(words) {
 /** The sounds the game has taught, by number, and what they are played on. */
 const sound = { learnt: new Map(), context: null, out: null };
 
-/** For everything the player does: a browser may stop the sound at any time. */
+/**
+ * Called whenever the player does something: a browser may stop the sound at
+ * any time.
+ */
 function wakeTheSound() {
   if (!sound.context) makeTheSound();
   if (sound.context.state !== 'running') sound.context.resume();
@@ -459,14 +468,15 @@ function setMusic(playing, gain, brightness, glideMs) {
 function glideTheMusic() {
   const { playing, gain, brightness, glideMs } = music.wanted;
   const now = sound.context.currentTime;
-  // Three glides of this length get as near as makes no difference.
+  // The browser asks in how many seconds nearly two thirds of the way are to be
+  // done. In three times as long 95 % are, and for the game that is a glide.
   const glide = Math.max(QUICKEST_GLIDE_S, glideMs / 3000);
   const hertz = MUFFLED_HERTZ * (BRIGHT_HERTZ / MUFFLED_HERTZ) ** brightness;
   music.level.gain.setTargetAtTime(playing ? gain : 0, now, glide);
   music.tone.frequency.setTargetAtTime(hertz, now, glide);
   if (playing && !music.source) startTheMusic();
   if (!playing && music.source) {
-    music.source.stop(now + glide * 4);
+    music.source.stop(now + glide * 4); // when 2 % of it are left
     music.source = null;
   }
 }
@@ -502,7 +512,7 @@ function tellTheMusic() {
 
 // ---- pictures to keep -----------------------------------------------------
 
-/** The last picture, a promise of its file, and what keeps it if it can be. */
+/** The last picture, as a promise of its file, and what can keep it, if any. */
 const album = { picture: null, keeper: null };
 
 /**
@@ -522,12 +532,12 @@ async function findAKeeper() {
  * sheet only right after a touch.
  */
 function develop(name, picture) {
-  const sheet = document.createElement('canvas');
-  sheet.width = picture.width;
-  sheet.height = picture.height;
-  sheet.getContext('2d').putImageData(picture, 0, 0);
+  const paper = document.createElement('canvas');
+  paper.width = picture.width;
+  paper.height = picture.height;
+  paper.getContext('2d').putImageData(picture, 0, 0);
   album.picture = new Promise((done) => {
-    sheet.toBlob((png) => done(new File([png], name, { type: 'image/png' })));
+    paper.toBlob((png) => done(new File([png], name, { type: 'image/png' })));
   });
 }
 

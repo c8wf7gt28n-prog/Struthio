@@ -50,7 +50,7 @@ function direct(reply) {
   return reply.redirected ? new Response(reply.body, reply) : reply;
 }
 
-/** Forgets older versions, the first of which was the game before this one. */
+/** Forgets the copies of other versions. */
 async function takeOver() {
   const copies = await caches.keys();
   const old = copies.filter((name) => name.startsWith(COPIES) && name !== COPY);
@@ -65,6 +65,7 @@ async function takeOver() {
 async function page(request) {
   const late = new Promise((done) => setTimeout(done, PATIENCE_MS));
   const reply = await Promise.race([fetch(request), late]).catch(() => null);
+  // From 500 on, a status says that the trouble is the server's own.
   return reply && reply.status < 500 ? reply : kept('./');
 }
 

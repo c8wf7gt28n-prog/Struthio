@@ -97,6 +97,7 @@ impl<P: Phone> Host<P> {
             self.tell(flag("calm", "1"));
         }
         self.tell_what_is_stored();
+        // Rust's library has no dice, but it seeds its hashing by chance.
         self.tell(Signal::Entropy(RandomState::new().hash_one(0) as u32));
         self.tell(Signal::KeepsPictures(true));
         if self.phone.has_extras() {
@@ -132,11 +133,9 @@ impl<P: Phone> Host<P> {
         self.obey();
     }
 
-    /// The player is looking elsewhere, and the phone may close the app without
-    /// another word: the run is saved now.
-    pub fn look_away(&mut self) {
-        self.tell(Signal::Focus(false));
-        self.obey();
+    /// Whether the player listens to music of their own.
+    pub fn give_way(&mut self, to_their_music: bool) {
+        self.sound.give_way(to_their_music);
     }
 
     /// The player is back, perhaps on another day.
@@ -145,9 +144,11 @@ impl<P: Phone> Host<P> {
         self.tell(Signal::Focus(true));
     }
 
-    /// Whether the player listens to music of their own.
-    pub fn give_way(&mut self, to_their_music: bool) {
-        self.sound.give_way(to_their_music);
+    /// The player is looking elsewhere, and the phone may close the app without
+    /// another word: the run is saved now.
+    pub fn look_away(&mut self) {
+        self.tell(Signal::Focus(false));
+        self.obey();
     }
 
     fn obey(&mut self) {

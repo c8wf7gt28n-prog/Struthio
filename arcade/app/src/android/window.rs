@@ -72,8 +72,8 @@ impl Window {
         Ok(())
     }
 
-    /// Makes what is handed over as large, in the game's pixels, as the window
-    /// is around a picture of so many rows, if it is not that large already.
+    /// Gives what is handed over the shape of the window, with a picture of so
+    /// many rows in it. That is only to be done when their number changes.
     fn fit(&mut self, rows: usize) -> io::Result<Margins> {
         if let Some(margins) = self.margins
             && margins.rows == rows

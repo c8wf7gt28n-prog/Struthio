@@ -41,9 +41,9 @@ impl Gamepads {
     /// What to tell the game of a stick that has moved, or of anything else on
     /// a controller that moves as one.
     pub fn steer(&mut self, event: &MotionEvent<'_>) -> Signal {
-        let levers = event.pointer_at_index(0);
+        let axes = event.pointer_at_index(0);
         // Most of the way to one of its ends.
-        let is_at = |axis, end: f32| levers.axis_value(axis) * end > 0.5;
+        let is_at = |axis, end: f32| axes.axis_value(axis) * end > 0.5;
         let gamepad = self.find(event.device_id());
         gamepad.levers = bits([
             (Button::L2, is_at(Axis::Ltrigger, 1.0) || is_at(Axis::Brake, 1.0)),
@@ -53,7 +53,7 @@ impl Gamepads {
             (Button::Left, is_at(Axis::HatX, -1.0)),
             (Button::Right, is_at(Axis::HatX, 1.0)),
         ]);
-        gamepad.stick = [Axis::X, Axis::Y].map(|axis| levers.axis_value(axis));
+        gamepad.stick = [Axis::X, Axis::Y].map(|axis| axes.axis_value(axis));
         gamepad.signal()
     }
 

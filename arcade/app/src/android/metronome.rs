@@ -47,10 +47,12 @@ impl Metronome {
         };
     }
 
-    /// If it has struck since this was last asked: when.
+    /// If it has struck since this was last asked: when, in nanoseconds.
     pub fn struck(&mut self) -> Option<i64> {
         let struck = STRUCK.take();
-        self.awaited &= struck.is_none();
+        if struck.is_some() {
+            self.awaited = false;
+        }
         struck
     }
 }
@@ -59,7 +61,7 @@ unsafe extern "C" fn strike(nanos: i64, _nothing: *mut c_void) {
     STRUCK.set(Some(nanos));
 }
 
-/// What the clock says now that the beat is told by.
+/// The time by the clock that the metronome goes by, in nanoseconds.
 pub fn now() -> i64 {
     let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     // SAFETY: the time is written to where there is room for it.

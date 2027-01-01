@@ -5,18 +5,20 @@
 //! The module imports nothing: all it can do is answer. There is no graphics
 //! card anywhere on the path either: a frame is bytes in memory.
 //!
-//! | The page calls              | and the game                                              |
-//! |-----------------------------|-----------------------------------------------------------|
-//! | `struthio_start()`          | comes to life                                             |
-//! | `struthio_inbox(len)`       | makes room for `len` bytes and says where                 |
-//! | `struthio_signals()`        | reads the signals written there (see `wire`)              |
-//! | `struthio_frame(now_ms)`    | advances, and says whether there is a new picture         |
-//! | `struthio_picture()`        | says where the picture's pixels are: RGBA, row by row     |
-//! | `struthio_width()`, `_height()` | says how large the picture is                         |
-//! | `struthio_fresh_rows()`     | says how many of its rows, from the top, may have changed |
-//! | `struthio_requests()`       | writes its requests to the outbox and says how many bytes |
-//! | `struthio_outbox()`         | says where the outbox is                                  |
-//! | `struthio_trouble()`, `_trouble_len()` | says, after a trap, what went wrong            |
+//! | The page calls           | and the game                                 |
+//! |--------------------------|----------------------------------------------|
+//! | `struthio_start()`       | comes to life                                |
+//! | `struthio_inbox(len)`    | makes room for so many bytes, and says where |
+//! | `struthio_signals()`     | reads the signals written there              |
+//! | `struthio_frame(now_ms)` | plays on, and says if there is a new picture |
+//! | `struthio_picture()`     | says where its pixels are: RGBA, row by row  |
+//! | `struthio_width()`       | says how many there are in a row             |
+//! | `struthio_height()`      | says how many rows there are                 |
+//! | `struthio_fresh_rows()`  | says how many, from the top, may be new      |
+//! | `struthio_requests()`    | writes its requests, and says how many bytes |
+//! | `struthio_outbox()`      | says where they are                          |
+//! | `struthio_trouble()`     | says, after a trap, where its last words are |
+//! | `struthio_trouble_len()` | says how many bytes they have                |
 // Only for `#[unsafe(no_mangle)]`: the page finds these functions by name.
 #![allow(unsafe_code)]
 

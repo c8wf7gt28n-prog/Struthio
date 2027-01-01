@@ -4,7 +4,8 @@
 use struthio::host::{FRAME_WIDTH, Signal};
 
 /// The size of the app's window, and how far into it the camera reaches from
-/// each side. At the foot there is none.
+/// each side. The foot is left out: what a phone has there, such as the bar of
+/// an iPhone, may lie over the game's scenery.
 #[derive(Clone, Copy)]
 pub struct Measures {
     pub width: f64,
@@ -15,7 +16,7 @@ pub struct Measures {
 }
 
 impl Measures {
-    /// Everything but where the camera is. At the foot it goes to the edge.
+    /// Everything but where the camera is.
     pub fn room(&self) -> Room {
         Room {
             x: self.left,

@@ -42,6 +42,8 @@ impl Handset {
     pub fn is_calm(&self) -> bool {
         self.ask("how much may move", |env, activity| {
             let resolver = activity.get_content_resolver(env)?;
+            // How long the phone's own movements take: 1 is as usual, and for
+            // such a player they are over at once.
             let name = env.new_string("animator_duration_scale")?;
             Ok(GlobalSettings::get_float(env, resolver, name, 1.0)? == 0.0)
         })

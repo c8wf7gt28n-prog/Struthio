@@ -29,6 +29,7 @@ use std::path::PathBuf;
 use struthio::gfx::Surface;
 use struthio::host::{FRAME_WIDTH, Phase, Signal, TALLEST_FRAME, Tool};
 
+/// What a stage is made of.
 pub struct Parts {
     play: RefCell<Play<Handset>>,
     printer: Printer,
@@ -236,7 +237,7 @@ impl Stage {
 
     /// The game can be seen: it is drawn.
     pub fn wake(&self) {
-        self.keep_time(true);
+        self.metronome().setPaused(false);
     }
 
     /// The player is there.
@@ -255,21 +256,17 @@ impl Stage {
 
     /// The game cannot be seen: it is not drawn.
     pub fn rest(&self) {
-        self.keep_time(false);
+        self.metronome().setPaused(true);
     }
 
     /// The game is over for good. (Its metronome holds on to it until it is
     /// told not to.)
     pub fn strike(&self) {
-        if let Some(metronome) = self.ivars().metronome.get() {
-            metronome.invalidate();
-        }
+        self.metronome().invalidate();
     }
 
-    fn keep_time(&self, on: bool) {
-        if let Some(metronome) = self.ivars().metronome.get() {
-            metronome.setPaused(!on);
-        }
+    fn metronome(&self) -> &CADisplayLink {
+        self.ivars().metronome.get().expect("`new` has started it")
     }
 
     /// Where the picture may be, in the points that iOS measures in.
@@ -319,13 +316,13 @@ impl Stage {
 
     /// Whether any of them was one of the game's.
     fn tell_the_keys(&self, presses: &NSSet<UIPress>, down: bool) -> bool {
-        let mut any = false;
-        for signal in presses
+        let signals = presses
             .iter()
-            .filter_map(|press| keys::press(&*press.key(self.mtm())?, down))
-        {
-            any = true;
+            .filter_map(|press| keys::press(&*press.key(self.mtm())?, down));
+        let mut any = false;
+        for signal in signals {
             self.tell(signal);
+            any = true;
         }
         any
     }

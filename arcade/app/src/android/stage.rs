@@ -25,7 +25,7 @@ pub struct Stage {
     gamepads: Gamepads,
     metronome: Metronome,
     /// When the last picture was due, by the clock of the metronome.
-    drawn: i64,
+    drawn_nanos: i64,
     /// So many pictures a second are asked for.
     pictures: u32,
     /// None while the game cannot be seen.
@@ -47,7 +47,7 @@ impl Stage {
             play,
             gamepads: Gamepads::default(),
             metronome: Metronome::new(),
-            drawn: 0,
+            drawn_nanos: 0,
             pictures: pace::FULL,
             window: None,
             open: true,
@@ -64,8 +64,8 @@ impl Stage {
                 }
             });
             self.hear_the_player();
-            if let Some(now) = self.metronome.struck() {
-                self.draw(now);
+            if let Some(nanos) = self.metronome.struck() {
+                self.draw(nanos);
             }
             if self.window.is_some() {
                 self.metronome.go_on();
@@ -110,14 +110,15 @@ impl Stage {
         }
     }
 
-    /// Draws what is to be seen at `now`, by the clock of the metronome.
-    fn draw(&mut self, now: i64) {
+    /// Draws what is to be seen at this time, by the clock of the metronome.
+    fn draw(&mut self, now_nanos: i64) {
         let Some(window) = &mut self.window else { return };
-        if self.pictures == pace::EASY && now - self.drawn < SPARING_NANOS {
+        let since = now_nanos - self.drawn_nanos;
+        if self.pictures == pace::EASY && since < SPARING_NANOS {
             return;
         }
-        self.drawn = now;
-        let now_ms = now as f64 / 1e6;
+        self.drawn_nanos = now_nanos;
+        let now_ms = now_nanos as f64 / 1e6;
         let slower = self.play.turn(now_ms, |frame| {
             if let Err(error) = window.show(frame.picture) {
                 eprintln!("a picture was not shown: {error}");

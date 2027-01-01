@@ -187,9 +187,10 @@ impl Outbox {
     fn each<T: Copy>(
         &mut self,
         numbers: &[T],
-        bytes: impl Fn(T) -> [u8; 4],
+        in_bytes: impl Fn(T) -> [u8; 4],
     ) -> &mut Outbox {
-        self.written.extend(numbers.iter().flat_map(|number| bytes(*number)));
+        self.written
+            .extend(numbers.iter().flat_map(|number| in_bytes(*number)));
         self
     }
 }

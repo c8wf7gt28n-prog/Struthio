@@ -130,5 +130,6 @@ unsafe extern "C-unwind" fn has_been_read(
 /// The game keeps a pixel as red, green, blue, alpha; the screen of a phone
 /// wants blue first.
 fn as_the_screen_has_it(pixel: u32) -> u32 {
-    (pixel & 0xFF00_FF00) | (pixel & 0xFF) << 16 | (pixel >> 16 & 0xFF)
+    let [red, green, blue, alpha] = pixel.to_le_bytes();
+    u32::from_le_bytes([blue, green, red, alpha])
 }

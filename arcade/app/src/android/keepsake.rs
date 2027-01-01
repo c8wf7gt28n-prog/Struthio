@@ -58,6 +58,7 @@ impl Keepsake {
     ) -> Result<(), Box<dyn Error>> {
         let (uri, mut file) = self.new_file(env, activity)?;
         io::copy(contents, &mut file)?;
+        // It is whole, and closed before anybody else opens it.
         drop(file);
         self.offer_to_send(env, activity, &uri)?;
         Ok(())
