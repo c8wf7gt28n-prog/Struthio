@@ -33,7 +33,7 @@ jobs:
           # Stand-ins for what is sold with the game, which is not in the repository: see app/android/common.sh.
           mkdir extras
           head -c 20000000 /dev/urandom >extras/book.pdf
-          head -c 1000000 /dev/urandom >extras/controller.zip
+          head -c 1000000 /dev/urandom >extras/stencil.zip
           app/android/apk.sh
           app/android/bundle.sh
       - name: A phone

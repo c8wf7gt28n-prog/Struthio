@@ -79,8 +79,8 @@ pub enum Signal {
 pub enum Extra {
     /// The book of its source.
     Book,
-    /// The grip that makes a controller of a phone, to print.
-    Controller,
+    /// The kit to make a stencil for the thumbs, for any phone.
+    Stencil,
 }
 
 /// The life of one touch.

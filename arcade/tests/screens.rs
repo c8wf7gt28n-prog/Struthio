@@ -52,7 +52,13 @@ impl Visit {
             handed: Vec::new(),
         };
         visit.wait(30);
-        assert_eq!(visit.screens(), ["STRUTHIO"]);
+        let first = visit.screens();
+        // The desk goes straight to work.
+        if first != ["STRUTHIO"] {
+            assert_eq!(first, ["GEORGE A"], "his name comes before the title");
+            visit.press("Enter");
+            assert_eq!(visit.screens(), ["STRUTHIO"]);
+        }
         visit
     }
 
@@ -170,6 +176,19 @@ fn a_run_flown_for(ticks: usize) -> Vec<Signal> {
 }
 
 #[test]
+fn his_name_gives_way_to_the_title_by_itself() {
+    let mut game = Struthio::new();
+    game.signal(flag("touch", "1"));
+    game.signal(Signal::Viewport { width: 390.0, height: 844.0 });
+    let mut visit =
+        Visit { game, now_ms: 0.0, said: vec![], stored: vec![], heard: 0, pictures: vec![], kept: 0, handed: vec![] };
+    visit.wait(4 * 60);
+    assert_eq!(visit.screens(), ["GEORGE A"]);
+    visit.wait(60);
+    assert_eq!(visit.screens(), ["STRUTHIO"], "it goes on by itself");
+}
+
+#[test]
 fn a_thumb_on_the_resting_wings_resumes_the_run() {
     let mut visit = Visit::with(Vec::new());
     visit.press("Enter");
@@ -267,7 +286,7 @@ fn the_extras_are_behind_the_settings_and_lead_back_out_again() {
     ["ArrowDown", "ArrowRight", "Enter", "ArrowUp", "ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
     assert_eq!(visit.screens(), ["SETTINGS", "EXTRAS"]);
     ["Enter", "ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
-    assert_eq!(visit.handed, [Extra::Book, Extra::Controller]);
+    assert_eq!(visit.handed, [Extra::Book, Extra::Stencil]);
     ["Escape", "Escape"].iter().for_each(|key| visit.press(key));
     assert_eq!(visit.screens(), ["SETTINGS", "STRUTHIO"]);
 }

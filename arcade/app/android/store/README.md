@@ -33,7 +33,9 @@ No ads. No in-app purchases. No account. No internet needed. Your runs stay on y
 IN THE BOX
 Under Settings, two extras to save and keep:
 • STRUTHIO: The Source Code, a 330-page book with every line of the game
-• The Twin 432 controller: 3D-print files for a phone grip with thumb scoops and a tuned sound chamber. It is made for an iPhone 13 mini; a STEP file is there to adapt it to other phones. You need a 3D printer.
+• Make your own stencil: a template for a phone grip that shows your thumbs where the wings are. Type in the size of your phone on a free web page, and print it in 3D or cut it from card. A ready-made grip for an iPhone 13 mini is there too.
+
+George A. Skelly · GAS Project
 
 **Category**: Game, Arcade · **Paid, US$2.99**, no ads, no in-app purchases
 
@@ -59,6 +61,6 @@ Set the price before the first release: Google Play never lets an app that was o
 
     STRUTHIO_KEYSTORE=… STRUTHIO_KEYSTORE_PASSWORD=… app/android/bundle.sh
 
-makes `target/bundle/STRUTHIO.aab`, with the book and the controller in it if they are in `arcade/extras` (`book.pdf`
-and `controller.zip`). They are sold with the game, so they are not in the repository. Every upload needs a higher `version` in `Cargo.toml` than the last.
+makes `target/bundle/STRUTHIO.aab`, with the book and the stencil kit in it if they are in `arcade/extras` (`book.pdf`
+and `stencil.zip`). They are sold with the game, so they are not in the repository. Every upload needs a higher `version` in `Cargo.toml` than the last.
 The app's ID is `struthio.arcade`, and can never be changed after the first upload.

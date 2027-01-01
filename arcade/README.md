@@ -148,8 +148,8 @@ You need Rust 1.89 or later with its browser target
 
 builds all that is sold, into `dist/release`: the app for Google Play, and one
 zip for anybody who buys it elsewhere, with the game, the book of its source
-and the controller to print. The book and the controller are not in this
-repository: lay them in `extras`, as `book.pdf` and `controller.zip`.
+and the kit to make a stencil. The book and the kit are not in this
+repository: lay them in `extras`, as `book.pdf` and `stencil.zip`.
 
 
 GitHub can serve the game itself: under Settings, Pages, choose this branch and

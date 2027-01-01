@@ -114,7 +114,7 @@ if [ -d extras ]; then
     look 21-the-book-is-saved 4
     press BACK && sleep 2
     press DPAD_DOWN ENTER
-    look 22-the-controller-is-saved 4
+    look 22-the-stencil-is-saved 4
     press BACK
     # The files belong to the app, so only root may read them back.
     adb root && adb wait-for-device && sleep 3

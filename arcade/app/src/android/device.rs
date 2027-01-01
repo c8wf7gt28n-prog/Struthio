@@ -174,7 +174,7 @@ impl Phone for Device {
     }
 
     fn has_extras(&self) -> bool {
-        [Extra::Book, Extra::Controller].into_iter().all(|extra| self.packed(extra).is_some())
+        [Extra::Book, Extra::Stencil].into_iter().all(|extra| self.packed(extra).is_some())
     }
 
     fn hand_over(&self, extra: Extra) {
@@ -217,7 +217,7 @@ struct About<'a> {
 fn packed_as(extra: Extra) -> (&'static str, &'static CStr, &'static str) {
     match extra {
         Extra::Book => ("STRUTHIO The Source Code.pdf", c"book.pdf", "application/pdf"),
-        Extra::Controller => ("STRUTHIO Twin 432 controller.zip", c"controller.zip", "application/zip"),
+        Extra::Stencil => ("STRUTHIO Make your own stencil.zip", c"stencil.zip", "application/zip"),
     }
 }
 

@@ -1,4 +1,5 @@
 STRUTHIO
+George A. Skelly, GAS Project
 
 Six rings. One last flight to the moon.
 
@@ -17,5 +18,7 @@ THE GAME IN A BROWSER
 THE BOOK
     "STRUTHIO The Source Code.pdf": every line of the game, and what each part of it is for.
 
-THE CONTROLLER
-    "Controller" holds the Twin 432, a grip to print for an iPhone 13 mini. Begin with its own Read me.
+THE STENCIL
+    "Make your own stencil" holds a template for a grip with thumb scoops where the game's wings are, for any phone.
+    You type in its size on a free web page. Begin with "Read me first.pdf". A ready-made grip for an iPhone 13 mini
+    is there too.

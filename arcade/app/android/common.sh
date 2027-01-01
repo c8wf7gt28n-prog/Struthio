@@ -28,13 +28,13 @@ build_libraries() {
     done
 }
 
-# What comes with the game where it is sold: the book of its source and the controller to print. They are not in the
+# What comes with the game where it is sold: the book of its source and the kit to make a stencil. They are not in the
 # repository, which anybody can read. Lay them in arcade/extras and the app is packed with them, and offers them under
 # its settings; without them it says nothing of any. Prints what aapt2 needs to be told.
 pack_extras() {
     local into=$1 from=../../extras
     [ -d "$from" ] || { echo "packed without the extras: there is no arcade/extras" >&2 && return; }
-    install -D -m 644 -t "$into" "$from/book.pdf" "$from/controller.zip"
+    install -D -m 644 -t "$into" "$from/book.pdf" "$from/stencil.zip"
     printf '%s\n' -A "$into"
 }
 

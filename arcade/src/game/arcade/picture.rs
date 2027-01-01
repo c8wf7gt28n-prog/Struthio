@@ -3,7 +3,7 @@ use super::Arcade;
 use crate::game::cabinet::Cabinet;
 use crate::game::darkroom::{self, Darkroom};
 use crate::game::logbook::Awaited;
-use crate::game::screen::{Menu, Screen};
+use crate::game::screen::{self, Menu, Screen};
 use crate::game::words::{self, FilmNotes};
 use crate::gfx::colour::rgba;
 use crate::gfx::{Rect, Surface};
@@ -48,6 +48,9 @@ impl Arcade {
         let developing = self.darkroom.as_ref().is_some_and(|darkroom| !done(darkroom));
         let moving = unfolding || developing || self.curtain > 0 || self.is_on_the_box();
         let stirred = std::mem::take(&mut self.stirred) || moving;
+        if self.screen == Screen::MadeFor {
+            return stirred.then(|| self.draw_made_for(frame));
+        }
         if let (Some(menu), false) = (&menu, stirred) {
             return self.draw_at_rest(frame, &cabinet.layout, &menu.card);
         }
@@ -62,6 +65,15 @@ impl Arcade {
             frame.fill(Rect::of(frame), rgba(0x000000, self.curtain));
         }
         Some(cabinet.layout.height)
+    }
+
+    /// His name, and nothing else.
+    fn draw_made_for(&self, frame: &mut Surface) -> usize {
+        let everything = Rect::of(frame);
+        frame.fill(everything, rgba(0x000000, 255));
+        screen::made_for().draw(frame, everything, 0, 0.0);
+        frame.fill(everything, rgba(0x000000, self.curtain));
+        frame.height()
     }
 
     /// Whether the box is what the screen shows, rather than what lies behind a card.

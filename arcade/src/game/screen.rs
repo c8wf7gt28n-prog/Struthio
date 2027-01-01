@@ -9,6 +9,8 @@ use crate::ui::climb;
 /// Where the player is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
+    /// Whom the game is made for. It comes before the title, once a visit.
+    MadeFor,
     Title,
     /// A choice of the title is on its way: something that an earlier visit left has yet to be flown again.
     Waiting,
@@ -186,7 +188,7 @@ impl Screen {
     /// The menu this screen shows; none while a bird is in the air, or on its way.
     pub fn menu(self, facts: &Facts) -> Option<Menu> {
         let (card, acts, back) = match self {
-            Screen::Waiting | Screen::Demo | Screen::Flying | Screen::LastFlight => return None,
+            Screen::MadeFor | Screen::Waiting | Screen::Demo | Screen::Flying | Screen::LastFlight => return None,
             Screen::Title => title(facts),
             Screen::Records => (records(facts), vec![Act::Back], Some(Act::Back)),
             Screen::Settings => settings(facts),
@@ -207,6 +209,11 @@ impl Screen {
             _ => &card.heading,
         }
     }
+}
+
+/// Whom the game is made for.
+pub fn made_for() -> Card {
+    Card { heading: "GEORGE A. SKELLY".into(), lines: vec![("GAS PROJECT".into(), Tone::Gold)], ..Card::default() }
 }
 
 type Laid = (Card, Vec<Act>, Option<Act>);
@@ -294,7 +301,7 @@ fn settings(facts: &Facts) -> Laid {
         .map(|setting| (Choice::set_to(setting.name(), setting.shown(&facts.settings)), Act::Turn(setting)))
         .unzip();
     if facts.has_extras {
-        choices.push(Choice::new("BOOK AND CONTROLLER"));
+        choices.push(Choice::new("BOOK AND STENCIL"));
         acts.push(Act::ToExtras);
     }
     choices.push(Choice::new("BACK"));
@@ -308,13 +315,13 @@ fn settings(facts: &Facts) -> Laid {
 fn extras() -> Laid {
     let card = Card {
         heading: "EXTRAS".into(),
-        lines: vec![("THEY COME WITH THE GAME".into(), Tone::Cyan), ("YOURS TO READ AND TO PRINT".into(), Tone::Plain)],
+        lines: vec![("THEY COME WITH THE GAME".into(), Tone::Cyan), ("YOURS TO READ AND TO MAKE".into(), Tone::Plain)],
         note: small_print("SAVED TO DOWNLOADS, IN STRUTHIO"),
         ..Card::default()
     };
     let choices = [
         (Choice::new("SAVE THE SOURCE BOOK"), Act::HandOver(Extra::Book)),
-        (Choice::new("SAVE THE CONTROLLER"), Act::HandOver(Extra::Controller)),
+        (Choice::new("SAVE THE STENCIL KIT"), Act::HandOver(Extra::Stencil)),
         (Choice::new("BACK"), Act::ToSettings),
     ];
     chosen_from(card, choices, Some(Act::ToSettings))

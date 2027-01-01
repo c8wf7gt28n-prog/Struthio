@@ -9,7 +9,7 @@ use super::demo::Demo;
 use super::film::Film;
 use super::logbook::{Awaited, Logbook};
 use super::run::{Run, Standing, Tower};
-use super::screen::{Act, Ending, Facts, Menu, Screen, Setting};
+use super::screen::{self, Act, Ending, Facts, Menu, Screen, Setting};
 use super::show::{Audience, Show};
 use super::words;
 use crate::audio::{Director, Instrument, Moment};
@@ -34,6 +34,8 @@ const SETTLING_PACE: f64 = 0.4;
 const HUSH_TICKS: u64 = 24;
 /// A run shorter than this has nothing to show: no climb, no photograph.
 const SHORTEST_SHOWN_TICKS: usize = 5 * 60;
+/// The name of whom the game is made for is shown for this many ticks, unless the player goes on before.
+const MADE_FOR_TICKS: u64 = 4 * 60;
 /// When nobody has touched the title for this long, the cabinet plays to itself.
 const IDLE_TICKS: u64 = 20 * 60;
 
@@ -68,7 +70,7 @@ pub struct Arcade {
     touched: u64,
     /// Ticks since the last bird of this run fell.
     settled: u32,
-    /// How dark the curtain is: a screen opens from black. Not the first, which has been on show while the game woke.
+    /// How dark the curtain is: a screen opens from black.
     curtain: u8,
     /// The next picture is wanted at once: the player did something, or the frame changed.
     stirred: bool,
@@ -106,7 +108,8 @@ impl Arcade {
         if cabinet.at_desk() {
             arcade.perform(Act::Start, cabinet);
         } else {
-            arcade.open(Screen::Title, cabinet);
+            arcade.curtain = 255;
+            arcade.open(Screen::MadeFor, cabinet);
         }
         arcade
     }
@@ -188,6 +191,7 @@ impl Arcade {
             Screen::Demo => self.demonstrate(cabinet),
             Screen::Photo => self.develop(cabinet),
             Screen::Waiting => self.wait(cabinet),
+            Screen::MadeFor => self.dedicate(cabinet),
             Screen::Title => {
                 self.logbook.read_on(false);
                 self.listen(cabinet);
@@ -200,6 +204,15 @@ impl Arcade {
     pub fn leave_requests(&mut self, cabinet: &mut Cabinet) {
         cabinet.requests.extend(self.show.director.requests());
         cabinet.requests.extend(cabinet.memory.requests());
+    }
+
+    /// A quiet moment before the title.
+    fn dedicate(&mut self, cabinet: &mut Cabinet) {
+        self.logbook.read_on(false);
+        if !cabinet.controls.moves().is_empty() || self.age - self.opened > MADE_FOR_TICKS {
+            self.curtain = 255;
+            self.open(Screen::Title, cabinet);
+        }
     }
 
     fn fly(&mut self, cabinet: &mut Cabinet) {
@@ -584,7 +597,11 @@ impl Arcade {
 
     /// Reads the card that is up to someone who cannot see it.
     fn read_out(&self, cabinet: &mut Cabinet) {
-        if let Some(Menu { card, .. }) = self.screen.menu(&self.facts(cabinet)) {
+        if self.screen == Screen::MadeFor {
+            let card = screen::made_for();
+            let words: Vec<String> = [card.heading.clone()].into_iter().chain(card.words()).collect();
+            cabinet.requests.push(Request::Announce(words.join(". ")));
+        } else if let Some(Menu { card, .. }) = self.screen.menu(&self.facts(cabinet)) {
             let words: Vec<String> = [self.screen.name(&card).to_string()].into_iter().chain(card.words()).collect();
             cabinet.requests.push(Request::Announce(words.join(". ")));
         }
