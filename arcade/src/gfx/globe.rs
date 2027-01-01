@@ -132,7 +132,7 @@ fn light(radius: f32) -> Surface {
         let line =
             ((thick + 1.0) / 2.0 - (away - radius).abs()).clamp(0.0, 1.0);
         let ball = if away < radius { shading(towards) } else { CLEAR };
-        over(ball, edge(facing, line))
+        over(ball, rim(facing, line))
     })
 }
 
@@ -152,17 +152,17 @@ fn shading(towards: f32) -> Pixel {
 
 /// The bright line around a ball, at one place: its colour, and how bright it
 /// is, of 1.
-struct Edge {
+struct Rim {
     colour: Pixel,
     bright: f32,
 }
 
 /// On the far side, halfway round, and where the light falls on it.
-const FAR: Edge = Edge { colour: rgb(0x1054B4), bright: 0.45 };
-const HALFWAY: Edge = Edge { colour: rgb(0x35C4FF), bright: 0.75 };
-const NEAR: Edge = Edge { colour: rgb(0xFFF4DA), bright: 1.0 };
+const FAR: Rim = Rim { colour: rgb(0x1054B4), bright: 0.45 };
+const HALFWAY: Rim = Rim { colour: rgb(0x35C4FF), bright: 0.75 };
+const NEAR: Rim = Rim { colour: rgb(0xFFF4DA), bright: 1.0 };
 
-fn edge(facing: f32, line: f32) -> Pixel {
+fn rim(facing: f32, line: f32) -> Pixel {
     let end = if facing < 0.0 { FAR } else { NEAR };
     let along = facing.abs();
     let colour = mix(HALFWAY.colour, end.colour, of_255(along));

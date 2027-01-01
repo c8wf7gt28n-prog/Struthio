@@ -143,7 +143,7 @@ impl Surface {
         let columns = middles_between(across.start, across.end, self.width());
         let first = columns.start as f32 + 0.5 - middle;
         let run = &mut self.row_mut(row)[columns];
-        for (under, step) in run.iter_mut().zip(0_i32..) {
+        for (under, step) in run.iter_mut().zip(0..) {
             let near = near(first + step as f32).max(0.0);
             *under = lit(*under, dimmed(light, near * near));
         }
