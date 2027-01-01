@@ -101,6 +101,8 @@ pub(super) fn read(json: &Json) -> Option<State> {
 /// with its extra lives still owed, or more of them handed out than its score
 /// could have earned, is not one the rules left. The greatest score a save can
 /// hold would have them counting for minutes while the picture stands still.
+/// (Before the first is earned, a save may claim that it was: that does no
+/// harm.)
 fn extra_lives_are_settled(state: &State) -> bool {
     let most = state.score / EXTRA_LIFE_EVERY + 1;
     state.life_bands <= most && state.score < next_life_at(state.life_bands)
