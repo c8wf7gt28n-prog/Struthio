@@ -13,7 +13,7 @@ pub struct Compressor {
     /// The gain that raises everything.
     raise: f32,
     /// What came in and has not gone out yet, and where the oldest of it is.
-    waiting: [[f32; 2]; AHEAD],
+    waiting: [[f32; 2]; HEAD_START],
     oldest: usize,
     /// The gain that the loudness of late asks for.
     asked: f32,
@@ -28,7 +28,7 @@ pub struct Compressor {
 const STRETCH: usize = 32;
 /// The sound comes out this many samples late, so that the gain is down before
 /// a peak arrives: 6 thousandths of a second.
-const AHEAD: usize = 9 * STRETCH;
+const HEAD_START: usize = 9 * STRETCH;
 /// How much of what is taken away at full scale is given back to everything,
 /// as a power.
 const RAISE: f32 = 0.6;
@@ -62,7 +62,7 @@ impl Compressor {
         Compressor {
             raise: knee.bent(1.0).recip().powf(RAISE),
             knee,
-            waiting: [[0.0; 2]; AHEAD],
+            waiting: [[0.0; 2]; HEAD_START],
             oldest: 0,
             asked: 1.0,
             gain: 1.0,
@@ -72,8 +72,9 @@ impl Compressor {
     }
 
     /// Takes in the next sample of both sides, and gives the one that came in
-    /// `AHEAD` samples ago.
+    /// `HEAD_START` samples ago.
     pub fn next(&mut self, sample: [f32; 2]) -> [f32; 2] {
+        // What waits is a whole number of stretches long.
         if self.oldest.is_multiple_of(STRETCH) {
             self.grip = self.next_grip();
         }
@@ -85,7 +86,7 @@ impl Compressor {
             Grip::LetGo { factor } => (self.gain * factor).min(1.0),
         };
         let out = std::mem::replace(&mut self.waiting[self.oldest], sample);
-        self.oldest = (self.oldest + 1) % AHEAD;
+        self.oldest = (self.oldest + 1) % HEAD_START;
         // A quarter of a sine rounds off the corners where the gain turns.
         let gain = self.raise * (FRAC_PI_2 * self.gain).sin();
         out.map(|side| side * gain)
@@ -114,6 +115,8 @@ impl Compressor {
         let too_high = decibels(self.gain / to);
         if to > self.gain {
             self.highest = 0.0;
+            // The last of the shares, 3, is for no way to go. Here `too_high`
+            // is below 0.
             let step = (3.0 + too_high / SHARE_STEP_DECIBELS).max(0.0);
             let share = through(RELEASE_SHARES, step);
             let time = samples(share * RELEASE_SECONDS);
@@ -236,9 +239,9 @@ mod tests {
     #[test]
     fn silence_stays_silent_and_comes_out_late() {
         let mut box_ = Compressor::new();
-        assert!((0..AHEAD).all(|_| box_.next([0.0; 2]) == [0.0; 2]));
+        assert!((0..HEAD_START).all(|_| box_.next([0.0; 2]) == [0.0; 2]));
         box_.next([0.05, -0.05]);
-        assert!((1..AHEAD).all(|_| box_.next([0.0; 2]) == [0.0; 2]));
+        assert!((1..HEAD_START).all(|_| box_.next([0.0; 2]) == [0.0; 2]));
         let [left, right] = box_.next([0.0; 2]);
         assert!(left > 0.05 && right == -left);
     }

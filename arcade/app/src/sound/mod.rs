@@ -7,15 +7,15 @@
 //! Commands go from one to the other, and nothing else is shared but a
 //! stopwatch.
 //!
-//! | file         | what it is                                                 |
-//! |--------------|------------------------------------------------------------|
-//! | `jukebox`    | the game's end                                             |
-//! | `mixer`      | the loudspeaker's end: all that is playing, added up       |
-//! | `stopwatch`  | where the music is, for both ends                          |
-//! | `compressor` | holds the loud moments back                                |
-//! | `music`      | the recording, round and round, as loud and bright as asked |
-//! | `resampler`  | from the recording's sample rate to the loudspeaker's      |
-//! | `low_pass`   | the filter that muffles the music                          |
+//! | file         | what it is                                               |
+//! |--------------|----------------------------------------------------------|
+//! | `jukebox`    | the game's end                                           |
+//! | `mixer`      | the loudspeaker's end: all that is playing, added up     |
+//! | `stopwatch`  | where the music is, for both ends                        |
+//! | `compressor` | holds the loud moments back                              |
+//! | `music`      | the recording, round and round, loud and bright as asked |
+//! | `resampler`  | from the recording's sample rate to the loudspeaker's    |
+//! | `low_pass`   | the filter that muffles the music                        |
 //!
 //! ```
 //! use struthio::audio::SAMPLE_RATE;

@@ -14,6 +14,7 @@ pub struct Jukebox {
     stopwatch: Arc<Stopwatch>,
     /// How the game last asked for its music.
     music: Option<Music>,
+    /// It is silent while the player listens to music of their own.
     gives_way: bool,
 }
 
@@ -69,8 +70,8 @@ impl Jukebox {
 
     /// Whether the player listens to music of their own. The game's is not
     /// played over it.
-    pub fn give_way(&mut self, to_theirs: bool) {
-        self.gives_way = to_theirs;
+    pub fn give_way(&mut self, to_their_music: bool) {
+        self.gives_way = to_their_music;
         if let Some(wanted) = self.music {
             self.music(wanted);
         }

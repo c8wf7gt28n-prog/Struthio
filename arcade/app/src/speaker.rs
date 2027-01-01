@@ -21,9 +21,9 @@ pub struct Speaker {
 }
 
 /// Between one attempt to start the loudspeaker and the next.
-const PATIENCE: Duration = Duration::from_secs(1);
-/// Samples that an iPhone asks for at once, of each side: about five thousandths
-/// of a second, so that a wing is heard when it beats.
+const BETWEEN_TRIES: Duration = Duration::from_secs(1);
+/// Samples that an iPhone asks for at once, of each side: about five
+/// thousandths of a second, so that a wing is heard when it beats.
 const AT_ONCE: u32 = 256;
 
 impl Speaker {
@@ -76,12 +76,15 @@ impl Speaker {
     }
 
     fn was_just_tried(&self) -> bool {
-        self.tried.is_some_and(|tried| tried.elapsed() < PATIENCE)
+        self.tried.is_some_and(|tried| tried.elapsed() < BETWEEN_TRIES)
     }
 
     /// The stream, playing: the one there is, or a new one.
     fn started(&mut self) -> Result<Stream, Error> {
-        let stream = self.stream.take().map_or_else(|| self.open(), Ok)?;
+        let stream = match self.stream.take() {
+            Some(stream) => stream,
+            None => self.open()?,
+        };
         stream.play()?;
         Ok(stream)
     }

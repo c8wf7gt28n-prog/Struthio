@@ -5,30 +5,34 @@
 pub struct Resampler {
     /// How much each of the old samples counts, for every place between two of
     /// them that a new one can fall on.
-    weights: Vec<[f32; TAPS]>,
+    weights: Vec<[f32; HEARD]>,
     /// The last old samples of both sides, the oldest first.
-    heard: [[f32; 2]; TAPS],
-    /// Where the next new sample falls, in places from the middle of `heard`,
-    /// and how many places apart new ones are.
+    heard: [[f32; 2]; HEARD],
+    /// Where the next new sample falls, in places from the middle of `heard`.
     place: usize,
+    /// How many places apart new samples are.
     apart: usize,
 }
 
 /// Old samples on either side of a new one that have a say in it.
 const REACH: usize = 16;
-const TAPS: usize = 2 * REACH;
+/// And all of them together.
+const HEARD: usize = 2 * REACH;
+/// The highest pitch kept, as a share of the highest a rate can hold: the
+/// filter needs a little room to close.
+const KEPT: f64 = 0.94;
 
 impl Resampler {
     pub fn new(from: u32, to: u32) -> Resampler {
         let common = greatest_common_divisor(from, to);
         let places = to / common;
-        let narrower = f64::from(to.min(from)) / f64::from(from);
-        let weights = (0..places).map(|place| {
-            weights(f64::from(place) / f64::from(places), narrower)
-        });
+        // The lower of the two rates says how high a pitch can be.
+        let kept = KEPT * (f64::from(to.min(from)) / f64::from(from));
+        let weights = (0..places)
+            .map(|place| weigh(f64::from(place) / f64::from(places), kept));
         let mut resampler = Resampler {
             weights: weights.collect(),
-            heard: [[0.0; 2]; TAPS],
+            heard: [[0.0; 2]; HEARD],
             place: 0,
             apart: (from / common) as usize,
         };
@@ -38,7 +42,7 @@ impl Resampler {
 
     /// Forgets what it has heard, for a new beginning.
     pub fn rewind(&mut self) {
-        self.heard = [[0.0; 2]; TAPS];
+        self.heard = [[0.0; 2]; HEARD];
         // So far that the first new sample falls on the first old one.
         self.place = self.weights.len() * (REACH + 1);
     }
@@ -49,7 +53,7 @@ impl Resampler {
         while self.place >= self.weights.len() {
             self.place -= self.weights.len();
             self.heard.copy_within(1.., 0);
-            self.heard[TAPS - 1] = next_old();
+            self.heard[HEARD - 1] = next_old();
         }
         let mut sample = [0.0; 2];
         for (old, weight) in self.heard.iter().zip(&self.weights[self.place]) {
@@ -61,15 +65,11 @@ impl Resampler {
     }
 }
 
-/// The highest pitch kept, as a share of the highest the old rate can hold: the
-/// filter needs a little room to close.
-const KEPT: f64 = 0.94;
-
-/// The weights for a new sample that falls `after` the old one in the middle, 0
-/// to 1 of the way to the next.
-fn weights(after: f64, narrower: f64) -> [f32; TAPS] {
-    let kept = KEPT * narrower;
-    let raw: [f64; TAPS] = std::array::from_fn(|n| {
+/// How much each of the old samples counts for a new one that falls `after` the
+/// one in the middle, 0 to 1 of the way to the next. Pitches are `kept` up to
+/// this share of the highest that the old rate can hold.
+fn weigh(after: f64, kept: f64) -> [f32; HEARD] {
+    let raw: [f64; HEARD] = std::array::from_fn(|n| {
         let away = n as f64 - (REACH as f64 - 1.0) - after;
         sinc(kept * away) * window(away / REACH as f64)
     });

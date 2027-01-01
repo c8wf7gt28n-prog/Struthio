@@ -69,7 +69,8 @@ impl MusicPlayer {
     /// The next sample of both sides.
     pub fn next(&mut self) -> [f32; 2] {
         let Some(place) = self.place else { return [0.0; 2] };
-        let (gain, hertz) = (self.gain.next(), self.hertz.next());
+        let gain = self.gain.next();
+        let hertz = self.hertz.next();
         if !self.wanted && gain < UNHEARD {
             self.rewind();
             return [0.0; 2];
