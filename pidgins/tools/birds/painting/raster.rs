@@ -103,10 +103,6 @@ impl Film {
 }
 
 impl Action {
-    /// How the pose carries the body, whichever bird is drawn in it.
-    pub(crate) fn carriage(&self) -> [f64; 5] {
-        joints::Skeleton::new(self).carriage()
-    }
     /// The pose as the game's own skeleton takes it.
     pub(crate) fn figure(&self) -> Vec<(&'static str, f64)> {
         joints::Skeleton::new(self).figure()

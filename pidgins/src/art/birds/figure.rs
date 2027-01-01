@@ -252,7 +252,7 @@ struct Painted {
 }
 
 /// The drawings the studio poses.
-pub(super) const DRAWINGS: usize = 83;
+pub(super) const DRAWINGS: usize = 67;
 
 static STUDY: LazyLock<Drawings> = LazyLock::new(|| {
     serde_json::from_slice(include_bytes!("../../../assets/art/birds/figures.json"))

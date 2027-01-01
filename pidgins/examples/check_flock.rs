@@ -1,8 +1,10 @@
 //! Looks over the flock's finished sheets, as the game ships them:
 //! cargo run --release --locked --example check_flock
-//! Every bird has all 83 flight drawings and all 14 portraits, each inside its
-//! cell, and all ten stand on one toe line in one body. Prints the measurements
-//! kept in reports/bird-report.json. The sheets are decoded; nothing is rendered.
+//! Every bird has all 14 portraits, each inside its cell, and all ten stand on
+//! one toe line in one body. Prints the measurements kept in
+//! reports/bird-report.json. The sheets are decoded; nothing is rendered. A
+//! bird in flight is not a sheet of drawings: the game moves the parts of the
+//! painting itself, and its own tests hold that to the studio's figures.
 use image::RgbaImage;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -29,13 +31,6 @@ struct Kind {
     down: u32,
     drawings: u32,
 }
-const FLIGHT: Kind = Kind {
-    name: "flight",
-    edge: 192,
-    across: 9,
-    down: 10,
-    drawings: 83,
-};
 const PORTRAIT: Kind = Kind {
     name: "face",
     edge: 384,
@@ -140,35 +135,26 @@ fn measured(kind: &Kind, sheet: &Sheet) -> Value {
 fn main() {
     let birds = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/art/birds");
     let mut rows = Vec::new();
-    let mut toes: [Vec<u32>; 2] = [Vec::new(), Vec::new()];
-    let mut widths: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+    let (mut toes, mut widths) = (Vec::new(), Vec::new());
     for (role, name) in NAMES.iter().enumerate() {
-        let mut bird = json!({ "name": name });
-        for (which, kind) in [FLIGHT, PORTRAIT].iter().enumerate() {
-            let sheet = inspect(&birds, role, kind);
-            toes[which].push(sheet.toe_y);
-            widths[which].push(sheet.body_band_width);
-            bird[if which == 0 { "flight" } else { "portrait" }] = measured(kind, &sheet);
-        }
-        rows.push(bird);
+        let sheet = inspect(&birds, role, &PORTRAIT);
+        toes.push(sheet.toe_y);
+        widths.push(sheet.body_band_width);
+        rows.push(json!({ "name": name, "portrait": measured(&PORTRAIT, &sheet) }));
     }
-    // One toe line for the whole flock, to the pixel: a bird lands on it. And
-    // one body: every bird is the cover's painting in its own feathers.
-    for toes in &toes {
-        assert!(toes.iter().all(|toe| toe == &toes[0]), "toe lines {toes:?}");
-    }
-    for widths in &widths {
-        let apart = |w: &f64| (w - widths[0]).abs();
-        assert!(widths.iter().all(|w| apart(w) < 1.), "widths {widths:?}");
-    }
+    // One toe line for the whole flock, to the pixel: a bird stands on it.
+    // And one body: every bird is the cover's painting in its own feathers.
+    assert!(toes.iter().all(|toe| toe == &toes[0]), "toe lines {toes:?}");
+    let apart = |w: &f64| (w - widths[0]).abs();
+    assert!(widths.iter().all(|w| apart(w) < 1.), "widths {widths:?}");
     let flock = NAMES.len() as u32;
     let report = json!({
         "edition": env!("CARGO_PKG_VERSION"),
         "width_method": "Mean alpha-covered pixels per row in the 65–75% height band of the standing drawing, cell 0, including folded feathers.",
         "area_method": "Median percentage of cell area covered by the whole drawing, weighted by alpha, across the drawings.",
         "toe_method": "Lowest nontransparent row of the standing drawing, cell 0, counting from zero at the top.",
-        "cell_edge_px": { "flight": FLIGHT.edge, "portrait": PORTRAIT.edge },
-        "drawings": { "flight": flock * FLIGHT.drawings, "portrait": flock * PORTRAIT.drawings },
+        "cell_edge_px": { "portrait": PORTRAIT.edge },
+        "drawings": { "portrait": flock * PORTRAIT.drawings },
         "nontransparent_border_pixels": 0,
         "birds": rows
     });

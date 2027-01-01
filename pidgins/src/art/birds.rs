@@ -147,15 +147,15 @@ pub(super) struct Birds {
     icons: Texture2D,
 }
 
-/// The drawing of a frame. The first 192 frames time the poses of flight,
-/// and every later drawing has a frame of its own.
+/// The drawing of a frame. The first 192 frames time the poses of the
+/// studio's animation, and the ten greetings after them have a frame each.
 fn drawing(frame: usize) -> usize {
-    const OWN: usize = DRAWINGS - 57;
+    const GREETINGS: usize = DRAWINGS - 57;
     if frame < 192 {
         POSES[frame]
     } else {
-        debug_assert!(frame < 192 + OWN);
-        57 + (frame - 192) % OWN
+        debug_assert!(frame < 192 + GREETINGS);
+        57 + (frame - 192) % GREETINGS
     }
 }
 fn cell(index: usize, columns: usize, size: f32) -> Rect {
@@ -388,13 +388,9 @@ mod tests {
         assert_eq!(framed(0, r), r);
         assert_eq!(framed(43, r), r);
         assert!((framed(7, r).w * 0.085 - r.w * 0.1265).abs() < 0.001);
-        // Of the greetings and the drawings between, only those in the air
-        // are drawn smaller: four greetings, and the steps of rise and fall.
+        // Of the greetings only the four in the air are drawn smaller.
         for drawing in 57..DRAWINGS {
-            assert_eq!(
-                framed(drawing, r) == r,
-                !(62..=65).contains(&drawing) && drawing < 71
-            );
+            assert_eq!(framed(drawing, r) == r, !(62..=65).contains(&drawing));
         }
     }
     #[test]
@@ -414,24 +410,13 @@ mod tests {
         }
     }
     #[test]
-    fn every_gesture_and_flight_drawing_is_addressable() {
+    fn every_drawing_has_a_frame() {
         let mut used = [false; DRAWINGS];
         for i in 0..192 + DRAWINGS - 57 {
             used[drawing(i)] = true;
         }
         assert!(used.iter().all(|&u| u));
-        assert_eq!(
-            [
-                drawing(0),
-                drawing(1),
-                drawing(6),
-                drawing(124),
-                drawing(201),
-                drawing(205),
-                drawing(217)
-            ],
-            [0, 1, 3, 42, 66, 70, 82]
-        );
+        assert_eq!([0, 1, 6, 124, 192, 201].map(drawing), [0, 1, 3, 42, 57, 66]);
     }
     #[test]
     fn every_portrait_bank_has_the_expected_ink_and_gutters() {

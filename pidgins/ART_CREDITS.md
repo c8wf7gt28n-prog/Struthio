@@ -8,9 +8,9 @@ R. A. Peddycoart created the original PIDGINS game and supplied its artwork and 
 
 The birds blink and shut their bills in 6.2. The lids are the ones the bird studio already painted for the few drawings that blink, in colours matched to the cover (`tools/birds/painting/expression.rs`). They can now close over any pose. The shut bill is the cover's own bill: its lower half is hinged along the line of the mouth and swung up under the upper half. Where the open mouth was, feathers from the cover's forehead are let in and blended into the feathers round them by Poisson image editing (Pérez, Gangnet and Blake, 2003), written out in `tools/birds/painting/bill.rs`. The pieces are in `assets/art/birds/moods.webp`, a row for each of the five birds that wear the cover's face, in that bird's own feathers.
 
-## Drawings between the poses
+## Birds that move by themselves
 
-Every bird has sixteen more flight drawings in 6.2: four for a wave of the wing, a peck and a crouch to pass through, and twelve between the seven poses of its rise and fall. Nothing was painted for them. The bird studio renders them from the cover as it renders the 67 poses, with the skeleton part of the way from one pose to the next (`PASSING` in `tools/birds/rig.rs`). The 67 poses are unchanged, byte for byte, before they are packed.
+In a room a bird is no longer a sheet of drawings. The bird studio cuts the same painting into six parts, the body, the two wings, the tail and the two feet, each in that bird's own feathers and vest (`tools/birds/painting/parts.rs`, and `assets/art/birds/parts0.webp` to `parts9.webp`). The game moves them on the studio's skeleton. Nothing was painted for it, and the portraits are the renders they were. How a wing folds at the wrist as it rises follows the same reference as the studio's poses (Shen et al., Biomimetics 9, 555 (2024)); a walking bird's head holds still over the ground and is thrust on, as a pigeon's is. No motion data and no code from elsewhere ships with the game.
 
 # PIDGINS 6.1 credits
 

@@ -73,64 +73,42 @@ use Finish::*;
 
 const GALLERY: [i32; 14] = [0, 1, 3, 42, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66];
 
-#[derive(Clone, Copy)]
-enum Bank {
-    Flight,
-    Face,
-}
-impl Bank {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Flight => "flight",
-            Self::Face => "face",
-        }
-    }
-    fn dimensions(self) -> (usize, usize, usize, usize) {
-        match self {
-            // Columns and rows of cells, size multiplier, samples per world unit.
-            Self::Flight => (9, (DRAWINGS as usize).div_ceil(9), 2, 8),
-            Self::Face => (4, 4, 4, 12),
-        }
-    }
-    /// Every bird has every pose, and a portrait of every pose in the gallery.
-    fn poses(self) -> Vec<(usize, i32)> {
-        match self {
-            Self::Flight => (0..DRAWINGS).enumerate().collect(),
-            Self::Face => GALLERY.into_iter().enumerate().collect(),
-        }
-    }
-    fn render(self, role: Role, workers: usize) -> Vec<u8> {
-        let (cols, rows, scale, samples) = self.dimensions();
-        let edge = 96 * scale;
-        let pitch = cols * edge * 4;
-        let mut output = vec![0; pitch * rows * edge];
-        let poses = self.poses();
-        // Each worker reuses its depth and contour buffers. Scatter complete
-        // cells on the calling thread so writes never overlap.
-        thread::scope(|scope| {
-            let (tx, rx) = std::sync::mpsc::channel();
-            for tasks in poses.chunks(poses.len().div_ceil(workers)) {
-                let tx = tx.clone();
-                scope.spawn(move || {
-                    let mut studio = Studio::new(samples);
-                    for &(index, frame) in tasks {
-                        studio.clear();
-                        let cell = rig::cell(role, frame, &mut studio, scale);
-                        tx.send((index, cell)).unwrap();
-                    }
-                });
-            }
-            drop(tx);
-            for (index, cell) in rx {
-                let origin = (index / cols * edge * pitch) + (index % cols * edge * 4);
-                for (row, bytes) in cell.chunks_exact(edge * 4).enumerate() {
-                    let offset = origin + row * pitch;
-                    output[offset..offset + bytes.len()].copy_from_slice(bytes);
+/// A bird's sheet of portraits: columns and rows of cells, the size of a
+/// cell in boxes of 96, and samples per world unit.
+const PORTRAITS: (usize, usize, usize, usize) = (4, 4, 4, 12);
+
+/// Every pose of the gallery, a portrait of one bird in each.
+fn portraits(role: Role, workers: usize) -> Vec<u8> {
+    let (cols, rows, scale, samples) = PORTRAITS;
+    let edge = 96 * scale;
+    let pitch = cols * edge * 4;
+    let mut output = vec![0; pitch * rows * edge];
+    let poses: Vec<(usize, i32)> = GALLERY.into_iter().enumerate().collect();
+    // Each worker reuses its depth and contour buffers. Scatter complete
+    // cells on the calling thread so writes never overlap.
+    thread::scope(|scope| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        for tasks in poses.chunks(poses.len().div_ceil(workers)) {
+            let tx = tx.clone();
+            scope.spawn(move || {
+                let mut studio = Studio::new(samples);
+                for &(index, frame) in tasks {
+                    studio.clear();
+                    let cell = rig::cell(role, frame, &mut studio, scale);
+                    tx.send((index, cell)).unwrap();
                 }
+            });
+        }
+        drop(tx);
+        for (index, cell) in rx {
+            let origin = (index / cols * edge * pitch) + (index % cols * edge * 4);
+            for (row, bytes) in cell.chunks_exact(edge * 4).enumerate() {
+                let offset = origin + row * pitch;
+                output[offset..offset + bytes.len()].copy_from_slice(bytes);
             }
-        });
-        output
-    }
+        }
+    });
+    output
 }
 
 fn main() -> io::Result<()> {
@@ -146,11 +124,9 @@ fn main() -> io::Result<()> {
         .unwrap_or(1)
         .min(4);
     for role in CAST {
-        for bank in [Bank::Flight, Bank::Face] {
-            let path = output.join(format!("{}{}.rgba", bank.name(), role as usize));
-            fs::write(&path, bank.render(role, workers))?;
-            eprintln!("Rendered {}", path.display());
-        }
+        let path = output.join(format!("face{}.rgba", role as usize));
+        fs::write(&path, portraits(role, workers))?;
+        eprintln!("Rendered {}", path.display());
     }
     let places = parts::layout();
     for role in CAST {
@@ -162,8 +138,7 @@ fn main() -> io::Result<()> {
     fs::write(output.join("figures.json"), figures())?;
     let sheet = Moods::paint();
     fs::write(output.join("moods.rgba"), &sheet.rgba)?;
-    fs::write(output.join("moods.json"), moods(&sheet))?;
-    fs::write(output.join("carriage.json"), carriage())
+    fs::write(output.join("moods.json"), moods(&sheet))
 }
 
 /// Where the parts of the painting lie, for the game to move them itself:
@@ -224,26 +199,10 @@ fn figures() -> String {
     )
 }
 
-/// How each drawing carries the body, for the game to hold a bird
-/// steady by its chest and turn it in the air, and to find its face: a row
-/// of the body's turn in radians, the chest's resting place in a cell of
-/// 96, the painting's scale there, and how far the stroke has heaved the
-/// chest down from its rest.
-fn carriage() -> String {
-    let rows: Vec<String> = (0..DRAWINGS)
-        .map(|frame| {
-            let [turn, x, y, scale, heave] = rig::action(frame).carriage();
-            format!("[{turn:.5},{x:.4},{y:.4},{scale:.4},{heave:.4}]")
-        })
-        .collect();
-    format!("[\n{}\n]\n", rows.join(",\n"))
-}
-
 /// Where the pieces of a face lie, for the game to lay them over a drawing:
 /// the sheet's size and detail, the birds it has a row for and how far
-/// apart the rows are, each piece's box on the cover and its place in the
-/// first row, the point of the cover a pose carries, and how far each
-/// drawing has shut its own lids.
+/// apart the rows are, and each piece's box on the cover and its place in
+/// the first row.
 fn moods(sheet: &Moods) -> String {
     let pieces: Vec<String> = painting::moods::PIECES
         .iter()
@@ -257,17 +216,18 @@ fn moods(sheet: &Moods) -> String {
             )
         })
         .collect();
-    let list = |numbers: Vec<String>| numbers.join(",");
-    let [chest_x, chest_y] = painting::CHEST;
+    let birds: Vec<String> = painting::moods::FACES
+        .iter()
+        .map(|&role| (role as usize).to_string())
+        .collect();
     format!(
-        "{{\n  \"sheet\": [{},{}],\n  \"detail\": {},\n  \"birds\": [{}],\n  \"row\": {},\n  \"chest\": [{chest_x},{chest_y}],\n  \"pieces\": {{\n{}\n  }},\n  \"lids\": [{}]\n}}\n",
+        "{{\n  \"sheet\": [{},{}],\n  \"detail\": {},\n  \"birds\": [{}],\n  \"row\": {},\n  \"pieces\": {{\n{}\n  }}\n}}\n",
         sheet.wide,
         sheet.high,
         painting::moods::DETAIL,
-        list(painting::moods::FACES.iter().map(|&role| (role as usize).to_string()).collect()),
+        birds.join(","),
         sheet.row,
         pieces.join(",\n"),
-        list((0..DRAWINGS).map(|frame| rig::action(frame).blink.to_string()).collect()),
     )
 }
 

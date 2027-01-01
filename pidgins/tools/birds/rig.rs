@@ -836,46 +836,14 @@ impl Bird {
     }
 }
 
-/// The poses that were authored one by one.
-const AUTHORED: i32 = 67;
-/// The drawings that lie between two authored poses: the pose it sets out
-/// from, the one it arrives at, and how far along it is. A gesture passes
-/// through them on its way in and on its way out, and a bird between two
-/// strokes of its wings rides through them as its climb turns into its fall.
-/// On a sheet they follow the authored poses, in this order.
-pub(super) const PASSING: [(i32, i32, f64); 16] = [
-    // A wave of the near wing goes up in two steps,
-    (0, 59, 0.34),
-    (0, 59, 0.72),
-    // a peck and a crouch go down in one.
-    (0, 66, 0.5),
-    (0, 61, 0.5),
-    // From its steepest climb to its steepest fall a bird is drawn in seven
-    // poses, and goes from each to the next in two steps.
-    (21, 20, 1. / 3.),
-    (21, 20, 2. / 3.),
-    (20, 19, 1. / 3.),
-    (20, 19, 2. / 3.),
-    (19, 17, 1. / 3.),
-    (19, 17, 2. / 3.),
-    (17, 22, 1. / 3.),
-    (17, 22, 2. / 3.),
-    (22, 23, 1. / 3.),
-    (22, 23, 2. / 3.),
-    (23, 24, 1. / 3.),
-    (23, 24, 2. / 3.),
-];
-/// Every drawing a bird has in flight.
-pub(super) const DRAWINGS: i32 = AUTHORED + PASSING.len() as i32;
+/// The poses of a bird, each authored by hand. The game reads them as
+/// figures and moves between them by itself, so none is drawn for the way
+/// from one to the next.
+pub(super) const DRAWINGS: i32 = 67;
 
 /// What Pidgin does in a drawing, and every other bird after it.
 pub(super) fn action(drawing: i32) -> painting::Action {
-    let authored = |pose| Bird::new(Pidgin, pose).pilot_action();
-    if drawing < AUTHORED {
-        return authored(drawing);
-    }
-    let (from, to, along) = PASSING[(drawing - AUTHORED) as usize];
-    authored(from).toward(&authored(to), along)
+    Bird::new(Pidgin, drawing).pilot_action()
 }
 
 /// One drawing of a bird, in a square `96 * scale` pixels on a side.

@@ -90,32 +90,6 @@ pub(super) struct Action {
     pub wave: f64,
     pub bow: f64,
 }
-impl Action {
-    /// The pose part of the way from this one to another. It is drawn as
-    /// the pose it is on its way to: whatever is particular to that one
-    /// has already begun.
-    pub(super) fn toward(&self, to: &Self, along: f64) -> Self {
-        let mix = |from: f64, to: f64| from + (to - from) * along;
-        Self {
-            frame: to.frame,
-            grounded: to.grounded,
-            flap: mix(self.flap, to.flap),
-            spread: mix(self.spread, to.spread),
-            bank: mix(self.bank, to.bank),
-            bob: mix(self.bob, to.bob),
-            stride: mix(self.stride, to.stride),
-            lift: mix(self.lift, to.lift),
-            pitch: mix(self.pitch, to.pitch),
-            tilt: mix(self.tilt, to.tilt),
-            tail: mix(self.tail, to.tail),
-            nod: mix(self.nod, to.nod),
-            blink: mix(self.blink, to.blink),
-            wave: mix(self.wave, to.wave),
-            bow: mix(self.bow, to.bow),
-        }
-    }
-}
-
 fn smooth(t: f64) -> f64 {
     let q = sat(t);
     q * q * (3. - 2. * q)

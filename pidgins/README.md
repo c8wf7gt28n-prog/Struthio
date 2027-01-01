@@ -38,7 +38,7 @@ cargo xtask audit
 cargo test --locked --release --lib
 ```
 
-The audit checks for all 58 runtime resources. If the artwork is missing, check that `assets/art/birds/flight0.webp` exists and that there is only one `art` folder in the path.
+The audit checks for all 59 runtime resources. If the artwork is missing, check that `assets/art/birds/parts0.webp` exists and that there is only one `art` folder in the path.
 
 | Target | Build from source |
 | --- | --- |
@@ -57,15 +57,15 @@ Collect three Sparks in 19 seconds to start a duel. Hit your rival from above th
 
 ## Work on Pidgin
 
-The [bird studio](tools/birds/main.rs) maps the original [cover painting](tools/birds/painting/cover.webp) onto Pidgin’s [skeleton](tools/birds/painting/joints.rs). The raised wingspan is about 22% shorter than the earlier version. His face, vest and torso keep their proportions across the stroke. Every other bird is the same painting in its own feathers and vest, and each boss wears the head of its portrait. The [cast list](tools/birds/painting/casting.rs) says who wears what. The studio also paints the same face in other [moods](tools/birds/painting/moods.rs), eyes shutting and the [bill](tools/birds/painting/bill.rs) shutting, as small pieces the game lays over any pose.
+The [bird studio](tools/birds/main.rs) maps the original [cover painting](tools/birds/painting/cover.webp) onto Pidgin’s [skeleton](tools/birds/painting/joints.rs). The raised wingspan is about 22% shorter than the earlier version. His face, vest and torso keep their proportions across the stroke. Every other bird is the same painting in its own feathers and vest, and each boss wears the head of its portrait. The [cast list](tools/birds/painting/casting.rs) says who wears what. The studio also paints the same face in other [moods](tools/birds/painting/moods.rs), eyes shutting and the [bill](tools/birds/painting/bill.rs) shutting, as small pieces the game lays over any pose. For play it hands each bird over in six [parts](tools/birds/painting/parts.rs), with how every pose holds them. The game has the same [skeleton](src/art/birds/figure.rs) and [moves](src/arena/animation/motion.rs) the parts itself.
 
-All 22 finished sheets are in `assets/art/birds`. To try a change, install FFmpeg with libwebp and render into a separate folder.
+The 22 finished sheets are in `assets/art/birds`: ten of parts, ten of portraits, the icons and the moods. To try a change, install FFmpeg with libwebp and render into a separate folder.
 
 ```sh
 cargo xtask birds target/studio
 ```
 
-This generates 830 flight drawings and 140 portraits. Run `cargo xtask birds` without a destination only when you want to replace the in-game sheets.
+This cuts the ten birds into their parts, writes the figures of the 67 poses and renders the 140 portraits. Run `cargo xtask birds` without a destination only when you want to replace the in-game sheets.
 
 ## Project map
 

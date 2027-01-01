@@ -2,13 +2,6 @@
   "area_method": "Median percentage of cell area covered by the whole drawing, weighted by alpha, across the drawings.",
   "birds": [
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 15.52,
-        "standing_height_px": 152,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "Pidgin",
       "portrait": {
         "drawings": 14,
@@ -19,13 +12,6 @@
       }
     },
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 15.71,
-        "standing_height_px": 169,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "Crumb",
       "portrait": {
         "drawings": 14,
@@ -36,13 +22,6 @@
       }
     },
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 15.67,
-        "standing_height_px": 155,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "Pepper",
       "portrait": {
         "drawings": 14,
@@ -53,13 +32,6 @@
       }
     },
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 15.58,
-        "standing_height_px": 159,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "Dusk",
       "portrait": {
         "drawings": 14,
@@ -70,13 +42,6 @@
       }
     },
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 16.29,
-        "standing_height_px": 167,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "The Lot Watcher",
       "portrait": {
         "drawings": 14,
@@ -87,13 +52,6 @@
       }
     },
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 16.19,
-        "standing_height_px": 160,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "The Cart Corral King",
       "portrait": {
         "drawings": 14,
@@ -104,13 +62,6 @@
       }
     },
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 16.36,
-        "standing_height_px": 162,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "The Doorkeeper",
       "portrait": {
         "drawings": 14,
@@ -121,13 +72,6 @@
       }
     },
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 17.01,
-        "standing_height_px": 165,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "The Aisle Captain",
       "portrait": {
         "drawings": 14,
@@ -138,13 +82,6 @@
       }
     },
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 16.45,
-        "standing_height_px": 161,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "The Seed Veteran",
       "portrait": {
         "drawings": 14,
@@ -155,13 +92,6 @@
       }
     },
     {
-      "flight": {
-        "drawings": 83,
-        "median_occupied_area_pct": 15.52,
-        "standing_height_px": 152,
-        "toe_y": 173,
-        "width_px": 86.68
-      },
       "name": "Messenger",
       "portrait": {
         "drawings": 14,
@@ -173,11 +103,9 @@
     }
   ],
   "cell_edge_px": {
-    "flight": 192,
     "portrait": 384
   },
   "drawings": {
-    "flight": 830,
     "portrait": 140
   },
   "edition": "6.2.0",

@@ -270,9 +270,7 @@ impl Track {
     pub(super) fn carry(&mut self, reduced: bool) {
         let s = self.last;
         // A boss in its challenge holds itself as it was drawn for it.
-        let scripted = s
-            .scripted
-            .map(|drawing| Pose::painted(drawing, false).figure);
+        let scripted = s.scripted.map(|frame| Pose::painted(frame, false).figure);
         let free = scripted.is_none();
         let aim = scripted.unwrap_or_else(|| self.wanted(reduced));
         let flying = aim.air > 0.5;

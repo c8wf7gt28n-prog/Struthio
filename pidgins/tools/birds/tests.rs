@@ -4,23 +4,18 @@
 use super::*;
 
 #[test]
-fn bank_order_matches_runtime() {
+fn the_cast_is_in_the_games_order_and_every_bird_has_the_gallery() {
     for (index, role) in CAST.into_iter().enumerate() {
         assert_eq!(role as usize, index);
     }
-    assert_eq!(
-        Bank::Flight.poses(),
-        (0..DRAWINGS).enumerate().collect::<Vec<_>>()
-    );
     // The films ask for a speaker's face by its place in the gallery, so no
-    // bird may lack one.
-    assert_eq!(
-        Bank::Face.poses(),
-        GALLERY.into_iter().enumerate().collect::<Vec<_>>()
-    );
+    // bird may lack one, and a sheet has a cell for each.
+    let (cols, rows, ..) = PORTRAITS;
+    assert!(GALLERY.len() <= cols * rows);
+    assert!(GALLERY.iter().all(|pose| (0..DRAWINGS).contains(pose)));
     assert_eq!(
         (CAST.len() * DRAWINGS as usize, CAST.len() * GALLERY.len()),
-        (830, 140)
+        (670, 140)
     );
 }
 
@@ -154,40 +149,4 @@ fn every_bird_flies_pidgins_strokes() {
             );
         }
     }
-}
-
-#[test]
-fn a_gesture_passes_through_drawings_of_their_own() {
-    // Count the pixels in which two drawings disagree about where the bird
-    // is. A drawing on the way from one pose to another is plainly neither
-    // of them, and has not gone further than the pose it is on its way to.
-    // Of two steps of one gesture the later has left the start further
-    // behind and has the end nearer.
-    let mut studio = Studio::new(8);
-    let mut shape = |drawing| -> Vec<bool> {
-        cell(&mut studio, Pidgin, drawing)
-            .chunks_exact(4)
-            .map(|p| p[3] > 128)
-            .collect()
-    };
-    let apart = |a: &[bool], b: &[bool]| a.iter().zip(b).filter(|(a, b)| a != b).count();
-    let mut steps = std::collections::BTreeMap::new();
-    for (drawing, (from, to, along)) in (67..).zip(rig::PASSING) {
-        assert!(0. < along && along < 1.);
-        let (start, between, end) = (shape(from), shape(drawing), shape(to));
-        let whole = apart(&start, &end);
-        let (left, right) = (apart(&start, &between), apart(&between, &end));
-        assert!(
-            left.min(right) * 8 > whole && left < whole,
-            "drawing {drawing}: {left} from pose {from}, {right} from pose {to}, {whole} between them"
-        );
-        if let Some((before, after)) = steps.insert((from, to), (left, right)) {
-            assert!(
-                left > before && right < after,
-                "drawing {drawing} does not go on from the one before it"
-            );
-        }
-    }
-    assert_eq!(steps.len(), 3 + 6);
-    assert_eq!(rig::DRAWINGS, 67 + 16);
 }

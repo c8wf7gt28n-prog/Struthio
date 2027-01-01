@@ -68,7 +68,7 @@ pub fn birds(dest: &Path) -> Result {
     run(tool(studio).arg(&work.0))?;
     let mut files = Vec::new();
     for id in 0..10 {
-        for (bank, width) in [("flight", 1728), ("face", 1536), ("parts", 512)] {
+        for (bank, width) in [("face", 1536), ("parts", 512)] {
             let stem = format!("{bank}{id}");
             let name = format!("{stem}.webp");
             // The studio makes a sheet as tall as its drawings need.
@@ -98,26 +98,17 @@ pub fn birds(dest: &Path) -> Result {
         side(1)?,
         "96",
     )?;
-    files.extend(
-        [
-            "moods.webp",
-            "moods.json",
-            "carriage.json",
-            "parts.json",
-            "figures.json",
-        ]
-        .map(String::from),
-    );
+    files.extend(["moods.webp", "moods.json", "parts.json", "figures.json"].map(String::from));
     // Only replace existing art after all sheets are encoded.
     fs::create_dir_all(dest)?;
     for name in &files {
         fs::copy(work.path(name), dest.join(name))?;
     }
-    let carriage: Vec<serde_json::Value> =
-        serde_json::from_slice(&fs::read(work.path("carriage.json"))?)?;
+    let figures: serde_json::Value = serde_json::from_slice(&fs::read(work.path("figures.json"))?)?;
+    let drawings = figures["drawings"].as_array().ok_or("the drawings")?;
     println!(
-        "10 birds • {} drawings • 140 portraits • 35 moods • 32 sheets written to {}",
-        10 * carriage.len(),
+        "10 birds in 6 parts • {} figures • 140 portraits • 35 moods • 22 sheets written to {}",
+        drawings.len(),
         dest.display()
     );
     Ok(())
