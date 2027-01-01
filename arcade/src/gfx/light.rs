@@ -6,6 +6,7 @@
 //! brightest, and stands on a [`Point`], which may lie between two pixels: a
 //! light that moves slowly moves smoothly.
 use super::colour::{lit, scaled};
+use super::plane::from_to;
 use super::{Pixel, Point, Rect, Surface};
 use std::ops::Range;
 
@@ -106,7 +107,7 @@ impl Surface {
         width: i32,
         light: Pixel,
     ) {
-        let [across, down] = [head[0] - tail[0], head[1] - tail[1]];
+        let [across, down] = from_to(tail, head);
         let steps = across.abs().max(down.abs()).ceil().max(1.0) as i32;
         for step in 1..=steps {
             let along = step as f32 / steps as f32;

@@ -4,7 +4,7 @@ use super::Medal;
 use crate::art::riders::Feathers;
 use crate::gfx::chance::chance;
 use crate::gfx::colour::{WHITE, mix};
-use crate::gfx::plane::{cross, direction, dot, length_of, moved};
+use crate::gfx::plane::{cross, direction, dot, from_to, length_of, moved};
 use crate::gfx::{Pixel, Point, ease};
 use crate::ui::palette::INK;
 
@@ -94,7 +94,7 @@ impl Feather {
     /// Where on the feather a point is: how far along, from 0 at the root to 1
     /// at the tip, and how far above the shaft.
     fn place(&self, at: Point) -> (f32, f32) {
-        let off = [at[0] - self.root[0], at[1] - self.root[1]];
+        let off = from_to(self.root, at);
         let along = dot(off, self.way) / self.length;
         (along, cross(self.way, off) - self.bow * 4.0 * along * (1.0 - along))
     }
@@ -192,8 +192,9 @@ fn draw_bone(medal: &mut Medal, inks: &Feathers) {
         std::array::from_fn(|piece| [joint(piece), joint(piece + 1)]);
     let outside = |at: Point| {
         let from_piece = |(number, [from, to]): (usize, &[Point; 2])| {
-            let (way, length) = direction(*from, *to);
-            let off = [at[0] - from[0], at[1] - from[1]];
+            let way = direction(*from, *to);
+            let length = length_of(from_to(*from, *to));
+            let off = from_to(*from, at);
             let along = dot(off, way).clamp(0.0, length);
             let left = 1.0 - (number as f32 + along / length) / PIECES as f32;
             length_of([off[0] - way[0] * along, off[1] - way[1] * along])

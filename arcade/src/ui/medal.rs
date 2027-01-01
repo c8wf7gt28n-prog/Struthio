@@ -3,7 +3,7 @@
 //! has a dark line round it and the light on one of its two sides.
 use super::palette::INK;
 use crate::gfx::colour::mix;
-use crate::gfx::plane::{cross, direction, dot, length_of, moved};
+use crate::gfx::plane::{cross, direction, dot, from_to, length_of, moved};
 use crate::gfx::{Pixel, Point, Rect, Surface};
 
 /// The dark line round things of metal.
@@ -40,21 +40,10 @@ impl Medal {
         outside: impl Fn(Point) -> f32,
         ink: impl Fn(Point) -> Pixel,
     ) {
-        let from_middle =
-            |at: Point| [at[0] - self.middle[0], at[1] - self.middle[1]];
-        let [across, down] = [0, 1].map(|axis| {
-            let ends = corners.map(|corner| corner[axis] + self.middle[axis]);
-            [
-                (ends[0].min(ends[1]) - spare).floor() as i32,
-                (ends[0].max(ends[1]) + spare).ceil() as i32,
-            ]
-        });
-        let within = Rect::new(
-            across[0],
-            down[0],
-            across[1] - across[0],
-            down[1] - down[0],
-        );
+        let from_middle = |at: Point| from_to(self.middle, at);
+        let [right, down] = self.middle;
+        let corners = corners.map(|[x, y]| [x + right, y + down]);
+        let within = Rect::around(&corners, spare);
         self.picture.brush(
             within,
             |at| outside(from_middle(at)),
@@ -96,7 +85,7 @@ impl Medal {
         metal: &[Pixel; 3],
     ) {
         let ends = [-long, long].map(|by| moved(centre, way, by));
-        let off = |at: Point| [at[0] - centre[0], at[1] - centre[1]];
+        let off = |at: Point| from_to(centre, at);
         let outside = |at: Point| {
             let (along, aside) = (
                 dot(off(at), way).abs() / long,
@@ -130,7 +119,7 @@ impl Medal {
         // Where a point is, seen from the tip: how far behind it, and how far
         // aside, on a face or beyond it.
         let seen = |at: Point| {
-            let off = [at[0] - tip[0], at[1] - tip[1]];
+            let off = from_to(tip, at);
             [-dot(off, way), cross(way, off)]
         };
         let corners: [Point; 3] =
@@ -139,7 +128,7 @@ impl Medal {
             move |at: Point| {
                 let [behind, aside] = seen(at);
                 (0..3).fold(f32::MIN, |most, n| {
-                    let (way, _) = direction(corners[n], corners[(n + 1) % 3]);
+                    let way = direction(corners[n], corners[(n + 1) % 3]);
                     most.max(-cross(
                         way,
                         [behind - corners[n][0], aside * side - corners[n][1]],

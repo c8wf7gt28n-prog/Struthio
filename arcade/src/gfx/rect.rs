@@ -1,5 +1,6 @@
 //! A rectangle of frame pixels. It may lie partly or wholly off a surface:
 //! drawing keeps only the part that is on it.
+use super::Point;
 
 /// `w` pixels across and `h` down from its top-left corner at (`x`, `y`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -13,6 +14,18 @@ pub struct Rect {
 impl Rect {
     pub const fn new(x: i32, y: i32, w: i32, h: i32) -> Rect {
         Rect { x, y, w, h }
+    }
+
+    /// The least rectangle of whole pixels that holds some points, and whatever
+    /// is up to `spare` pixels away from them.
+    pub fn around(points: &[Point], spare: f32) -> Rect {
+        let [[left, right], [top, foot]] = [0, 1].map(|axis| {
+            let along = points.iter().map(|point| point[axis]);
+            let first = along.clone().fold(f32::INFINITY, f32::min) - spare;
+            let last = along.fold(f32::NEG_INFINITY, f32::max) + spare;
+            [first.floor() as i32, last.ceil() as i32]
+        });
+        Rect::new(left, top, right - left, foot - top)
     }
 
     /// The first column to its right.

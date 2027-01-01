@@ -13,16 +13,12 @@ impl Surface {
         outside: impl Fn(Point) -> f32,
         ink: impl Fn(Point) -> Pixel,
     ) {
-        let area = within.intersection(self.bounds());
-        for (y, run) in self.runs_within(area) {
-            for (x, pixel) in (area.x..).zip(run) {
-                let place = [x as f32 + 0.5, y as f32 + 0.5];
-                let covered = covered(outside(place));
-                if covered > 0 {
-                    *pixel = over(*pixel, scaled(ink(place), covered));
-                }
+        self.for_each_within(within, |at, pixel| {
+            let covered = covered(outside(at));
+            if covered > 0 {
+                *pixel = over(*pixel, scaled(ink(at), covered));
             }
-        }
+        });
     }
 }
 

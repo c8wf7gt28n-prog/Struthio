@@ -3,6 +3,7 @@
 use super::air::{Passing, Sight, Throw};
 use crate::gfx::Pixel;
 use crate::gfx::light::dimmed;
+use crate::gfx::plane::from_to;
 use std::f32::consts::TAU;
 
 /// How often a point of glitter twinkles in a tick.
@@ -27,7 +28,7 @@ impl Passing for Spark {
     fn draw(&self, age: f32, sight: &mut Sight) {
         let (head, tail) =
             (self.throw.at(age), self.throw.at((age - self.tail).max(0.0)));
-        let back = [tail[0] - head[0], tail[1] - head[1]];
+        let back = from_to(head, tail);
         let light = dimmed(self.light, 1.0 - age / self.ticks);
         for spot in sight
             .spots(head, back[0].abs().max(back[1].abs()) + self.across as f32)

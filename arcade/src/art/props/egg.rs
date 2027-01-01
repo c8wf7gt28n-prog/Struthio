@@ -3,7 +3,7 @@
 //! with light, and in the end its cap comes off and the light stands out of it.
 use super::EggFrame;
 use crate::gfx::colour::{WHITE, mix, rgb, scaled};
-use crate::gfx::plane::{direction, dot, length_of};
+use crate::gfx::plane::{distance_to_line, from_to, length_of};
 use crate::gfx::{Pixel, Point, Surface, ease};
 
 /// An egg's picture is this many pixels square.
@@ -155,7 +155,7 @@ fn paint_shell(egg: &mut Surface, shell: &Shell, gone: impl Fn(Point) -> f32) {
     for (fleck, radius, colour) in FLECKS {
         let away = |at: Point| {
             let at = shell.seen(at);
-            length_of([at[0] - fleck[0], at[1] - fleck[1]]) - radius
+            length_of(from_to(fleck, at)) - radius
         };
         // The light is on a fleck as it is on the shell round it.
         egg.brush(
@@ -250,7 +250,7 @@ impl Shell {
     /// A place on the picture as it is seen from the middle of the upright
     /// shell.
     fn seen(&self, at: Point) -> Point {
-        let [x, y] = [at[0] - self.middle[0], at[1] - self.middle[1]];
+        let [x, y] = from_to(self.middle, at);
         let [cos, sin] = self.turn;
         [x * cos + y * sin, y * cos - x * sin]
     }
@@ -311,12 +311,7 @@ fn outside_the_shell([x, y]: Point) -> f32 {
 fn from_the_line(at: Point, line: &[Point]) -> f32 {
     let pieces = line.iter().zip(&line[1..]);
     pieces
-        .map(|(&from, &to)| {
-            let (way, length) = direction(from, to);
-            let off = [at[0] - from[0], at[1] - from[1]];
-            let nearest = dot(off, way).clamp(0.0, length);
-            length_of([off[0] - way[0] * nearest, off[1] - way[1] * nearest])
-        })
+        .map(|(&from, &to)| distance_to_line(at, [from, to]))
         .fold(f32::MAX, f32::min)
 }
 

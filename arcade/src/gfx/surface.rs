@@ -24,21 +24,28 @@ impl Surface {
         Surface { width, height, pixels: vec![pixel; width * height] }
     }
 
-    /// A square surface, `side` pixels across. For every pixel `paint` is told
-    /// where its middle is from the middle of them all, to the right and down,
-    /// and says what is there.
+    /// A surface whose every pixel is what `paint` says there is at its middle.
+    pub fn painted(
+        width: usize,
+        height: usize,
+        paint: impl Fn(Point) -> Pixel,
+    ) -> Surface {
+        let mut surface = Surface::new(width, height);
+        surface.for_each_within(surface.bounds(), |at, pixel| {
+            *pixel = paint(at);
+        });
+        surface
+    }
+
+    /// A square surface, `side` pixels across, for something round: `paint` is
+    /// told how far to the right of the middle of it all a pixel is, and how
+    /// far below.
     pub fn painted_from_the_middle(
         side: usize,
         paint: impl Fn(Point) -> Pixel,
     ) -> Surface {
         let half = side as f32 / 2.0;
-        let mut surface = Surface::new(side, side);
-        for (y, row) in surface.rows_mut().enumerate() {
-            for (x, pixel) in row.iter_mut().enumerate() {
-                *pixel = paint([x, y].map(|at| at as f32 + 0.5 - half));
-            }
-        }
-        surface
+        Surface::painted(side, side, |at| paint(at.map(|at| at - half)))
     }
 
     /// A surface from the bytes an image file holds: red, green, blue, alpha,
@@ -131,6 +138,21 @@ impl Surface {
         self.rows_mut().skip(seen.y as usize).zip(rows).map(move |(row, y)| {
             (y, &mut row[seen.x as usize..seen.right() as usize])
         })
+    }
+
+    /// Visits every pixel that lies inside `area`, and says where its middle
+    /// is.
+    pub fn for_each_within(
+        &mut self,
+        area: Rect,
+        mut visit: impl FnMut(Point, &mut Pixel),
+    ) {
+        let first = area.x.max(0);
+        for (y, run) in self.runs_within(area) {
+            for (x, pixel) in (first..).zip(run) {
+                visit([x as f32 + 0.5, y as f32 + 0.5], pixel);
+            }
+        }
     }
 
     /// The bytes an image file holds: red, green, blue, alpha, the colour

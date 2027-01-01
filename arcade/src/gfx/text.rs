@@ -36,6 +36,17 @@ enum Align {
     Right,
 }
 
+/// How the letters of a hand are written, in hundredths of their height: how
+/// thick a stroke is, and how wide the gap between two letters and a space.
+struct Hand {
+    thick: i32,
+    gap: i32,
+    space: i32,
+}
+
+const HEAVY: Hand = Hand { thick: 22, gap: 10, space: 30 };
+const LIGHT: Hand = Hand { thick: 15, gap: 30, space: 40 };
+
 /// One of the hands at one size. Make each a `static`: a letter is drawn when
 /// it is first wanted, and kept.
 pub struct Typeface {
@@ -49,31 +60,21 @@ pub struct Typeface {
 impl Typeface {
     /// The heavy hand, its letters `height` pixels high.
     pub const fn heavy(height: i32) -> Typeface {
-        Typeface::new(
-            height,
-            share(height, 22),
-            share(height, 10),
-            share(height, 30),
-        )
+        Typeface::new(&HEAVY, height)
     }
 
     /// The light hand, its letters `height` pixels high.
     pub const fn light(height: i32) -> Typeface {
-        Typeface::new(
-            height,
-            share(height, 15),
-            share(height, 30),
-            share(height, 40),
-        )
+        Typeface::new(&LIGHT, height)
     }
 
-    const fn new(height: i32, thick: i32, gap: i32, space: i32) -> Typeface {
+    const fn new(hand: &Hand, height: i32) -> Typeface {
+        // The dark line is a pixel more for every twenty of height, up to four.
         let edge = if height < 60 { 1 + height / 20 } else { 4 };
-        let pen = Pen { height, thick, edge };
         Typeface {
-            pen,
-            gap,
-            space,
+            pen: Pen { height, thick: share(height, hand.thick), edge },
+            gap: share(height, hand.gap),
+            space: share(height, hand.space),
             pictures: [const { OnceLock::new() }; LETTERS.len()],
         }
     }
@@ -129,7 +130,7 @@ impl Typeface {
             column += match place_of(character) {
                 Some(letter) => {
                     put(letter, column);
-                    self.pen.width(&LETTERS[letter].1)
+                    self.pen.width(&LETTERS[letter])
                 }
                 None => self.space,
             };
@@ -138,19 +139,8 @@ impl Typeface {
         column
     }
 
-    /// Words as the strokes of an SVG path, and how wide those are: for a page
-    /// that writes them without the game.
-    #[cfg(test)]
-    pub(crate) fn path(&self, words: &str) -> (String, i32) {
-        let mut path = String::new();
-        self.set(words, |letter, column| {
-            path += &self.pen.path(&LETTERS[letter].1, column)
-        });
-        (path, self.pen.thick)
-    }
-
     fn picture(&self, letter: usize) -> &Surface {
-        self.pictures[letter].get_or_init(|| self.pen.draw(&LETTERS[letter].1))
+        self.pictures[letter].get_or_init(|| self.pen.draw(&LETTERS[letter]))
     }
 }
 
@@ -206,6 +196,18 @@ mod tests {
     static FACES: [Typeface; 3] =
         [Typeface::heavy(40), Typeface::light(21), Typeface::light(14)];
     const GOLD: Pixel = rgb(0xFFC83C);
+
+    impl Typeface {
+        /// Words as the strokes of an SVG path, and how wide those are: for a page
+        /// that writes them without the game.
+        pub(crate) fn path(&self, words: &str) -> (String, i32) {
+            let mut path = String::new();
+            self.set(words, |letter, column| {
+                path += &self.pen.path(&LETTERS[letter], column)
+            });
+            (path, self.pen.thick)
+        }
+    }
 
     fn written(words: &str, x: i32, how: Lettering) -> Surface {
         let mut frame = Surface::filled(600, 80, BLACK);
@@ -304,18 +306,17 @@ mod tests {
     #[test]
     fn no_two_characters_look_alike() {
         for face in &FACES {
-            let pictures: Vec<Surface> = LETTERS
-                .iter()
-                .map(|(_, letter)| face.pen.draw(letter))
-                .collect();
-            for (n, (character, _)) in LETTERS.iter().enumerate() {
+            let pictures: Vec<Surface> =
+                LETTERS.iter().map(|letter| face.pen.draw(letter)).collect();
+            for (n, letter) in LETTERS.iter().enumerate() {
                 let twin = pictures[..n]
                     .iter()
                     .position(|other| *other == pictures[n]);
                 assert_eq!(
-                    twin.map(|n| LETTERS[n].0),
+                    twin.map(|n| LETTERS[n].character),
                     None,
-                    "{character} at {} pixels",
+                    "{} at {} pixels",
+                    letter.character,
                     face.height()
                 );
             }

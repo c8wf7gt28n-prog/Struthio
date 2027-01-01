@@ -8,9 +8,9 @@
 //! upright and level strokes sharp.
 use super::alphabet::{FOOT, Letter, Turn};
 use super::brush::covered;
-use super::colour::{WHITE, over, rgb, scaled};
-use super::plane::{cross, direction, dot, length_of, moved};
-use super::{Pixel, Point, Surface};
+use super::colour::{WHITE, rgb, scaled};
+use super::plane::{cross, direction, dot, from_to, length_of, moved};
+use super::{Pixel, Point, Rect, Stamp, Surface};
 
 /// The colour of the thin dark line around every letter, which sets it off from
 /// whatever is behind it.
@@ -27,20 +27,10 @@ pub struct Pen {
     pub edge: i32,
 }
 
-/// A piece of a stroke, by the middle of the pen.
-enum Piece {
-    /// From a point so far along a way. An end that is cut is square; any other
-    /// is round, and the next piece goes on from there.
-    Line { from: Point, way: Point, length: f32, cut: [bool; 2] },
-    /// Part of a circle, from one direction from its centre to another, that
-    /// rounds a corner.
-    Arc { centre: Point, radius: f32, from: Point, to: Point, corner: Point },
-}
-
 impl Pen {
-    /// Pixels to a unit of the skeleton.
-    fn unit(&self) -> f32 {
-        (self.height - self.thick) as f32 / FOOT
+    /// The columns a letter takes.
+    pub fn width(&self, letter: &Letter) -> i32 {
+        self.thick + self.pixels(letter.width)
     }
 
     /// So many units of the skeleton, in whole pixels.
@@ -48,9 +38,9 @@ impl Pen {
         (units * self.unit()).round() as i32
     }
 
-    /// The columns a letter takes.
-    pub fn width(&self, letter: &Letter) -> i32 {
-        self.thick + self.pixels(letter.width)
+    /// Pixels to a unit of the skeleton.
+    fn unit(&self) -> f32 {
+        (self.height - self.thick) as f32 / FOOT
     }
 
     /// Clear pixels around a letter's picture on every side, for the dark line.
@@ -61,239 +51,179 @@ impl Pen {
     /// Draws a letter, white in its dark line. Its top-left corner is a margin
     /// in from that of the picture.
     pub fn draw(&self, letter: &Letter) -> Surface {
-        let (width, height, margin) =
-            (self.width(letter), self.height, self.margin());
-        let hang = if letter.hangs { height / 3 } else { 0 };
+        let mut picture = self.strokes(letter, EDGE_INK, self.edge);
+        let white = self.strokes(letter, WHITE, 0);
+        picture.stamp(&white, 0, 0, Stamp::OVER);
+        picture
+    }
+
+    /// The strokes of a letter in one ink, so many pixels `broader` on every
+    /// side than the pen makes them.
+    fn strokes(&self, letter: &Letter, ink: Pixel, broader: i32) -> Surface {
+        let (width, margin) = (self.width(letter), self.margin());
+        let below = if letter.hangs { self.height / 3 } else { 0 };
         let mut picture = Surface::new(
             (width + 2 * margin) as usize,
-            (height + hang + 2 * margin) as usize,
+            (self.height + below + 2 * margin) as usize,
         );
-        let place = |pixel: usize| pixel as f32 + 0.5 - margin as f32;
-        // How far the middle of each pixel is outside the letter; no further is
-        // measured than its line reaches.
-        let mut outside = vec![f32::MAX; picture.pixels().len()];
-        let half = self.thick as f32 / 2.0;
-        for piece in
-            letter.strokes.iter().flat_map(|stroke| self.pieces(stroke))
-        {
-            let [columns, rows] = piece.reach().map(|(from, to)| {
-                let [first, last] =
-                    [from - half, to + half + 2.0 * margin as f32]
-                        .map(|at| at.max(0.0) as usize);
-                first..last
-            });
-            for (row, pixels) in outside
-                .chunks_exact_mut(picture.width())
-                .enumerate()
-                .take(rows.end)
-                .skip(rows.start)
-            {
-                for (column, nearest) in pixels
-                    .iter_mut()
-                    .enumerate()
-                    .take(columns.end)
-                    .skip(columns.start)
-                {
-                    *nearest = nearest
-                        .min(piece.outside([place(column), place(row)], half));
-                }
-            }
+        let mut room = picture.bounds();
+        if !letter.hangs {
+            // What goes on past the letter's own room is cut off flat.
+            room = room.grown(broader - margin);
         }
-        for (row, distances) in
-            outside.chunks_exact(picture.width()).enumerate()
+        let half = self.thick as f32 / 2.0;
+        let reach = half + broader as f32 + 1.0;
+        for segment in
+            letter.strokes.iter().flat_map(|stroke| self.segments(stroke))
         {
-            let y = place(row);
-            for ((column, pixel), mut away) in picture
-                .row_mut(row)
-                .iter_mut()
-                .enumerate()
-                .zip(distances.iter().copied())
-            {
-                if !letter.hangs {
-                    // Whatever goes on past the letter's own room is cut off
-                    // flat.
-                    let x = place(column);
-                    away = away
-                        .max(-x)
-                        .max(x - width as f32)
-                        .max(-y)
-                        .max(y - height as f32);
-                }
-                *pixel = over(
-                    scaled(EDGE_INK, covered(away - self.edge as f32)),
-                    scaled(WHITE, covered(away)),
-                );
-            }
+            let near = segment.room(reach).moved(margin, margin);
+            picture.for_each_within(near.intersection(room), |at, pixel| {
+                let at = at.map(|at| at - margin as f32);
+                let outside = segment.outside(at, half) - broader as f32;
+                // Where two segments meet, the one counts that covers more of
+                // the pixel. It is the greater number: how much a pixel covers
+                // is the highest part of it.
+                *pixel = scaled(ink, covered(outside)).max(*pixel);
+            });
         }
         picture
     }
 
-    /// A letter as the strokes of an SVG path, so many columns in: for words
-    /// that a page writes without the game. Slanted strokes go on past its top
-    /// and its foot, where the edge of the page's picture cuts them.
-    #[cfg(test)]
-    pub fn path(&self, letter: &Letter, column: i32) -> String {
-        let short = |number: f32| (number * 10.0).round() / 10.0;
-        let place = |[x, y]: Point| {
-            format!("{} {}", short(x + column as f32), short(y))
-        };
-        let mut path = String::new();
-        for pieces in letter.strokes.iter().map(|stroke| self.pieces(stroke)) {
-            for (piece, order) in pieces.iter().zip(0..) {
-                path += &match *piece {
-                    Piece::Line { from, way, length, .. } => {
-                        let room = if way[1] == 0.0 {
-                            0.0..=self.width(letter) as f32
-                        } else {
-                            f32::MIN..=f32::MAX
-                        };
-                        let [from, to] =
-                            [from, moved(from, way, length)].map(|[x, y]| {
-                                place([x.clamp(*room.start(), *room.end()), y])
-                            });
-                        if order == 0 {
-                            format!("M{from}L{to}")
-                        } else {
-                            format!("L{to}")
-                        }
-                    }
-                    Piece::Arc { centre, radius, from, to, .. } => {
-                        let clockwise = u8::from(cross(from, to) > 0.0);
-                        format!(
-                            "A{0} {0} 0 0 {clockwise} {1}",
-                            short(radius),
-                            place(moved(centre, to, 1.0))
-                        )
-                    }
-                };
-            }
+    /// A stroke as the pen goes: straight on from turn to turn, and round all
+    /// but the first and the last. A stroke that goes nowhere is a square dot.
+    fn segments(&self, stroke: &[Turn]) -> Vec<Segment> {
+        let half = self.thick as f32 / 2.0;
+        let place =
+            |turn: &Turn| turn.at.map(|at| half + self.pixels(at) as f32);
+        let mut places: Vec<Point> = stroke.iter().map(place).collect();
+        if let [[x, y]] = places[..] {
+            places = vec![[x, y - half], [x, y + half]];
         }
-        path
-    }
-
-    /// The pieces of a stroke, its turns made round. A stroke that goes nowhere
-    /// is a square dot.
-    fn pieces(&self, stroke: &[Turn]) -> Vec<Piece> {
-        let thick = self.thick as f32;
-        let place = |turn: &Turn| {
-            turn.at.map(|at| thick / 2.0 + self.pixels(at) as f32)
-        };
-        if let [dot] = stroke {
-            let from = moved(place(dot), [0.0, -1.0], thick / 2.0);
-            return vec![Piece::Line {
-                from,
-                way: [0.0, 1.0],
-                length: thick,
-                cut: [true; 2],
-            }];
-        }
-        let turns: Vec<(Point, f32)> = stroke
-            .iter()
-            .map(|turn| (place(turn), turn.radius * self.unit()))
-            .collect();
-        let last = turns.len() - 1;
-        let closed = turns[0].0 == turns[last].0;
-        let mut pieces = Vec::with_capacity(2 * turns.len());
-        let mut from = turns[0].0;
-        for (place, &(corner, radius)) in turns.iter().enumerate().skip(1) {
-            let mut to = corner;
-            let mut next = corner;
-            let mut arc = None;
-            if place < last && radius > 0.0 {
-                let [back, on] = [
-                    direction(corner, turns[place - 1].0).0,
-                    direction(corner, turns[place + 1].0).0,
-                ];
-                // From the angle between the two ways: how far from the corner
-                // the curve begins, and its centre is.
-                let cosine = dot(back, on);
-                let begins = radius * ((1.0 + cosine) / (1.0 - cosine)).sqrt();
-                let middle =
-                    direction([0.0; 2], [back[0] + on[0], back[1] + on[1]]).0;
-                let centre = moved(
-                    corner,
-                    middle,
-                    radius / ((1.0 - cosine) / 2.0).sqrt(),
-                );
-                (to, next) =
-                    (moved(corner, back, begins), moved(corner, on, begins));
-                let [first, last] = [to, next]
-                    .map(|end| [end[0] - centre[0], end[1] - centre[1]]);
-                arc = Some(Piece::Arc {
-                    centre,
-                    radius,
-                    from: first,
-                    to: last,
-                    corner,
-                });
-            }
-            let (way, length) = direction(from, to);
-            pieces.push(Piece::Line {
-                from,
-                way,
-                length,
-                cut: [place == 1 && !closed, place == last && !closed],
-            });
-            pieces.extend(arc);
+        let last = places.len() - 1;
+        // The ends of a stroke that comes back to where it began are joined.
+        let open = places[0] != places[last];
+        let mut segments = Vec::new();
+        let mut from = places[0];
+        for n in 1..last {
+            let bend = Bend::round(
+                [places[n - 1], places[n], places[n + 1]],
+                stroke[n].radius * self.unit(),
+            );
+            let [to, next] = bend.ends;
+            let cut = [open && n == 1, false];
+            segments.push(Segment::Line(Line::new([from, to], cut)));
+            segments.push(Segment::Bend(bend));
             from = next;
         }
-        pieces
+        let cut = [open && last == 1, open];
+        segments.push(Segment::Line(Line::new([from, places[last]], cut)));
+        segments
     }
 }
 
-impl Piece {
-    /// The columns and the rows it lies within, from and to.
-    fn reach(&self) -> [(f32, f32); 2] {
-        let points = match *self {
-            Piece::Line { from, way, length, .. } => {
-                [from, from, moved(from, way, length)]
+/// A piece of a stroke, by the middle of the pen.
+enum Segment {
+    Line(Line),
+    Bend(Bend),
+}
+
+/// Straight on from one point to another. An end that is cut is square; any
+/// other is round, and the next segment goes on from there.
+struct Line {
+    ends: [Point; 2],
+    cut: [bool; 2],
+    way: Point,
+    length: f32,
+}
+
+/// Round a corner, along a part of a circle.
+struct Bend {
+    ends: [Point; 2],
+    corner: Point,
+    centre: Point,
+    radius: f32,
+}
+
+impl Segment {
+    /// The pixels within reach of it.
+    fn room(&self, reach: f32) -> Rect {
+        match self {
+            Segment::Line(Line { ends, .. }) => Rect::around(ends, reach),
+            Segment::Bend(Bend { ends: [from, to], corner, .. }) => {
+                Rect::around(&[*from, *corner, *to], reach)
             }
-            Piece::Arc { centre, from, to, corner, .. } => {
-                [moved(centre, from, 1.0), moved(centre, to, 1.0), corner]
-            }
-        };
-        [0, 1].map(|axis| {
-            let along = points.map(|point| point[axis]);
-            (
-                along.into_iter().fold(f32::MAX, f32::min),
-                along.into_iter().fold(f32::MIN, f32::max),
-            )
-        })
+        }
     }
 
-    /// How far a point is outside this piece of a stroke `half` a pen to each
-    /// side; within it, less than nothing.
+    /// How far a point is outside a stroke that goes along here, `half` a pen
+    /// to each side; within it, less than nothing.
     fn outside(&self, point: Point, half: f32) -> f32 {
-        match *self {
-            Piece::Line { from, way, length, cut } => {
-                let off = [point[0] - from[0], point[1] - from[1]];
-                let along = dot(off, way);
-                let beyond = |square: bool| {
-                    let ends = [-along, along - length].into_iter().zip(cut);
-                    ends.filter(|(_, cut)| *cut == square)
-                        .fold(f32::MIN, |most, (end, _)| most.max(end))
-                };
-                let aside =
-                    length_of([beyond(false).max(0.0), cross(off, way)]) - half;
-                let ahead = beyond(true);
-                if aside > 0.0 && ahead > 0.0 {
-                    length_of([aside, ahead])
-                } else {
-                    aside.max(ahead)
-                }
-            }
-            Piece::Arc { centre, radius, from, to, .. } => {
-                let off = [point[0] - centre[0], point[1] - centre[1]];
-                let turning = cross(from, to).signum();
-                // Beyond its ends the lines it joins are nearer.
-                let between = cross(from, off) * turning >= 0.0
-                    && cross(off, to) * turning >= 0.0;
-                if between {
-                    (length_of(off) - radius).abs() - half
-                } else {
-                    f32::MAX
-                }
-            }
+        match self {
+            Segment::Line(line) => line.outside(point, half),
+            Segment::Bend(bend) => bend.outside(point, half),
+        }
+    }
+}
+
+impl Line {
+    fn new(ends: [Point; 2], cut: [bool; 2]) -> Line {
+        let [from, to] = ends;
+        let (way, length) = (direction(from, to), length_of(from_to(from, to)));
+        Line { ends, cut, way, length }
+    }
+
+    fn outside(&self, point: Point, half: f32) -> f32 {
+        let off = from_to(self.ends[0], point);
+        let along = dot(off, self.way);
+        let (before, after) = (-along, along - self.length);
+        // How far it is beyond the ends that are round, and beyond those that
+        // are cut.
+        let (round, square) = match self.cut {
+            [false, false] => (before.max(after), f32::MIN),
+            [true, false] => (after, before),
+            [false, true] => (before, after),
+            [true, true] => (f32::MIN, before.max(after)),
+        };
+        let aside = length_of([round.max(0.0), cross(off, self.way)]) - half;
+        if aside > 0.0 && square > 0.0 {
+            length_of([aside, square])
+        } else {
+            aside.max(square)
+        }
+    }
+}
+
+impl Bend {
+    /// The bend of this radius that somebody makes who goes from the first of
+    /// three points towards the second and on to the third.
+    fn round([before, corner, after]: [Point; 3], radius: f32) -> Bend {
+        let ways = [before, after].map(|end| direction(corner, end));
+        let [back, on] = ways;
+        let inwards = direction([0.0; 2], [back[0] + on[0], back[1] + on[1]]);
+        // The angle between the two ways tells how far from the corner the
+        // circle touches them, and how far away its centre is.
+        let cosine = dot(back, on);
+        let touches = radius * ((1.0 + cosine) / (1.0 - cosine)).sqrt();
+        let away = radius / ((1.0 - cosine) / 2.0).sqrt();
+        Bend {
+            ends: ways.map(|way| moved(corner, way, touches)),
+            corner,
+            centre: moved(corner, inwards, away),
+            radius,
+        }
+    }
+
+    fn outside(&self, point: Point, half: f32) -> f32 {
+        let [from, to] = self.ends.map(|end| from_to(self.centre, end));
+        let off = from_to(self.centre, point);
+        let turning = cross(from, to).signum();
+        let between = cross(from, off) * turning >= 0.0
+            && cross(off, to) * turning >= 0.0;
+        if between {
+            (length_of(off) - self.radius).abs() - half
+        } else {
+            // Beyond its ends the lines that it joins are nearer.
+            f32::MAX
         }
     }
 }
@@ -307,8 +237,56 @@ mod tests {
     const HEAVY: Pen = Pen { height: 40, thick: 9, edge: 3 };
     const LIGHT: Pen = Pen { height: 21, thick: 3, edge: 2 };
 
+    impl Pen {
+        /// A letter as the strokes of an SVG path, so many columns in: for
+        /// words that a page writes without the game. Slanted strokes go on
+        /// past its top and its foot, where the edge of the page's picture cuts
+        /// them.
+        pub(crate) fn path(&self, letter: &Letter, column: i32) -> String {
+            let short = |number: f32| (number * 10.0).round() / 10.0;
+            let place = |[x, y]: Point| {
+                format!("{} {}", short(x + column as f32), short(y))
+            };
+            let mut path = String::new();
+            for segments in
+                letter.strokes.iter().map(|stroke| self.segments(stroke))
+            {
+                for (segment, order) in segments.iter().zip(0..) {
+                    path += &match segment {
+                        Segment::Line(line) => {
+                            let room = if line.way[1] == 0.0 {
+                                0.0..=self.width(letter) as f32
+                            } else {
+                                f32::MIN..=f32::MAX
+                            };
+                            let [from, to] = line.ends.map(|[x, y]| {
+                                place([x.clamp(*room.start(), *room.end()), y])
+                            });
+                            if order == 0 {
+                                format!("M{from}L{to}")
+                            } else {
+                                format!("L{to}")
+                            }
+                        }
+                        Segment::Bend(bend) => {
+                            let [from, to] =
+                                bend.ends.map(|end| from_to(bend.centre, end));
+                            let clockwise = u8::from(cross(from, to) > 0.0);
+                            format!(
+                                "A{0} {0} 0 0 {clockwise} {1}",
+                                short(bend.radius),
+                                place(bend.ends[1])
+                            )
+                        }
+                    };
+                }
+            }
+            path
+        }
+    }
+
     fn drawn(pen: Pen, character: char) -> Surface {
-        pen.draw(&LETTERS[place_of(character).expect("it is a letter")].1)
+        pen.draw(&LETTERS[place_of(character).expect("it is a letter")])
     }
 
     /// How much ink there is at each pixel of a row of a letter, its margins
@@ -326,8 +304,8 @@ mod tests {
     #[test]
     fn every_letter_keeps_to_its_picture_and_has_ink() {
         for pen in [HEAVY, LIGHT, Pen { height: 80, thick: 18, edge: 4 }] {
-            for (character, letter) in &LETTERS {
-                let picture = pen.draw(letter);
+            for letter in &LETTERS {
+                let (character, picture) = (letter.character, pen.draw(letter));
                 let last = picture.width() - 1;
                 let sides = picture
                     .rows()

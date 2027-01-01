@@ -17,7 +17,7 @@ use super::livery::{Dress, Livery};
 use super::posture::{Leg, Posture, Wing};
 use crate::art::decode;
 use crate::gfx::colour::{CLEAR, PAIR, alpha, mix, over, rgb, scaled};
-use crate::gfx::plane::{direction, length_of};
+use crate::gfx::plane::{direction, from_to, length_of};
 use crate::gfx::{Affine, Pixel, Point, Rect, Surface};
 use std::f32::consts::TAU;
 use std::ops::Range;
@@ -400,7 +400,8 @@ impl Stage<'_> {
         let corners =
             [[0.0, -most], [w, -most], [0.0, h + most], [w, h + most]]
                 .map(|corner| place.of(corner));
-        let area = around(&corners).intersection(self.picture.bounds());
+        let area =
+            Rect::around(&corners, 0.0).intersection(self.picture.bounds());
         self.painted = if self.painted.is_empty() {
             area
         } else {
@@ -458,13 +459,13 @@ impl Stage<'_> {
             Part::Shank,
             Part::Shank.piece().stout(
                 knee,
-                direction(knee, ankle).0,
+                direction(knee, ankle),
                 below_the_knee,
             ),
         );
         self.lay(
             Part::Thigh,
-            Part::Thigh.piece().stout(hip, direction(hip, knee).0, above_it),
+            Part::Thigh.piece().stout(hip, direction(hip, knee), above_it),
         );
     }
 
@@ -502,10 +503,10 @@ impl Stage<'_> {
 /// Where the knee and the ankle are of a leg that hangs from this hip and
 /// reaches for this ankle: there, or as near as its bones let it come.
 fn bent(hip: Point, ankle: Point) -> [Point; 2] {
-    let [thigh, shank] =
-        BONES.map(|[from, to]| length_of([to[0] - from[0], to[1] - from[1]]));
-    let (way, far) = direction(hip, ankle);
-    let far = far.clamp((thigh - shank).abs() + 1.0, thigh + shank - 0.5);
+    let [thigh, shank] = BONES.map(|[from, to]| length_of(from_to(from, to)));
+    let way = direction(hip, ankle);
+    let far = length_of(from_to(hip, ankle))
+        .clamp((thigh - shank).abs() + 1.0, thigh + shank - 0.5);
     // The two bones and the way between their ends are a triangle, and a bird's
     // leg bends backwards.
     let before = (thigh * thigh + far * far - shank * shank) / (2.0 * far);
@@ -584,25 +585,6 @@ fn fixed(place: Point) -> [i32; 2] {
     place.map(|part| (part * PARTS) as i32)
 }
 
-/// The smallest rectangle of whole pixels around some points.
-fn around(points: &[Point]) -> Rect {
-    let least = |axis: usize| {
-        points
-            .iter()
-            .map(|point| point[axis])
-            .fold(f32::INFINITY, f32::min)
-            .floor() as i32
-    };
-    let most = |axis: usize| {
-        points
-            .iter()
-            .map(|point| point[axis])
-            .fold(f32::NEG_INFINITY, f32::max)
-            .ceil() as i32
-    };
-    Rect::new(least(0), least(1), most(0) - least(0), most(1) - least(1))
-}
-
 /// Paint with this much of the night, of 255, lying on it. It covers as much as
 /// it did.
 const fn in_the_shade(paint: Pixel, strength: u32) -> Pixel {
@@ -618,7 +600,7 @@ mod tests {
     use crate::gfx::colour::unpack;
 
     fn far_apart(a: Point, b: Point) -> f32 {
-        length_of([a[0] - b[0], a[1] - b[1]])
+        length_of(from_to(b, a))
     }
 
     #[test]

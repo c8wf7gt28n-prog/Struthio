@@ -11,7 +11,7 @@ use super::signs::{cross, hoop};
 use super::theme::Theme;
 use crate::flight::{Mark, Profile};
 use crate::gfx::colour::{mix, scaled};
-use crate::gfx::plane::{direction, dot, length_of};
+use crate::gfx::plane::{distance_to_line, from_to, length_of};
 use crate::gfx::{Pixel, Point, Rect, Stamp, Surface, Typeface};
 
 static SMALL: Typeface = Typeface::light(18);
@@ -206,10 +206,8 @@ fn draw_line(
                 .clone()
                 .zip(near.clone().skip(1))
                 .map(|(from, to)| [point(from), point(to)]);
-            ends.map(|ends| away(at, ends)).fold(
-                length_of([at[0] - point(column)[0], at[1] - point(column)[1]]),
-                f32::min,
-            )
+            ends.map(|ends| distance_to_line(at, ends))
+                .fold(length_of(from_to(point(column), at)), f32::min)
         };
         let tip = drawn < levels.len() && drawn - column < TIP as usize;
         let ink = if tip {
@@ -220,14 +218,6 @@ fn draw_line(
         let room = Rect::new(x, top as i32 - 3, 1, (foot - top) as i32 + 7);
         frame.brush(room, |at| from_the_line(at) - LINE_HALF, |_| ink);
     }
-}
-
-/// How far a point is from the nearest one between two others.
-fn away(at: Point, [from, to]: [Point; 2]) -> f32 {
-    let (way, length) = direction(from, to);
-    let off = [at[0] - from[0], at[1] - from[1]];
-    let nearest = dot(off, way).clamp(0.0, length);
-    length_of([off[0] - way[0] * nearest, off[1] - way[1] * nearest])
 }
 
 /// The row of the frame at which the line is in every column of the chart.
