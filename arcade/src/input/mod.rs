@@ -643,7 +643,7 @@ mod tests {
             Signal::Stored { key: "records".into(), value: "{}".into() },
             Signal::Forgetful,
             Signal::Entropy(7),
-            Signal::Viewport { width: 390.0, height: 844.0 },
+            Signal::Room { width: 390.0, height: 844.0 },
             Signal::Focus(true),
             Signal::MusicAt(12.5),
         ];

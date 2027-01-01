@@ -3,7 +3,6 @@
 //! and this one agree on the record. New beside it is a table of the ten
 //! best, which starts out holding whatever record the old game left.
 use super::json::{Json, LARGEST_NUMBER};
-use crate::host::VERSION;
 use crate::sim::State;
 
 /// One finished run, as the table shows it.
@@ -87,11 +86,14 @@ impl Entry {
             ("round", Json::Number(self.round)),
             ("kills", Json::Number(self.rivals)),
             ("deaths", Json::Number(self.deaths)),
-            ("build", Json::Text(format!("STRUTHIO-ARCADE-{VERSION}"))),
+            ("build", Json::Text(BUILD.to_string())),
             ("date", Json::Text(self.date.clone())),
         ])
     }
 }
+
+/// Who wrote a record: the game, and which version of it.
+const BUILD: &str = concat!("STRUTHIO-ARCADE-", env!("CARGO_PKG_VERSION"));
 
 /// Where a finished run came in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -324,7 +326,7 @@ mod tests {
             daily: true,
         });
         let expected = format!(
-            r#"{{"best":{{"score":4250,"round":2,"kills":9,"deaths":3,"build":"STRUTHIO-ARCADE-{VERSION}","date":"2026-12-25"}},"theirs":[1,2]}}"#
+            r#"{{"best":{{"score":4250,"round":2,"kills":9,"deaths":3,"build":"{BUILD}","date":"2026-12-25"}},"theirs":[1,2]}}"#
         );
         assert_eq!(records.old_records_text(), expected);
     }

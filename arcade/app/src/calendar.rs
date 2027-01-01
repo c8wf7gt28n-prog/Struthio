@@ -12,6 +12,7 @@ pub fn today() -> String {
         libc::localtime_r(&now, &mut date);
         date
     };
+    // C counts the years from 1900, and the months from 0.
     format!(
         "{:04}-{:02}-{:02}",
         date.tm_year + 1900,

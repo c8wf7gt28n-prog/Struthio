@@ -5,8 +5,10 @@
 //! on behind both. Only a phone held sideways has no room for a deck: there
 //! the wings lie over the foot of the playfield.
 use crate::gfx::Rect;
-use crate::host::{FRAME_WIDTH, PLAYFIELD_HEIGHT, TALLEST_FRAME};
+use crate::host::{FRAME_WIDTH, TALLEST_FRAME};
 
+/// Rows of the playfield, which is two by three.
+const PLAYFIELD_ROWS: i32 = 1152;
 /// Rows of the strip the HUD is drawn on.
 pub const HUD_ROWS: i32 = 112;
 /// The fewest rows a deck for thumbs may have: a wing, and a margin around it.
@@ -53,7 +55,7 @@ impl Layout {
     /// player flaps by touch and needs somewhere to do it.
     pub fn fit(width: f32, height: f32, thumbs: bool) -> Layout {
         let across = FRAME_WIDTH as i32;
-        let shortest = HUD_ROWS + PLAYFIELD_HEIGHT as i32;
+        let shortest = HUD_ROWS + PLAYFIELD_ROWS;
         let shaped = if width > 0.0 && height > 0.0 {
             (FRAME_WIDTH as f32 * height / width).round() as i32
         } else {
@@ -66,7 +68,7 @@ impl Layout {
             shortest
         };
         let rows = shaped.clamp(least, TALLEST_FRAME as i32);
-        let playfield = Rect::new(0, HUD_ROWS, across, PLAYFIELD_HEIGHT as i32);
+        let playfield = Rect::new(0, HUD_ROWS, across, PLAYFIELD_ROWS);
         let deck = Rect::new(0, shortest, across, rows - shortest);
 
         // With a deck a wing is its half of the deck; without one, its half of

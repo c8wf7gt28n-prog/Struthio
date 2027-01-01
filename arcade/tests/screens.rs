@@ -47,7 +47,7 @@ impl Visit {
         }
         remembered.into_iter().for_each(|signal| game.signal(signal));
         game.signal(Signal::Entropy(5));
-        game.signal(Signal::Viewport { width: 390.0, height: 844.0 });
+        game.signal(Signal::Room { width: 390.0, height: 844.0 });
         let mut visit = Visit {
             game,
             now_ms: 0.0,
@@ -214,7 +214,7 @@ fn a_run_flown_for(ticks: usize) -> Vec<Signal> {
 fn his_name_gives_way_to_the_title_by_itself() {
     let mut game = Struthio::new();
     game.signal(flag("touch", "1"));
-    game.signal(Signal::Viewport { width: 390.0, height: 844.0 });
+    game.signal(Signal::Room { width: 390.0, height: 844.0 });
     let mut visit = Visit {
         game,
         now_ms: 0.0,
@@ -321,7 +321,7 @@ fn turning_the_phone_pauses_the_run() {
     let mut visit = Visit::with(Vec::new());
     visit.press("Enter");
     visit.wait(30);
-    visit.game.signal(Signal::Viewport { width: 844.0, height: 390.0 });
+    visit.game.signal(Signal::Room { width: 844.0, height: 390.0 });
     visit.wait(2);
     assert_eq!(visit.screens(), ["PAUSED"]);
 }

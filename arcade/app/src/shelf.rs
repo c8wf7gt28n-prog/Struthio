@@ -26,22 +26,14 @@ impl Shelf {
     /// All there is on it: keys, and what each holds.
     pub fn everything(&self) -> Vec<(String, String)> {
         let Ok(files) = fs::read_dir(&self.folder) else { return Vec::new() };
-        let mut kept: Vec<(String, String)> = files
-            .filter_map(|file| {
-                let path = file.ok()?.path();
-                let key = path.file_name()?.to_str()?.to_string();
-                Some((
-                    self.place(&key).ok().map(|_| key)?,
-                    fs::read_to_string(path).ok()?,
-                ))
-            })
-            .collect();
+        let mut kept: Vec<_> =
+            files.filter_map(|file| contents(&file.ok()?.path())).collect();
         kept.sort();
         kept
     }
 
-    /// Keeps `value` under `key`. Whatever happens on the way, there is always
-    /// either the old value or the new one.
+    /// Keeps `value` under `key`. Wherever the app is stopped on the way, there
+    /// is either the old value or the new one.
     pub fn store(&self, key: &str, value: &str) -> io::Result<()> {
         let place = self.place(key)?;
         let unfinished = self.folder.join(format!("{key}{UNFINISHED}"));
@@ -57,25 +49,31 @@ impl Shelf {
         }
     }
 
-    /// The file for a key. Keys are the game's own, plain words with dots
-    /// between them, and so good names for files.
+    /// The file for a key.
     fn place(&self, key: &str) -> io::Result<PathBuf> {
-        let plain = key
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte));
-        if plain
-            && !key.is_empty()
-            && !key.starts_with('.')
-            && !key.ends_with(UNFINISHED)
-        {
-            Ok(self.folder.join(key))
-        } else {
-            Err(io::Error::new(
-                ErrorKind::InvalidInput,
-                format!("{key:?} is no key"),
-            ))
+        if !is_a_key(key) {
+            let refused = format!("{key:?} is no key");
+            return Err(io::Error::new(ErrorKind::InvalidInput, refused));
         }
+        Ok(self.folder.join(key))
     }
+}
+
+/// Keys are the game's own, plain words with dots between them, and so good
+/// names for files.
+fn is_a_key(name: &str) -> bool {
+    let is_plain =
+        |byte: u8| byte.is_ascii_alphanumeric() || b"._-".contains(&byte);
+    !name.is_empty()
+        && name.bytes().all(is_plain)
+        && !name.starts_with('.')
+        && !name.ends_with(UNFINISHED)
+}
+
+/// The key that a file is named by and the value in it, if it is the game's.
+fn contents(file: &Path) -> Option<(String, String)> {
+    let key = file.file_name()?.to_str().filter(|name| is_a_key(name))?;
+    Some((key.to_string(), fs::read_to_string(file).ok()?))
 }
 
 #[cfg(test)]

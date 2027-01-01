@@ -4,35 +4,13 @@
 //! the same in a browser, in a test and in a tool that writes pictures to disk.
 use crate::gfx::Surface;
 
-/// The version the title screen and the saves carry.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// Every frame is this many pixels wide: three to each of the 256 across the
-/// world.
-pub const FRAME_WIDTH: usize = 768;
-/// The shortest frame, two by three: the playfield and nothing else.
-pub const PLAYFIELD_HEIGHT: usize = 1152;
-/// The tallest frame. On a phone held upright the frame grows to fill the
-/// screen: the HUD moves above the playfield and the wings sit below it.
-pub const TALLEST_FRAME: usize = 1664;
-
-/// A picture for the host to show.
-#[derive(Clone, Copy, Debug)]
-pub struct Frame<'a> {
-    pub picture: &'a Surface,
-    /// How many rows, from the top, may differ from the last frame's: the rest
-    /// need not be shown again.
-    pub fresh_rows: usize,
-}
-
 /// A game a host can run.
 pub trait Game {
     /// Something happened outside.
     fn signal(&mut self, signal: Signal);
 
     /// Advances the game to `now_ms`, on any steady millisecond clock, and
-    /// returns the picture if it differs from the last one returned. Its
-    /// width is `FRAME_WIDTH`; its height follows the last `Viewport`.
+    /// returns the picture if it differs from the last one returned.
     fn frame(&mut self, now_ms: f64) -> Option<Frame<'_>>;
 
     /// What the host should do now, oldest first. Each request is handed over
@@ -40,11 +18,29 @@ pub trait Game {
     fn requests(&mut self) -> Vec<Request>;
 }
 
+/// A picture for the host to show. It is `FRAME_WIDTH` wide, and as tall as
+/// suits the last `Room`.
+#[derive(Clone, Copy, Debug)]
+pub struct Frame<'a> {
+    pub picture: &'a Surface,
+    /// How many rows, from the top, may differ from the last frame's: the rest
+    /// need not be shown again. All of them, if the frame is taller or shorter
+    /// than the last.
+    pub fresh_rows: usize,
+}
+
+/// Every frame is this many pixels wide: three to each of the 256 across the
+/// world.
+pub const FRAME_WIDTH: usize = 768;
+/// The tallest frame has the shape of a phone held upright, 9 by 19.5.
+pub const TALLEST_FRAME: usize = 1664;
+
 /// What a host tells the game.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Signal {
     /// A switch from whoever launched the game, such as `desk` or `seed=7` in
-    /// a page address. All of them arrive before the first frame.
+    /// a page address. All of them arrive before the first frame, and `date`
+    /// again whenever the player is back: it may be another by then.
     Flag { name: String, value: String },
     /// Something remembered from an earlier visit. All of them arrive before
     /// the first frame.
@@ -57,19 +53,19 @@ pub enum Signal {
     Entropy(u32),
     /// The room the frame will be shown in, in any unit: only its shape
     /// matters.
-    Viewport { width: f32, height: f32 },
+    Room { width: f32, height: f32 },
     /// A finger, pen or mouse. The position is in frame pixels and may lie
     /// outside the frame, where the host shows bars around it.
     Pointer { id: u32, phase: Phase, tool: Tool, x: f32, y: f32 },
     /// A key, by its `KeyboardEvent.code` name: "ArrowLeft", "KeyA", "Space".
     Key { code: String, down: bool, repeat: bool },
-    /// One controller as it reads now, sent every frame while it is connected.
-    /// Bit `n` of `buttons` is button `n`; `standard` says the layout is the
-    /// W3C standard gamepad.
+    /// One controller as it reads now, sent every frame while it is connected,
+    /// or whenever it changes. Bit `n` of `buttons` is button `n`; `standard`
+    /// says the layout is the W3C standard gamepad.
     Pad { index: u8, standard: bool, buttons: u32, axes: Vec<f32> },
     /// A controller was unplugged.
     PadGone { index: u8 },
-    /// The game came to the front (`true`) or was hidden (`false`).
+    /// The player looks at the game again (`true`), or elsewhere (`false`).
     Focus(bool),
     /// Where the music loop is, in milliseconds from its start, sent every
     /// frame while it plays.
@@ -79,16 +75,6 @@ pub enum Signal {
     KeepsPictures(bool),
     /// The host was packed with what comes with the game, and can hand it over.
     HasExtras,
-}
-
-/// What comes with the game where it is sold: the host has the files, and the
-/// game offers them.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Extra {
-    /// The book of its source.
-    Book,
-    /// The kit to make a stencil for the thumbs, for any phone.
-    Stencil,
 }
 
 /// The life of one touch.
@@ -151,4 +137,14 @@ pub struct Music {
     pub brightness: f32,
     /// How long the glide takes.
     pub glide_ms: u16,
+}
+
+/// What comes with the game where it is sold: the host has the files, and the
+/// game offers them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Extra {
+    /// The book of its source.
+    Book,
+    /// The kit to make a stencil for the thumbs, for any phone.
+    Stencil,
 }

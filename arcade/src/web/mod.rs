@@ -2,43 +2,47 @@
 //! writes what happened into the inbox, asks for a frame, copies the picture
 //! to a canvas, and reads what the game asks of it from the outbox.
 //!
-//! The module imports nothing, so it starts with an empty import object, and
-//! there is no graphics card anywhere on the path: a frame is bytes in memory.
+//! The module imports nothing: all it can do is answer. There is no graphics
+//! card anywhere on the path either: a frame is bytes in memory.
 //!
-//! | The page calls              | and the game                                              |
-//! |-----------------------------|-----------------------------------------------------------|
-//! | `struthio_start()`          | comes to life                                             |
-//! | `struthio_inbox(len)`       | makes room for `len` bytes and says where                 |
-//! | `struthio_signals(len)`     | reads the signals written there (see `wire`)              |
-//! | `struthio_frame(now_ms)`    | advances, and answers 1 if there is a new picture         |
-//! | `struthio_picture()`        | says where the picture's pixels are: RGBA, row by row     |
-//! | `struthio_width()`, `_height()` | says how large the picture is                         |
-//! | `struthio_fresh_rows()`     | says how many of its rows, from the top, may have changed |
-//! | `struthio_requests()`       | writes its requests to the outbox and says how many bytes |
-//! | `struthio_outbox()`         | says where the outbox is                                  |
-//! | `struthio_trouble()`, `_trouble_len()` | says, after a trap, what went wrong            |
-#![allow(unsafe_code)] // Only for `#[unsafe(no_mangle)]`: the page finds these functions by name.
+//! | The page calls           | and the game                                 |
+//! |--------------------------|----------------------------------------------|
+//! | `struthio_start()`       | comes to life                                |
+//! | `struthio_inbox(len)`    | makes room for so many bytes, and says where |
+//! | `struthio_signals()`     | reads the signals written there              |
+//! | `struthio_frame(now_ms)` | plays on, and says if there is a new picture |
+//! | `struthio_picture()`     | says where its pixels are: RGBA, row by row  |
+//! | `struthio_width()`       | says how many there are in a row             |
+//! | `struthio_height()`      | says how many rows there are                 |
+//! | `struthio_fresh_rows()`  | says how many, from the top, may be new      |
+//! | `struthio_requests()`    | writes its requests, and says how many bytes |
+//! | `struthio_outbox()`      | says where they are                          |
+//! | `struthio_trouble()`     | says, after a trap, where its last words are |
+//! | `struthio_trouble_len()` | says how many bytes they have                |
+// Only for `#[unsafe(no_mangle)]`: the page finds these functions by name.
+#![allow(unsafe_code)]
 
-pub mod wire;
+mod wire;
 
 use crate::game::Struthio;
+use crate::gfx::Pixel;
 use crate::host::{Frame, Game};
 use std::cell::RefCell;
 
 /// Everything the page talks to.
 #[derive(Default)]
 struct Page {
-    game: Option<Struthio>,
+    game: Struthio,
     inbox: Vec<u8>,
     outbox: Vec<u8>,
-    picture: Picture,
+    shown: Shown,
 }
 
-/// Where the last picture is in memory, how large it is, and how much of it is
-/// new.
-#[derive(Clone, Copy, Default)]
-struct Picture {
-    at: usize,
+/// The last picture: where its pixels are in memory, how large it is, and how
+/// much of it is new.
+#[derive(Default)]
+struct Shown {
+    pixels: *const Pixel,
     width: usize,
     height: usize,
     fresh_rows: usize,
@@ -46,90 +50,74 @@ struct Picture {
 
 thread_local! {
     static PAGE: RefCell<Page> = RefCell::default();
+    /// Apart from the page, which is still held by whatever went wrong.
     static TROUBLE: RefCell<String> = RefCell::default();
-}
-
-fn with_game<T: Default>(act: impl FnOnce(&mut Page, &mut Struthio) -> T) -> T {
-    PAGE.with_borrow_mut(|page| match page.game.take() {
-        Some(mut game) => {
-            let answer = act(page, &mut game);
-            page.game = Some(game);
-            answer
-        }
-        None => T::default(),
-    })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn struthio_start() {
-    std::panic::set_hook(Box::new(|panic| {
-        TROUBLE.with_borrow_mut(|trouble| *trouble = panic.to_string())
-    }));
-    PAGE.with_borrow_mut(|page| page.game = Some(Struthio::new()));
+    std::panic::set_hook(Box::new(|panic| TROUBLE.set(panic.to_string())));
+    PAGE.set(Page::default());
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_inbox(len: u32) -> *mut u8 {
+pub extern "C" fn struthio_inbox(len: usize) -> *mut u8 {
     PAGE.with_borrow_mut(|page| {
-        page.inbox.clear();
-        page.inbox.resize(len as usize, 0);
+        page.inbox = vec![0; len];
         page.inbox.as_mut_ptr()
     })
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_signals(len: u32) {
-    with_game(|page, game| {
-        let written = &page.inbox[..page.inbox.len().min(len as usize)];
-        wire::signals(written)
-            .into_iter()
-            .for_each(|signal| game.signal(signal));
+pub extern "C" fn struthio_signals() {
+    PAGE.with_borrow_mut(|page| {
+        for signal in wire::signals(&page.inbox) {
+            page.game.signal(signal);
+        }
     });
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_frame(now_ms: f64) -> u32 {
-    with_game(|page, game| match game.frame(now_ms) {
-        Some(Frame { picture, fresh_rows }) => {
-            let at = picture.pixels().as_ptr() as usize;
-            page.picture = Picture {
-                at,
+pub extern "C" fn struthio_frame(now_ms: f64) -> bool {
+    PAGE.with_borrow_mut(|page| {
+        let frame = page.game.frame(now_ms);
+        if let Some(Frame { picture, fresh_rows }) = frame {
+            page.shown = Shown {
+                pixels: picture.pixels().as_ptr(),
                 width: picture.width(),
                 height: picture.height(),
                 fresh_rows,
             };
-            1
         }
-        None => 0,
+        frame.is_some()
     })
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_picture() -> usize {
-    PAGE.with_borrow(|page| page.picture.at)
+pub extern "C" fn struthio_picture() -> *const Pixel {
+    PAGE.with_borrow(|page| page.shown.pixels)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_width() -> u32 {
-    PAGE.with_borrow(|page| page.picture.width as u32)
+pub extern "C" fn struthio_width() -> usize {
+    PAGE.with_borrow(|page| page.shown.width)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_height() -> u32 {
-    PAGE.with_borrow(|page| page.picture.height as u32)
+pub extern "C" fn struthio_height() -> usize {
+    PAGE.with_borrow(|page| page.shown.height)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_fresh_rows() -> u32 {
-    PAGE.with_borrow(|page| page.picture.fresh_rows as u32)
+pub extern "C" fn struthio_fresh_rows() -> usize {
+    PAGE.with_borrow(|page| page.shown.fresh_rows)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_requests() -> u32 {
-    with_game(|page, game| {
-        page.outbox.clear();
-        wire::write(game.requests(), &mut page.outbox);
-        page.outbox.len() as u32
+pub extern "C" fn struthio_requests() -> usize {
+    PAGE.with_borrow_mut(|page| {
+        page.outbox = wire::bytes(page.game.requests());
+        page.outbox.len()
     })
 }
 
@@ -144,6 +132,6 @@ pub extern "C" fn struthio_trouble() -> *const u8 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn struthio_trouble_len() -> u32 {
-    TROUBLE.with_borrow(|trouble| trouble.len() as u32)
+pub extern "C" fn struthio_trouble_len() -> usize {
+    TROUBLE.with_borrow(|trouble| trouble.len())
 }

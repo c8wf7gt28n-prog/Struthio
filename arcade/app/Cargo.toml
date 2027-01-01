@@ -22,7 +22,9 @@ libc = "0.2"
 android-activity = { version = "0.6", features = ["native-activity"] }
 cpal = { version = "0.18", features = ["realtime"] }
 jni = "0.22"
-ndk = { version = "0.9", default-features = false, features = ["api-level-30", "bitmap", "nativewindow"] }
+ndk = { version = "0.9", default-features = false, features = [
+    "api-level-30", "bitmap", "nativewindow",
+] }
 ndk-sys = "0.6"
 
 # Apple's own frameworks, as they are.
@@ -30,26 +32,39 @@ ndk-sys = "0.6"
 block2 = "0.6"
 cpal = "0.18"
 objc2 = "0.6"
-objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
-objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColorSpace", "CGDataProvider", "CGImage"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = [
+    "std", "CFCGTypes",
+] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = [
+    "std", "CGColorSpace", "CGDataProvider", "CGImage",
+] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
-    "std", "block2", "NSArray", "NSData", "NSEnumerator", "NSError", "NSObject", "NSOperation", "NSPathUtilities", "NSRunLoop", "NSSet", "NSString",
+    "std", "block2", "NSArray", "NSData", "NSEnumerator", "NSError", "NSObject",
+    "NSOperation", "NSPathUtilities", "NSRunLoop", "NSSet", "NSString",
     "NSThread", "NSURL",
 ] }
 objc2-game-controller = { version = "0.3", default-features = false, features = [
-    "std", "GCController", "GCControllerAxisInput", "GCControllerButtonInput", "GCControllerDirectionPad", "GCControllerElement", "GCDevice",
+    "std", "GCController", "GCControllerAxisInput", "GCControllerButtonInput",
+    "GCControllerDirectionPad", "GCControllerElement", "GCDevice",
     "GCExtendedGamepad", "GCPhysicalInputProfile",
 ] }
 objc2-quartz-core = { version = "0.3", default-features = false, features = [
-    "std", "CADisplayLink", "CAFrameRateRange", "CALayer", "objc2-core-foundation",
+    "std", "CADisplayLink", "CAFrameRateRange", "CALayer",
+    "objc2-core-foundation",
 ] }
-objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionTypes"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = [
+    "std", "AVAudioSession", "AVAudioSessionTypes",
+] }
 objc2-ui-kit = { version = "0.3", default-features = false, features = [
-    "std", "block2", "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core",
-    "UIAccessibility", "UIAccessibilityConstants", "UIActivity", "UIActivityViewController", "UIApplication", "UIColor", "UIEvent",
-    "UIFeedbackGenerator", "UIGeometry", "UIImage", "UIImpactFeedbackGenerator", "UIKey", "UIKeyConstants", "UIOrientation", "UIPopoverPresentationController",
-    "UIPresentationController", "UIPress", "UIPressesEvent", "UIResponder", "UIScene", "UISceneOptions", "UISceneSession", "UITouch", "UIView",
-    "UIViewController", "UIWindow", "UIWindowScene",
+    "std", "block2", "objc2-core-foundation", "objc2-core-graphics",
+    "objc2-quartz-core", "UIAccessibility", "UIAccessibilityConstants",
+    "UIActivity", "UIActivityViewController", "UIApplication", "UIColor",
+    "UIEvent", "UIFeedbackGenerator", "UIGeometry", "UIImage",
+    "UIImpactFeedbackGenerator", "UIKey", "UIKeyConstants", "UIOrientation",
+    "UIPopoverPresentationController", "UIPresentationController", "UIPress",
+    "UIPressesEvent", "UIResponder", "UIScene", "UISceneOptions",
+    "UISceneSession", "UITouch", "UIView", "UIViewController", "UIWindow",
+    "UIWindowScene",
 ] }
 
 [lints.rust]

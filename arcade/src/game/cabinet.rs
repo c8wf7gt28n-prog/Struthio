@@ -46,7 +46,7 @@ impl Cabinet {
         match signal {
             Signal::Flag { name, value } => self.flag(name, value),
             Signal::Entropy(entropy) => self.seeds.entropy = (*entropy).max(1),
-            Signal::Viewport { width, height } => self.room = (*width, *height),
+            Signal::Room { width, height } => self.room = (*width, *height),
             Signal::Pointer { tool, .. } => self.mouse = *tool == Tool::Mouse,
             Signal::KeepsPictures(keeps) => self.keeps_pictures = *keeps,
             Signal::HasExtras => self.has_extras = true,
@@ -149,7 +149,7 @@ mod tests {
             x: 100.0,
             y: 700.0,
         };
-        assert!(!hear(Signal::Viewport { width: 393.0, height: 659.0 }));
+        assert!(!hear(Signal::Room { width: 393.0, height: 659.0 }));
         assert!(hear(press(Tool::Finger)));
         assert!(!hear(press(Tool::Mouse)));
         assert!(hear(press(Tool::Finger)));

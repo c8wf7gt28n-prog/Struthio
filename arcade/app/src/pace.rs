@@ -7,7 +7,7 @@ use std::time::Duration;
 const WITH_EASE: Duration = Duration::from_millis(5);
 
 /// So many more slow pictures than quick ones, and the phone is not up to it.
-/// While the game loads, all are slow.
+/// It takes so many because all are slow while the game loads.
 const TOO_MANY: u32 = 360;
 
 /// Pictures a second.

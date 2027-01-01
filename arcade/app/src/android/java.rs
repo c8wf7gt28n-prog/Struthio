@@ -1,5 +1,7 @@
 //! The part of Android that only speaks Java: just what the app has to say to
-//! it. Every item here is one of Android's own, under its own name.
+//! it. Every type here is Android's own or Java's, with its name there on the
+//! right. A method is called what it is called there, as Rust writes names:
+//! `get_window` is `getWindow`.
 use jni::bind_java_type;
 
 bind_java_type! {
@@ -129,7 +131,10 @@ bind_java_type! {
 bind_java_type! {
     pub VibrationEffect => android.os.VibrationEffect,
     methods {
-        static fn create_one_shot(milliseconds: jlong, amplitude: jint) -> VibrationEffect,
+        static fn create_one_shot(
+            milliseconds: jlong,
+            amplitude: jint,
+        ) -> VibrationEffect,
         static fn create_predefined(effect: jint) -> VibrationEffect,
     },
 }
@@ -145,7 +150,11 @@ bind_java_type! {
     pub GlobalSettings => android.provider.Settings::Global,
     type_map { ContentResolver => android.content.ContentResolver },
     methods {
-        static fn get_float(resolver: ContentResolver, name: JString, otherwise: jfloat) -> jfloat,
+        static fn get_float(
+            resolver: ContentResolver,
+            name: JString,
+            otherwise: jfloat,
+        ) -> jfloat,
     },
 }
 
@@ -160,7 +169,10 @@ bind_java_type! {
     },
     methods {
         non_null fn insert(into: Uri, values: ContentValues) -> Uri,
-        non_null fn open_file_descriptor(uri: Uri, mode: JString) -> ParcelFileDescriptor,
+        non_null fn open_file_descriptor(
+            uri: Uri,
+            mode: JString,
+        ) -> ParcelFileDescriptor,
     },
 }
 
@@ -219,7 +231,10 @@ bind_java_type! {
     },
     methods {
         fn add_flags(flags: jint) -> Intent,
-        static fn create_chooser(target: Intent, title: JCharSequence) -> Intent,
+        static fn create_chooser(
+            target: Intent,
+            title: JCharSequence,
+        ) -> Intent,
         fn put_extra(name: JString, value: Parcelable) -> Intent,
         fn set_type(kind: JString) -> Intent,
     },
