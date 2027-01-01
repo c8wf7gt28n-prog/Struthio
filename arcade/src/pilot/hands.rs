@@ -90,9 +90,8 @@ impl Pilot {
 }
 
 // Speeds are in subpixels a tick.
-/// It beats its wings to climb until it rises this fast: briskly on a long
-/// climb, where speed makes each beat go further, and gently when the aim is
-/// near...
+/// It beats its wings to climb until it rises this fast: gently, so that each
+/// beat goes far, but briskly on a long climb...
 const CLIMB_SPEED: i64 = 260;
 const LONG_CLIMB_SPEED: i64 = 440;
 const LONG_CLIMB_PX: i64 = 40;
