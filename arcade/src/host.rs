@@ -32,10 +32,7 @@ pub struct Frame<'a> {
 /// Every frame is this many pixels wide: three to each of the 256 across the
 /// world.
 pub const FRAME_WIDTH: usize = 768;
-/// The shortest frame, two by three: the playfield and nothing else.
-pub const PLAYFIELD_HEIGHT: usize = 1152;
-/// The tallest frame. On a phone held upright the frame grows to fill the
-/// screen: the HUD moves above the playfield and the wings sit below it.
+/// The tallest frame has the shape of a phone held upright, 9 by 19.5.
 pub const TALLEST_FRAME: usize = 1664;
 
 /// What a host tells the game.
@@ -68,7 +65,7 @@ pub enum Signal {
     Pad { index: u8, standard: bool, buttons: u32, axes: Vec<f32> },
     /// A controller was unplugged.
     PadGone { index: u8 },
-    /// The game came to the front (`true`) or was hidden (`false`).
+    /// The player looks at the game again (`true`), or elsewhere (`false`).
     Focus(bool),
     /// Where the music loop is, in milliseconds from its start, sent every
     /// frame while it plays.
