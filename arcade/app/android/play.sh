@@ -117,7 +117,11 @@ if [ -d extras ]; then
     look 22-the-stencil-is-saved 4
     press BACK
     # The files belong to the app, so only root may read them back.
-    adb root && adb wait-for-device && sleep 3
+    for _ in {1..20}; do
+        [ "$(timeout 10 adb shell id -u 2>/dev/null)" = 0 ] && break
+        timeout 20 adb root || true
+        sleep 3
+    done
     there=/data/media/0/Download/STRUTHIO
     adb shell ls -l $there
     for extra in extras/*; do
