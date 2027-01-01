@@ -123,16 +123,15 @@ pub(crate) const fn stopped(pair: u32) -> u32 {
 /// Each channel of `pixel` multiplied by the same channel of `by`: white
 /// changes nothing, a colour tints, and a low alpha fades.
 pub const fn tinted(pixel: Pixel, by: Pixel) -> Pixel {
-    const fn channel(pixel: Pixel, by: Pixel, at: u32) -> Pixel {
-        // Divided by 255 as a pair is, without the masks that keep two apart:
-        // the compiler does this for four pixels at a time.
-        let product = ((pixel >> at) & 0xFF) * ((by >> at) & 0xFF) + 128;
-        ((product + (product >> 8)) >> 8) << at
+    /// A pair of channels, each multiplied by its partner in the other pair.
+    const fn products(pair: u32, by: u32) -> u32 {
+        let right = (pair & 0xFF) * (by & 0xFF);
+        let left = ((pair >> 16) & 0xFF) * ((by >> 16) & 0xFF);
+        right | (left << 16)
     }
-    channel(pixel, by, 0)
-        | channel(pixel, by, 8)
-        | channel(pixel, by, 16)
-        | channel(pixel, by, 24)
+    let low = divided_by_255(products(pixel, by));
+    let high = divided_by_255(products(pixel >> 8, by >> 8));
+    low | (high << 8)
 }
 
 /// A colour between two: `from` at 0, `to` at 255.
