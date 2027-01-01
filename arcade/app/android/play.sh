@@ -116,9 +116,14 @@ if [ -d extras ]; then
     press DPAD_DOWN ENTER
     look 22-the-controller-is-saved 4
     press BACK
-    adb shell ls -l /sdcard/Download/STRUTHIO
-    adb exec-out cat "'/sdcard/Download/STRUTHIO/STRUTHIO The Source Code.pdf'" | cmp - extras/book.pdf
-    adb exec-out cat "'/sdcard/Download/STRUTHIO/STRUTHIO Twin 432 controller.zip'" | cmp - extras/controller.zip
+    # The files belong to the app, so only root may read them back.
+    adb root && adb wait-for-device && sleep 3
+    there=/data/media/0/Download/STRUTHIO
+    adb shell ls -l $there
+    for extra in extras/*; do
+        sum=$(sha256sum "$extra" | cut -d ' ' -f 1)
+        adb shell "sha256sum $there/*" | grep "$sum" || { echo "the player did not get $extra whole" && exit 1; }
+    done
 fi
 
 adb logcat -d -s RustStdoutStderr:V DEBUG:V AndroidRuntime:E | tee "$pictures/words.txt"
