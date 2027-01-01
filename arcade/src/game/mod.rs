@@ -131,7 +131,7 @@ impl Struthio {
             self.stage = Stage::On(Box::new(Arcade::new(
                 world,
                 title,
-                &instrument,
+                instrument,
                 &mut self.cabinet,
             )));
         }

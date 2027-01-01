@@ -58,13 +58,13 @@ fn main() -> std::io::Result<()> {
                 / samples.len() as f32)
                 .sqrt();
         let ms = instrument.length_ms(sound);
+        let name = format!("{sound:?}");
         println!(
-            "{:<12} {:>8} {ms:>8.0} {peak:>7.3} {loudness:>9.4}",
-            sound.name(),
+            "{name:<12} {:>8} {ms:>8.0} {peak:>7.3} {loudness:>9.4}",
             samples.len()
         );
         write_wav(
-            &directory.join("audio").join(format!("{}.wav", sound.name())),
+            &directory.join("audio").join(format!("{name}.wav")),
             samples,
             1,
         )?;

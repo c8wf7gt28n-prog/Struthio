@@ -1,17 +1,13 @@
 //! The phone's loudspeaker, or whatever the player listens with.
-use crate::sound::{Mixer, RATE};
+use crate::sound::Mixer;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{BufferSize, Error, ErrorKind, Stream, StreamConfig};
+use cpal::{
+    BufferSize, Error, ErrorKind, OutputCallbackInfo, Stream, StreamConfig,
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-
-/// Samples the phone asks for at once, of each side: about five thousandths of
-/// a second, so that a wing is heard when it beats.
-const AT_ONCE: u32 = 256;
-
-/// Between one attempt to start the loudspeaker and the next.
-const PATIENCE: Duration = Duration::from_secs(1);
+use struthio::audio::SAMPLE_RATE;
 
 pub struct Speaker {
     mixer: Arc<Mutex<Mixer>>,
@@ -20,8 +16,15 @@ pub struct Speaker {
     /// changed to headphones for instance.
     broken: Arc<AtomicBool>,
     on: bool,
+    /// When it was last told to play, if it has been since it was turned on.
     tried: Option<Instant>,
 }
+
+/// Between one attempt to start the loudspeaker and the next.
+const BETWEEN_TRIES: Duration = Duration::from_secs(1);
+/// Samples that an iPhone asks for at once, of each side: about five
+/// thousandths of a second, so that a wing is heard when it beats.
+const AT_ONCE: u32 = 256;
 
 impl Speaker {
     /// Silent until it is turned on.
@@ -56,26 +59,32 @@ impl Speaker {
         if self.broken.swap(false, Ordering::Relaxed) {
             self.stream = None;
         }
-        let playing = self.stream.is_some() && self.tried.is_some();
-        if !self.on
-            || playing
-            || self.tried.is_some_and(|tried| tried.elapsed() < PATIENCE)
-        {
+        if !self.on || self.is_playing() || self.was_just_tried() {
             return;
         }
         self.tried = Some(Instant::now());
         match self.started() {
             Ok(stream) => self.stream = Some(stream),
-            Err(error) => {
-                self.stream = None;
-                eprintln!("there is no sound: {error}");
-            }
+            Err(error) => eprintln!("there is no sound: {error}"),
         }
+    }
+
+    /// A stream that was paused is still there, but it has to be told to play
+    /// again.
+    fn is_playing(&self) -> bool {
+        self.stream.is_some() && self.tried.is_some()
+    }
+
+    fn was_just_tried(&self) -> bool {
+        self.tried.is_some_and(|tried| tried.elapsed() < BETWEEN_TRIES)
     }
 
     /// The stream, playing: the one there is, or a new one.
     fn started(&mut self) -> Result<Stream, Error> {
-        let stream = self.stream.take().map_or_else(|| self.open(), Ok)?;
+        let stream = match self.stream.take() {
+            Some(stream) => stream,
+            None => self.open()?,
+        };
         stream.play()?;
         Ok(stream)
     }
@@ -90,27 +99,25 @@ impl Speaker {
             BufferSize::Default
         };
         let config =
-            StreamConfig { channels: 2, sample_rate: RATE, buffer_size };
+            StreamConfig { channels: 2, sample_rate: SAMPLE_RATE, buffer_size };
         let mixer = self.mixer.clone();
-        let broken = self.broken.clone();
-        device.build_output_stream(
-            config,
+        let play = move |samples: &mut [f32], _: &OutputCallbackInfo| {
             // The lock is only ever held by a stream that is just being
-            // replaced.
-            move |samples: &mut [f32], _: &_| match mixer.try_lock() {
-                Ok(mut mixer) => mixer.fill(samples),
-                Err(_) => samples.fill(0.0),
-            },
-            move |error| match error.kind() {
-                ErrorKind::DeviceChanged
-                | ErrorKind::RealtimeDenied
-                | ErrorKind::Xrun => {}
-                _ => {
-                    eprintln!("the sound has stopped: {error}");
-                    broken.store(true, Ordering::Relaxed);
-                }
-            },
-            None,
-        )
+            // replaced. Left alone, the samples are silent.
+            if let Ok(mut mixer) = mixer.try_lock() {
+                mixer.fill(samples);
+            }
+        };
+        let broken = self.broken.clone();
+        let complain = move |error: Error| match error.kind() {
+            ErrorKind::DeviceChanged
+            | ErrorKind::RealtimeDenied
+            | ErrorKind::Xrun => {}
+            _ => {
+                eprintln!("the sound has stopped: {error}");
+                broken.store(true, Ordering::Relaxed);
+            }
+        };
+        device.build_output_stream(config, play, complain, None)
     }
 }

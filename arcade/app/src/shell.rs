@@ -3,7 +3,7 @@
 //! carries out what the game asks for.
 use crate::calendar::today;
 use crate::shelf::Shelf;
-use crate::sound::{Mixer, Sound};
+use crate::sound::{Jukebox, Mixer};
 use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
 use struthio::game::Struthio;
@@ -38,7 +38,7 @@ pub struct Shell<P> {
     game: Struthio,
     /// None if the phone gives the app no room to remember anything.
     shelf: Option<Shelf>,
-    sound: Sound,
+    sound: Jukebox,
     phone: P,
     /// The last picture the game made for the player, and its name.
     picture: Option<(String, Surface)>,
@@ -54,7 +54,7 @@ impl<P: Phone> Shell<P> {
                 eprintln!("nothing can be remembered: {error}")
             })
             .ok();
-        let (sound, mixer) = Sound::new();
+        let (sound, mixer) = Jukebox::new();
         let mut shell =
             Shell { game: Struthio::new(), shelf, sound, phone, picture: None };
         shell.tell_the_start(calm);
