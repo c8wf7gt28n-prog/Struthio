@@ -15,21 +15,27 @@ pub fn soft_light(radius: usize) -> Surface {
     })
 }
 
-/// A glint: a point of white light with four rays, as every star, spark and
-/// flash of the game is drawn. Its rays reach so far from its middle, in the
-/// colour of its light.
+/// A glint: a point of white light with four rays. They reach so far from its
+/// middle, in the colour of its light.
 pub fn glint(reach: f32, light: Pixel) -> Surface {
-    // A ray grows fainter and thinner towards its end.
+    // A ray grows fainter and thinner towards its end: from two pixels to each
+    // side of its middle to hardly more than a half.
     let ray = |along: f32, aside: f32| {
         let left = (1.0 - along / reach).max(0.0);
         left * left * (1.0 - aside / (0.6 + 1.4 * left)).max(0.0)
     };
+    // The heart is white in the innermost twelfth of the reach, and gone a
+    // third of the way out.
+    let heart = |away: f32| (1.3 - away / (0.28 * reach)).clamp(0.0, 1.0);
     let side = 2 * (reach.ceil() as usize + 1);
     Surface::painted_from_the_middle(side, |from_the_middle| {
         let [x, y] = from_the_middle.map(f32::abs);
-        let heart = (1.3 - length_of([x, y]) / (0.28 * reach)).clamp(0.0, 1.0);
-        let shine = scaled(light, (ray(x, y).max(ray(y, x)) * 255.0) as u32);
-        over(shine, scaled(WHITE, (heart * 255.0) as u32))
+        let rays = ray(x, y).max(ray(y, x));
+        let heart = heart(length_of([x, y]));
+        over(
+            scaled(light, (rays * 255.0) as u32),
+            scaled(WHITE, (heart * 255.0) as u32),
+        )
     })
 }
 

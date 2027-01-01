@@ -19,8 +19,7 @@ use crate::art::rings::{
 };
 
 use crate::gfx::colour::{lit, rgba, scaled};
-use crate::gfx::light::Hoop;
-use crate::gfx::{Pixel, Rect, Stamp, Surface, Typeface, soft_light};
+use crate::gfx::{Hoop, Pixel, Rect, Stamp, Surface, Typeface, soft_light};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::rules::SHIMMER;

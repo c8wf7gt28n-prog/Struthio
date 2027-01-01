@@ -10,10 +10,6 @@ use super::plane::from_to;
 use super::{Pixel, Point, Rect, Surface};
 use std::ops::Range;
 
-/// How steeply a glow falls off: at its rim less than half a 255th of it is
-/// left, which is nothing.
-const FALL_OFF: f32 = 6.3;
-
 /// A light at some share of its strength, 0 to 1.
 pub fn dimmed(light: Pixel, share: f32) -> Pixel {
     scaled(light, (share.clamp(0.0, 1.0) * 255.0) as u32)
@@ -30,6 +26,10 @@ pub struct Hoop {
     /// side.
     pub squash: f32,
 }
+
+/// How steeply a glow falls off: at its rim less than half a 255th of it is
+/// left, which is nothing.
+const FALL_OFF: f32 = 6.3;
 
 impl Surface {
     /// Adds a soft round light: brightest at its centre and nothing at its rim,
@@ -81,20 +81,23 @@ impl Surface {
     pub fn star(&mut self, centre: Point, arm: f32, light: Pixel) {
         let [x, y] = centre;
         // An arm is as broad as this at the heart of the star, to each side,
-        // and comes to a point.
-        let broad = 1.2 + arm / 26.0;
+        // and comes to a point, which is half a pixel broad to be seen.
+        let (broad, point) = (1.2 + arm / 26.0, 0.5);
         let ray = |along: f32, aside: f32| {
             let left = (1.0 - along / arm).max(0.0);
-            left.sqrt() * (1.0 - aside / (broad * left + 0.5)).max(0.0)
+            left.sqrt() * (1.0 - aside / (broad * left + point)).max(0.0)
         };
         for (row, down) in rows_about(y, arm, self.height()) {
             let down = down.abs();
-            let half = if down < broad + 0.5 { arm } else { broad + 0.5 };
+            // The level arms are in the rows by the middle, and in every other
+            // row there is no more than the upright ones.
+            let half = if down < broad + point { arm } else { broad + point };
             self.shine(row, x - half..x + half, x, light, |across| {
                 let across = across.abs();
                 ray(across, down).max(ray(down, across))
             });
         }
+        // The heart shines over the inner third of its arms.
         self.glow(centre, arm * 0.3, light);
     }
 

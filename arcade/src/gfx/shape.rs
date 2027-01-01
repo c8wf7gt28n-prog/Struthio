@@ -1,5 +1,7 @@
 //! Plain shapes: filled and shaded rectangles, and outlines.
+use super::brush::covered;
 use super::colour::{alpha, mix, over, scaled};
+use super::plane::{from_to, length_of};
 use super::{Pixel, Rect, Surface};
 
 impl Surface {
@@ -27,20 +29,16 @@ impl Surface {
     ) {
         let last = (area.h - 1).max(1) as f32;
         self.runs_within(area).for_each(|(y, run)| {
-            paint(
-                run,
-                scaled(
-                    colour,
-                    (cover((y - area.y) as f32 / last) * 255.0) as u32,
-                ),
-            );
+            let cover = cover((y - area.y) as f32 / last);
+            paint(run, scaled(colour, (cover * 255.0) as u32));
         });
     }
 
-    /// Fills a rectangle whose corners are quarters of a circle of `radius`
-    /// pixels. A pixel that the edge of a corner goes through holds some of the
-    /// colour and some of the `ground` around it, whatever was there before:
-    /// what is drawn again over itself stays as it is.
+    /// Fills a rectangle with a solid colour, and makes its corners quarters of
+    /// a circle of `radius` pixels. A pixel that the edge of a corner goes
+    /// through holds some of the colour and some of the `ground` around it,
+    /// whatever was there before: what is drawn again over itself stays as it
+    /// is.
     pub fn fill_rounded(
         &mut self,
         area: Rect,
@@ -49,57 +47,38 @@ impl Surface {
         ground: Pixel,
     ) {
         let radius = radius.min(area.w / 2).min(area.h / 2).max(0);
-        for (row, column) in (0..radius)
-            .flat_map(|row| (0..radius).map(move |column| (row, column)))
-        {
-            let [across, down] =
-                [column, row].map(|at| (radius - at) as f32 - 0.5);
-            let covered =
-                radius as f32 + 0.5 - (across * across + down * down).sqrt();
-            if covered <= 0.0 {
-                continue;
-            }
-            let colour = mix(ground, colour, (covered.min(1.0) * 255.0) as u32);
-            for (x, y) in [area.x + column, area.right() - 1 - column]
-                .into_iter()
-                .flat_map(|x| [(x, area.y + row), (x, area.bottom() - 1 - row)])
-            {
-                self.fill(Rect::new(x, y, 1, 1), colour);
+        // What is to be filled is all that lies within `radius` of this.
+        let inner = area.grown(-radius);
+        self.fill(Rect::new(area.x, inner.y, area.w, inner.h), colour);
+        for y in [area.y, inner.bottom()] {
+            self.fill(Rect::new(inner.x, y, inner.w, radius), colour);
+            for x in [area.x, inner.right()] {
+                let corner = Rect::new(x, y, radius, radius);
+                self.for_each_within(corner, |[x, y], pixel| {
+                    let nearest = [
+                        x.clamp(inner.x as f32, inner.right() as f32),
+                        y.clamp(inner.y as f32, inner.bottom() as f32),
+                    ];
+                    let outside =
+                        length_of(from_to(nearest, [x, y])) - radius as f32;
+                    if outside < 0.5 {
+                        *pixel = mix(ground, colour, covered(outside));
+                    }
+                });
             }
         }
-        for top in [area.y, area.bottom() - radius] {
-            self.fill(
-                Rect::new(area.x + radius, top, area.w - 2 * radius, radius),
-                colour,
-            );
-        }
-        self.fill(
-            Rect::new(area.x, area.y + radius, area.w, area.h - 2 * radius),
-            colour,
-        );
     }
 
     /// Draws the edge of a rectangle, `width` pixels thick, just inside it.
     pub fn outline(&mut self, area: Rect, width: i32, colour: Pixel) {
         let width = width.min(area.w / 2).min(area.h / 2).max(0);
-        self.fill(Rect::new(area.x, area.y, area.w, width), colour);
-        self.fill(
-            Rect::new(area.x, area.bottom() - width, area.w, width),
-            colour,
-        );
-        self.fill(
-            Rect::new(area.x, area.y + width, width, area.h - 2 * width),
-            colour,
-        );
-        self.fill(
-            Rect::new(
-                area.right() - width,
-                area.y + width,
-                width,
-                area.h - 2 * width,
-            ),
-            colour,
-        );
+        let inner = area.grown(-width);
+        for y in [area.y, inner.bottom()] {
+            self.fill(Rect::new(area.x, y, area.w, width), colour);
+        }
+        for x in [area.x, inner.right()] {
+            self.fill(Rect::new(x, inner.y, width, inner.h), colour);
+        }
     }
 
     /// Fills a diamond: a square stood on its corner, `reach` pixels from its

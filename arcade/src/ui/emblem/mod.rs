@@ -12,11 +12,9 @@ use std::f32::consts::TAU;
 use super::medal::{EDGE, Head, Medal};
 use super::palette::INK;
 use super::theme::Theme;
-use crate::gfx::brush::covered;
-use crate::gfx::chance::chance;
 use crate::gfx::colour::mix;
 use crate::gfx::plane::length_of;
-use crate::gfx::{Point, Stamp, Surface};
+use crate::gfx::{Point, Stamp, Surface, chance, covered};
 use wing::Feather;
 
 /// How far a wing and all that is around it reach from its middle, in pixels,

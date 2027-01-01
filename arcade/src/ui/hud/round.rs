@@ -6,9 +6,8 @@ use std::f32::consts::{PI, TAU};
 
 use super::fresh;
 use crate::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings};
-use crate::gfx::chance::chance;
 use crate::gfx::colour::{mix, rgb};
-use crate::gfx::{Globe, Pixel, Stamp, Surface, soft_light};
+use crate::gfx::{Globe, Pixel, Stamp, Surface, chance, soft_light};
 use crate::sim::state::Climb;
 
 pub const RINGS_IN_A_ROUND: usize = 6;

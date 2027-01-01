@@ -2,9 +2,8 @@
 //! the Milky Way, and the moon.
 use super::film::Soft;
 use super::glass::Glass;
-use crate::gfx::chance::chance;
 use crate::gfx::colour::{BLACK, lit, mix, rgb, scaled};
-use crate::gfx::{Pixel, Stamp, Surface, soft_light};
+use crate::gfx::{Pixel, Stamp, Surface, chance, soft_light};
 use crate::sim::tower::GOLD_RING;
 
 /// The sky from the top of the window to its foot.

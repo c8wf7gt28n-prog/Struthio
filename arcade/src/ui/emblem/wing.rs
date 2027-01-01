@@ -2,10 +2,9 @@
 //! the roots of the one before.
 use super::Medal;
 use crate::art::riders::Feathers;
-use crate::gfx::chance::chance;
 use crate::gfx::colour::{WHITE, mix};
 use crate::gfx::plane::{cross, direction, dot, from_to, length_of, moved};
-use crate::gfx::{Pixel, Point, ease};
+use crate::gfx::{Pixel, Point, chance, ease};
 use crate::ui::palette::INK;
 
 /// The dark line around whatever is drawn, in pixels, and how much further down

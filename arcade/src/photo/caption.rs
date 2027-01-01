@@ -2,8 +2,7 @@
 //! corner of the picture the date.
 use super::glass::Glass;
 use crate::gfx::colour::rgb;
-use crate::gfx::text::grouped;
-use crate::gfx::{Pixel, Rect, Surface, Typeface};
+use crate::gfx::{Pixel, Rect, Surface, Typeface, grouped};
 use crate::ui::palette::{CREAM, GOLD};
 use crate::ui::trim;
 

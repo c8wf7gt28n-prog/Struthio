@@ -1,9 +1,8 @@
 //! Specks of light: the sparks a blow strikes, and the glitter of something
 //! won.
 use super::air::{Passing, Sight, Throw};
-use crate::gfx::Pixel;
-use crate::gfx::light::dimmed;
 use crate::gfx::plane::from_to;
+use crate::gfx::{Pixel, dimmed};
 use std::f32::consts::TAU;
 
 /// How often a point of glitter twinkles in a tick.

@@ -3,8 +3,7 @@
 //! everything about them.
 use super::air::{Passing, Sight, Throw};
 use crate::gfx::colour::WHITE;
-use crate::gfx::light::{Hoop, dimmed};
-use crate::gfx::{Pixel, Point};
+use crate::gfx::{Hoop, Pixel, Point, dimmed};
 
 /// A gleam and a flash take this long to flare up.
 const FLARE_TICKS: f32 = 2.0;
