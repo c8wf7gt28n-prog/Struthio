@@ -118,7 +118,7 @@ impl Glass {
             if top < area.h && top + height as i32 > 0 {
                 let picture = art.picture().resized(width, height);
                 for around in [-area.w, 0, area.w] {
-                    behind.stamp(&picture, left + around, top, Stamp::OVER);
+                    behind.stamp(&picture, (left + around, top), Stamp::OVER);
                 }
             }
         }

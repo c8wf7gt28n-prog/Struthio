@@ -274,14 +274,14 @@ fn shade([whole, gone]: [f32; 2]) -> Cutout {
 /// A picture flipped left to right.
 fn flipped(picture: &Surface) -> Surface {
     let mut flipped = Surface::new(picture.width(), picture.height());
-    flipped.stamp(picture, 0, 0, Stamp::REPLACE.mirrored());
+    flipped.stamp(picture, (0, 0), Stamp::REPLACE.mirrored());
     flipped
 }
 
 /// A picture in a colour.
 fn tinted(picture: &Surface, tint: Pixel) -> Surface {
     let mut tinted = Surface::new(picture.width(), picture.height());
-    tinted.stamp(picture, 0, 0, Stamp::REPLACE.inked(tint));
+    tinted.stamp(picture, (0, 0), Stamp::REPLACE.inked(tint));
     tinted
 }
 

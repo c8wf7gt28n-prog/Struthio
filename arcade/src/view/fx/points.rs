@@ -92,7 +92,7 @@ impl Passing for Points {
             let y = (y as i32 - figures.height())
                 .max(sight.clear_from + APART[1] as i32);
             if y + figures.height() < sight.field.bottom() {
-                sight.frame.write(&self.words, x, y, figures.left(ink));
+                sight.frame.write(&self.words, (x, y), figures.left(ink));
             }
         }
     }

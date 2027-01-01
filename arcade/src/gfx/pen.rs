@@ -53,7 +53,7 @@ impl Pen {
     pub fn draw(&self, letter: &Letter) -> Surface {
         let mut picture = self.strokes(letter, EDGE_INK, self.edge);
         let white = self.strokes(letter, WHITE, 0);
-        picture.stamp(&white, 0, 0, Stamp::OVER);
+        picture.stamp(&white, (0, 0), Stamp::OVER);
         picture
     }
 

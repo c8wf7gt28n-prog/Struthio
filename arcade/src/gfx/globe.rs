@@ -65,7 +65,7 @@ impl Globe {
         let turned = (around - turned as u32) % around;
         let across = self.chords.len() as i32;
         let disc = Rect::new(x - across / 2, y - across / 2, across, across);
-        for (row, run) in onto.runs_within(disc) {
+        for ((_, row), run) in onto.runs_within(disc) {
             let chord = &self.chords[(row - disc.y) as usize];
             let map = self.map.row(chord.map_row);
             let ball = run[chord.left..].iter_mut();

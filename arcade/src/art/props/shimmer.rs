@@ -61,8 +61,7 @@ pub fn paint(flicker: usize) -> Surface {
                 * ease(4.0, 30.0, place[1]);
             shimmer.stamp(
                 &spark,
-                x,
-                y,
+                (x, y),
                 Stamp::OVER.faded((seen * 255.0) as u8),
             );
         }

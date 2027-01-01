@@ -11,7 +11,7 @@
 //! static LABEL: Typeface = Typeface::heavy(30);
 //!
 //! let mut frame = Surface::filled(200, 60, BLACK);
-//! frame.write("RESUME", 100, 15, LABEL.centred(rgb(0xFBEBD3)));
+//! frame.write("RESUME", (100, 15), LABEL.centred(rgb(0xFBEBD3)));
 //! assert!(frame.pixels().contains(&rgb(0xFBEBD3)));
 //! assert!(LABEL.width("RESUME") < 200);
 //! ```
@@ -154,7 +154,7 @@ impl Surface {
     /// Writes one line of text with its top at `y`, and its left edge, its
     /// middle or its right edge at `x`. A character there is no letter for is
     /// left blank.
-    pub fn write(&mut self, words: &str, x: i32, y: i32, how: Lettering) {
+    pub fn write(&mut self, words: &str, (x, y): (i32, i32), how: Lettering) {
         let Lettering { face, align, ink } = how;
         let known = |letter| letter == ' ' || place_of(letter).is_some();
         debug_assert!(
@@ -170,7 +170,7 @@ impl Surface {
         let ink = Stamp::OVER.inked(ink);
         face.set(words, |letter, column| {
             let picture = face.picture(letter);
-            self.stamp(picture, left + column - margin, y - margin, ink);
+            self.stamp(picture, (left + column - margin, y - margin), ink);
         });
     }
 }
@@ -213,7 +213,7 @@ mod tests {
 
     fn written(words: &str, x: i32, how: Lettering) -> Surface {
         let mut frame = Surface::filled(600, 80, BLACK);
-        frame.write(words, x, 12, how);
+        frame.write(words, (x, 12), how);
         frame
     }
 
@@ -301,8 +301,8 @@ mod tests {
     #[test]
     fn text_off_the_surface_is_clipped_not_fatal() {
         let mut frame = Surface::filled(10, 10, BLACK);
-        frame.write("STRUTHIO", -30, -5, FACES[1].left(WHITE));
-        frame.write("STRUTHIO", 500, 500, FACES[1].right(WHITE));
+        frame.write("STRUTHIO", (-30, -5), FACES[1].left(WHITE));
+        frame.write("STRUTHIO", (500, 500), FACES[1].right(WHITE));
     }
 
     #[test]

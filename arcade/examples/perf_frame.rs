@@ -337,7 +337,7 @@ fn mottled(width: usize, height: usize) -> Surface {
 fn ways<'a>(picture: &'a Surface, playfield: Rect) -> Vec<Layer<'a>> {
     let stamp = |how: Stamp| {
         move |frame: &mut Surface| {
-            frame.stamp(picture, playfield.x, playfield.y, how)
+            frame.stamp(picture, (playfield.x, playfield.y), how)
         }
     };
     vec![
@@ -451,7 +451,7 @@ fn draw_islands(
             if shown.is_empty() {
                 continue;
             }
-            frame.lay(&art.cutout, left, top, Stamp::OVER);
+            frame.lay(&art.cutout, (left, top), Stamp::OVER);
             if glow == Glow::Unlit {
                 continue;
             }
@@ -494,8 +494,7 @@ fn draw_riders(riders: &Riders, frame: &mut Surface, playfield: Rect) {
             };
             frame.lay(
                 picture.cutout(),
-                left + playfield.x,
-                top + playfield.y,
+                (left + playfield.x, top + playfield.y),
                 ink,
             );
         }
@@ -507,7 +506,7 @@ fn draw_lights(light: &Surface, frame: &mut Surface, playfield: Rect) {
     for ring in 0..6 {
         let (x, y) =
             (playfield.x + 40 + ring * 110, playfield.y + 100 + ring * 150);
-        frame.stamp(light, x, y, Stamp::LIGHT.tinted(0x40D6E8, 255));
+        frame.stamp(light, (x, y), Stamp::LIGHT.tinted(0x40D6E8, 255));
     }
 }
 

@@ -14,9 +14,9 @@
 //! let mut frame = Surface::filled(96, 48, BLACK);
 //! let badge = Surface::filled(8, 8, rgb(0xFFC040));
 //! // Half of it is off the frame, and is not drawn.
-//! frame.stamp(&badge, -4, 20, Stamp::OVER);
+//! frame.stamp(&badge, (-4, 20), Stamp::OVER);
 //! frame.fill(Rect::new(0, 44, 96, 4), rgb(0x40D6E8));
-//! frame.write("11/11", 48, 8, Typeface::light(14).centred(WHITE));
+//! frame.write("11/11", (48, 8), Typeface::light(14).centred(WHITE));
 //! assert_eq!(frame.at(0, 24), rgb(0xFFC040));
 //! ```
 

@@ -136,7 +136,7 @@ fn lay(
         Side::Left => Stamp::OVER.mirrored(),
         Side::Right => Stamp::OVER,
     };
-    page.lay(picture.cutout(), left, top, how);
+    page.lay(picture.cutout(), (left, top), how);
 }
 
 fn write(path: &Path, picture: &Surface) {

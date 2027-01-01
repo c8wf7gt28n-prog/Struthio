@@ -10,7 +10,7 @@ use std::ops::Range;
 pub struct Stamp {
     blend: Blend,
     /// Flipped left to right, as a rider that faces the other way.
-    pub(super) mirror: bool,
+    mirror: bool,
     /// Multiplied into every pixel: white changes nothing, a colour tints, a
     /// low alpha fades.
     tint: Pixel,
@@ -62,7 +62,7 @@ impl Stamp {
 impl Surface {
     /// Stamps the whole of `picture` with its top-left corner at (`x`, `y`).
     /// Whatever falls outside this surface is not drawn.
-    pub fn stamp(&mut self, picture: &Surface, x: i32, y: i32, how: Stamp) {
+    pub fn stamp(&mut self, picture: &Surface, (x, y): (i32, i32), how: Stamp) {
         self.stamp_within(picture, (x, y), how, self.bounds());
     }
 
@@ -74,7 +74,7 @@ impl Surface {
         how: Stamp,
     ) {
         let Rect { w, h, .. } = picture.bounds();
-        self.stamp(picture, x - w / 2, y - h / 2, how);
+        self.stamp(picture, (x - w / 2, y - h / 2), how);
     }
 
     /// Stamps as much of `picture` as falls `within` a rectangle, when its
@@ -87,10 +87,8 @@ impl Surface {
         within: Rect,
     ) {
         let place = picture.bounds().moved(x, y);
-        let seen = place.intersection(within).intersection(self.bounds());
-        let columns = how.columns_seen(place, seen);
-        for (row, run) in self.runs_within(seen) {
-            how.lay(&picture.row((row - y) as usize)[columns.clone()], run);
+        for ((left, row), run) in self.runs_within(place.intersection(within)) {
+            how.lay(picture.row((row - y) as usize), x - left, run);
         }
     }
 
@@ -108,52 +106,55 @@ impl Surface {
             let across = if how.mirror { w - 1 - across } else { across };
             across as usize
         };
-        let seen = onto.intersection(self.bounds());
-        for (y, run) in self.runs_within(seen) {
+        for ((left, y), run) in self.runs_within(onto) {
             let from = picture.row(((y - onto.y) * h / onto.h) as usize);
-            how.lay_each((seen.x..seen.right()).map(|x| from[column(x)]), run);
+            how.lay_each((left..).map(|x| from[column(x)]), run);
         }
     }
 
     /// The part of this picture inside `area`, as a picture of its own.
     pub fn part(&self, area: Rect) -> Surface {
         let mut part = Surface::new(area.w as usize, area.h as usize);
-        part.stamp(self, -area.x, -area.y, Stamp::REPLACE);
+        part.stamp(self, (-area.x, -area.y), Stamp::REPLACE);
         part
     }
 }
 
 impl Stamp {
-    /// Which columns of a picture at this `place` are `seen`. A mirrored one
-    /// shows its far columns first.
-    pub(super) fn columns_seen(self, place: Rect, seen: Rect) -> Range<usize> {
-        let first = if self.mirror {
-            place.right() - seen.right()
-        } else {
-            seen.x - place.x
-        };
-        first as usize..(first + seen.w) as usize
-    }
-
-    /// Lays a run of a picture's pixels on a run of a row, which is as long.
-    pub(super) fn lay(self, pixels: &[Pixel], run: &mut [Pixel]) {
-        let pixels = pixels.iter().copied();
+    /// Lays a row of pixels on a run of another, beginning at column `at` of
+    /// that, which may lie before it. Whatever falls outside it is not drawn.
+    pub(super) fn lay(self, pixels: &[Pixel], at: i32, run: &mut [Pixel]) {
+        if at >= run.len() as i32 || at + pixels.len() as i32 <= 0 {
+            return;
+        }
+        let (hidden, from) = ((-at).max(0) as usize, at.max(0) as usize);
+        let run = &mut run[from..];
         if self.mirror {
-            self.lay_each(pixels.rev(), run);
+            // The last pixel comes first, so it is the last ones that are
+            // hidden.
+            let seen = &pixels[..pixels.len() - hidden];
+            self.lay_each(seen.iter().rev().copied(), run);
         } else {
-            self.lay_each(pixels, run);
+            self.lay_each(pixels[hidden..].iter().copied(), run);
         }
     }
 
-    /// Lays some pixels on a run of a row. Whatever is the same for all of them
-    /// is asked once, out here, so that each loop does one thing and the
-    /// compiler can do it to many pixels at a time.
+    /// Lays some pixels on a run of a row, until the one or the other ends.
+    /// Whatever is the same for all of them is asked once, out here, so that
+    /// each loop does one thing and the compiler can do it to many pixels at a
+    /// time.
     fn lay_each(self, pixels: impl Iterator<Item = Pixel>, run: &mut [Pixel]) {
         if self.tint == WHITE {
             self.blend.lay(pixels, run);
         } else {
             self.blend.lay(pixels.map(|pixel| tinted(pixel, self.tint)), run);
         }
+    }
+
+    /// Where some columns of a picture so `wide` begin when it is seen: in a
+    /// mirror, as far from its left as they end from its right.
+    pub(super) fn beginning(self, columns: Range<usize>, wide: usize) -> usize {
+        if self.mirror { wide - columns.end } else { columns.start }
     }
 
     /// The same stamp for solid paint. Nothing shows through that, so it may as
@@ -200,7 +201,7 @@ mod tests {
 
     fn stamped(x: i32, y: i32, how: Stamp) -> Surface {
         let mut frame = Surface::filled(4, 3, BLACK);
-        frame.stamp(&chart(), x, y, how);
+        frame.stamp(&chart(), (x, y), how);
         frame
     }
 
@@ -278,11 +279,11 @@ mod tests {
     fn clear_pixels_show_what_is_beneath_only_when_laid_over() {
         let ghost = Surface::new(2, 2);
         let mut frame = Surface::filled(2, 2, rgb(0x336699));
-        frame.stamp(&ghost, 0, 0, Stamp::OVER);
+        frame.stamp(&ghost, (0, 0), Stamp::OVER);
         assert_eq!(frame.at(1, 1), rgb(0x336699));
-        frame.stamp(&ghost, 0, 0, Stamp::LIGHT);
+        frame.stamp(&ghost, (0, 0), Stamp::LIGHT);
         assert_eq!(frame.at(1, 1), rgb(0x336699));
-        frame.stamp(&ghost, 0, 0, Stamp::REPLACE);
+        frame.stamp(&ghost, (0, 0), Stamp::REPLACE);
         assert_eq!(frame.at(1, 1), 0);
     }
 
@@ -291,8 +292,7 @@ mod tests {
         let mut frame = Surface::filled(1, 1, BLACK);
         frame.stamp(
             &Surface::filled(1, 1, rgb(0xFFFFFF)),
-            0,
-            0,
+            (0, 0),
             Stamp::OVER.faded(128),
         );
         assert_eq!(frame.at(0, 0), rgb(0x808080));

@@ -127,16 +127,20 @@ impl Surface {
         self.pixels.chunks_exact_mut(self.width.max(1))
     }
 
-    /// The part of each row that lies inside `area`, with the row's number.
-    /// This is where shapes, stamps and cutouts are cut off at the edges.
+    /// The part of each row that lies inside `area`, and the place where it
+    /// begins. This is where shapes, stamps and cutouts are cut off at the
+    /// edges.
     pub(super) fn runs_within(
         &mut self,
         area: Rect,
-    ) -> impl Iterator<Item = (i32, &mut [Pixel])> {
+    ) -> impl Iterator<Item = ((i32, i32), &mut [Pixel])> {
         let seen = area.intersection(self.bounds());
+        // Of an area beside the surface no row may be asked: it would begin
+        // beyond the end of it.
         let rows = if seen.is_empty() { 0..0 } else { seen.y..seen.bottom() };
         self.rows_mut().skip(seen.y as usize).zip(rows).map(move |(row, y)| {
-            (y, &mut row[seen.x as usize..seen.right() as usize])
+            let columns = seen.x as usize..seen.right() as usize;
+            ((seen.x, y), &mut row[columns])
         })
     }
 
@@ -147,9 +151,8 @@ impl Surface {
         area: Rect,
         mut visit: impl FnMut(Point, &mut Pixel),
     ) {
-        let first = area.x.max(0);
-        for (y, run) in self.runs_within(area) {
-            for (x, pixel) in (first..).zip(run) {
+        for ((left, y), run) in self.runs_within(area) {
+            for (x, pixel) in (left..).zip(run) {
                 visit([x as f32 + 0.5, y as f32 + 0.5], pixel);
             }
         }

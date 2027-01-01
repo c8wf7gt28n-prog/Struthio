@@ -121,7 +121,7 @@ fn draw_moon(night: &mut Surface, glass: &Glass, moon: &Surface) {
     }
     let moon = moon.resized((radius * 2.0) as usize, (radius * 2.0) as usize);
     let [left, top] = middle.map(|side| (side - radius) as i32);
-    night.stamp(&moon, left, top, Stamp::OVER);
+    night.stamp(&moon, (left, top), Stamp::OVER);
 }
 
 /// A point of light that falls between pixels lights all four of them.

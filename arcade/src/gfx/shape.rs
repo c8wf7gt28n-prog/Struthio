@@ -16,7 +16,7 @@ impl Surface {
     /// Fills a rectangle with a colour that runs from `top` to `bottom`.
     pub fn shade(&mut self, area: Rect, top: Pixel, bottom: Pixel) {
         let last = (area.h - 1).max(1);
-        for (y, run) in self.runs_within(area) {
+        for ((_, y), run) in self.runs_within(area) {
             let along = (y - area.y) * 255 / last;
             paint(run, mix(top, bottom, along as u32));
         }
@@ -31,7 +31,7 @@ impl Surface {
         cover: impl Fn(f32) -> f32,
     ) {
         let last = (area.h - 1).max(1) as f32;
-        for (y, run) in self.runs_within(area) {
+        for ((_, y), run) in self.runs_within(area) {
             let cover = cover((y - area.y) as f32 / last);
             paint(run, scaled(colour, (cover * 255.0) as u32));
         }

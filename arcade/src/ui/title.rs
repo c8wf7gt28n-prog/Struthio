@@ -126,7 +126,7 @@ impl Title {
     /// Draws the box, from the top of the frame down.
     pub fn draw_box(&self, frame: &mut Surface, lights: &Lights) {
         let foot = self.front.height().min(frame.height());
-        frame.stamp(&self.front, 0, 0, Stamp::REPLACE);
+        frame.stamp(&self.front, (0, 0), Stamp::REPLACE);
         frame.fill(
             Rect::new(
                 0,
@@ -143,8 +143,7 @@ impl Title {
                 Stamp::LIGHT.tinted(lamp.colour, (strength * 255.0) as u8);
             frame.stamp(
                 light,
-                lamp.at.0 - lamp.reach,
-                lamp.at.1 - lamp.reach,
+                (lamp.at.0 - lamp.reach, lamp.at.1 - lamp.reach),
                 how,
             );
         }

@@ -94,11 +94,10 @@ impl Climb {
             WIDTH,
             ROWS,
         );
-        frame.write("YOUR CLIMB", chart.x, area.y, SMALL.left(QUIET));
+        frame.write("YOUR CLIMB", (chart.x, area.y), SMALL.left(QUIET));
         frame.write(
             &clock_time(profile.ticks()),
-            chart.right(),
-            area.y,
+            (chart.right(), area.y),
             SMALL.right(QUIET),
         );
         // The heights that everything is measured against: the moon's, in
@@ -113,8 +112,7 @@ impl Climb {
         for (name, level) in [("MOON", chart.y), ("FLOOR", chart.bottom())] {
             frame.write(
                 name,
-                chart.x - NAME_GAP,
-                level - SMALL.height() / 2 + 1,
+                (chart.x - NAME_GAP, level - SMALL.height() / 2 + 1),
                 SMALL.right(QUIET),
             );
         }
@@ -157,11 +155,10 @@ impl Climb {
             middle - (counts.iter().map(wide).sum::<i32>() + 2 * COUNT_GAP) / 2;
         for count in &counts {
             let (picture, words) = count;
-            frame.stamp(picture, left, top, Stamp::OVER);
+            frame.stamp(picture, (left, top), Stamp::OVER);
             frame.write(
                 words,
-                left + picture.width() as i32 + MARK_GAP,
-                top,
+                (left + picture.width() as i32 + MARK_GAP, top),
                 COUNTS.left(CREAM),
             );
             left += wide(count) + COUNT_GAP;

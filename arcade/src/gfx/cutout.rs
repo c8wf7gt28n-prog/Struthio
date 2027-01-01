@@ -15,7 +15,7 @@
 //! let arrow = Cutout::of(&arrow);
 //!
 //! let mut frame = Surface::filled(32, 8, BLACK);
-//! frame.lay(&arrow, 10, 2, Stamp::OVER.mirrored());
+//! frame.lay(&arrow, (10, 2), Stamp::OVER.mirrored());
 //! assert_eq!((frame.at(25, 3), frame.at(10, 3)), (rgb(0xFFC040), BLACK));
 //! ```
 use super::colour::{CLEAR, alpha};
@@ -147,37 +147,19 @@ impl Cutout {
 
     /// Lays one of its rows over another, as far as that goes.
     pub fn lay_row(&self, row: usize, onto: &mut [Pixel]) {
-        self.lay_columns(row, 0..onto.len(), Stamp::OVER, onto);
+        self.lay_row_at(row, 0, Stamp::OVER, onto);
     }
 
-    /// Lays some columns of one row on `onto`, which is as long as they are
-    /// many.
-    fn lay_columns(
-        &self,
-        row: usize,
-        columns: Range<usize>,
-        how: Stamp,
-        onto: &mut [Pixel],
-    ) {
+    /// Lays one of its rows on a run of another, beginning at column `at` of
+    /// that.
+    fn lay_row_at(&self, row: usize, at: i32, how: Stamp, run: &mut [Pixel]) {
         for stretch in self.stretches_of(row) {
-            let whole = stretch.columns();
-            let shown =
-                whole.start.max(columns.start)..whole.end.min(columns.end);
-            if shown.is_empty() {
-                continue;
-            }
-            let paint = &self.paint[stretch.paint()];
-            let paint = &paint[shown.start - whole.start..][..shown.len()];
-            let at = if how.mirror {
-                columns.end - shown.end
-            } else {
-                shown.start - columns.start
-            };
+            let from = how.beginning(stretch.columns(), self.width);
             let how = match stretch.cover {
                 Cover::Solid => how.of_solid_paint(),
                 Cover::Soft => how,
             };
-            how.lay(paint, &mut onto[at..][..shown.len()]);
+            how.lay(&self.paint[stretch.paint()], at + from as i32, run);
         }
     }
 
@@ -192,12 +174,10 @@ impl Surface {
     /// outside this surface is not drawn. A cutout is paint and nothing else:
     /// it may go over what is there or add its light to it, but it clears
     /// nothing around itself.
-    pub fn lay(&mut self, cutout: &Cutout, x: i32, y: i32, how: Stamp) {
-        let place = cutout.bounds().moved(x, y);
-        let seen = place.intersection(self.bounds());
-        let columns = how.columns_seen(place, seen);
-        for (row, run) in self.runs_within(seen) {
-            cutout.lay_columns((row - y) as usize, columns.clone(), how, run);
+    pub fn lay(&mut self, cutout: &Cutout, (x, y): (i32, i32), how: Stamp) {
+        for ((left, row), run) in self.runs_within(cutout.bounds().moved(x, y))
+        {
+            cutout.lay_row_at((row - y) as usize, x - left, how, run);
         }
     }
 
@@ -209,7 +189,7 @@ impl Surface {
         how: Stamp,
     ) {
         let Rect { w, h, .. } = cutout.bounds();
-        self.lay(cutout, x - w / 2, y - h / 2, how);
+        self.lay(cutout, (x - w / 2, y - h / 2), how);
     }
 }
 
@@ -305,8 +285,8 @@ mod tests {
                     (0, 99),
                 ] {
                     let (mut laid, mut stamped) = (sky(), sky());
-                    laid.lay(&cutout, x, y, how);
-                    stamped.stamp(&leaf(), x, y, how);
+                    laid.lay(&cutout, (x, y), how);
+                    stamped.stamp(&leaf(), (x, y), how);
                     assert!(laid == stamped, "{how:?} at {x}, {y}");
                 }
             }
@@ -321,7 +301,7 @@ mod tests {
             [Stamp::OVER, Stamp::OVER.mirrored(), Stamp::LIGHT.mirrored()]
         {
             let mut frame = sky();
-            frame.lay(&cutout, 8, 6, how);
+            frame.lay(&cutout, (8, 6), how);
             for (y, row) in frame.rows().enumerate() {
                 for (x, pixel) in row.iter().enumerate() {
                     assert_eq!(

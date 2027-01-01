@@ -73,7 +73,7 @@ impl Lens {
             Mark::Fall => &self.fall,
         };
         let [left, top] = at.map(|side| side as i32 - flare.width() as i32 / 2);
-        pane.stamp(flare, left, top, Stamp::LIGHT);
+        pane.stamp(flare, (left, top), Stamp::LIGHT);
         top.max(0) as usize
             ..((top + flare.height() as i32).max(0) as usize).min(pane.height())
     }

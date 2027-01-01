@@ -110,7 +110,7 @@ impl<'a> Placed<'a> {
         if self.is_stretched() {
             frame.stamp_stretched(self.picture, self.onto, self.how);
         } else {
-            frame.stamp(self.picture, self.onto.x, self.onto.y, self.how);
+            frame.stamp(self.picture, (self.onto.x, self.onto.y), self.how);
         }
     }
 }

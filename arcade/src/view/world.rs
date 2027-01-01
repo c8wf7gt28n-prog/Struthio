@@ -451,7 +451,7 @@ impl World {
                 if shown.is_empty() {
                     continue;
                 }
-                frame.lay(&art.cutout, left, top, Stamp::OVER);
+                frame.lay(&art.cutout, (left, top), Stamp::OVER);
                 if shot.lively {
                     let flow = Flow::of(number, state.tick);
                     add_light(frame, &art.glow, (left, top), shown, |_| gain);
@@ -582,8 +582,7 @@ impl World {
                 );
                 frame.write(
                     words,
-                    x,
-                    y,
+                    (x, y),
                     GHOST_TAG.centred(rgba(GHOST_TINT, 230)),
                 );
             }
@@ -601,8 +600,7 @@ impl World {
             let (left, top) = picture.corner(place.standing(), side);
             frame.lay(
                 picture.cutout(),
-                left + shot.playfield.x,
-                top + shot.playfield.y,
+                (left + shot.playfield.x, top + shot.playfield.y),
                 ink,
             );
         }

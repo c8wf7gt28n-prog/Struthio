@@ -317,7 +317,7 @@ impl Hud {
             notes.to_beat.is_some_and(|best| best > 0 && state.score >= best);
         let resting = if is_the_best { GOLD } else { CREAM };
         let ink = mix(resting, WHITE, fresh(self.since.points, POINTS_TICKS));
-        frame.write(&score, strip.x + MARGIN, level, figures.left(ink));
+        frame.write(&score, (strip.x + MARGIN, level), figures.left(ink));
     }
 
     /// The lives that are left, beside the jouster they belong to, and the
@@ -343,18 +343,17 @@ impl Hud {
         let ink = mix(resting, if self.life_lost { LAVA } else { GOLD }, news);
         let (lives, [figures, _]) = (state.lives.to_string(), &FIGURES);
         let left = right - figures.width(&lives) + shake;
-        frame.write(&lives, left, strip.y + FIGURES_AT, figures.left(ink));
+        frame.write(&lives, (left, strip.y + FIGURES_AT), figures.left(ink));
         let jouster = self.jouster.picture(self.bearing());
         let (x, y) = jouster
             .corner((left - JOUSTER_AHEAD, strip.y + JOUSTER_AT), Side::Right);
-        frame.lay(jouster.cutout(), x, y, Stamp::OVER);
+        frame.lay(jouster.cutout(), (x, y), Stamp::OVER);
         if notes.touch {
             let light = if notes.pausable { 255 } else { 70 };
             let button = Stamp::OVER.faded(light);
             frame.stamp(
                 &self.pause,
-                strip.x + PAUSE.0,
-                strip.y + PAUSE.1,
+                (strip.x + PAUSE.0, strip.y + PAUSE.1),
                 button,
             );
         }
