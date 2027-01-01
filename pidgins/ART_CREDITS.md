@@ -182,3 +182,7 @@ Three original hero-recovery poses generated with the built-in image-generation 
 
 
 1.16.0 adds three original AI-generated cinema viewpoint stills: LOT_OVERHEAD, CART_WHEEL, RACK_CANYON. Generated with the built-in image-generation tool; project reference art supplied for character/style continuity. Packed into episodes/pidgins/assets/cinema-panels.webp. Prompts: CINEMA_ART_PRODUCTION.md.
+
+## 6.2.0 arcade Pidgin
+
+Pidgin in play is drawn by `tools/arcade`: the painted hero of the title, posed in depth and reduced to hard pixels. The order of his wing beat follows Eadweard Muybridge's photographs of a pigeon flying (Animal Locomotion, plate 756, 1887; public domain, from the Wellcome Collection). No other game's art is used.

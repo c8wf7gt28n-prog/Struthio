@@ -20,14 +20,14 @@ const STRIDES: usize = 8;
 const LEANS: (f32, f32) = (-0.35, 1.15);
 /// How far below the middle of a frame the toes of a standing bird are, in
 /// its pixels.
-const TOES: f32 = 24.;
+const TOES: f32 = 34.;
 /// How wide a bird shown end on is against one from the side, as the
 /// animator turns it.
 const END_ON: f32 = 0.4;
 /// How wide it is at the least while it does not turn.
 const SIDE_ON: f32 = 0.94;
 /// Pixels of a sprite to one of the painting the animator measures in.
-const HEAVE: f32 = 0.085;
+const HEAVE: f32 = 0.13;
 
 /// How far a bird turns beyond what its frames show before it is tumbling,
 /// and the steps it goes head over heels in.

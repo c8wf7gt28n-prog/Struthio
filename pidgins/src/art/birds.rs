@@ -208,7 +208,9 @@ impl Birds {
     /// where a unit is `density` pixels of the glass.
     pub fn pilot(&self, pose: Pose, rect: Rect, density: f32) {
         let toes = vec2(rect.center().x, rect.y + rect.h * TOES);
-        let grain = density.round().max(1.);
+        // Two pixels of a phone's glass to one of the sprite, as near as half
+        // a pixel allows.
+        let grain = (density * 4. / 3.).round().max(2.) / 2.;
         self.pilot.draw(&pose, toes, density, grain, WHITE);
     }
     /// A bird in `rect`, the box of a standing pose.
