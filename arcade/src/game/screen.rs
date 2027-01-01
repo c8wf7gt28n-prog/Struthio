@@ -17,6 +17,8 @@ pub enum Screen {
     /// Nobody came to the title for a while, and the cabinet plays to itself.
     Demo,
     Records,
+    /// Those who made Joust, whom this game has to thank. It lies behind the records.
+    Thanks,
     Settings,
     /// What comes with the game, to keep.
     Extras,
@@ -51,6 +53,7 @@ pub enum Act {
     KeepPhoto,
     ToTitle,
     ToRecords,
+    ToThanks,
     ToSettings,
     ToExtras,
     HandOver(Extra),
@@ -190,7 +193,8 @@ impl Screen {
         let (card, acts, back) = match self {
             Screen::MadeFor | Screen::Waiting | Screen::Demo | Screen::Flying | Screen::LastFlight => return None,
             Screen::Title => title(facts),
-            Screen::Records => (records(facts), vec![Act::Back], Some(Act::Back)),
+            Screen::Records => (records(facts), vec![Act::ToThanks, Act::Back], Some(Act::Back)),
+            Screen::Thanks => (thanks(), vec![Act::ToRecords], Some(Act::ToRecords)),
             Screen::Settings => settings(facts),
             Screen::Extras => extras(),
             Screen::Ready => ready(facts),
@@ -282,8 +286,21 @@ fn records(facts: &Facts) -> Card {
     };
     let table: Vec<Row> = facts.table.iter().map(row).collect();
     let nothing = table.is_empty().then(|| ("NO FLIGHTS ON RECORD YET".to_string(), Tone::Quiet));
-    let choices = vec![Choice::new("BACK")];
+    let choices = vec![Choice::new("THE 1982 TEAM"), Choice::new("BACK")];
     Card { heading: "RECORDS".into(), lines: nothing.into_iter().collect(), table, choices, ..Card::default() }
+}
+
+/// A rider on a great bird, and the higher lance wins: that was theirs first.
+fn thanks() -> Card {
+    let team = super::words::TEAM_OF_1982.into_iter().map(|name| (name.to_string(), Tone::Plain));
+    Card {
+        heading: "WITH THANKS".into(),
+        lines: [("THE TEAM OF JOUST, 1982".to_string(), Tone::Gold)].into_iter().chain(team).collect(),
+        exhibit_rows: 44,
+        choices: vec![Choice::new("BACK")],
+        note: small_print("NOT CONNECTED WITH JOUST'S OWNERS"),
+        ..Card::default()
+    }
 }
 
 /// The day of a date such as `2026-12-25`, as it is said: `25 DEC`. None if it is no date.
@@ -385,9 +402,10 @@ mod tests {
     use super::*;
     use crate::ui::Layout;
 
-    const WITH_A_MENU: [Screen; 8] = [
+    const WITH_A_MENU: [Screen; 9] = [
         Screen::Title,
         Screen::Records,
+        Screen::Thanks,
         Screen::Settings,
         Screen::Extras,
         Screen::Ready,

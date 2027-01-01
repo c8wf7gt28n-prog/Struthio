@@ -1,10 +1,10 @@
 //! A banner: a line of news that crosses the playfield and goes. The stripes of the box run in from both sides to bring
 //! it, and draw back again to let it go.
-use super::palette::{CREAM, INK};
+use super::palette::{CREAM, GOLD, INK};
 use super::plate::close_in;
 use super::theme::SUNSET;
 use super::trim::Stripes;
-use crate::gfx::colour::scaled;
+use crate::gfx::colour::{rgba, scaled};
 use crate::gfx::{Align, Rect, Surface, Typeface};
 
 /// A banner is set in the largest of these that fits.
@@ -16,6 +16,12 @@ const HANGS_AT: i32 = 3;
 const BAND_ROWS: i32 = 84;
 /// How dark the band is, of 255.
 const BAND: u32 = 215;
+/// The dusk behind a credit is darkest in its middle.
+const DUSK: u32 = 190;
+/// The two lines of gold that run out from the middle of a credit: how thick, how far, and for how many ticks.
+const GILT: i32 = 3;
+const GILT_REACH: i32 = 300;
+const GILT_TICKS: i32 = 36;
 const STRIPES: Stripes = Stripes { rows: 13, gap: 4 };
 /// Clear columns between the words and the stripes, and the least there must be of those.
 const BESIDE: i32 = 26;
@@ -25,13 +31,20 @@ const SHORTEST_STRIPE: i32 = 24;
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Banner {
     words: String,
+    /// A credit has no band and no stripes: two lines of gold, and a little dusk to read it by.
+    credit: bool,
     age: u16,
     ticks: u16,
 }
 
 impl Banner {
     pub fn new(words: impl Into<String>, ticks: u16) -> Banner {
-        Banner { words: words.into(), age: 0, ticks }
+        Banner { words: words.into(), credit: false, age: 0, ticks }
+    }
+
+    /// The names of those to whom something is owed.
+    pub fn credit(names: impl Into<String>, ticks: u16) -> Banner {
+        Banner { credit: true, ..Banner::new(names, ticks) }
     }
 
     pub fn words(&self) -> &str {
@@ -65,6 +78,21 @@ impl Banner {
     pub fn draw(&self, frame: &mut Surface, playfield: Rect) {
         let strength = self.strength();
         let band = Rect::new(playfield.x, playfield.y + playfield.h * HANGS_AT / 16, playfield.w, BAND_ROWS);
+        if self.credit {
+            let (half, dusk) = (Rect { h: BAND_ROWS / 2, ..band }, rgba(0x000000, (strength * DUSK / 255) as u8));
+            frame.shade(half, rgba(0x000000, 0), dusk);
+            frame.shade(half.moved(0, half.h), dusk, rgba(0x000000, 0));
+            let face = &LETTERS[2];
+            let (x, y) = (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
+            frame.write(&self.words, x, y, Align::Centre, face, scaled(CREAM, strength));
+            // They set out fast and arrive slowly.
+            let left = (GILT_TICKS - i32::from(self.age)).max(0);
+            let reach = GILT_REACH - GILT_REACH * left * left / (GILT_TICKS * GILT_TICKS);
+            for row in [y - 14, y + face.height() + 14 - GILT] {
+                frame.fill(Rect::new(x - reach, row, 2 * reach, GILT), scaled(GOLD, strength));
+            }
+            return;
+        }
         frame.fill(band, scaled(INK, strength * BAND / 255));
         let (face, run) = self.setting(band.w);
         close_in(frame, band, STRIPES, &SUNSET.map(|colour| scaled(colour, strength)), run * strength as i32 / 255);

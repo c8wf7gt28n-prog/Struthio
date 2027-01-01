@@ -35,6 +35,8 @@ pub struct Show {
     pub hud: Hud,
     effects: Effects,
     banner: Option<Banner>,
+    /// The news that came at the same moment, and waits for that to end.
+    to_follow: Option<Banner>,
     /// At the last tick the player's bird was there, and in the air.
     present: bool,
     aloft: bool,
@@ -42,7 +44,16 @@ pub struct Show {
 
 impl Show {
     pub fn new(world: World, director: Director, hud: Hud) -> Show {
-        Show { world, director, hud, effects: Effects::new(), banner: None, present: false, aloft: false }
+        Show {
+            world,
+            director,
+            hud,
+            effects: Effects::new(),
+            banner: None,
+            to_follow: None,
+            present: false,
+            aloft: false,
+        }
     }
 
     /// A run, or a replay of one, begins at `state`: nothing is left in the air.
@@ -50,7 +61,7 @@ impl Show {
         self.world.begin();
         self.hud.begin(state);
         self.effects.clear();
-        self.banner = None;
+        (self.banner, self.to_follow) = (None, None);
         self.present = state.player.active();
         self.aloft = false;
     }
@@ -90,10 +101,12 @@ impl Show {
             self.director.hear(events, state);
         }
         if self.banner.as_mut().is_some_and(|banner| !banner.tick()) {
-            self.banner = None;
+            self.banner = self.to_follow.take();
         }
-        if let Some(news) = events.iter().filter_map(words::banner_for).next_back() {
-            self.banner = Some(news);
+        let mut news = events.iter().filter_map(words::banner_for);
+        if let Some(first) = news.next() {
+            self.banner = Some(first);
+            self.to_follow = news.next_back().or(self.to_follow.take());
         }
         if let Audience::Player(Some(buzzes)) = audience {
             let longest = events.iter().map(buzz_ms).max().unwrap_or(0).max(if landed { LANDING_BUZZ_MS } else { 0 });
@@ -145,6 +158,23 @@ mod tests {
     use crate::view::places::Places;
 
     const PLAYFIELD: Rect = Rect::new(0, 200, 768, 1152);
+
+    #[test]
+    fn the_last_ring_names_its_makers_and_then_says_where_the_gold_one_is() {
+        let (mut show, state) = (show(), State::new(7));
+        let last = [Event::Ring { order: 1, count: 6 }, Event::GoldRingOpen { round: 1 }];
+        show.tick(&state, &last, 0.0, 1.0, Audience::Player(None));
+        let words = |show: &Show| show.banner.as_ref().map(|banner| banner.words().to_string());
+        assert_eq!(words(&show).as_deref(), Some("JOHN NEWCOMER"));
+        let mut told = vec![words(&show)];
+        for _ in 0..400 {
+            show.tick(&state, &[], 0.0, 1.0, Audience::Player(None));
+            told.push(words(&show));
+        }
+        told.dedup();
+        assert_eq!(told[1].as_deref(), Some("6/6 · THE GOLD RING IS AT THE MOON"));
+        assert_eq!(told[2..], [None]);
+    }
 
     fn show() -> Show {
         let world = World::load();

@@ -79,10 +79,11 @@ look 11-opened-again 2
 is_in_front
 
 change_looks
-look 12-other-looks 4
+# The name that the game opens on is nearly all black, so the title is waited for.
+look 12-other-looks 10
 seen 12-other-looks
 change_looks
-look 13-the-old-looks 4
+look 13-the-old-looks 10
 seen 13-the-old-looks
 
 # The looks may change while the app is only just opening, too.
@@ -93,7 +94,7 @@ for moment in 0.5 1 2 3; do
     change_looks
     sleep 1
     process=$(adb shell pidof $app)
-    look "14-other-looks-after-$moment" 4
+    look "14-other-looks-after-$moment" 10
     if is_blank "14-other-looks-after-$moment"; then
         seen "14-other-looks-after-$moment"
         look "14-other-looks-after-$moment-and-later" 10

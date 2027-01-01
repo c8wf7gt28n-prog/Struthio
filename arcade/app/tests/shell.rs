@@ -98,6 +98,9 @@ fn folder(name: &str) -> PathBuf {
     folder
 }
 
+/// So many frames bring the game past the name it opens on, to its title.
+const OPENING: u32 = 320;
+
 /// The first choice on a card, a wing and the pause sign, in pixels of the frame.
 const FIRST_CHOICE: (f32, f32) = (384.0, 1440.0);
 const LEFT_WING: (f32, f32) = (189.0, 1449.0);
@@ -107,7 +110,7 @@ const PAUSE: (f32, f32) = (719.0, 51.0);
 fn a_run_is_played_put_away_and_taken_up_again() {
     let folder = folder("run");
     let mut app = App::open(&folder);
-    app.run(200);
+    app.run(OPENING);
     assert!(app.said("STRUTHIO"), "the title is up");
     assert_eq!(app.height, 1662, "the picture is as tall as the phone");
     app.tap(FIRST_CHOICE);
@@ -121,7 +124,7 @@ fn a_run_is_played_put_away_and_taken_up_again() {
     drop(app);
 
     let mut app = App::open(&folder);
-    app.run(200);
+    app.run(OPENING);
     app.tap(FIRST_CHOICE);
     app.run(30);
     assert!(app.said("PAUSED"), "the run waits where it was left");
@@ -133,7 +136,7 @@ fn a_run_is_played_put_away_and_taken_up_again() {
 fn the_way_back_leads_out_of_the_game_only_from_its_title() {
     let folder = folder("back");
     let mut app = App::open(&folder);
-    app.run(200);
+    app.run(OPENING);
     app.tap(FIRST_CHOICE);
     app.run(30);
     app.press("Escape");
@@ -144,7 +147,7 @@ fn the_way_back_leads_out_of_the_game_only_from_its_title() {
     drop(app);
 
     let mut app = App::open(&folder);
-    app.run(200);
+    app.run(OPENING);
     app.press("Escape");
     assert!(app.asked_to_leave());
     fs::remove_dir_all(folder).unwrap();
@@ -155,7 +158,7 @@ fn a_phone_with_no_room_plays_all_the_same() {
     let file = folder("no-room");
     fs::write(&file, "").unwrap();
     let mut app = App::open(&file.join("inside"));
-    app.run(200);
+    app.run(OPENING);
     app.tap(FIRST_CHOICE);
     app.run(30);
     app.tap(PAUSE);

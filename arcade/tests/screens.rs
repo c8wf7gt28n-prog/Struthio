@@ -291,6 +291,15 @@ fn the_extras_are_behind_the_settings_and_lead_back_out_again() {
     assert_eq!(visit.screens(), ["SETTINGS", "STRUTHIO"]);
 }
 
+#[test]
+fn the_team_of_1982_is_thanked_behind_the_records() {
+    let mut visit = Visit::with(Vec::new());
+    ["ArrowDown", "Enter", "Enter"].iter().for_each(|key| visit.press(key));
+    assert_eq!(visit.screens(), ["RECORDS", "WITH THANKS"]);
+    ["Escape", "Escape"].iter().for_each(|key| visit.press(key));
+    assert_eq!(visit.screens(), ["RECORDS", "STRUTHIO"]);
+}
+
 /// Flies for as long as makes a run worth a photograph, ends it, and takes the photograph.
 fn photograph_a_run(visit: &mut Visit) {
     visit.press("Enter");

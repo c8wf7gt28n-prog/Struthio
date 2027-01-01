@@ -4,6 +4,12 @@ George A. Skelly, GAS Project
 Six rings. One last flight to the moon.
 
 
+WITH THANKS
+    To the team of Joust, 1982: John Newcomer, Bill Pfutzenreuter, Jan Hendricks, Python Anghelo, Ken Lantz,
+    Cary Kolker, Tim Murphy, John Kotlarik, Greg Wepner and Leo Ludzia. STRUTHIO is not connected with Joust or its
+    owners.
+
+
 THE GAME ON ANDROID
     Put "STRUTHIO for Android.apk" on your phone and tap it. It needs Android 11 or later. Your phone will ask
     whether apps may be installed from there.

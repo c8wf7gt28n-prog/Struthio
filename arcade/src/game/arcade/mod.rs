@@ -467,6 +467,15 @@ impl Arcade {
                 self.curtain = 255;
                 self.open(Screen::Title, cabinet);
             }
+            Act::ToThanks => {
+                self.show.director.moment(Moment::Accept);
+                self.open(Screen::Thanks, cabinet);
+            }
+            // The thanks lie behind the records, which still know where the player came from.
+            Act::ToRecords if self.screen == Screen::Thanks => {
+                self.show.director.moment(Moment::Back);
+                self.open(Screen::Records, cabinet);
+            }
             Act::ToExtras => {
                 self.show.director.moment(Moment::Accept);
                 self.open(Screen::Extras, cabinet);

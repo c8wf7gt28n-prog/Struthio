@@ -16,6 +16,18 @@ static CALL: Typeface = Typeface::heavy(52);
 static NAME: Typeface = Typeface::heavy(34);
 static LINE: Typeface = Typeface::light(21);
 
+/// Those who made Joust in 1982, one line for each of the six rings.
+pub const TEAM_OF_1982: [&str; 6] = [
+    "JOHN NEWCOMER",
+    "BILL PFUTZENREUTER",
+    "JAN HENDRICKS · PYTHON ANGHELO",
+    "KEN LANTZ · CARY KOLKER",
+    "TIM MURPHY · JOHN KOTLARIK",
+    "GREG WEPNER · LEO LUDZIA",
+];
+
+/// How long the makers that a ring is named for stay.
+const RING_NEWS_TICKS: u16 = 110;
 /// How long the news of a round stays, and the news of one more life.
 const ROUND_NEWS_TICKS: u16 = 150;
 const LIFE_NEWS_TICKS: u16 = 100;
@@ -39,6 +51,7 @@ const BLINK_SHOWN_TICKS: u64 = 32;
 pub fn banner_for(event: &Event) -> Option<Banner> {
     match *event {
         Event::ExtraLife { .. } => Some(Banner::new("EXTRA JOUST MARK", LIFE_NEWS_TICKS)),
+        Event::Ring { order, .. } => Some(Banner::credit(TEAM_OF_1982[order as usize - 1], RING_NEWS_TICKS)),
         Event::GoldRingOpen { .. } => Some(Banner::new("6/6 · THE GOLD RING IS AT THE MOON", ROUND_NEWS_TICKS)),
         Event::RoundClear { round, clean, .. } => {
             let unbeaten = if clean { " · NO LOSSES" } else { "" };
@@ -156,8 +169,12 @@ mod tests {
     fn all_the_news_there_is_leaves_room_for_the_stripes() {
         let cleared = Event::RoundClear { round: 88, blasted: 4, clean: true };
         let news = [Event::ExtraLife { lives: 4 }, Event::GoldRingOpen { round: 88 }, cleared];
-        let banners = news.iter().filter_map(banner_for).chain([second_chance()]);
-        assert_eq!(banners.inspect(|banner| assert!(!banner.outgrown(768), "{:?}", banner.words())).count(), 4);
+        let banners = news
+            .iter()
+            .filter_map(banner_for)
+            .chain((1..=6).filter_map(|order| banner_for(&Event::Ring { order, count: 6 })))
+            .chain([second_chance()]);
+        assert_eq!(banners.inspect(|banner| assert!(!banner.outgrown(768), "{:?}", banner.words())).count(), 10);
     }
 
     #[test]
