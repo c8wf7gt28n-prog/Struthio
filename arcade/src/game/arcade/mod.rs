@@ -707,8 +707,8 @@ impl Arcade {
 
     /// Puts the settings into effect where they are not simply read as needed.
     fn obey(&mut self, settings: Settings) {
-        self.show.director.set_sound_volume(settings.sound.level());
-        self.show.director.set_music_volume(settings.music.level());
+        self.show.director.set_sound_volume(settings.sound);
+        self.show.director.set_music_volume(settings.music);
         self.deck.dress(settings.plumage);
         self.show.hud.dress(settings.plumage);
         self.show.dress_player(&Theme::of(settings.plumage).feathers);

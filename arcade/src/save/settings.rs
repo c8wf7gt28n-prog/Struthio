@@ -194,8 +194,7 @@ mod tests {
 
     #[test]
     fn the_volumes_start_where_the_game_was_mixed() {
-        assert_eq!(Volume::USUAL.level(), crate::audio::USUAL_VOLUME);
-        assert_eq!(Volume::LOUDEST, crate::audio::LOUDEST_VOLUME);
+        assert_eq!((Volume::USUAL.level(), Volume::LOUDEST), (8, 10));
     }
 
     #[test]

@@ -10,11 +10,22 @@
 //! the big moments and muffles it while the game is paused or the rider is
 //! down. It also keeps the two volumes the player sets.
 //!
+//! | file       | what it is                                                   |
+//! |------------|--------------------------------------------------------------|
+//! | `voice`    | the ten voices, as a table                                   |
+//! | `note`     | one note on a voice, sample by sample                        |
+//! | `sound`    | the notes of each sound, and the instrument that plays them  |
+//! | `cue`      | how each sound stands beside the others                      |
+//! | `call`     | which sound an event calls for, from where and how high      |
+//! | `music`    | where the music loop is, and how loud and open it is to be   |
+//! | `director` | what is heard of all that, and when                          |
+//!
 //! A session uses it like this:
 //!
 //! ```
 //! use struthio::audio::{Director, Instrument, Moment};
 //! use struthio::host::Request;
+//! use struthio::save::Volume;
 //! use struthio::sim::{Input, State, step};
 //!
 //! // Once, before the first frame.
@@ -34,15 +45,18 @@
 //! requests.extend(director.requests());
 //!
 //! // The player turns the music down in the settings.
-//! director.set_music_volume(3);
+//! director.set_music_volume(Volume::new(3));
 //! requests.extend(director.requests());
 //! assert!(matches!(requests.last(), Some(Request::Music(music)) if music.playing));
 //! ```
+mod call;
+mod cue;
 mod director;
+mod music;
 mod note;
 mod sound;
 mod voice;
 
-pub use director::{Director, LOUDEST_VOLUME, Moment, USUAL_VOLUME};
+pub use director::{Director, Moment};
 pub use note::SAMPLE_RATE;
 pub use sound::{Instrument, Sound};

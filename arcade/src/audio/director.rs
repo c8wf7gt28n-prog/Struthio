@@ -2,78 +2,17 @@
 //! rules and to the moments the session tells it about, and leaves `Play` and
 //! `Music` requests for the host. A host cannot stop a sound it has started,
 //! so the old mixer's caps on how much may ring at once are held at the door.
+use super::call::{Call, call, calls_for, chime};
+use super::cue::Cue;
+use super::music::{MusicLoop, Occasion, taper};
+use super::note::interval;
 use super::sound::{Instrument, Sound};
-use crate::host::{Music, Request};
+use crate::host::Request;
+use crate::save::Volume;
 use crate::sim::event::Event;
-use crate::sim::physics::WRAP;
-use crate::sim::state::{Class, State};
-
-/// The top of both volume settings; the bottom is 0.
-pub const LOUDEST_VOLUME: u8 = 10;
-/// Where both volumes start: the old game's own mix.
-pub const USUAL_VOLUME: u8 = 8;
-
-/// `Play`'s gain for a sound at the loudest volume. At the usual volume it is
-/// what the old game's effects bus, master gain and limiter came to.
-const SOUND_FULL_GAIN: f32 = 0.24;
-/// `Music`'s gain at the loudest volume. At the usual volume it is the old
-/// game's 0.56.
-const MUSIC_FULL_GAIN: f32 = 0.875;
-
-/// The music loop is at 120 beats a minute.
-const BEAT_MS: f64 = 500.0;
-/// The loop's first beat lands this far into the file, measured from its
-/// hi-hats.
-const FIRST_BEAT_MS: f64 = 148.0;
-/// The loop is 160 seconds long; its last beat runs over the join into the
-/// first.
-const LOOP_BEATS: i64 = 320;
-/// How quickly the flash of a beat dies away: the old game's own figure.
-const BEAT_DECAY: f64 = 9.2;
-/// A cue is let go when its beat is nearer than half a frame, not only after
-/// it.
-const BEAT_LEAD_MS: f64 = 8.0;
-/// With no word of the music for this long, it is taken to have stopped.
-const MUSIC_LOST_MS: f64 = 250.0;
-
-/// The old mixer let this many notes ring at once.
-const MOST_RINGING: usize = 32;
-/// And this many of them could be notes that hold on.
-const MOST_SUSTAINED: usize = 10;
-/// The old game never began two flaps closer together than this.
-const FLAP_REST_MS: f64 = 85.0;
-/// No sound is begun twice in the same frame: the two would only be one,
-/// louder.
-const SAME_SOUND_REST_MS: f64 = 10.0;
-
-/// The world is this many pixels round.
-const WORLD_WIDTH_PX: i64 = 256;
-/// A rider's middle is this far right of where its body is counted from.
-const RIDER_MIDDLE_PX: i64 = 14;
-/// How far to either side a sound at the edge of the screen is placed: less
-/// than all the way, so that nothing is ever in one ear alone.
-const STAGE_WIDTH: f32 = 0.7;
-
-/// How far each egg of a chain is raised, in semitones: up a pentatonic scale.
-const EGG_CHAIN_SEMITONES: [f32; 6] = [0.0, 2.0, 4.0, 7.0, 9.0, 12.0];
-/// How far each ring of a round is raised: up a major scale, which the gold
-/// ring's octave completes.
-const RING_SEMITONES: [f32; 6] = [0.0, 2.0, 4.0, 5.0, 7.0, 9.0];
-
-/// How far a chime is raised or lowered, by how high in the tower its ring
-/// hung: two octaves of the pentatonic scale of the music's own key.
-const CHIME_SEMITONES: [f32; 11] =
-    [-12.0, -9.0, -7.0, -5.0, -2.0, 0.0, 3.0, 5.0, 7.0, 10.0, 12.0];
-
-/// How long the music takes to change, in milliseconds, for each reason.
-const PAUSE_GLIDE_MS: u16 = 180;
-const RESUME_GLIDE_MS: u16 = 300;
-const FALL_GLIDE_MS: u16 = 120;
-const RISE_GLIDE_MS: u16 = 900;
-const RUN_START_GLIDE_MS: u16 = 400;
-const GAME_OVER_GLIDE_MS: u16 = 700;
-const TITLE_GLIDE_MS: u16 = 500;
-const VOLUME_GLIDE_MS: u16 = 100;
+use crate::sim::rng;
+use crate::sim::state::State;
+use std::cmp::Reverse;
 
 /// Something outside the rules that the session tells the director about.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -99,288 +38,120 @@ pub enum Moment {
     Title,
 }
 
-/// Whether a cue is played the moment it is asked for.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Timing {
-    AtOnce,
-    /// Held for the music's next step, of which there are so many to a beat.
-    InStep {
-        steps_a_beat: i64,
-    },
-}
-
-/// Whether the caps on ringing sounds can turn a cue away.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Standing {
-    Ordinary,
-    /// Always played.
-    Protected,
-}
-
-/// One kind of thing to be heard, and how it stands beside the others.
-#[derive(Clone, Copy, Debug)]
-struct Cue {
-    sound: Sound,
-    /// The more important cues of a tick are played first.
-    priority: u8,
-    timing: Timing,
-    standing: Standing,
-    /// Loudness beside the other cues, 0 to 1.
-    level: f32,
-    /// Each playing is moved by up to this many semitones, so no two are quite
-    /// alike.
-    jitter_semitones: u8,
-    /// The sound is not begun again within this long.
-    rest_ms: f64,
-}
-
-impl Cue {
-    const fn new(sound: Sound, priority: u8) -> Cue {
-        let (timing, standing) = (Timing::AtOnce, Standing::Ordinary);
-        Cue {
-            sound,
-            priority,
-            timing,
-            standing,
-            level: 1.0,
-            jitter_semitones: 0,
-            rest_ms: SAME_SOUND_REST_MS,
+impl Moment {
+    /// What is heard of it, if anything.
+    fn sound(self) -> Option<Sound> {
+        match self {
+            Moment::MenuMove => Some(Sound::MenuMove),
+            Moment::Accept => Some(Sound::Accept),
+            Moment::Back => Some(Sound::Back),
+            Moment::Pause => Some(Sound::Pause),
+            Moment::Resume => Some(Sound::Resume),
+            Moment::RunStart => Some(Sound::RunStart),
+            Moment::GameOver => Some(Sound::GameOver),
+            Moment::Record => Some(Sound::Record),
+            Moment::Replay => Some(Sound::Replay),
+            Moment::Shutter => Some(Sound::Shutter),
+            Moment::Title => None,
         }
     }
 
-    const fn on_the_beat(self) -> Cue {
-        Cue { timing: Timing::InStep { steps_a_beat: 1 }, ..self }
-    }
-
-    const fn on_the_quarter_beat(self) -> Cue {
-        Cue { timing: Timing::InStep { steps_a_beat: 4 }, ..self }
-    }
-
-    const fn protected(self) -> Cue {
-        Cue { standing: Standing::Protected, ..self }
-    }
-
-    const fn at_level(self, level: f32) -> Cue {
-        Cue { level, ..self }
-    }
-
-    const fn jittered(self, jitter_semitones: u8) -> Cue {
-        Cue { jitter_semitones, ..self }
-    }
-
-    const fn resting(self, rest_ms: f64) -> Cue {
-        Cue { rest_ms, ..self }
+    /// How long the music takes to change for it, if it does.
+    fn glide_ms(self) -> Option<u16> {
+        match self {
+            Moment::Pause => Some(180),
+            Moment::Resume => Some(300),
+            Moment::RunStart | Moment::Replay => Some(400),
+            Moment::Title => Some(500),
+            Moment::GameOver => Some(700),
+            _ => None,
+        }
     }
 }
 
-// The old game's cues, with its priorities.
-const FLAP: Cue = Cue::new(Sound::Flap, 2).jittered(2).resting(FLAP_REST_MS);
-const EGG: Cue = Cue::new(Sound::Egg, 3);
-const RING: Cue = Cue::new(Sound::Ring, 4);
-const GOLD_RING: Cue = Cue::new(Sound::GoldRing, 4);
-const HATCH: Cue = Cue::new(Sound::Hatch, 5).jittered(1);
-const STING: Cue = Cue::new(Sound::Sting, 8).on_the_beat().protected();
-const CLASH: Cue = Cue::new(Sound::Clash, 9).jittered(1);
-const WIN: Cue = Cue::new(Sound::Win, 10).protected();
-const DEATH: Cue = Cue::new(Sound::Death, 10).protected();
+/// `Play`'s gain for a sound at the loudest volume. At the usual volume it is
+/// what the old game's effects bus, master gain and limiter came to.
+const SOUND_FULL_GAIN: f32 = 0.24;
+/// How long the music takes to follow its volume.
+const VOLUME_GLIDE_MS: u16 = 100;
+/// The old mixer let this many notes ring at once.
+const MOST_RINGING: usize = 32;
+/// And this many of them could be notes that hold on.
+const MOST_SUSTAINED: usize = 10;
 
-const ROUND_CLEAR: Cue =
-    Cue::new(Sound::RoundClear, 10).on_the_beat().protected();
-// New in this game.
-const THUD: Cue = Cue::new(Sound::Thud, 10).protected().at_level(0.6);
-const MENU_MOVE: Cue = Cue::new(Sound::MenuMove, 6).at_level(0.6);
-const ACCEPT: Cue = Cue::new(Sound::Accept, 6).at_level(0.7);
-const BACK: Cue = Cue::new(Sound::Back, 6).at_level(0.7);
-const PAUSE: Cue = Cue::new(Sound::Pause, 6).at_level(0.7);
-const RESUME: Cue = Cue::new(Sound::Resume, 6).at_level(0.7);
-const RUN_START: Cue = Cue::new(Sound::RunStart, 8).at_level(0.8);
-
-/// On the beat, which also lets the fall of the last death be heard first.
-const GAME_OVER: Cue =
-    Cue::new(Sound::GameOver, 8).on_the_beat().protected().at_level(0.9);
-const RECORD: Cue = Cue::new(Sound::Record, 8).protected().at_level(0.9);
-const REPLAY: Cue = Cue::new(Sound::Replay, 6).at_level(0.7);
-const SHUTTER: Cue = Cue::new(Sound::Shutter, 8).protected().at_level(0.8);
-
-const CHIME: Cue =
-    Cue::new(Sound::Chime, 4).on_the_quarter_beat().at_level(0.7);
-
-/// A cue, placed and tuned for one playing.
-#[derive(Clone, Copy, Debug)]
-struct Call {
-    cue: Cue,
-    pan: f32,
-    semitones: f32,
+/// Decides what is heard. See the module's example for a session's use of it.
+pub struct Director {
+    now_ms: f64,
+    /// How loud the sounds are; the music has a volume of its own.
+    volume: Volume,
+    music: MusicLoop,
+    /// What it knows of each sound, by id.
+    known: [Known; Sound::ALL.len()],
+    ringing: Vec<Ringing>,
+    waiting: Vec<Waiting>,
+    /// The jitter's own dice, so that the same session always sounds the same.
+    dice: u32,
+    requests: Vec<Request>,
 }
 
-impl Call {
-    /// A cue from the middle of the stage at its own pitch.
-    const fn plain(cue: Cue) -> Call {
-        Call { cue, pan: 0.0, semitones: 0.0 }
-    }
+/// What the director knows of one sound.
+#[derive(Clone, Copy)]
+struct Known {
+    /// How long it rings at its own pitch.
+    length_ms: f64,
+    sustained: bool,
+    last_begun_ms: Option<f64>,
 }
 
-/// A dip in the music under a big moment, as the old game made them.
-#[derive(Clone, Copy, Debug)]
-struct Duck {
-    /// How much of the music is left at the bottom of the old game's dip
-    /// curve, 0 to 1; it only ever dipped half that far.
-    depth: f32,
-    attack_ms: u16,
-    hold_ms: u16,
-    release_ms: u16,
-}
-
-const RING_DUCK: Duck =
-    Duck { depth: 0.82, attack_ms: 6, hold_ms: 12, release_ms: 110 };
-
-const CLASH_DUCK: Duck =
-    Duck { depth: 0.68, attack_ms: 4, hold_ms: 18, release_ms: 140 };
-
-const WIN_DUCK: Duck =
-    Duck { depth: 0.42, attack_ms: 4, hold_ms: 35, release_ms: 240 };
-
-const DEATH_DUCK: Duck =
-    Duck { depth: 0.3, attack_ms: 6, hold_ms: 60, release_ms: 380 };
-
-const ROUND_CLEAR_DUCK: Duck =
-    Duck { depth: 0.35, attack_ms: 4, hold_ms: 80, release_ms: 500 };
-
-impl Duck {
-    /// The music's gain while the dip lasts, beside 1 without it.
-    fn floor(self) -> f32 {
-        1.0 - (1.0 - self.depth) * 0.5
-    }
-}
-
-/// A dip that is under way.
-#[derive(Clone, Copy, Debug)]
-struct Dip {
-    floor: f32,
-    until_ms: f64,
-    release_ms: u16,
-}
-
-/// How the music sounds in one situation: its gain beside full, and how open it
-/// is.
-#[derive(Clone, Copy, PartialEq, Debug)]
-struct Tone {
-    gain: f32,
-    brightness: f32,
-}
-
-const SILENT: Tone = Tone { gain: 0.0, brightness: 1.0 };
-const OPEN: Tone = Tone { gain: 1.0, brightness: 1.0 };
-/// After a death, until the rider is back: the world heard from under water.
-const FALLEN: Tone = Tone { gain: 0.8, brightness: 0.45 };
-/// While paused: the music from the next room.
-const PAUSED: Tone = Tone { gain: 0.55, brightness: 0.22 };
-const OVER: Tone = Tone { gain: 0.6, brightness: 0.3 };
-/// Under a replay: the music half remembered.
-const REMEMBERED: Tone = Tone { gain: 0.6, brightness: 0.6 };
-
-/// What the session is showing, as far as the music cares.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Stage {
-    Title,
-    Run,
-    Replay,
-    Over,
-}
-
-/// A cue held for the music.
-#[derive(Clone, Copy, Debug)]
-struct Waiting {
-    call: Call,
-    steps_a_beat: i64,
-    /// The step the music was in when the cue was asked for.
-    step: i64,
-    /// When to stop waiting, whatever the music does.
-    give_up_ms: f64,
-}
-
-/// A sound the host is taken to be still playing.
-#[derive(Clone, Copy, Debug)]
+/// A sound that the host is taken to be still playing.
 struct Ringing {
     until_ms: f64,
     sustained: bool,
 }
 
-/// Decides what is heard. See the module's example for a session's use of it.
-pub struct Director {
-    /// How long each sound rings at its own pitch, by id.
-    lengths_ms: Vec<f64>,
-    sound_volume: u8,
-    music_volume: u8,
-    now_ms: f64,
-    stage: Stage,
-    paused: bool,
-    fallen: bool,
-    dip: Option<Dip>,
-    /// Where the music loop was last said to be, and when that was said.
-    music_heard: Option<(f64, f64)>,
-    waiting: Vec<Waiting>,
-    ringing: Vec<Ringing>,
-    /// When each sound was last begun, by id.
-    last_begun_ms: Vec<Option<f64>>,
-    /// The jitter's own dice, so that the same session always sounds the same.
-    dice: u32,
-    music_sent: Music,
-    requests: Vec<Request>,
+/// A call held for the music's next step.
+struct Waiting {
+    call: Call,
+    step_ms: f64,
+    /// The step the music was in when the call was made.
+    step: i64,
+    /// When to stop waiting, whatever the music does.
+    give_up_ms: f64,
 }
 
 impl Director {
-    /// A director at the title screen, both volumes at `USUAL_VOLUME`.
+    /// A director at the title screen, both volumes as the game was mixed.
     pub fn new(instrument: &Instrument) -> Director {
+        let known = |sound: Sound| Known {
+            length_ms: instrument.length_ms(sound),
+            sustained: sound.sustains(),
+            last_begun_ms: None,
+        };
         Director {
-            lengths_ms: Sound::ALL
-                .iter()
-                .map(|&sound| instrument.length_ms(sound))
-                .collect(),
-            sound_volume: USUAL_VOLUME,
-            music_volume: USUAL_VOLUME,
             now_ms: 0.0,
-            stage: Stage::Title,
-            paused: false,
-            fallen: false,
-            dip: None,
-            music_heard: None,
-            waiting: Vec::new(),
+            volume: Volume::USUAL,
+            music: MusicLoop::new(),
+            known: Sound::ALL.map(known),
             ringing: Vec::new(),
-            last_begun_ms: vec![None; Sound::ALL.len()],
+            waiting: Vec::new(),
             dice: 0x5712_0717,
-            music_sent: Music {
-                playing: false,
-                gain: 0.0,
-                brightness: 1.0,
-                glide_ms: 0,
-            },
             requests: Vec::new(),
         }
     }
 
-    pub fn sound_volume(&self) -> u8 {
-        self.sound_volume
+    /// Sets how loud the sounds are. At `Volume::SILENT` nothing is played.
+    pub fn set_sound_volume(&mut self, volume: Volume) {
+        self.volume = volume;
     }
 
-    pub fn music_volume(&self) -> u8 {
-        self.music_volume
-    }
-
-    /// Sets how loud the sounds are, 0 to `LOUDEST_VOLUME`. At 0 nothing is
-    /// played.
-    pub fn set_sound_volume(&mut self, volume: u8) {
-        self.sound_volume = volume.min(LOUDEST_VOLUME);
-    }
-
-    /// Sets how loud the music is, 0 to `LOUDEST_VOLUME`. At 0 it stops.
-    pub fn set_music_volume(&mut self, volume: u8) {
-        self.music_volume = volume.min(LOUDEST_VOLUME);
+    /// Sets how loud the music is. At `Volume::SILENT` it stops.
+    pub fn set_music_volume(&mut self, volume: Volume) {
+        self.music.volume = volume;
         self.retune(VOLUME_GLIDE_MS);
     }
 
     /// Tells the time, on the session's steady millisecond clock. Call it
-    /// once a frame, before anything else: dips in the music end and cues
+    /// once a frame, before anything else: dips in the music end and sounds
     /// held for the beat are let go by this clock, on every screen.
     pub fn clock(&mut self, now_ms: f64) {
         if now_ms.is_finite() && now_ms > self.now_ms {
@@ -393,7 +164,7 @@ impl Director {
     /// `Signal::MusicAt`.
     pub fn music_at(&mut self, loop_ms: f64) {
         if loop_ms.is_finite() {
-            self.music_heard = Some((loop_ms, self.now_ms));
+            self.music.is_at(loop_ms, self.now_ms);
         }
         self.settle();
     }
@@ -401,97 +172,48 @@ impl Director {
     /// The music's beat, for the lights that keep time with it: 1 as it lands,
     /// dying away before the next, and 0 while no music plays.
     pub fn beat(&self) -> f32 {
-        self.playing_at().map_or(0.0, |loop_ms| {
-            let since_the_last =
-                ((loop_ms - FIRST_BEAT_MS) / BEAT_MS).rem_euclid(1.0);
-            (-since_the_last * BEAT_DECAY).exp() as f32
-        })
+        self.music.beat(self.now_ms)
     }
 
     /// Hears one tick of the rules: its events, and the state they left.
     pub fn hear(&mut self, events: &[Event], state: &State) {
-        let mut calls = Vec::new();
-        for event in events {
-            call_out(event, state, &mut calls);
-        }
-        calls.sort_by_key(|call| std::cmp::Reverse(call.cue.priority));
+        let mut calls: Vec<Call> =
+            events.iter().flat_map(|event| calls_for(event, state)).collect();
+        calls.sort_by_key(|call| Reverse(Cue::of(call.sound).priority));
         for call in calls {
             self.ask(call);
         }
-
-        let mut glide_ms = None;
-        for duck in events.iter().filter_map(duck_under) {
-            self.dip_under(duck);
-            glide_ms = Some(glide_ms.map_or(duck.attack_ms, |glide: u16| {
-                glide.min(duck.attack_ms)
-            }));
-        }
-        if events.iter().any(|event| matches!(event, Event::PlayerDeath(_))) {
-            self.fallen = true;
-            glide_ms.get_or_insert(FALL_GLIDE_MS);
-        } else if self.fallen && state.player.active() {
-            self.fallen = false;
-            glide_ms.get_or_insert(RISE_GLIDE_MS);
-        }
-        if let Some(glide_ms) = glide_ms {
-            self.retune(glide_ms);
-        }
+        self.requests.extend(self.music.follow(events, state, self.now_ms));
     }
 
     /// Hears of something outside the rules.
     pub fn moment(&mut self, moment: Moment) {
-        let (cue, glide_ms) = match moment {
-            Moment::MenuMove => (Some(MENU_MOVE), None),
-            Moment::Accept => (Some(ACCEPT), None),
-            Moment::Back => (Some(BACK), None),
-            Moment::Record => (Some(RECORD), None),
-            Moment::Pause => {
-                self.paused = true;
-                (Some(PAUSE), Some(PAUSE_GLIDE_MS))
+        match moment {
+            Moment::Title => self.enter(Occasion::Title),
+            Moment::RunStart => self.enter(Occasion::Run),
+            Moment::Replay => self.enter(Occasion::Replay),
+            Moment::GameOver => self.music.occasion = Occasion::Over,
+            Moment::Pause => self.music.paused = true,
+            // A run that an earlier visit left is heard here for the first
+            // time.
+            Moment::Resume if self.music.occasion != Occasion::Run => {
+                self.enter(Occasion::Run)
             }
-            Moment::Resume => {
-                // A run that an earlier visit left is heard here for the first
-                // time.
-                if self.stage != Stage::Run {
-                    self.enter(Stage::Run);
-                }
-                self.paused = false;
-                (Some(RESUME), Some(RESUME_GLIDE_MS))
-            }
-            Moment::RunStart => {
-                self.enter(Stage::Run);
-                (Some(RUN_START), Some(RUN_START_GLIDE_MS))
-            }
-            Moment::GameOver => {
-                self.stage = Stage::Over;
-                (Some(GAME_OVER), Some(GAME_OVER_GLIDE_MS))
-            }
-            Moment::Replay => {
-                self.enter(Stage::Replay);
-                (Some(REPLAY), Some(RUN_START_GLIDE_MS))
-            }
-            Moment::Shutter => (Some(SHUTTER), None),
-            Moment::Title => {
-                self.enter(Stage::Title);
-                (None, Some(TITLE_GLIDE_MS))
-            }
-        };
-        if let Some(cue) = cue {
-            self.ask(Call::plain(cue));
+            Moment::Resume => self.music.paused = false,
+            _ => {}
         }
-        if let Some(glide_ms) = glide_ms {
+        if let Some(sound) = moment.sound() {
+            self.ask(call(sound));
+        }
+        if let Some(glide_ms) = moment.glide_ms() {
             self.retune(glide_ms);
         }
     }
 
-    /// A ring of a run comes into its photograph, so far `across` it and so
-    /// `high` in the tower, 0 to 1. It chimes, the higher the brighter.
-    pub fn chime(&mut self, [across, high]: [f32; 2]) {
-        let highest = CHIME_SEMITONES.len() - 1;
-        let semitones = CHIME_SEMITONES
-            [(high.clamp(0.0, 1.0) * highest as f32).round() as usize];
-        let pan = (across.clamp(0.0, 1.0) * 2.0 - 1.0) * STAGE_WIDTH;
-        self.ask(Call { cue: CHIME, pan, semitones });
+    /// A ring of a run comes into its photograph, so far across it and so high
+    /// in the tower, 0 to 1. It chimes.
+    pub fn chime(&mut self, ring: [f32; 2]) {
+        self.ask(chime(ring));
     }
 
     /// What the host should play and how the music should sound, oldest
@@ -500,256 +222,102 @@ impl Director {
         std::mem::take(&mut self.requests)
     }
 
-    /// Starts a stage afresh: nothing of the last one is still waiting.
-    fn enter(&mut self, stage: Stage) {
-        self.stage = stage;
-        self.paused = false;
-        self.fallen = false;
-        self.dip = None;
+    /// Starts an occasion afresh: nothing of the last one is still waiting.
+    fn enter(&mut self, occasion: Occasion) {
+        self.music.enter(occasion);
         self.waiting.clear();
     }
 
-    /// Lets go of what time has finished with: sounds that have rung out, cues
-    /// whose beat has come, a dip that is over.
+    /// Lets go of what time has finished with: sounds that have rung out, calls
+    /// whose step has come, a dip in the music that is over.
     fn settle(&mut self) {
-        let now_ms = self.now_ms;
-        self.ringing.retain(|ringing| ringing.until_ms > now_ms);
-
-        let due = |waiting: &Waiting| {
-            self.step(waiting.steps_a_beat) != Some(waiting.step)
-                || now_ms >= waiting.give_up_ms
-        };
-        let (ready, waiting): (Vec<Waiting>, Vec<Waiting>) =
-            self.waiting.iter().partition(|waiting| due(waiting));
-        self.waiting = waiting;
-        for waiting in ready {
-            self.play(waiting.call);
+        self.ringing.retain(|ringing| ringing.until_ms > self.now_ms);
+        for waiting in std::mem::take(&mut self.waiting) {
+            let step = self.music.step(waiting.step_ms, self.now_ms);
+            if step != Some(waiting.step) || self.now_ms >= waiting.give_up_ms {
+                self.play(waiting.call);
+            } else {
+                self.waiting.push(waiting);
+            }
         }
-
-        if let Some(dip) = self.dip.filter(|dip| now_ms >= dip.until_ms) {
-            self.dip = None;
-            self.retune(dip.release_ms);
-        }
+        self.requests.extend(self.music.settle(self.now_ms));
     }
 
-    /// Where the music loop is, in milliseconds from its start, if it is
-    /// playing.
-    fn playing_at(&self) -> Option<f64> {
-        let (loop_ms, heard_ms) = self.music_heard?;
-        (self.now_ms - heard_ms < MUSIC_LOST_MS).then_some(loop_ms)
+    fn retune(&mut self, glide_ms: u16) {
+        self.requests.extend(self.music.retuned(glide_ms));
     }
 
-    /// Which step of its loop the music is in, if it is playing: a beat has
-    /// `steps_a_beat`.
-    fn step(&self, steps_a_beat: i64) -> Option<i64> {
-        let beats_in =
-            (self.playing_at()? + BEAT_LEAD_MS - FIRST_BEAT_MS) / BEAT_MS;
-        Some(
-            ((beats_in * steps_a_beat as f64).floor() as i64)
-                .rem_euclid(LOOP_BEATS * steps_a_beat),
-        )
-    }
-
-    /// Plays a call now, or holds it for the music if it is that kind and there
-    /// is any.
+    /// Plays a call now, or holds it for the music if it is of that kind and
+    /// there is any.
     fn ask(&mut self, call: Call) {
-        if let Timing::InStep { steps_a_beat } = call.cue.timing
-            && let Some(step) = self.step(steps_a_beat)
+        if let Some(step_ms) = Cue::of(call.sound).step_ms
+            && let Some(step) = self.music.step(step_ms, self.now_ms)
         {
-            let give_up_ms = self.now_ms + BEAT_MS / steps_a_beat as f64;
-            return self.waiting.push(Waiting {
-                call,
-                steps_a_beat,
-                step,
-                give_up_ms,
-            });
+            let give_up_ms = self.now_ms + step_ms;
+            self.waiting.push(Waiting { call, step_ms, step, give_up_ms });
+        } else {
+            self.play(call);
         }
-        self.play(call);
     }
 
+    /// Plays a call, unless the sounds are off, or it was played just now, or
+    /// too much is ringing already.
     fn play(&mut self, call: Call) {
-        let cue = call.cue;
-        let id = usize::from(cue.sound.id());
-        let rested = self.last_begun_ms[id]
+        let cue = Cue::of(call.sound);
+        let id = usize::from(call.sound.id());
+        let Known { length_ms, sustained, last_begun_ms } = self.known[id];
+        let rested = last_begun_ms
             .is_none_or(|begun_ms| self.now_ms - begun_ms >= cue.rest_ms);
-        if self.sound_volume == 0 || !rested || !self.has_room_for(cue) {
+        let has_room = cue.protected || self.has_room(sustained);
+        if self.volume == Volume::SILENT || !rested || !has_room {
             return;
         }
-        let pitch = 2f32
-            .powf((call.semitones + self.jitter(cue.jitter_semitones)) / 12.0);
-        let until_ms = self.now_ms + self.lengths_ms[id] / f64::from(pitch);
-        self.ringing
-            .push(Ringing { until_ms, sustained: cue.sound.sustains() });
-        self.last_begun_ms[id] = Some(self.now_ms);
-        let gain = SOUND_FULL_GAIN * taper(self.sound_volume) * cue.level;
+        let semitones = call.semitones + self.jitter(cue.jitter_semitones);
+        let pitch = interval(f64::from(semitones)) as f32;
+        let until_ms = self.now_ms + length_ms / f64::from(pitch);
+        self.ringing.push(Ringing { until_ms, sustained });
+        self.known[id].last_begun_ms = Some(self.now_ms);
         self.requests.push(Request::Play {
-            sound: cue.sound.id(),
-            gain,
+            sound: call.sound.id(),
+            gain: SOUND_FULL_GAIN * taper(self.volume) * cue.level,
             pan: call.pan,
             pitch,
         });
     }
 
-    fn has_room_for(&self, cue: Cue) -> bool {
-        let sustained =
-            self.ringing.iter().filter(|ringing| ringing.sustained).count();
-        cue.standing == Standing::Protected
-            || (self.ringing.len() < MOST_RINGING
-                && !(cue.sound.sustains() && sustained >= MOST_SUSTAINED))
+    /// Whether another sound may ring; fewer may that hold on.
+    fn has_room(&self, sustained: bool) -> bool {
+        let held = self.ringing.iter().filter(|ringing| ringing.sustained);
+        self.ringing.len() < MOST_RINGING
+            && !(sustained && held.count() >= MOST_SUSTAINED)
     }
 
     /// A whole number of semitones up or down, as the old game drew them.
-    fn jitter(&mut self, most_semitones: u8) -> f32 {
+    fn jitter(&mut self, most_semitones: u8) -> i32 {
         if most_semitones == 0 {
-            return 0.0;
+            return 0;
         }
-        self.dice ^= self.dice << 13;
-        self.dice ^= self.dice >> 17;
-        self.dice ^= self.dice << 5;
-        let roll = self.dice as f32 / u32::MAX as f32;
-        ((roll * 2.0 - 1.0) * f32::from(most_semitones)).round()
-    }
-
-    /// Begins a dip, unless a deeper one is under way.
-    fn dip_under(&mut self, duck: Duck) {
-        if self.dip.is_none_or(|dip| duck.floor() <= dip.floor) {
-            let until_ms =
-                self.now_ms + f64::from(duck.attack_ms + duck.hold_ms);
-            self.dip = Some(Dip {
-                floor: duck.floor(),
-                until_ms,
-                release_ms: duck.release_ms,
-            });
-        }
-    }
-
-    fn tone(&self) -> Tone {
-        match self.stage {
-            Stage::Title => SILENT,
-            _ if self.paused => PAUSED,
-            Stage::Over => OVER,
-            Stage::Replay => REMEMBERED,
-            Stage::Run if self.fallen => FALLEN,
-            Stage::Run => OPEN,
-        }
-    }
-
-    /// Asks the host for the mix this moment calls for, if it is not the one it
-    /// has.
-    fn retune(&mut self, glide_ms: u16) {
-        let tone = self.tone();
-        let dip = self.dip.map_or(1.0, |dip| dip.floor);
-        let gain = MUSIC_FULL_GAIN * taper(self.music_volume) * tone.gain * dip;
-        let wanted = Music {
-            playing: gain > 0.0,
-            gain,
-            brightness: tone.brightness,
-            glide_ms,
-        };
-        let sent = self.music_sent;
-        if (wanted.playing, wanted.gain, wanted.brightness)
-            != (sent.playing, sent.gain, sent.brightness)
-        {
-            self.music_sent = wanted;
-            self.requests.push(Request::Music(wanted));
-        }
-    }
-}
-
-/// A volume setting as a gain: squared, so that each step sounds as big as the
-/// last.
-fn taper(volume: u8) -> f32 {
-    (f32::from(volume) / f32::from(LOUDEST_VOLUME)).powi(2)
-}
-
-/// Where across the stage something at `x` subpixels is heard, -1 to 1.
-fn pan_at(x: i64) -> f32 {
-    let subpixels_a_pixel = WRAP / WORLD_WIDTH_PX;
-    let middle_px = (x.rem_euclid(WRAP) / subpixels_a_pixel + RIDER_MIDDLE_PX)
-        % WORLD_WIDTH_PX;
-    (middle_px as f32 / (WORLD_WIDTH_PX / 2) as f32 - 1.0) * STAGE_WIDTH
-}
-
-/// Where a rider is heard: the player is 0. One that has left is in the middle.
-fn rider_pan(state: &State, rider: i64) -> f32 {
-    if rider == 0 {
-        return pan_at(state.player.body.x);
-    }
-    state
-        .actors
-        .iter()
-        .find(|actor| actor.id == rider)
-        .map_or(0.0, |actor| pan_at(actor.body.x))
-}
-
-/// A step of a rising scale, holding its top note for anything past the end.
-fn climb(scale: &[f32; 6], place: i64) -> f32 {
-    scale[(place.max(1) as usize - 1).min(scale.len() - 1)]
-}
-
-/// The bigger the rival, the brighter the win.
-fn class_semitones(class: Class) -> f32 {
-    match class {
-        Class::Bounder => 0.0,
-        Class::Hunter => 2.0,
-        Class::Shadow => 4.0,
-    }
-}
-
-/// Adds what an event sounds like, if anything, to the tick's calls.
-fn call_out(event: &Event, state: &State, calls: &mut Vec<Call>) {
-    let player = pan_at(state.player.body.x);
-    let here = |cue: Cue, semitones: f32| Call { cue, pan: player, semitones };
-    match *event {
-        Event::Flap(_) => calls.push(here(FLAP, 0.0)),
-        Event::EggTaken { chain, .. } => {
-            calls.push(here(EGG, climb(&EGG_CHAIN_SEMITONES, chain)))
-        }
-        Event::Ring { count, .. } => {
-            calls.push(here(RING, climb(&RING_SEMITONES, count)))
-        }
-        Event::GoldRing => calls.push(here(GOLD_RING, 0.0)),
-        Event::Hatch { actor } => calls.push(Call {
-            cue: HATCH,
-            pan: rider_pan(state, actor),
-            semitones: 0.0,
-        }),
-        Event::JoustClash { a, b } => {
-            let pan = if b == 0 { player } else { rider_pan(state, a) };
-            calls.push(Call { cue: CLASH, pan, semitones: 0.0 });
-        }
-        Event::JoustWin { class, .. } => {
-            calls.extend([here(WIN, class_semitones(class)), here(THUD, 0.0)])
-        }
-        Event::PlayerDeath(_) => calls.push(Call::plain(DEATH)),
-        Event::GoldRingOpen { .. } | Event::RoundStart { .. } => {
-            calls.push(Call::plain(STING))
-        }
-        Event::RoundClear { .. } => calls.push(Call::plain(ROUND_CLEAR)),
-        _ => {}
-    }
-}
-
-/// The dip in the music an event calls for, if any.
-fn duck_under(event: &Event) -> Option<Duck> {
-    match *event {
-        Event::Ring { .. } | Event::GoldRing => Some(RING_DUCK),
-        Event::JoustClash { a, b } if a == 0 || b == 0 => Some(CLASH_DUCK),
-        Event::JoustWin { .. } => Some(WIN_DUCK),
-        Event::PlayerDeath(_) => Some(DEATH_DUCK),
-        Event::RoundClear { .. } => Some(ROUND_CLEAR_DUCK),
-        _ => None,
+        let roll = rng::next(&mut self.dice) as f32 / u32::MAX as f32;
+        ((roll * 2.0 - 1.0) * f32::from(most_semitones)).round() as i32
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::music::BEAT_MS;
     use super::*;
+    use crate::host::Music;
     use crate::sim::event::Death;
-    use crate::sim::state::{Actor, Body, Flap, Ghost, Kind, Life};
+    use crate::sim::state::{Actor, Body, Class, Flap, Ghost, Kind, Life};
 
     /// One frame of a sixty-a-second clock.
     const FRAME_MS: f64 = 1000.0 / 60.0;
+    /// The first beat lands this far into the music.
+    const FIRST_BEAT_MS: f64 = 148.0;
+    /// Music that was not heard of for this long has stopped.
+    const MUSIC_LOST_MS: f64 = 250.0;
+    /// How far to either side a sound can be.
+    const STAGE_WIDTH: f32 = 0.7;
 
     fn director() -> Director {
         Director::new(&Instrument::build())
@@ -1096,7 +664,7 @@ mod tests {
         director.hear(&[Event::PlayerDeath(Death::Joust)], &fallen);
         director.moment(Moment::Pause);
         director.moment(Moment::Resume);
-        assert_eq!(last_mix(&mut director).brightness, FALLEN.brightness);
+        assert_eq!(last_mix(&mut director).brightness, 0.45);
     }
 
     #[test]
@@ -1116,7 +684,7 @@ mod tests {
         director.clock(5000.0 + 2.0 * FRAME_MS);
         let back = last_mix(&mut director);
         assert!((back.gain - 0.56).abs() < 0.001);
-        assert_eq!(back.glide_ms, RING_DUCK.release_ms);
+        assert_eq!(back.glide_ms, 110);
     }
 
     #[test]
@@ -1131,7 +699,7 @@ mod tests {
     #[test]
     fn a_sound_volume_of_nothing_plays_nothing() {
         let mut director = directing_a_run();
-        director.set_sound_volume(0);
+        director.set_sound_volume(Volume::SILENT);
         director.hear(
             &[Event::Flap(Flap::Plain), Event::PlayerDeath(Death::Lava)],
             &state(),
@@ -1144,7 +712,7 @@ mod tests {
     #[test]
     fn a_music_volume_of_nothing_is_a_silent_mix() {
         let mut director = directing_a_run();
-        director.set_music_volume(0);
+        director.set_music_volume(Volume::SILENT);
         let silent = last_mix(&mut director);
         assert!(!silent.playing && silent.gain == 0.0);
 
@@ -1157,20 +725,20 @@ mod tests {
     #[test]
     fn the_volumes_run_from_nothing_to_ten_and_louder_is_louder() {
         let mut director = directing_a_run();
-        director.set_sound_volume(200);
-        director.set_music_volume(200);
+        director.set_sound_volume(Volume::new(200));
+        director.set_music_volume(Volume::new(200));
         assert_eq!(
-            (director.sound_volume(), director.music_volume()),
-            (LOUDEST_VOLUME, LOUDEST_VOLUME)
+            [director.volume, director.music.volume],
+            [Volume::new(Volume::LOUDEST); 2]
         );
         let loudest = last_mix(&mut director).gain;
         assert!(loudest <= 1.0);
-        director.set_music_volume(5);
+        director.set_music_volume(Volume::new(5));
         assert!(last_mix(&mut director).gain < loudest);
 
         let mut gains = Vec::new();
         for (step, volume) in [3, 10].into_iter().enumerate() {
-            director.set_sound_volume(volume);
+            director.set_sound_volume(Volume::new(volume));
             director.clock(6000.0 + step as f64 * 1000.0);
             director.moment(Moment::Accept);
             let requests = director.requests();
