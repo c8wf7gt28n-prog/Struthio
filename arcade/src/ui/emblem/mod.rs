@@ -12,11 +12,9 @@ use std::f32::consts::TAU;
 use super::medal::{EDGE, Head, Medal};
 use super::palette::INK;
 use super::theme::Theme;
-use crate::gfx::brush::covered;
-use crate::gfx::chance::chance;
-use crate::gfx::colour::mix;
+use crate::gfx::colour::{mix, of_255};
 use crate::gfx::plane::length_of;
-use crate::gfx::{Point, Stamp, Surface};
+use crate::gfx::{Point, Stamp, Surface, chance, covered};
 use wing::Feather;
 
 /// How far a wing and all that is around it reach from its middle, in pixels,
@@ -154,8 +152,8 @@ pub fn both(theme: &Theme) -> Surface {
         feather.draw(&mut half, &inks);
     }
     let mut medal = Medal::new(BOTH_WIDTH, BOTH_HEIGHT);
-    medal.picture.stamp(&half.picture, 0, 0, Stamp::OVER);
-    medal.picture.stamp(&half.picture, 0, 0, Stamp::OVER.mirrored(true));
+    medal.picture.stamp(&half.picture, (0, 0), Stamp::OVER);
+    medal.picture.stamp(&half.picture, (0, 0), Stamp::OVER.mirrored());
     medal.paint_head(TIP, [0.0, -1.0], &HEAD, [inks[0], inks[1], inks[2]]);
     medal.picture
 }
@@ -190,7 +188,7 @@ pub fn gauge() -> Vec<Spot> {
             - (quarter - quarter.round()).abs() * TAU / 4.0 * GAUGE;
         let near = (1.0 - away / GAUGE_GLOWS).max(0.0)
             * (1.0 - gap / GAUGE_GLOWS).clamp(0.0, 1.0);
-        let glow = (near * near * GAUGE_GLOW * 255.0) as u32;
+        let glow = of_255(near * near * GAUGE_GLOW);
         (glow > 0).then(|| Spot {
             x,
             y,
@@ -210,7 +208,7 @@ pub fn gauge() -> Vec<Spot> {
 mod tests {
     use super::*;
     use crate::gfx::Pixel;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
     use crate::save::Plumage;
 
     /// Where a wing's picture has any colour, from its middle.

@@ -20,9 +20,8 @@ use struthio::art::islands::{Islands, glow_gain};
 use struthio::art::look::Look;
 use struthio::art::riders::{self, Livery, Pose, Riders};
 use struthio::game::Struthio;
-use struthio::gfx::colour::{BLACK, lit, rgba, scaled};
-use struthio::gfx::shape::glow;
-use struthio::gfx::{Rect, Stamp, Surface};
+use struthio::gfx::colour::{BLACK, lit, of_255, rgba, scaled};
+use struthio::gfx::{Rect, Stamp, Surface, soft_light};
 use struthio::host::{FRAME_WIDTH, Game, Signal};
 use struthio::save::Plumage;
 use struthio::sim::event::{Award, Death, Event};
@@ -47,7 +46,7 @@ const DESKTOP: (f32, f32) = (1280.0, 800.0);
 /// The tower flown, the same every time.
 const SEED: u32 = 7;
 /// How dark a card's veil is, of 255: the arcade's own figure.
-const VEIL: u8 = 205;
+const VEIL: u32 = 205;
 /// Draws thrown away before the stopwatch starts.
 const WARMING_DRAWS: usize = 20;
 /// Draws timed with the cache warm, and with it emptied before each.
@@ -103,7 +102,7 @@ fn main() {
     let summit = View { top: FLOOR_TOP - 7 * SCREEN };
     let [at_the_floor, up_halfway, at_the_moon] =
         [floor, halfway, summit].map(|view| Places::of(&state, None, view));
-    let light = glow(48);
+    let light = soft_light(48);
     let fallen = two_ticks_after(&the_player_struck_down(), &state);
     let golden = two_ticks_after(&the_gold_ring_taken(), &state);
     let card = paused_card();
@@ -223,11 +222,11 @@ fn main() {
         layer("the wings", |frame| deck.draw(frame, &layout, &hands, &pulse)),
         layer("dusk at both ends", |frame| dusk::draw(frame, &layout)),
         layer("veil over the frame", |frame| {
-            frame.fill(Rect::of(frame), rgba(0x000000, VEIL))
+            frame.fill(frame.bounds(), rgba(0x000000, VEIL))
         }),
         layer("card, paused", |frame| card.draw(frame, playfield, 0, 0.5)),
         layer("curtain over the frame", |frame| {
-            frame.fill(Rect::of(frame), rgba(0x000000, 128))
+            frame.fill(frame.bounds(), rgba(0x000000, 128))
         }),
     ];
 
@@ -326,7 +325,7 @@ fn mottled(width: usize, height: usize) -> Surface {
         for (x, pixel) in row.iter_mut().enumerate() {
             *pixel = rgba(
                 (x * 0x01_02_03 + y * 0x03_01_02) as u32 & 0xFF_FFFF,
-                (x + y) as u8,
+                (x + y) as u32 % 256,
             );
         }
     }
@@ -338,21 +337,18 @@ fn mottled(width: usize, height: usize) -> Surface {
 fn ways<'a>(picture: &'a Surface, playfield: Rect) -> Vec<Layer<'a>> {
     let stamp = |how: Stamp| {
         move |frame: &mut Surface| {
-            frame.stamp(picture, playfield.x, playfield.y, how)
+            frame.stamp(picture, (playfield.x, playfield.y), how)
         }
     };
     vec![
         layer("stamp, replacing", stamp(Stamp::REPLACE)),
-        layer(
-            "stamp, replacing, mirrored",
-            stamp(Stamp::REPLACE.mirrored(true)),
-        ),
+        layer("stamp, replacing, mirrored", stamp(Stamp::REPLACE.mirrored())),
         layer("stamp, over", stamp(Stamp::OVER)),
-        layer("stamp, over, mirrored", stamp(Stamp::OVER.mirrored(true))),
+        layer("stamp, over, mirrored", stamp(Stamp::OVER.mirrored())),
         layer("stamp, over, faded", stamp(Stamp::OVER.faded(128))),
         layer(
             "stamp, over, tinted, mirrored",
-            stamp(Stamp::OVER.tinted(0x9FE8FF, 120).mirrored(true)),
+            stamp(Stamp::OVER.tinted(0x9FE8FF, 120).mirrored()),
         ),
         layer("stamp, as light", stamp(Stamp::LIGHT)),
         layer(
@@ -444,7 +440,7 @@ fn draw_islands(
     view: View,
     glow: Glow,
 ) {
-    let gain = (glow_gain(state.tick, 0.5) * 255.0) as u32;
+    let gain = of_255(glow_gain(state.tick, 0.5));
     for (number, spot) in steady::islands(state).into_iter().enumerate() {
         let art = islands.art(number);
         for [left, top] in art.places(spot, view) {
@@ -455,7 +451,7 @@ fn draw_islands(
             if shown.is_empty() {
                 continue;
             }
-            frame.lay(&art.cutout, left, top, Stamp::OVER, playfield);
+            frame.lay(&art.cutout, (left, top), Stamp::OVER);
             if glow == Glow::Unlit {
                 continue;
             }
@@ -492,13 +488,14 @@ fn draw_riders(riders: &Riders, frame: &mut Surface, playfield: Rect) {
         let picture = riders.picture(livery, pose);
         for place in riders::places(spot, View { top: 0 }) {
             let (left, top) = picture.corner(place.standing(), side);
-            let ink = Stamp::OVER.mirrored(side == Side::Left);
+            let ink = match side {
+                Side::Left => Stamp::OVER.mirrored(),
+                Side::Right => Stamp::OVER,
+            };
             frame.lay(
                 picture.cutout(),
-                left + playfield.x,
-                top + playfield.y,
+                (left + playfield.x, top + playfield.y),
                 ink,
-                playfield,
             );
         }
     }
@@ -509,7 +506,7 @@ fn draw_lights(light: &Surface, frame: &mut Surface, playfield: Rect) {
     for ring in 0..6 {
         let (x, y) =
             (playfield.x + 40 + ring * 110, playfield.y + 100 + ring * 150);
-        frame.stamp(light, x, y, Stamp::LIGHT.tinted(0x40D6E8, 255));
+        frame.stamp(light, (x, y), Stamp::LIGHT.tinted(0x40D6E8, 255));
     }
 }
 

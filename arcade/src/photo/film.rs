@@ -5,7 +5,7 @@
 //! pixel; a glow around the line; and what spills onto the islands nearby. The
 //! two soft ones are caught in coarse cells, and smoothed as they are read.
 use crate::gfx::Pixel;
-use crate::gfx::colour::{BLACK, WHITE, mix};
+use crate::gfx::colour::{BLACK, WHITE, mix, of_255};
 use crate::ui::theme::Theme;
 use std::ops::Range;
 
@@ -179,7 +179,7 @@ impl Exposure {
     }
 
     pub fn at_height(&self, height: f32) -> Shades<'_> {
-        let along = (height.clamp(0.0, 1.0) * 255.0) as u32;
+        let along = of_255(height);
         Shades {
             exposure: self,
             along,
@@ -211,7 +211,7 @@ impl Shades<'_> {
     /// The first light shows most, and no amount of it is more than all there
     /// is.
     fn shown(&self, light: f32, share: f32) -> u32 {
-        ((1.0 - (-light * share * self.exposure.gain).exp()) * 255.0) as u32
+        of_255(1.0 - (-light * share * self.exposure.gain).exp())
     }
 }
 
@@ -238,7 +238,7 @@ fn ramp(lamp: Pixel) -> Ramp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
     use crate::save::Plumage;
 
     #[test]

@@ -18,10 +18,8 @@ use crate::art::rings::{
     RING_BURST_TICKS, RING_STAGGER_TICKS, RingKind, Rings,
 };
 
-use crate::gfx::colour::{lit, rgba, scaled};
-use crate::gfx::light::Hoop;
-use crate::gfx::shape::glow;
-use crate::gfx::{Pixel, Rect, Stamp, Surface, Typeface};
+use crate::gfx::colour::{lit, of_255, rgba, scaled};
+use crate::gfx::{Hoop, Pixel, Rect, Stamp, Surface, Typeface, soft_light};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::rules::SHIMMER;
@@ -59,7 +57,7 @@ const SHIELD_BLINKS: i64 = 48;
 /// A ring further than this from the frame, in its pixels, is not drawn.
 const RING_REACH: i32 = 150;
 /// How dark a scanline is, of 255, and how many frame rows apart they lie.
-const SCANLINE: u8 = 22;
+const SCANLINE: u32 = 22;
 const SCANLINE_ROWS: usize = 3;
 /// The ghost is its bird made of moonlight: added to the night behind it, so
 /// the night shows through.
@@ -130,8 +128,8 @@ impl Loading {
             riders: self.riders.take()?,
             props,
             rings,
-            ring_light: glow(RING_LIGHT_REACH),
-            halo: glow(HALO_REACH),
+            ring_light: soft_light(RING_LIGHT_REACH),
+            halo: soft_light(HALO_REACH),
             halo_ink: scaled(PLAYERS_OWN[2], HALO_LIGHT),
             feather_light: PLAYERS_OWN[1],
             gait: Gait::new(),
@@ -378,7 +376,7 @@ impl World {
         }
         self.draw_player(frame, state, shot);
         if shot.scanlines {
-            let whole = Rect::of(frame);
+            let whole = frame.bounds();
             for row in
                 (0..whole.h).skip(SCANLINE_ROWS - 1).step_by(SCANLINE_ROWS)
             {
@@ -406,12 +404,7 @@ impl World {
             );
             if shield > 0 {
                 let centre = [centre.0 as f32, centre.1 as f32];
-                frame.hoop(
-                    centre,
-                    SHIELD,
-                    scaled(self.feather_light, shield),
-                    Rect::of(frame),
-                );
+                frame.hoop(centre, SHIELD, scaled(self.feather_light, shield));
             }
         }
         for passed in &self.trail {
@@ -444,8 +437,8 @@ impl World {
     }
 
     fn draw_islands(&self, frame: &mut Surface, state: &State, shot: &Shot) {
-        let gain = (glow_gain(state.tick, shot.beat) * 255.0) as u32;
-        let whole = Rect::of(frame);
+        let gain = of_255(glow_gain(state.tick, shot.beat));
+        let whole = frame.bounds();
         for (number, spot) in shot.places.islands.into_iter().enumerate() {
             let art = self.islands.art(number);
             for [left, top] in art.places(spot, shot.places.view) {
@@ -458,7 +451,7 @@ impl World {
                 if shown.is_empty() {
                     continue;
                 }
-                frame.lay(&art.cutout, left, top, Stamp::OVER, whole);
+                frame.lay(&art.cutout, (left, top), Stamp::OVER);
                 if shot.lively {
                     let flow = Flow::of(number, state.tick);
                     add_light(frame, &art.glow, (left, top), shown, |_| gain);
@@ -473,13 +466,13 @@ impl World {
     /// The rings there to be taken, each in its light, and those just taken
     /// flying apart.
     fn draw_rings(&self, frame: &mut Surface, state: &State, shot: &Shot) {
-        let whole = Rect::of(frame);
+        let whole = frame.bounds();
         let lay = |frame: &mut Surface, placed: Vec<Placed>| {
-            placed.iter().for_each(|placed| placed.draw(frame, whole));
+            placed.iter().for_each(|placed| placed.draw(frame));
         };
         let light = (RING_LIGHT
             + RING_LIGHT_ON_THE_BEAT * shot.beat.clamp(0.0, 1.0))
-            as u8;
+            as u32;
         let waiting = state
             .rules()
             .rings
@@ -547,7 +540,6 @@ impl World {
         shot: &Shot,
     ) {
         let Some(at) = shot.places.actor(actor.id) else { return };
-        let whole = Rect::of(frame);
         for cell in riders::places(at, shot.places.view) {
             let corner = (
                 cell.left as i32 + shot.playfield.x,
@@ -556,7 +548,7 @@ impl World {
             self.props
                 .shown_for(actor, corner, tick)
                 .iter()
-                .for_each(|placed| placed.draw(frame, whole));
+                .for_each(|placed| placed.draw(frame));
         }
     }
 
@@ -590,8 +582,7 @@ impl World {
                 );
                 frame.write(
                     words,
-                    x,
-                    y,
+                    (x, y),
                     GHOST_TAG.centred(rgba(GHOST_TINT, 230)),
                 );
             }
@@ -601,16 +592,16 @@ impl World {
     fn draw_rider(&self, frame: &mut Surface, mount: &Mount, shot: &Shot) {
         let side = Side::of(mount.facing);
         let picture = self.riders.picture(mount.livery, mount.pose);
-        let (ink, whole) =
-            (mount.ink.mirrored(side == Side::Left), Rect::of(frame));
+        let ink = match side {
+            Side::Left => mount.ink.mirrored(),
+            Side::Right => mount.ink,
+        };
         for place in riders::places(mount.at, shot.places.view) {
             let (left, top) = picture.corner(place.standing(), side);
             frame.lay(
                 picture.cutout(),
-                left + shot.playfield.x,
-                top + shot.playfield.y,
+                (left + shot.playfield.x, top + shot.playfield.y),
                 ink,
-                whole,
             );
         }
     }

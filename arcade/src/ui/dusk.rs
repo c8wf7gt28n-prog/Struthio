@@ -18,7 +18,7 @@ const BEGINS_ABOVE_THE_FOOT: i32 = 40;
 
 /// Draws it over the world.
 pub fn draw(frame: &mut Surface, layout: &Layout) {
-    let whole = Rect::of(frame);
+    let whole = frame.bounds();
     frame.veil(Rect { h: CLEAR_FROM, ..whole }, NIGHT, |down| {
         let row = down * CLEAR_FROM as f32;
         let above = 1.0 - (1.0 - BEHIND_FIGURES) * ease(0.0, FIGURES_FROM, row);
@@ -38,8 +38,7 @@ pub fn draw(frame: &mut Surface, layout: &Layout) {
 mod tests {
     use super::*;
     use crate::gfx::Pixel;
-    use crate::gfx::colour::WHITE;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::{WHITE, unpack};
 
     /// How light every row is after dusk where the world is white.
     fn light(layout: &Layout) -> Vec<u8> {

@@ -52,8 +52,7 @@ fn main() {
 
 /// Lays placed pictures on a sheet, one over the other.
 fn lay(sheet: &mut Surface, placed: &[Placed]) {
-    let whole = Rect::of(sheet);
-    placed.iter().for_each(|placed| placed.draw(sheet, whole));
+    placed.iter().for_each(|placed| placed.draw(sheet));
 }
 
 /// Every picture, in rows, each under its name. The smallest are shown again
@@ -168,7 +167,7 @@ impl Row<'_> {
     /// Starts a new row under a title.
     fn title(&mut self, title: &str) {
         self.y += self.height + if self.height > 0 { MARGIN } else { 0 };
-        self.sheet.write(title, MARGIN, self.y, TITLE.left(TITLE_INK));
+        self.sheet.write(title, (MARGIN, self.y), TITLE.left(TITLE_INK));
         (self.x, self.y, self.height) =
             (MARGIN, self.y + TITLE.height() + 10, 0);
     }
@@ -201,10 +200,9 @@ impl Row<'_> {
         if self.x + across > self.sheet.width() as i32 {
             self.new_line();
         }
-        self.sheet.write(label, self.x, self.y, LABEL.left(LABEL_INK));
+        self.sheet.write(label, (self.x, self.y), LABEL.left(LABEL_INK));
         let onto = Rect::new(self.x, self.y + LABEL_ROWS, width, height);
-        let whole = Rect::of(self.sheet);
-        self.sheet.stamp_stretched(picture, onto, Stamp::OVER, whole);
+        self.sheet.stamp_stretched(picture, onto, Stamp::OVER);
         (self.x, self.height) =
             (self.x + across, self.height.max(height + LABEL_ROWS));
     }
@@ -269,15 +267,14 @@ fn lives(props: &Props, rings: &Rings) -> Surface {
                 (format!("TAKEN {age}"), rings.burst(kind, centre, age))
             }
         };
-        strip.write(&label, x + 8, y + 4, LABEL.left(LABEL_INK));
+        strip.write(&label, (x + 8, y + 4), LABEL.left(LABEL_INK));
         lay(&mut strip, &placed);
     }
     for (cell, (life, timer)) in EGG_LIFE.into_iter().enumerate() {
         let (x, y) = corner(4 * CELLS_ACROSS + cell as i32);
         strip.write(
             &format!("{life:?} {timer}").to_uppercase(),
-            x + 8,
-            y + 4,
+            (x + 8, y + 4),
             LABEL.left(LABEL_INK),
         );
         // The rider's cell at its own size, then shown three times larger.
@@ -287,12 +284,10 @@ fn lives(props: &Props, rings: &Rings) -> Surface {
             &mut rider_cell,
             &props.shown_for(&actor(life, timer), (0, 0), tick),
         );
-        let whole = Rect::of(&strip);
         strip.stamp_stretched(
             &rider_cell,
             Rect::new(x, y + LABEL_ROWS, CELL, CELL),
             Stamp::REPLACE,
-            whole,
         );
     }
     strip

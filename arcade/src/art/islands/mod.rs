@@ -269,7 +269,7 @@ fn can_cross(one: &Island, other: &Island) -> bool {
 mod tests {
     use super::bake::LIP_GOLD;
     use super::*;
-    use crate::gfx::surface::{CLEAR, unpack};
+    use crate::gfx::colour::{CLEAR, unpack};
 
     fn flipped(picture: &Surface) -> Surface {
         let mut flipped = picture.clone();

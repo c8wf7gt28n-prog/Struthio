@@ -8,8 +8,7 @@
 //! she was drawn in.
 use super::puppet::Part;
 use crate::gfx::Pixel;
-use crate::gfx::colour::{mix, rgb, scaled};
-use crate::gfx::surface::{straight, unpack};
+use crate::gfx::colour::{alpha, mix, rgb, scaled, straight, unpack};
 use crate::sim::state::Class;
 
 /// Whose colours a rider wears.
@@ -119,7 +118,7 @@ impl Dye {
 
     /// What a pixel becomes. It covers as much as it did.
     fn on(&self, pixel: Pixel) -> Pixel {
-        scaled(self.0[shade(pixel)], pixel >> 24)
+        scaled(self.0[shade(pixel)], alpha(pixel))
     }
 }
 

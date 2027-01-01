@@ -8,7 +8,7 @@
 use super::glow::Glow;
 use super::sheet::{CAP_ROWS, Master};
 use crate::art::look::Look;
-use crate::gfx::surface::{CLEAR, opaque, pack, unpack};
+use crate::gfx::colour::{CLEAR, opaque, pack, unpack};
 use crate::gfx::{Pixel, Surface, ease};
 use std::ops::Range;
 

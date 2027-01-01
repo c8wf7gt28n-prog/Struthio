@@ -41,7 +41,7 @@ impl Affine {
 
     /// This move with `point` for its corner: the point is carried as the
     /// corner was, and everything else goes with it.
-    pub fn about(self, point: Point) -> Affine {
+    fn about(self, point: Point) -> Affine {
         Affine::carried(point.map(|place| -place))
             .then(self)
             .then(Affine::carried(point))
@@ -71,6 +71,7 @@ impl Affine {
     /// cannot be undone; what comes back then lies nowhere near anything.
     pub fn undone(&self) -> Affine {
         let Affine { right: [a, b], down: [c, d], .. } = *self;
+        // So many pixels become of one.
         let size = a * d - b * c;
         let back = Affine {
             right: [d / size, -b / size],

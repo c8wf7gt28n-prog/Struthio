@@ -8,8 +8,7 @@ use super::theme::Theme;
 use super::trim::Stripes;
 use crate::gfx::colour::{lit, mix, over, scaled};
 use crate::gfx::plane::length_of;
-use crate::gfx::shape::glow;
-use crate::gfx::{Cutout, Pixel, Rect, Stamp, Surface, ease};
+use crate::gfx::{Cutout, Pixel, Stamp, Surface, ease, soft_light};
 use crate::save::Plumage;
 
 /// How much light falls on what a thumb holds, of 255, and how far it is
@@ -36,8 +35,8 @@ const STRIPES_HELD: u32 = 110;
 const BEAT_STEPS: f32 = 5.0;
 /// Of 255: wings that lie over the world let it show, and wings nobody can flap
 /// yet are dim.
-const OVER_THE_WORLD: u8 = 170;
-const RESTING: u8 = 120;
+const OVER_THE_WORLD: u32 = 170;
+const RESTING: u32 = 120;
 /// The gauge is a hoop of light in the colour of the wing's sparks, so much
 /// whiter along its line, of 255. It shortens in this many steps.
 const GAUGE_CORE: u32 = 80;
@@ -94,7 +93,7 @@ struct Wings {
     tired: bool,
     /// The step of the beat.
     pulse: u32,
-    opacity: u8,
+    opacity: u32,
 }
 
 impl Deck {
@@ -104,7 +103,7 @@ impl Deck {
             (theme.lit(HELD_LIGHT), Theme::of(Plumage::Ember).lit(HELD_LIGHT));
         let left = [theme, lit, burning].map(|theme| emblem::wing(&theme));
         let right = left.each_ref().map(flipped);
-        let halo = glow(HALO_REACH as usize);
+        let halo = soft_light(HALO_REACH as usize);
         let lights = [
             (theme.spark, HALO_AT_REST),
             (theme.spark, HALO_HELD),
@@ -149,11 +148,11 @@ impl Deck {
     /// The stripes that run in to the wings, the dark behind those, and the
     /// light they cast.
     fn light_up(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
-        let (whole, [wing, both]) = (Rect::of(frame), &self.shades);
-        lay_centred(frame, both, layout.both_centre(), Stamp::OVER, whole);
-        layout.wing_centres().into_iter().for_each(|centre| {
-            lay_centred(frame, wing, centre, Stamp::OVER, whole)
-        });
+        let [wing, both] = &self.shades;
+        frame.lay_centred(both, layout.both_centre(), Stamp::OVER);
+        for centre in layout.wing_centres() {
+            frame.lay_centred(wing, centre, Stamp::OVER);
+        }
         for (side, centre) in layout.wing_centres().into_iter().enumerate() {
             let held = wings.pictures[side] > 0;
             let white =
@@ -163,13 +162,7 @@ impl Deck {
         for (centre, picture) in
             layout.wing_centres().into_iter().zip(wings.pictures)
         {
-            lay_centred(
-                frame,
-                &self.halos[picture],
-                centre,
-                Stamp::LIGHT,
-                whole,
-            );
+            frame.lay_centred(&self.halos[picture], centre, Stamp::LIGHT);
         }
     }
 
@@ -199,19 +192,18 @@ impl Deck {
 
     /// The two wings, their gauges, and the winged point between them.
     fn draw_wings(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
-        let whole = Rect::of(frame);
         let ink = Stamp::OVER.faded(wings.opacity);
         let light = if wings.tired { LAVA } else { self.theme.spark };
         for (side, (x, y)) in layout.wing_centres().into_iter().enumerate() {
             let picture = wings.pictures[side];
             let y = y + if picture > 0 { PRESS } else { 0 };
-            lay_centred(frame, &self.wings[side][picture], (x, y), ink, whole);
+            frame.lay_centred(&self.wings[side][picture], (x, y), ink);
             self.light_gauge(frame, (x, y), side == 1, wings, light);
         }
         let held = wings.pictures.iter().all(|picture| *picture > 0);
         let (x, y) = layout.both_centre();
         let y = y + if held { PRESS } else { 0 };
-        lay_centred(frame, &self.both[usize::from(held)], (x, y), ink, whole);
+        frame.lay_centred(&self.both[usize::from(held)], (x, y), ink);
     }
 
     /// The gauge around the wing whose middle is at (`x`, `y`), as far as it is
@@ -229,7 +221,7 @@ impl Deck {
         });
         let line = mix(light, WHITE, GAUGE_CORE);
         let faded = |colour: Pixel, share: u32| {
-            scaled(colour, share * u32::from(wings.opacity) / 255)
+            scaled(colour, share * wings.opacity / 255)
         };
         for spot in &self.gauge[..lit_up] {
             let column = x + if mirrored { -1 - spot.x } else { spot.x };
@@ -270,47 +262,33 @@ impl Wings {
 /// A round piece of night, whole as far from its middle as the first length
 /// says and gone at the second.
 fn shade([whole, gone]: [f32; 2]) -> Cutout {
-    let side = 2 * gone as usize;
-    let mut shade = Surface::new(side, side);
-    for (y, row) in shade.rows_mut().enumerate() {
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let away = length_of([x, y].map(|at| at as f32 + 0.5 - gone));
-            *pixel =
-                scaled(NIGHT, (SHADE * (1.0 - ease(whole, gone, away))) as u32);
-        }
-    }
-    Cutout::of(&shade)
-}
-
-/// Lays a cutout with its middle at `centre`.
-fn lay_centred(
-    frame: &mut Surface,
-    cutout: &Cutout,
-    (x, y): (i32, i32),
-    how: Stamp,
-    within: Rect,
-) {
-    let Rect { w, h, .. } = cutout.bounds();
-    frame.lay(cutout, x - w / 2, y - h / 2, how, within);
+    Cutout::of(&Surface::painted_from_the_middle(
+        2 * gone as usize,
+        |from_the_middle| {
+            let light = ease(whole, gone, length_of(from_the_middle));
+            scaled(NIGHT, (SHADE * (1.0 - light)) as u32)
+        },
+    ))
 }
 
 /// A picture flipped left to right.
 fn flipped(picture: &Surface) -> Surface {
     let mut flipped = Surface::new(picture.width(), picture.height());
-    flipped.stamp(picture, 0, 0, Stamp::REPLACE.mirrored(true));
+    flipped.stamp(picture, (0, 0), Stamp::REPLACE.mirrored());
     flipped
 }
 
 /// A picture in a colour.
 fn tinted(picture: &Surface, tint: Pixel) -> Surface {
     let mut tinted = Surface::new(picture.width(), picture.height());
-    tinted.stamp(picture, 0, 0, Stamp { tint, ..Stamp::REPLACE });
+    tinted.stamp(picture, (0, 0), Stamp::REPLACE.inked(tint));
     tinted
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::Rect;
     use crate::gfx::colour::BLACK;
 
     const RELAXED: Hands = Hands {

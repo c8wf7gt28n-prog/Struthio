@@ -4,47 +4,67 @@
 //! memory, and the game composes it with these few tools: `stamp` lays one
 //! picture on another (a sprite, a layer, a light), `lay` does the same
 //! faster for a picture that knows its outline, `fill` and `shade` paint
-//! rectangles, and `write` sets text in the lettering of the game's box.
+//! rectangles, `glow` and its like add light, and `write` sets text in the
+//! lettering of the game's box.
 //!
 //! ```
-//! use struthio::gfx::colour::{BLACK, rgb};
+//! use struthio::gfx::colour::{BLACK, WHITE, rgb};
 //! use struthio::gfx::{Rect, Stamp, Surface, Typeface};
 //!
 //! let mut frame = Surface::filled(96, 48, BLACK);
 //! let badge = Surface::filled(8, 8, rgb(0xFFC040));
-//! frame.stamp(&badge, -4, 20, Stamp::OVER); // half of it is off the frame: it is simply not drawn
+//! // Half of it is off the frame, and is not drawn.
+//! frame.stamp(&badge, (-4, 20), Stamp::OVER);
 //! frame.fill(Rect::new(0, 44, 96, 4), rgb(0x40D6E8));
-//! frame.write("11/11", 48, 8, Typeface::light(14).centred(rgb(0xFFFFFF)));
+//! frame.write("11/11", (48, 8), Typeface::light(14).centred(WHITE));
 //! assert_eq!(frame.at(0, 24), rgb(0xFFC040));
 //! ```
-pub mod affine;
-pub mod alphabet;
-pub mod brush;
-pub mod chance;
+
+// What a picture is.
 pub mod colour;
-pub mod cutout;
-pub mod ease;
-pub mod glint;
-pub mod globe;
-pub mod light;
-pub mod nudge;
-pub mod pen;
-pub mod plane;
+mod rect;
+mod surface;
+
+// One picture laid on another.
+mod cutout;
+mod stamp;
+
+// Shapes and lights that are painted where they are wanted.
+mod brush;
+mod lamp;
+mod light;
+pub(crate) mod plane;
+mod shape;
+
+// Words.
+mod alphabet;
+mod pen;
+mod text;
+
+// A map on a ball.
+mod globe;
+
+// A picture made larger, moved or turned, or put in a file.
+mod affine;
+mod nudge;
 pub mod png;
-pub mod rect;
-pub mod resize;
-pub mod shape;
-pub mod stamp;
-pub mod surface;
-pub mod text;
+mod resize;
+
+// A soft slope, and numbers that look thrown.
+mod chance;
+mod ease;
 
 pub use affine::Affine;
+pub use brush::covered;
+pub use chance::chance;
+pub use colour::Pixel;
 pub use cutout::Cutout;
 pub use ease::ease;
-pub use glint::glint;
 pub use globe::Globe;
+pub use lamp::{glint, soft_light};
+pub use light::Hoop;
 pub use plane::Point;
 pub use rect::Rect;
-pub use stamp::{Blend, Stamp};
-pub use surface::{Pixel, Surface};
-pub use text::{Lettering, Typeface};
+pub use stamp::Stamp;
+pub use surface::Surface;
+pub use text::{Lettering, Typeface, grouped};

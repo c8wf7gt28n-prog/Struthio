@@ -6,7 +6,7 @@
 //! the colours are those of whoever lost them.
 use super::air::{Drift, Passing, Sight, Throw};
 use crate::art::riders::Feathers;
-use crate::gfx::colour::{over, rgb, scaled};
+use crate::gfx::colour::{of_255, over, rgb, scaled};
 use crate::gfx::{Pixel, Point, Rect, Surface};
 use std::f32::consts::{PI, TAU};
 
@@ -265,8 +265,8 @@ impl Passing for Scrap {
 
     fn draw(&self, age: f32, sight: &mut Sight) {
         let (at, turn, flat) = self.pose(age);
-        let opacity = ((self.ticks - age) / FADE_TICKS).clamp(0.0, 1.0) * 255.0;
-        let inks = self.inks.map(|ink| scaled(ink, opacity as u32));
+        let opacity = of_255((self.ticks - age) / FADE_TICKS);
+        let inks = self.inks.map(|ink| scaled(ink, opacity));
         let shape = sight.shapes.shape(self.kind, turn, flat);
         for spot in sight.spots(at, SIDE as f32 / 2.0) {
             let corner = spot.map(|at| (at - SIDE as f32 / 2.0).round() as i32);
@@ -284,7 +284,7 @@ fn paint(
     within: Rect,
 ) {
     let whole = Rect::new(left, top, SIDE as i32, SIDE as i32);
-    let seen = whole.intersection(within).intersection(Rect::of(frame));
+    let seen = whole.intersection(within).intersection(frame.bounds());
     for y in seen.y..seen.bottom() {
         let shades = &shape[(y - top) as usize][(seen.x - left) as usize..];
         let row = &mut frame.row_mut(y as usize)
@@ -407,7 +407,7 @@ mod tests {
         let shapes = Shapes::draw();
         let shown = |age: f32| {
             let mut frame = Surface::filled(768, 200, BLACK);
-            let field = Rect::of(&frame);
+            let field = frame.bounds();
             scrap.draw(
                 age,
                 &mut Sight {

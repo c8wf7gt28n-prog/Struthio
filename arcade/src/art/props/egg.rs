@@ -2,9 +2,9 @@
 //! with the crystal and the gold of the islands. It cracks, its cracks fill
 //! with light, and in the end its cap comes off and the light stands out of it.
 use super::EggFrame;
-use crate::gfx::colour::{WHITE, mix, rgb, scaled};
-use crate::gfx::plane::{direction, dot, length_of};
-use crate::gfx::{Pixel, Point, Rect, Surface, ease};
+use crate::gfx::colour::{WHITE, mix, of_255, rgb, scaled};
+use crate::gfx::plane::{distance_to_line, from_to, length_of};
+use crate::gfx::{Pixel, Point, Surface, ease};
 
 /// An egg's picture is this many pixels square.
 const ACROSS: usize = 36;
@@ -118,7 +118,7 @@ pub fn paint(frame: EggFrame) -> Surface {
     };
     let shell = Shell::standing(tilt);
     let mut egg = Surface::new(ACROSS, ACROSS);
-    let whole = Rect::of(&egg);
+    let whole = egg.bounds();
     let shadow = |[x, y]: Point| {
         let away = length_of([
             (x - SHADOW_AT[0]) / SHADOW[0],
@@ -145,7 +145,7 @@ pub fn paint(frame: EggFrame) -> Surface {
 /// A shell and its flecks, as much of it as is not `gone`, which says how far a
 /// point is beyond a break.
 fn paint_shell(egg: &mut Surface, shell: &Shell, gone: impl Fn(Point) -> f32) {
-    let whole = Rect::of(egg);
+    let whole = egg.bounds();
     let outside = |at: Point| {
         let at = shell.seen(at);
         outside_the_shell(at).max(gone(at))
@@ -155,7 +155,7 @@ fn paint_shell(egg: &mut Surface, shell: &Shell, gone: impl Fn(Point) -> f32) {
     for (fleck, radius, colour) in FLECKS {
         let away = |at: Point| {
             let at = shell.seen(at);
-            length_of([at[0] - fleck[0], at[1] - fleck[1]]) - radius
+            length_of(from_to(fleck, at)) - radius
         };
         // The light is on a fleck as it is on the shell round it.
         egg.brush(
@@ -174,7 +174,7 @@ fn paint_cracks(
     cracks: &[&[Point]],
     lit: bool,
 ) {
-    let whole = Rect::of(egg);
+    let whole = egg.bounds();
     let mut paint = |reach: f32, ink: Pixel| {
         let outside = |at: Point| {
             let at = shell.seen(at);
@@ -198,7 +198,7 @@ fn paint_cracks(
 /// An egg that has opened: the far rim, the light that stands out of the shell,
 /// the near rim, and the cap above.
 fn paint_open(egg: &mut Surface, shell: &Shell) {
-    let whole = Rect::of(egg);
+    let whole = egg.bounds();
     let above =
         |rim: &'static [Point]| move |[x, y]: Point| height_of(rim, x) - y;
     let behind = |at: Point| {
@@ -214,7 +214,7 @@ fn paint_open(egg: &mut Surface, shell: &Shell) {
         mix(
             mix(LIGHT, WHITE, 170),
             rgb(0x0A58B0),
-            (ease(0.2, 1.0, aside) * 255.0) as u32,
+            of_255(ease(0.2, 1.0, aside)),
         )
     });
     let beam = |[x, y]: Point| {
@@ -250,7 +250,7 @@ impl Shell {
     /// A place on the picture as it is seen from the middle of the upright
     /// shell.
     fn seen(&self, at: Point) -> Point {
-        let [x, y] = [at[0] - self.middle[0], at[1] - self.middle[1]];
+        let [x, y] = from_to(self.middle, at);
         let [cos, sin] = self.turn;
         [x * cos + y * sin, y * cos - x * sin]
     }
@@ -285,11 +285,7 @@ fn shaded(light: f32) -> Pixel {
         .unwrap_or(SHELL.len() - 1)
         .max(1);
     let [(from, darker), (to, lighter)] = [SHELL[upper - 1], SHELL[upper]];
-    mix(
-        darker,
-        lighter,
-        (((light - from) / (to - from)).clamp(0.0, 1.0) * 255.0) as u32,
-    )
+    mix(darker, lighter, of_255((light - from) / (to - from)))
 }
 
 /// Half the width of the shell at a height, which is less towards its top.
@@ -311,12 +307,7 @@ fn outside_the_shell([x, y]: Point) -> f32 {
 fn from_the_line(at: Point, line: &[Point]) -> f32 {
     let pieces = line.iter().zip(&line[1..]);
     pieces
-        .map(|(&from, &to)| {
-            let (way, length) = direction(from, to);
-            let off = [at[0] - from[0], at[1] - from[1]];
-            let nearest = dot(off, way).clamp(0.0, length);
-            length_of([off[0] - way[0] * nearest, off[1] - way[1] * nearest])
-        })
+        .map(|(&from, &to)| distance_to_line(at, [from, to]))
         .fold(f32::MAX, f32::min)
 }
 
@@ -336,7 +327,7 @@ fn height_of(rim: &[Point], x: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
 
     /// Which pixels of an egg are as good as solid, from left to right and from
     /// the top down.

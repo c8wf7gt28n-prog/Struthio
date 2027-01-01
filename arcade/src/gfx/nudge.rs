@@ -7,29 +7,26 @@ impl Surface {
     /// off the top or the foot is lost, and the rows left bare repeat their
     /// neighbour.
     pub fn nudge(&mut self, dx: i32, dy: i32) {
-        let (width, height) = (self.width(), self.height());
         if self.pixels().is_empty() {
             return;
         }
+        let (width, height) = (self.width(), self.height());
         let across = dx.rem_euclid(width as i32) as usize;
-        if across != 0 {
-            self.rows_mut().for_each(|row| row.rotate_right(across));
+        for row in self.rows_mut() {
+            row.rotate_right(across);
         }
-        let most = height as i32 - 1;
-        let down = dy.clamp(-most, most);
-        let moved = down.unsigned_abs() as usize * width;
-        let pixels = self.pixels_mut();
-        let kept = pixels.len() - moved;
-        if down > 0 {
-            pixels.copy_within(..kept, moved);
-            (0..moved).step_by(width).for_each(|bare| {
-                pixels.copy_within(moved..moved + width, bare)
-            });
-        } else if down < 0 {
-            pixels.copy_within(moved.., 0);
-            (kept..kept + moved)
-                .step_by(width)
-                .for_each(|bare| pixels.copy_within(kept - width..kept, bare));
+        // A row becomes the one so far above it, or the nearest there is.
+        let last = height as i32 - 1;
+        let renew = |row: usize| {
+            let from = (row as i32).saturating_sub(dy).clamp(0, last) as usize;
+            let pixels = self.pixels_mut();
+            pixels.copy_within(from * width..(from + 1) * width, row * width);
+        };
+        // In this order none is lost before it has been copied.
+        if dy < 0 {
+            (0..height).for_each(renew);
+        } else if dy > 0 {
+            (0..height).rev().for_each(renew);
         }
     }
 }

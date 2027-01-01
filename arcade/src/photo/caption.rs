@@ -2,8 +2,7 @@
 //! corner of the picture the date.
 use super::glass::Glass;
 use crate::gfx::colour::rgb;
-use crate::gfx::text::grouped;
-use crate::gfx::{Pixel, Rect, Surface, Typeface};
+use crate::gfx::{Pixel, Rect, Surface, Typeface, grouped};
 use crate::ui::palette::{CREAM, GOLD};
 use crate::ui::trim;
 
@@ -44,12 +43,11 @@ impl Caption {
             (Typeface::heavy(sized(SCORE)), Typeface::light(sized(SMALL)));
         cover.write(
             &grouped(self.score),
-            middle,
-            words.y + sized(6),
+            (middle, words.y + sized(6)),
             large.centred(CREAM),
         );
         let level = words.y + sized(82);
-        cover.write(&self.facts, middle, level, small.centred(CREAM));
+        cover.write(&self.facts, (middle, level), small.centred(CREAM));
         let thick = sized(2).max(1);
         let column = Rect::new(
             words.x,
@@ -66,8 +64,7 @@ impl Caption {
         );
         cover.write(
             &self.honour,
-            middle,
-            words.bottom() + sized(22),
+            (middle, words.bottom() + sized(22)),
             small.centred(GOLD),
         );
     }
@@ -83,7 +80,7 @@ impl Caption {
             figures.height() + 2 * margin,
         );
         let mut date = Surface::new(width as usize, height as usize);
-        date.write(&self.date, margin, margin, figures.left(AMBER));
+        date.write(&self.date, (margin, margin), figures.left(AMBER));
         let corner = [
             glass.area().right() - width - sized(18.0),
             glass.area().bottom() - height - sized(16.0),

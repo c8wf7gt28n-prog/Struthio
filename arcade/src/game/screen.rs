@@ -1,6 +1,6 @@
 //! The screens of the game and what is on each one's card: the words, the
 //! choices, and what picking a choice does.
-use crate::gfx::text::grouped;
+use crate::gfx::grouped;
 use crate::host::Extra;
 use crate::save::{Entry, Settings};
 use crate::ui::card::{Card, Choice, Mood, Row, Tone};

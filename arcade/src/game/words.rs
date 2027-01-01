@@ -37,7 +37,7 @@ const LIFE_NEWS_TICKS: u16 = 100;
 /// The dusk behind words: its rows above and below its middle, and how dark it
 /// is there.
 const DUSK_ROWS: i32 = 150;
-const DUSK: u8 = 190;
+const DUSK: u32 = 190;
 /// How far into the playfield the two bars reach that frame LAST FLIGHT: the
 /// one at the foot no further than to the crystal under the tower's ground.
 const FILM_BAR_ROWS: i32 = 72;
@@ -87,25 +87,22 @@ pub fn second_chance() -> Banner {
 /// Draws what the moment of a run calls for: how the round begins, or that the
 /// rider is on the way back.
 pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
-    let centre = playfield.x + playfield.w / 2;
-    let middle = playfield.y + playfield.h / 2;
+    let (centre, middle) = playfield.middle();
     if !state.climb.go {
         draw_dusk(frame, playfield, middle - 50);
         frame.write(
             &format!("ROUND {}", state.climb.round),
-            centre,
-            middle - 146,
+            (centre, middle - 146),
             TITLE.centred(CREAM),
         );
         draw_ruled(frame, "FIND 6 RINGS", centre, middle - 32, CYAN);
         frame.write(
             "THEN DOC'S GOLD RING AT THE MOON",
-            centre,
-            middle + 6,
+            (centre, middle + 6),
             LINE.centred(GOLD),
         );
     } else if state.shell == Shell::Play && !state.player.active() {
-        frame.write("READY", centre, middle - 40, CALL.centred(CREAM));
+        frame.write("READY", (centre, middle - 40), CALL.centred(CREAM));
     }
 }
 
@@ -129,7 +126,7 @@ pub fn draw_for_last_flight(
     layout: &Layout,
     film: &FilmNotes,
 ) {
-    let (whole, playfield) = (Rect::of(frame), layout.playfield);
+    let (whole, playfield) = (frame.bounds(), layout.playfield);
     let top = Rect { h: playfield.y + FILM_BAR_ROWS, ..whole };
     let sill = playfield.bottom() - FILM_FOOT_ROWS + layout.room_below();
     let foot = Rect { y: sill, h: whole.h - sill, ..whole };
@@ -149,8 +146,7 @@ pub fn draw_for_last_flight(
     let from = top.x + 2 * FILM_LIGHT[0] + 4;
     frame.write(
         "LAST FLIGHT",
-        from,
-        level - NAME.height() / 2,
+        (from, level - NAME.height() / 2),
         NAME.left(CREAM),
     );
     let run = (film.progress.clamp(0.0, 1.0) * top.w as f32) as i32;
@@ -162,13 +158,12 @@ pub fn draw_for_last_flight(
     if film.open && blinking {
         frame.write(
             "FLAP TO TAKE OVER",
-            centre,
-            foot.y + 14,
+            (centre, foot.y + 14),
             NAME.centred(CREAM),
         );
     }
     let skip = if film.keys { "ESC SKIPS" } else { "PAUSE SKIPS" };
-    frame.write(skip, centre, foot.y + 62, LINE.centred(QUIET));
+    frame.write(skip, (centre, foot.y + 62), LINE.centred(QUIET));
 }
 
 /// Draws the words of the demonstration over the foot of the playfield: a
@@ -183,9 +178,9 @@ pub fn draw_for_demo(
     let (centre, level) =
         (playfield.x + playfield.w / 2, playfield.bottom() - 240);
     draw_dusk(frame, playfield, level + 30);
-    frame.write(tip, centre, level - 14, LINE.centred(CREAM));
+    frame.write(tip, (centre, level - 14), LINE.centred(CREAM));
     if blinks(age) {
-        frame.write(call, centre, level + 32, CALL.centred(CREAM));
+        frame.write(call, (centre, level + 32), CALL.centred(CREAM));
     }
 }
 

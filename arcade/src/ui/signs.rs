@@ -84,8 +84,7 @@ fn square(reach: f32) -> Medal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::rgb;
-    use crate::gfx::surface::{CLEAR, unpack};
+    use crate::gfx::colour::{CLEAR, rgb, unpack};
 
     const INKS: [Pixel; 3] = [rgb(0xFFFFFF), rgb(0x808080), rgb(0x202020)];
 

@@ -6,8 +6,8 @@ use super::light::{FULL_GAIN, glow_of, lift};
 use super::tide::Lit;
 use super::waves::{hump, phase};
 use super::{PLAYFIELD_ROWS, WIDTH};
-use crate::gfx::surface::premultiply;
-use crate::gfx::{Cutout, Pixel, Stamp, Surface};
+use crate::gfx::colour::premultiply;
+use crate::gfx::{Cutout, Pixel, Surface};
 
 /// Paint this solid, of 255, is stone: the night does not show through it.
 const STONE: u8 = 240;
@@ -102,16 +102,11 @@ impl Pillars {
         for (out, row) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().zip(top..)
         {
             if alive {
-                self.plate.at(row, ticks).lay_row(
-                    row,
-                    0..WIDTH,
-                    Stamp::OVER,
-                    out,
-                );
+                self.plate.at(row, ticks).lay_row(row, out);
                 self.glint(out, row, ticks, beat);
                 self.shimmer(out, row, ticks);
             } else {
-                self.plate.still().lay_row(row, 0..WIDTH, Stamp::OVER, out);
+                self.plate.still().lay_row(row, out);
             }
         }
     }

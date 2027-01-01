@@ -8,7 +8,7 @@
 //! painted, taken on a colour journey: it is dark beneath the tower, deep blue
 //! at its foot, teal over the city, blue above it and violet under the moon.
 use crate::art::look::Look;
-use crate::gfx::surface::{CLEAR, straight};
+use crate::gfx::colour::{CLEAR, straight};
 use crate::gfx::{Surface, ease};
 
 /// Red, green and blue light, each 0 to 1.
@@ -271,7 +271,7 @@ impl Curve {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::opaque;
+    use crate::gfx::colour::opaque;
 
     #[test]
     fn the_curve_round_trips_every_byte() {

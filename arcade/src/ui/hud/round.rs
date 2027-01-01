@@ -6,10 +6,8 @@ use std::f32::consts::{PI, TAU};
 
 use super::fresh;
 use crate::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings};
-use crate::gfx::chance::chance;
-use crate::gfx::colour::{mix, rgb};
-use crate::gfx::shape::glow;
-use crate::gfx::{Globe, Pixel, Stamp, Surface};
+use crate::gfx::colour::{mix, of_255, rgb};
+use crate::gfx::{Globe, Pixel, Stamp, Surface, chance, soft_light};
 use crate::sim::state::Climb;
 
 pub const RINGS_IN_A_ROUND: usize = 6;
@@ -110,12 +108,12 @@ impl Round {
         };
         Round {
             moon: Globe::new(map(), RADIUS),
-            halo: glow(HALO),
+            halo: soft_light(HALO),
             rings: [
                 small(RingPicture::Locked),
                 small(RingPicture::Band { step: 0 }),
             ],
-            ring_light: glow(RING),
+            ring_light: soft_light(RING),
             gold: std::array::from_fn(|step| {
                 rings
                     .picture(RingKind::Gold, RingPicture::Band { step })
@@ -134,12 +132,11 @@ impl Round {
     ) {
         let open = climb.gold_open();
         let beat = motion.beat.clamp(0.0, 1.0);
-        let shine = (MOONSHINE[0] + MOONSHINE[1] * beat) as u8;
+        let shine = (MOONSHINE[0] + MOONSHINE[1] * beat) as u32;
         let moonlight = if open { GOLDLIGHT } else { MOONLIGHT };
         let light = Stamp::LIGHT.tinted(moonlight, shine);
         frame.stamp_centred(&self.halo, (x, y), light);
-        let width = frame.width();
-        self.moon.draw(frame.pixels_mut(), width, (x, y), motion.moon_turn);
+        self.moon.draw(frame, (x, y), motion.moon_turn);
         if open {
             let step = (motion.age / BAND_TICKS) as usize % BAND_STEPS;
             frame.stamp_centred(&self.gold[step], (x, y), Stamp::OVER);
@@ -151,7 +148,7 @@ impl Round {
             if taken {
                 let shine =
                     RING_LIGHT + TAKEN_LIGHT * fresh(*since, RING_TICKS) / 255;
-                let light = Stamp::LIGHT.tinted(MOONLIGHT, shine as u8);
+                let light = Stamp::LIGHT.tinted(MOONLIGHT, shine);
                 frame.stamp_centred(&self.ring_light, place, light);
             }
             let ring = &self.rings[usize::from(taken)];
@@ -199,8 +196,8 @@ fn map() -> Surface {
                 chance((down / 2 * columns * FINE + along / 2) as u32, 0)
                     < SPECKS;
             let gold =
-                mix(GOLDEN, CRACKS, share(if speck { 0.8 } else { wire }));
-            *pixel = mix(mix(SEA, WIRES, share(wire)), gold, share(land));
+                mix(GOLDEN, CRACKS, of_255(if speck { 0.8 } else { wire }));
+            *pixel = mix(mix(SEA, WIRES, of_255(wire)), gold, of_255(land));
         }
     }
     map
@@ -226,15 +223,10 @@ fn land_at(along: usize, down: usize) -> f32 {
     blend(above) * (1.0 - below_share) + blend(above + 1.0) * below_share
 }
 
-fn share(part: f32) -> u32 {
-    (part * 255.0) as u32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::BLACK;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::{BLACK, unpack};
 
     const STILL: Motion<'static> =
         Motion { moon_turn: 0.0, beat: 0.0, age: 0, taken: &[999; 6] };
@@ -294,12 +286,7 @@ mod tests {
         let round = Round::new(&Rings::load());
         for step in 0..24 {
             let mut disc = Surface::new(64, 64);
-            round.moon.draw(
-                disc.pixels_mut(),
-                64,
-                (32, 32),
-                step as f32 / 24.0,
-            );
+            round.moon.draw(&mut disc, (32, 32), step as f32 / 24.0);
             let gold =
                 disc.pixels().iter().filter(|pixel| is_gold(**pixel)).count();
             assert!(

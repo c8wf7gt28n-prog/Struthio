@@ -2,10 +2,8 @@
 //! the Milky Way, and the moon.
 use super::film::Soft;
 use super::glass::Glass;
-use crate::gfx::chance::chance;
-use crate::gfx::colour::{BLACK, lit, mix, rgb, scaled};
-use crate::gfx::shape::glow;
-use crate::gfx::{Pixel, Stamp, Surface};
+use crate::gfx::colour::{BLACK, dimmed, lit, mix, of_255, rgb, scaled};
+use crate::gfx::{Pixel, Stamp, Surface, chance, soft_light};
 use crate::sim::tower::GOLD_RING;
 
 /// The sky from the top of the window to its foot.
@@ -65,8 +63,7 @@ fn draw_sky(night: &mut Surface, scale: f32) {
             .position(|(from, _)| *from > down)
             .unwrap_or(SKY.len() - 1);
         let ((from, upper), (to, lower)) = (SKY[next - 1], SKY[next]);
-        let sky =
-            mix(upper, lower, ((down - from) / (to - from) * 255.0) as u32);
+        let sky = mix(upper, lower, of_255((down - from) / (to - from)));
         for ((x, pixel), cloud) in row.iter_mut().enumerate().zip(clouds.row(y))
         {
             // A little noise keeps the soft slopes of light from showing steps.
@@ -116,14 +113,14 @@ fn draw_moon(night: &mut Surface, glass: &Glass, moon: &Surface) {
     let middle = [(glass.pane(pane).x - glass.area().x) as f32 + across, down];
     let radius = MOON * glass.scale();
     for (reach, light) in [(3.4, 70), (1.7, 90)] {
-        let halo = glow((radius * reach) as usize);
+        let halo = soft_light((radius * reach) as usize);
         let middle = (middle[0] as i32, middle[1] as i32);
         let light = Stamp::LIGHT.tinted(0x8FB4FF, light);
         night.stamp_centred(&halo, middle, light);
     }
     let moon = moon.resized((radius * 2.0) as usize, (radius * 2.0) as usize);
     let [left, top] = middle.map(|side| (side - radius) as i32);
-    night.stamp(&moon, left, top, Stamp::OVER);
+    night.stamp(&moon, (left, top), Stamp::OVER);
 }
 
 /// A point of light that falls between pixels lights all four of them.
@@ -137,8 +134,7 @@ fn fall(night: &mut Surface, [x, y]: [f32; 2], light: Pixel) {
                 && (0.0..night.height() as f32).contains(&row)
             {
                 let pixel = &mut night.row_mut(row as usize)[column as usize];
-                *pixel =
-                    lit(*pixel, scaled(light, (down * across * 255.0) as u32));
+                *pixel = lit(*pixel, dimmed(light, down * across));
             }
         }
     }

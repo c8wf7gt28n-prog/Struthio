@@ -8,10 +8,8 @@ use super::card::{Card, Choice, Tone};
 use super::palette::{CYAN, WHITE};
 use super::{plate, trim};
 use crate::art::decode;
-use crate::gfx::colour::{BLACK, lit, scaled};
-use crate::gfx::shape::glow;
-use crate::gfx::surface::unpack;
-use crate::gfx::{Pixel, Rect, Stamp, Surface};
+use crate::gfx::colour::{BLACK, lit, of_255, scaled, unpack};
+use crate::gfx::{Pixel, Rect, Stamp, Surface, soft_light};
 use crate::host::FRAME_WIDTH;
 
 /// Where the painted picture ends on the box, and where the box does, in frame
@@ -111,7 +109,7 @@ impl Title {
     pub fn load() -> Title {
         Title {
             front: cover(FRAME_WIDTH),
-            glows: LAMPS.map(|lamp| glow(lamp.reach as usize)),
+            glows: LAMPS.map(|lamp| soft_light(lamp.reach as usize)),
         }
     }
 
@@ -128,7 +126,7 @@ impl Title {
     /// Draws the box, from the top of the frame down.
     pub fn draw_box(&self, frame: &mut Surface, lights: &Lights) {
         let foot = self.front.height().min(frame.height());
-        frame.stamp(&self.front, 0, 0, Stamp::REPLACE);
+        frame.stamp(&self.front, (0, 0), Stamp::REPLACE);
         frame.fill(
             Rect::new(
                 0,
@@ -141,12 +139,10 @@ impl Title {
         for (lamp, light) in LAMPS.iter().zip(&self.glows) {
             let strength =
                 if lights.lively { lamp.strength(lights) } else { lamp.dim };
-            let how =
-                Stamp::LIGHT.tinted(lamp.colour, (strength * 255.0) as u8);
+            let how = Stamp::LIGHT.tinted(lamp.colour, of_255(strength));
             frame.stamp(
                 light,
-                lamp.at.0 - lamp.reach,
-                lamp.at.1 - lamp.reach,
+                (lamp.at.0 - lamp.reach, lamp.at.1 - lamp.reach),
                 how,
             );
         }

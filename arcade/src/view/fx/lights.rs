@@ -2,9 +2,8 @@
 //! struck, a wave that runs out from there, and the light that both throw on
 //! everything about them.
 use super::air::{Passing, Sight, Throw};
-use crate::gfx::colour::WHITE;
-use crate::gfx::light::{Hoop, dimmed};
-use crate::gfx::{Pixel, Point};
+use crate::gfx::colour::{WHITE, dimmed};
+use crate::gfx::{Hoop, Pixel, Point};
 
 /// A gleam and a flash take this long to flare up.
 const FLARE_TICKS: f32 = 2.0;
@@ -36,18 +35,8 @@ impl Passing for Gleam {
         let strength = flare(age, self.ticks);
         let arm = self.arm * strength.sqrt();
         for spot in sight.spots(self.at, self.arm) {
-            sight.frame.star(
-                spot,
-                arm,
-                dimmed(self.light, 2.0 * strength),
-                sight.field,
-            );
-            sight.frame.star(
-                spot,
-                HEART * arm,
-                dimmed(WHITE, 2.0 * strength),
-                sight.field,
-            );
+            sight.frame.star(spot, arm, dimmed(self.light, 2.0 * strength));
+            sight.frame.star(spot, HEART * arm, dimmed(WHITE, 2.0 * strength));
         }
     }
 }
@@ -78,7 +67,6 @@ impl Passing for Wave {
                 spot,
                 Hoop { radius, reach, squash: self.squash },
                 dimmed(self.light, left),
-                sight.field,
             );
         }
     }
@@ -104,7 +92,6 @@ impl Passing for Flash {
                 spot,
                 self.reach,
                 dimmed(self.light, strength * strength),
-                sight.field,
             );
         }
     }
@@ -127,12 +114,7 @@ impl Passing for Dust {
         let left = 1.0 - age / self.ticks;
         let reach = self.reach * (1.0 - 0.6 * left);
         for spot in sight.spots(self.throw.at(age), reach) {
-            sight.frame.glow(
-                spot,
-                reach,
-                dimmed(self.light, left),
-                sight.field,
-            );
+            sight.frame.glow(spot, reach, dimmed(self.light, left));
         }
     }
 }
@@ -140,16 +122,15 @@ impl Passing for Dust {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::BLACK;
-    use crate::gfx::surface::unpack;
-    use crate::gfx::{Rect, Surface};
+    use crate::gfx::Surface;
+    use crate::gfx::colour::{BLACK, unpack};
     use crate::view::fx::scraps::Shapes;
 
     /// How far from its middle a thing lights the frame, across, and how bright
     /// it is at its brightest.
     fn seen(thing: &impl Passing, age: f32) -> (i32, u8) {
         let mut frame = Surface::filled(768, 400, BLACK);
-        let field = Rect::of(&frame);
+        let field = frame.bounds();
         thing.draw(
             age,
             &mut Sight {

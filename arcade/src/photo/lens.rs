@@ -1,7 +1,7 @@
 //! What a lens makes of the bright things of a night: the rings that were
 //! taken, and the places where the bird fell.
 use crate::flight::Mark;
-use crate::gfx::colour::{WHITE, lit, mix, scaled};
+use crate::gfx::colour::{WHITE, lit, mix, of_255, scaled};
 use crate::gfx::{Pixel, Stamp, Surface};
 use crate::ui::palette::{CYAN, GOLD, LAVA};
 use crate::ui::theme::Theme;
@@ -73,7 +73,7 @@ impl Lens {
             Mark::Fall => &self.fall,
         };
         let [left, top] = at.map(|side| side as i32 - flare.width() as i32 / 2);
-        pane.stamp(flare, left, top, Stamp::LIGHT);
+        pane.stamp(flare, (left, top), Stamp::LIGHT);
         top.max(0) as usize
             ..((top + flare.height() as i32).max(0) as usize).min(pane.height())
     }
@@ -95,16 +95,10 @@ struct Flare {
 
 impl Flare {
     fn seen(&self, scale: f32) -> Surface {
-        let reach = (self.reach * scale).round();
-        let side = 2 * reach as usize + 1;
-        let mut flare = Surface::new(side, side);
-        for (y, row) in flare.rows_mut().enumerate() {
-            for (x, pixel) in row.iter_mut().enumerate() {
-                *pixel =
-                    self.at([x, y].map(|side| (side as f32 - reach) / scale));
-            }
-        }
-        flare
+        let side = 2 * (self.reach * scale).round() as usize + 1;
+        Surface::painted_from_the_middle(side, |from_the_middle| {
+            self.at(from_the_middle.map(|far| far / scale))
+        })
     }
 
     /// The light this far from its middle.
@@ -120,7 +114,7 @@ impl Flare {
             left * (1.0 - off.abs() / (0.35 + 1.1 * left)).max(0.0)
         };
         let hot = hoop.max(self.spikes * spike(dx, dy).max(spike(dy, dx)));
-        let [body, hot] = [body, hot].map(|light| (light * 255.0) as u32);
+        let [body, hot] = [body, hot].map(of_255);
         lit(
             scaled(self.colour, body),
             scaled(mix(self.colour, WHITE, hot * 3 / 4), hot),

@@ -10,7 +10,7 @@
 use std::path::Path;
 use std::time::Instant;
 use struthio::art::riders::{Gait, Livery, Picture, Pose, Riders};
-use struthio::gfx::surface::opaque;
+use struthio::gfx::colour::opaque;
 use struthio::gfx::{Pixel, Rect, Stamp, Surface, png};
 use struthio::sim::state::Side;
 use struthio::sim::{Input, State, step};
@@ -132,14 +132,11 @@ fn lay(
     facing: Side,
 ) {
     let (left, top) = picture.corner(standing, facing);
-    let whole = Rect::of(page);
-    page.lay(
-        picture.cutout(),
-        left,
-        top,
-        Stamp::OVER.mirrored(facing == Side::Left),
-        whole,
-    );
+    let how = match facing {
+        Side::Left => Stamp::OVER.mirrored(),
+        Side::Right => Stamp::OVER,
+    };
+    page.lay(picture.cutout(), (left, top), how);
 }
 
 fn write(path: &Path, picture: &Surface) {

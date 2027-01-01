@@ -1,7 +1,7 @@
 //! A brush for shapes that know their own edges. Such a shape says of any point
 //! how far it is outside, and less than nothing if it is inside. What a pixel
 //! holds follows from that, so that every edge is smooth.
-use super::colour::{over, scaled};
+use super::colour::{of_255, over, scaled};
 use super::{Pixel, Point, Rect, Surface};
 
 impl Surface {
@@ -13,31 +13,26 @@ impl Surface {
         outside: impl Fn(Point) -> f32,
         ink: impl Fn(Point) -> Pixel,
     ) {
-        let area = within.intersection(Rect::of(self));
-        for (y, run) in self.runs_within(area) {
-            for (x, pixel) in (area.x..).zip(run) {
-                let place = [x as f32 + 0.5, y as f32 + 0.5];
-                let covered = covered(outside(place));
-                if covered > 0 {
-                    *pixel = over(*pixel, scaled(ink(place), covered));
-                }
+        self.for_each_within(within, |at, pixel| {
+            let covered = covered(outside(at));
+            if covered > 0 {
+                *pixel = over(*pixel, scaled(ink(at), covered));
             }
-        }
+        });
     }
 }
 
 /// How much of a pixel is covered, of 255, if its middle is so far outside an
 /// edge.
 pub fn covered(outside: f32) -> u32 {
-    ((0.5 - outside).clamp(0.0, 1.0) * 255.0) as u32
+    of_255(0.5 - outside)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, WHITE, rgb};
+    use crate::gfx::colour::{BLACK, WHITE, rgb, unpack};
     use crate::gfx::plane::length_of;
-    use crate::gfx::surface::unpack;
 
     /// How far a point is outside a ball of `radius` pixels about the middle of
     /// a surface of twenty by twenty.
@@ -48,7 +43,7 @@ mod tests {
     #[test]
     fn a_shape_covers_as_much_as_it_is_large_and_its_edge_is_smooth() {
         let mut frame = Surface::filled(20, 20, BLACK);
-        let whole = Rect::of(&frame);
+        let whole = frame.bounds();
         frame.brush(whole, ball(6.0), |_| WHITE);
         let shades: Vec<f32> = frame
             .pixels()

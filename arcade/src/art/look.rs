@@ -3,7 +3,7 @@
 //! The old game gave its light to every frame, on the graphics card, once the
 //! frame was drawn. Here each colour of the art is given it once, as the art
 //! loads, and a frame needs no finishing pass at all.
-use crate::gfx::surface::{pack, unpack};
+use crate::gfx::colour::{pack, unpack};
 use crate::gfx::{Pixel, ease};
 use std::sync::LazyLock;
 

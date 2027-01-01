@@ -1,26 +1,25 @@
-//! Writing a surface as a PNG file, for previews, tests and keepsakes. The
-//! pixels are stored, not squeezed: the files are large and the code is small.
-use super::surface::Surface;
+//! Writing a surface as a PNG file, for the programs in `examples` that save
+//! pictures of the game's art. The pixels are stored, not squeezed: the files
+//! are large and the code is small.
+use super::Surface;
 
-const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 /// Eight bits a channel, red green blue alpha, no interlace.
 const TRUECOLOUR_ALPHA: [u8; 5] = [8, 6, 0, 0, 0];
 /// The most a stored deflate block holds.
-const BLOCK: usize = 0xffff;
+const BLOCK: usize = 0xFFFF;
 
-/// The surface as a PNG file.
+/// The surface as a PNG file. It must have a pixel, as every PNG has.
 pub fn encode(surface: &Surface) -> Vec<u8> {
-    let stride = surface.width() * 4;
-    let mut scanlines = Vec::with_capacity((stride + 1) * surface.height());
-    for row in surface.to_rgba().chunks_exact(stride.max(1)) {
+    let size = [surface.width(), surface.height()];
+    let [width, height] = size.map(|side| (side as u32).to_be_bytes());
+    let header = [&width[..], &height, &TRUECOLOUR_ALPHA].concat();
+
+    let mut scanlines = Vec::new();
+    for row in surface.to_rgba().chunks_exact(4 * surface.width()) {
         scanlines.push(0); // each row unfiltered
         scanlines.extend_from_slice(row);
     }
-
-    let mut header = Vec::with_capacity(13);
-    header.extend_from_slice(&(surface.width() as u32).to_be_bytes());
-    header.extend_from_slice(&(surface.height() as u32).to_be_bytes());
-    header.extend_from_slice(&TRUECOLOUR_ALPHA);
 
     let mut png = SIGNATURE.to_vec();
     chunk(&mut png, b"IHDR", &header);
@@ -42,12 +41,10 @@ fn chunk(png: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
 fn stored(bytes: &[u8]) -> Vec<u8> {
     let mut zlib = vec![0x78, 0x01];
     let mut blocks = bytes.chunks(BLOCK).peekable();
-    if blocks.peek().is_none() {
-        zlib.extend_from_slice(&[1, 0, 0, 0xff, 0xff]);
-    }
     while let Some(block) = blocks.next() {
+        let is_last = blocks.peek().is_none();
         let length = block.len() as u16;
-        zlib.push(u8::from(blocks.peek().is_none()));
+        zlib.push(u8::from(is_last));
         zlib.extend_from_slice(&length.to_le_bytes());
         zlib.extend_from_slice(&(!length).to_le_bytes());
         zlib.extend_from_slice(block);
@@ -59,7 +56,7 @@ fn stored(bytes: &[u8]) -> Vec<u8> {
 fn crc32(bytes: &[u8]) -> u32 {
     !bytes.iter().fold(!0u32, |crc, &byte| {
         (0..8).fold(crc ^ u32::from(byte), |crc, _| {
-            if crc & 1 == 1 { crc >> 1 ^ 0xedb8_8320 } else { crc >> 1 }
+            if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 }
         })
     })
 }
@@ -70,7 +67,7 @@ fn adler32(bytes: &[u8]) -> u32 {
         let a = (a + u32::from(byte)) % MODULUS;
         (a, (b + a) % MODULUS)
     });
-    b << 16 | a
+    (b << 16) | a
 }
 
 #[cfg(test)]

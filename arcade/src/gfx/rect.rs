@@ -1,6 +1,6 @@
-//! A rectangle of frame pixels. It may lie partly or wholly off a surface:
+//! A rectangle of whole pixels. It may lie partly or wholly off a surface:
 //! drawing keeps only the part that is on it.
-use super::Surface;
+use super::Point;
 
 /// `w` pixels across and `h` down from its top-left corner at (`x`, `y`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -16,9 +16,16 @@ impl Rect {
         Rect { x, y, w, h }
     }
 
-    /// The whole of a surface.
-    pub fn of(surface: &Surface) -> Rect {
-        Rect::new(0, 0, surface.width() as i32, surface.height() as i32)
+    /// The least rectangle of whole pixels that holds some points, and whatever
+    /// is up to `spare` pixels away from them.
+    pub fn around(points: &[Point], spare: f32) -> Rect {
+        let [[left, right], [top, bottom]] = [0, 1].map(|axis| {
+            let along = points.iter().map(|point| point[axis]);
+            let first = along.clone().fold(f32::INFINITY, f32::min) - spare;
+            let last = along.fold(f32::NEG_INFINITY, f32::max) + spare;
+            [first.floor() as i32, last.ceil() as i32]
+        });
+        Rect::new(left, top, right - left, bottom - top)
     }
 
     /// The first column to its right.
@@ -29,6 +36,11 @@ impl Rect {
     /// The first row beneath it.
     pub const fn bottom(&self) -> i32 {
         self.y + self.h
+    }
+
+    /// The middle one of its pixels, or the one after the middle.
+    pub const fn middle(&self) -> (i32, i32) {
+        (self.x + self.w / 2, self.y + self.h / 2)
     }
 
     pub const fn is_empty(&self) -> bool {
@@ -74,6 +86,14 @@ impl Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rectangle_around_points_holds_whole_pixels_and_what_is_to_spare() {
+        let points = [[3.5, 10.0], [1.2, 12.5], [2.0, 11.0]];
+        assert_eq!(Rect::around(&points, 0.0), Rect::new(1, 10, 3, 3));
+        assert_eq!(Rect::around(&points, 1.0), Rect::new(0, 9, 5, 5));
+        assert_eq!(Rect::around(&points[..1], 0.5), Rect::new(3, 9, 1, 2));
+    }
 
     #[test]
     fn rectangles_share_what_overlaps_and_nothing_otherwise() {

@@ -2,7 +2,8 @@
 //! won.
 use super::air::{Passing, Sight, Throw};
 use crate::gfx::Pixel;
-use crate::gfx::light::dimmed;
+use crate::gfx::colour::dimmed;
+use crate::gfx::plane::from_to;
 use std::f32::consts::TAU;
 
 /// How often a point of glitter twinkles in a tick.
@@ -27,7 +28,7 @@ impl Passing for Spark {
     fn draw(&self, age: f32, sight: &mut Sight) {
         let (head, tail) =
             (self.throw.at(age), self.throw.at((age - self.tail).max(0.0)));
-        let back = [tail[0] - head[0], tail[1] - head[1]];
+        let back = from_to(head, tail);
         let light = dimmed(self.light, 1.0 - age / self.ticks);
         for spot in sight
             .spots(head, back[0].abs().max(back[1].abs()) + self.across as f32)
@@ -37,7 +38,6 @@ impl Passing for Spark {
                 spot,
                 self.across,
                 light,
-                sight.field,
             );
         }
     }
@@ -66,7 +66,6 @@ impl Passing for Glitter {
                 spot,
                 self.arm * strength,
                 dimmed(self.light, strength),
-                sight.field,
             );
         }
     }
@@ -75,16 +74,15 @@ impl Passing for Glitter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, WHITE};
-    use crate::gfx::surface::unpack;
-    use crate::gfx::{Rect, Surface};
+    use crate::gfx::Surface;
+    use crate::gfx::colour::{BLACK, WHITE, unpack};
     use crate::view::fx::air::Drift;
     use crate::view::fx::scraps::Shapes;
 
     /// All the light a speck sheds at an age.
     fn shed(speck: &impl Passing, age: f32) -> u32 {
         let mut frame = Surface::filled(768, 300, BLACK);
-        let field = Rect::of(&frame);
+        let field = frame.bounds();
         let shapes = Shapes::draw();
         let mut sight = Sight {
             frame: &mut frame,

@@ -1,8 +1,8 @@
 //! The slope that everything soft in the game follows.
 
 /// 0 up to `from`, 1 beyond `to`, and between them a slope that is eased at
-/// both ends.
-#[inline]
+/// both ends: 3x² - 2x³, the plainest curve that is level where it starts and
+/// where it stops.
 pub fn ease(from: f32, to: f32, x: f32) -> f32 {
     let along = ((x - from) / (to - from)).clamp(0.0, 1.0);
     along * along * (3.0 - 2.0 * along)

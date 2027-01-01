@@ -11,7 +11,7 @@ use super::signs::{cross, hoop};
 use super::theme::Theme;
 use crate::flight::{Mark, Marked, Profile};
 use crate::gfx::colour::{mix, scaled};
-use crate::gfx::plane::{direction, dot, length_of};
+use crate::gfx::plane::{distance_to_line, from_to, length_of};
 use crate::gfx::{Pixel, Point, Rect, Stamp, Surface, Typeface};
 
 static SMALL: Typeface = Typeface::light(18);
@@ -94,11 +94,10 @@ impl Climb {
             WIDTH,
             ROWS,
         );
-        frame.write("YOUR CLIMB", chart.x, area.y, SMALL.left(QUIET));
+        frame.write("YOUR CLIMB", (chart.x, area.y), SMALL.left(QUIET));
         frame.write(
             &clock_time(profile.ticks()),
-            chart.right(),
-            area.y,
+            (chart.right(), area.y),
             SMALL.right(QUIET),
         );
         // The heights that everything is measured against: the moon's, in
@@ -113,8 +112,7 @@ impl Climb {
         for (name, level) in [("MOON", chart.y), ("FLOOR", chart.bottom())] {
             frame.write(
                 name,
-                chart.x - NAME_GAP,
-                level - SMALL.height() / 2 + 1,
+                (chart.x - NAME_GAP, level - SMALL.height() / 2 + 1),
                 SMALL.right(QUIET),
             );
         }
@@ -157,11 +155,10 @@ impl Climb {
             middle - (counts.iter().map(wide).sum::<i32>() + 2 * COUNT_GAP) / 2;
         for count in &counts {
             let (picture, words) = count;
-            frame.stamp(picture, left, top, Stamp::OVER);
+            frame.stamp(picture, (left, top), Stamp::OVER);
             frame.write(
                 words,
-                left + picture.width() as i32 + MARK_GAP,
-                top,
+                (left + picture.width() as i32 + MARK_GAP, top),
                 COUNTS.left(CREAM),
             );
             left += wide(count) + COUNT_GAP;
@@ -206,10 +203,8 @@ fn draw_line(
                 .clone()
                 .zip(near.clone().skip(1))
                 .map(|(from, to)| [point(from), point(to)]);
-            ends.map(|ends| away(at, ends)).fold(
-                length_of([at[0] - point(column)[0], at[1] - point(column)[1]]),
-                f32::min,
-            )
+            ends.map(|ends| distance_to_line(at, ends))
+                .fold(length_of(from_to(point(column), at)), f32::min)
         };
         let tip = drawn < levels.len() && drawn - column < TIP as usize;
         let ink = if tip {
@@ -220,14 +215,6 @@ fn draw_line(
         let room = Rect::new(x, top as i32 - 3, 1, (foot - top) as i32 + 7);
         frame.brush(room, |at| from_the_line(at) - LINE_HALF, |_| ink);
     }
-}
-
-/// How far a point is from the nearest one between two others.
-fn away(at: Point, [from, to]: [Point; 2]) -> f32 {
-    let (way, length) = direction(from, to);
-    let off = [at[0] - from[0], at[1] - from[1]];
-    let nearest = dot(off, way).clamp(0.0, length);
-    length_of([off[0] - way[0] * nearest, off[1] - way[1] * nearest])
 }
 
 /// The row of the frame at which the line is in every column of the chart.

@@ -110,7 +110,7 @@ impl Banner {
         if let Some(credit) = self.credit {
             let (half, dusk) = (
                 Rect { h: BAND_ROWS / 2, ..band },
-                rgba(0x000000, (strength * DUSK / 255) as u8),
+                rgba(0x000000, strength * DUSK / 255),
             );
             frame.shade(half, rgba(0x000000, 0), dusk);
             frame.shade(half.moved(0, half.h), dusk, rgba(0x000000, 0));
@@ -120,7 +120,11 @@ impl Banner {
             };
             let (x, y) =
                 (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
-            frame.write(&self.words, x, y, face.centred(scaled(ink, strength)));
+            frame.write(
+                &self.words,
+                (x, y),
+                face.centred(scaled(ink, strength)),
+            );
             // They set out fast and arrive slowly.
             let left = (GILT_TICKS - i32::from(self.age)).max(0);
             let reach = GILT_REACH
@@ -144,7 +148,7 @@ impl Banner {
         );
         let (x, y) =
             (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
-        frame.write(&self.words, x, y, face.centred(scaled(CREAM, strength)));
+        frame.write(&self.words, (x, y), face.centred(scaled(CREAM, strength)));
     }
 }
 

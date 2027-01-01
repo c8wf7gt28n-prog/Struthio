@@ -238,8 +238,7 @@ pub fn places([x, y]: Spot, view: View) -> impl Iterator<Item = Place> {
 mod tests {
     use super::*;
     use crate::gfx::Pixel;
-    use crate::gfx::colour::rgb;
-    use crate::gfx::surface::CLEAR;
+    use crate::gfx::colour::{CLEAR, rgb};
     use crate::sim::State;
     use crate::sim::tower::GROUND_Y;
 

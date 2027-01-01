@@ -7,7 +7,7 @@ use super::grade::Graded;
 use super::light::{FULL_GAIN, dim, lift, lit};
 use super::night::HORIZON;
 use super::waves::{chance, fraction, phase, wave};
-use crate::gfx::surface::pack;
+use crate::gfx::colour::pack;
 use crate::gfx::{Pixel, ease};
 use std::mem::take;
 use std::ops::Range;
@@ -347,7 +347,7 @@ impl Flight<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::opaque;
+    use crate::gfx::colour::opaque;
     use crate::view::backdrop::PLATE_ROWS;
     use crate::view::backdrop::light::glow_of;
 

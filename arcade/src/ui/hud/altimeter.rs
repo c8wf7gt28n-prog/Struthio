@@ -2,7 +2,7 @@
 //! playfield, from the lava at its foot to the moon. The rings still to take
 //! hang on it at their heights, and the head of a lance climbs it with the
 //! player's bird.
-use crate::gfx::colour::{mix, rgb, scaled};
+use crate::gfx::colour::{mix, of_255, rgb, scaled};
 use crate::gfx::plane::length_of;
 use crate::gfx::{Pixel, Point, Rect, Stamp, Surface};
 use crate::sim::State;
@@ -168,7 +168,7 @@ fn line(theme: &Theme) -> Surface {
             let shade = (length_of([x + 0.35 * MOON, y + 0.45 * MOON])
                 / (1.6 * MOON))
                 .min(1.0);
-            mix(rgb(0xF4F9FF), rgb(0x2E78B8), (shade * shade * 255.0) as u32)
+            mix(rgb(0xF4F9FF), rgb(0x2E78B8), of_255(shade * shade))
         },
     );
     line.picture

@@ -192,7 +192,7 @@ pub fn paint_halo(light: &Light, strength: f64) -> Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::unpack;
 
     const KINDS: [RingKind; 2] = RingKind::ALL;
 

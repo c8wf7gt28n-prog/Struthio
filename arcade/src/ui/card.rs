@@ -212,8 +212,7 @@ impl Card {
         let ink = if self.mood == Mood::Grave { LAVA } else { CREAM };
         frame.write(
             &self.heading,
-            centre,
-            placed.heading,
+            (centre, placed.heading),
             self.heading_face(area).centred(ink),
         );
         self.draw_lines(frame, centre, placed.lines);
@@ -237,8 +236,7 @@ impl Card {
             let level = area.bottom() - NOTE_MARGIN - LINE.height();
             frame.write(
                 words,
-                area.x + area.w / 2,
-                level,
+                (area.x + area.w / 2, level),
                 LINE.centred(tone.colour()),
             );
         }
@@ -451,8 +449,7 @@ impl Card {
             } else {
                 frame.write(
                     words,
-                    centre,
-                    top,
+                    (centre, top),
                     tone.face().centred(tone.colour()),
                 );
             }
@@ -478,23 +475,20 @@ impl Card {
             let rank = (place + 1).to_string();
             frame.write(
                 &rank,
-                left + PLACE_ENDS,
-                level(&DETAIL),
+                (left + PLACE_ENDS, level(&DETAIL)),
                 DETAIL.right(QUIET),
             );
             frame.write(
                 number,
-                left + NUMBER_ENDS,
-                level(&NUMBER),
+                (left + NUMBER_ENDS, level(&NUMBER)),
                 NUMBER.right(ink),
             );
             frame.write(
                 detail,
-                left + DETAIL_BEGINS,
-                level(&DETAIL),
+                (left + DETAIL_BEGINS, level(&DETAIL)),
                 DETAIL.left(ink),
             );
-            frame.write(remark, right, level(&DETAIL), DETAIL.right(QUIET));
+            frame.write(remark, (right, level(&DETAIL)), DETAIL.right(QUIET));
         }
     }
 }
@@ -508,7 +502,7 @@ pub fn draw_ruled(
     top: i32,
     ink: Pixel,
 ) {
-    frame.write(words, centre, top, LINE.centred(ink));
+    frame.write(words, (centre, top), LINE.centred(ink));
     let column = Rect::new(
         centre - COLUMN / 2,
         top + (LINE.height() - RULE) / 2,
@@ -560,21 +554,20 @@ fn draw_choice(
         (&choice.label, choice.margin(), choice.face(spot));
     let level = spot.y + (spot.h - face.height()) / 2;
     if let Some(value) = &choice.value {
-        frame.write(label, spot.x + margin, level, face.left(ink));
-        frame.write(value, spot.right() - margin, level, face.right(GOLD));
+        frame.write(label, (spot.x + margin, level), face.left(ink));
+        frame.write(value, (spot.right() - margin, level), face.right(GOLD));
         return;
     }
     if glow.is_some() && choice.size != Size::Small {
         plate::lay_stripes(frame, spot, face.width(label));
     }
-    frame.write(label, spot.x + spot.w / 2, level, face.centred(ink));
+    frame.write(label, (spot.x + spot.w / 2, level), face.centred(ink));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::BLACK;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::colour::{BLACK, unpack};
     use crate::ui::title::WAKING;
 
     fn menu() -> Card {

@@ -11,8 +11,8 @@
 //! is land in sight, and it is seen to turn.
 use super::WIDTH;
 use crate::art::decode;
-use crate::gfx::colour::rgba;
-use crate::gfx::{Cutout, Globe, Pixel, Stamp, Surface};
+use crate::gfx::colour::{CLEAR, of_255, rgba};
+use crate::gfx::{Cutout, Globe, Stamp, Surface};
 use std::f32::consts::SQRT_2;
 
 /// The middle of the moon on the playfield: how far across, and how far down
@@ -52,42 +52,23 @@ impl Moon {
         Moon { globe: Globe::new(map(), RADIUS), halo: halo() }
     }
 
-    /// Draws it over the night in `rows`, the playfield's, with the camera so
-    /// far up the `climb`, from 0 to 1. `turn` counts turns of the moon; only
-    /// the part of a turn matters.
-    pub fn draw(&self, rows: &mut [Pixel], climb: f64, turn: f32) {
+    /// Draws it over the night of a frame whose playfield begins on row `top`,
+    /// with the camera so far up the `climb`, from 0 to 1. `turn` counts turns
+    /// of the moon; only the part of a turn matters.
+    pub fn draw(&self, frame: &mut Surface, top: usize, climb: f64, turn: f32) {
         let [at_the_floor, at_the_summit] = DOWN.map(|down| down as f64);
         let down = (at_the_floor + (at_the_summit - at_the_floor) * climb)
             .round() as usize;
-        let left = ACROSS - HALO;
-        for (line, row) in rows
-            .as_chunks_mut::<WIDTH>()
-            .0
-            .iter_mut()
-            .skip(down - HALO)
-            .take(2 * HALO)
-            .enumerate()
-        {
-            self.halo.lay_row(
-                line,
-                0..WIDTH - left,
-                Stamp::OVER,
-                &mut row[left..],
-            );
-        }
-        self.globe.draw(rows, WIDTH, (ACROSS as i32, down as i32), turn);
+        let middle = (ACROSS as i32, (top + down) as i32);
+        frame.lay_centred(&self.halo, middle, Stamp::OVER);
+        self.globe.draw(frame, middle, turn);
     }
 
     /// The moon by itself, on a clear ground.
     pub fn alone(&self, turn: f32) -> Surface {
         let reach = self.globe.reach();
         let mut picture = Surface::new(2 * reach as usize, 2 * reach as usize);
-        self.globe.draw(
-            picture.pixels_mut(),
-            2 * reach as usize,
-            (reach, reach),
-            turn,
-        );
+        self.globe.draw(&mut picture, (reach, reach), turn);
         picture
     }
 }
@@ -95,24 +76,18 @@ impl Moon {
 /// The light in the air around the moon, brightest at its edge, and more of it
 /// at the upper right, where that is lit.
 fn halo() -> Cutout {
-    let mut halo = Surface::new(2 * HALO, 2 * HALO);
     let [least, most] = HALO_LIGHT;
-    for (y, row) in halo.rows_mut().enumerate() {
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let [right, down] = [x, y].map(|at| at as f32 + 0.5 - HALO as f32);
-            let away = right.hypot(down);
-            if (RADIUS - 1.0..HALO as f32).contains(&away) {
-                let near = (HALO as f32 - away) / (HALO as f32 - RADIUS);
-                let bright_side = 0.5 + (right - down) / (away * SQRT_2) / 2.0;
-                let light = (least
-                    + (most - least) * bright_side * bright_side)
-                    * near
-                    * near;
-                *pixel = rgba(HALO_COLOUR, (light * 255.0) as u8);
-            }
+    Cutout::of(&Surface::painted_from_the_middle(2 * HALO, |[right, down]| {
+        let away = right.hypot(down);
+        if !(RADIUS - 1.0..HALO as f32).contains(&away) {
+            return CLEAR;
         }
-    }
-    Cutout::of(&halo)
+        let near = (HALO as f32 - away) / (HALO as f32 - RADIUS);
+        let bright_side = 0.5 + (right - down) / (away * SQRT_2) / 2.0;
+        let light =
+            (least + (most - least) * bright_side * bright_side) * near * near;
+        rgba(HALO_COLOUR, of_255(light))
+    }))
 }
 
 /// Puts sky from further down the plate where the moon is painted, and wherever
@@ -137,8 +112,8 @@ fn map() -> Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::BLACK;
-    use crate::gfx::surface::unpack;
+    use crate::gfx::Pixel;
+    use crate::gfx::colour::{BLACK, unpack};
 
     use crate::view::backdrop::{
         PAINTED_ROWS, PLAYFIELD_ROWS, painted as plate_of,
@@ -196,10 +171,11 @@ mod tests {
         let disc = moon.alone(0.3);
         let half = disc.width() / 2;
         for (climb, down) in [(0.0, 190), (0.5, 222), (1.0, 254)] {
-            let mut rows = vec![BLACK; WIDTH * PLAYFIELD_ROWS];
-            moon.draw(&mut rows, climb, 0.3);
-            let around = rows.as_chunks::<WIDTH>().0[down - half..]
-                .iter()
+            let mut night = Surface::filled(WIDTH, PLAYFIELD_ROWS, BLACK);
+            moon.draw(&mut night, 0, climb, 0.3);
+            let around = night
+                .rows()
+                .skip(down - half)
                 .flat_map(|row| &row[ACROSS - half..][..2 * half]);
             let solid = disc
                 .pixels()

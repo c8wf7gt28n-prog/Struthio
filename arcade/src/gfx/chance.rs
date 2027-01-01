@@ -2,7 +2,10 @@
 //! fall today where they fell before.
 
 /// A number from 0 to 1, always the same for the same `n` and `salt`, and like
-/// no other.
+/// no other. Each multiplication carries what one bit says to all the bits
+/// above it, and each shift brings it down again. The shifts and the odd
+/// numbers are those of the hash function xxHash, and the salt's number is that
+/// of MurmurHash.
 pub fn chance(n: u32, salt: u32) -> f32 {
     let mut hash = n.wrapping_mul(0x9E37_79B1) ^ salt.wrapping_mul(0x5BD1_E995);
     hash = (hash ^ (hash >> 15)).wrapping_mul(0x85EB_CA77);

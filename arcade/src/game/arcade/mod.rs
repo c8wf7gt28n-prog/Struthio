@@ -24,9 +24,9 @@ use crate::ui::{Climb, Deck, Hud, Title, hud};
 use crate::view::world::World;
 
 /// What the curtain loses each tick as a screen opens from black.
-const CURTAIN_LIFT: u8 = 17;
+const CURTAIN_LIFT: u32 = 17;
 /// How far it falls as the shutter closes on a photograph.
-const CURTAIN_BLINK: u8 = 170;
+const CURTAIN_BLINK: u32 = 170;
 /// When the last bird has fallen its feathers settle for this many ticks, at
 /// this pace, before the card comes.
 const SETTLING_TICKS: u32 = 48;
@@ -79,7 +79,7 @@ pub struct Arcade {
     /// Ticks since the last bird of this run fell.
     settled: u32,
     /// How dark the curtain is: a screen opens from black.
-    curtain: u8,
+    curtain: u32,
     /// The next picture is wanted at once: the player did something, or the
     /// frame changed.
     stirred: bool,

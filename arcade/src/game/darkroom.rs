@@ -160,11 +160,11 @@ impl Darkroom {
     /// drawing.
     pub fn draw(&mut self, frame: &mut Surface, flight: &Profile) {
         self.dark = true;
-        frame.fill(Rect::of(frame), BLACK);
+        frame.fill(frame.bounds(), BLACK);
         let Some(photograph) = &self.photograph else { return };
         let left =
             (frame.width() as i32 - photograph.print().width() as i32) / 2;
-        frame.stamp(photograph.print(), left, 0, Stamp::REPLACE);
+        frame.stamp(photograph.print(), (left, 0), Stamp::REPLACE);
         if let (Some((light, [x, y])), false) =
             (photograph.lamp(), self.exposed(flight))
         {

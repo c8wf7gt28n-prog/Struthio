@@ -8,8 +8,8 @@ use super::spans::Spans;
 use super::tide::Lit;
 use super::waves::{fraction, hump, phase};
 use super::{PLATE_ROWS, WIDTH};
-use crate::gfx::surface::opaque;
-use crate::gfx::{Cutout, Pixel, Stamp, Surface, ease};
+use crate::gfx::colour::opaque;
+use crate::gfx::{Cutout, Pixel, Surface, ease};
 use std::f32::consts::TAU;
 
 /// The plate row where the grid floor meets the city.
@@ -124,7 +124,7 @@ impl Night {
             } else {
                 self.plate.still()
             };
-            plate.lay_row(row, 0..WIDTH, Stamp::OVER, out);
+            plate.lay_row(row, out);
             let gain = if alive && row >= CITY_TOP {
                 self.gain(row, &hour)
             } else {

@@ -11,7 +11,7 @@
 //! static LABEL: Typeface = Typeface::heavy(30);
 //!
 //! let mut frame = Surface::filled(200, 60, BLACK);
-//! frame.write("RESUME", 100, 15, LABEL.centred(rgb(0xFBEBD3)));
+//! frame.write("RESUME", (100, 15), LABEL.centred(rgb(0xFBEBD3)));
 //! assert!(frame.pixels().contains(&rgb(0xFBEBD3)));
 //! assert!(LABEL.width("RESUME") < 200);
 //! ```
@@ -19,22 +19,6 @@ use super::alphabet::{LETTERS, apart, place_of};
 use super::pen::Pen;
 use super::{Pixel, Stamp, Surface};
 use std::sync::OnceLock;
-
-/// How a line of text is written: in which typeface and ink, and which point of
-/// the line stands at the `x` it is given. A typeface makes one.
-#[derive(Clone, Copy)]
-pub struct Lettering<'a> {
-    face: &'a Typeface,
-    align: Align,
-    ink: Pixel,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Align {
-    Left,
-    Centre,
-    Right,
-}
 
 /// One of the hands at one size. Make each a `static`: a letter is drawn when
 /// it is first wanted, and kept.
@@ -46,34 +30,35 @@ pub struct Typeface {
     pictures: [OnceLock<Surface>; LETTERS.len()],
 }
 
+/// How the letters of a hand are written, in hundredths of their height: how
+/// thick a stroke is, and how wide the gap between two letters and a space.
+struct Hand {
+    thick: i32,
+    gap: i32,
+    space: i32,
+}
+
+const HEAVY: Hand = Hand { thick: 22, gap: 10, space: 30 };
+const LIGHT: Hand = Hand { thick: 15, gap: 30, space: 40 };
+
 impl Typeface {
     /// The heavy hand, its letters `height` pixels high.
     pub const fn heavy(height: i32) -> Typeface {
-        Typeface::new(
-            height,
-            share(height, 22),
-            share(height, 10),
-            share(height, 30),
-        )
+        Typeface::new(&HEAVY, height)
     }
 
     /// The light hand, its letters `height` pixels high.
     pub const fn light(height: i32) -> Typeface {
-        Typeface::new(
-            height,
-            share(height, 15),
-            share(height, 30),
-            share(height, 40),
-        )
+        Typeface::new(&LIGHT, height)
     }
 
-    const fn new(height: i32, thick: i32, gap: i32, space: i32) -> Typeface {
+    const fn new(hand: &Hand, height: i32) -> Typeface {
+        // The dark line is a pixel more for every twenty of height, up to four.
         let edge = if height < 60 { 1 + height / 20 } else { 4 };
-        let pen = Pen { height, thick, edge };
         Typeface {
-            pen,
-            gap,
-            space,
+            pen: Pen { height, thick: hundredths_of(height, hand.thick), edge },
+            gap: hundredths_of(height, hand.gap),
+            space: hundredths_of(height, hand.space),
             pictures: [const { OnceLock::new() }; LETTERS.len()],
         }
     }
@@ -121,15 +106,16 @@ impl Typeface {
     /// Sets words letter by letter: tells `put` which letter goes at which
     /// column, and answers where the last one ends.
     fn set(&self, words: &str, mut put: impl FnMut(usize, i32)) -> i32 {
-        let (mut column, mut before) = (0, None);
+        let mut column = 0;
+        let mut before = None;
         for character in words.chars() {
-            column += before.map_or(0, |before| {
-                self.gap + self.pen.pixels(apart(before, character))
-            });
+            if let Some(before) = before {
+                column += self.gap + self.pen.pixels(apart(before, character));
+            }
             column += match place_of(character) {
                 Some(letter) => {
                     put(letter, column);
-                    self.pen.width(&LETTERS[letter].1)
+                    self.pen.width(&LETTERS[letter])
                 }
                 None => self.space,
             };
@@ -138,32 +124,37 @@ impl Typeface {
         column
     }
 
-    /// Words as the strokes of an SVG path, and how wide those are: for a page
-    /// that writes them without the game.
-    #[cfg(test)]
-    pub(crate) fn path(&self, words: &str) -> (String, i32) {
-        let mut path = String::new();
-        self.set(words, |letter, column| {
-            path += &self.pen.path(&LETTERS[letter].1, column)
-        });
-        (path, self.pen.thick)
-    }
-
     fn picture(&self, letter: usize) -> &Surface {
-        self.pictures[letter].get_or_init(|| self.pen.draw(&LETTERS[letter].1))
+        self.pictures[letter].get_or_init(|| self.pen.draw(&LETTERS[letter]))
     }
 }
 
 /// So many hundredths of a height, to the nearest pixel.
-const fn share(height: i32, hundredths: i32) -> i32 {
+const fn hundredths_of(height: i32, hundredths: i32) -> i32 {
     (height * hundredths + 50) / 100
+}
+
+/// How a line of text is written: in which typeface and ink, and which point of
+/// the line stands at the `x` it is given. A typeface makes one.
+#[derive(Clone, Copy)]
+pub struct Lettering<'a> {
+    face: &'a Typeface,
+    align: Align,
+    ink: Pixel,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Align {
+    Left,
+    Centre,
+    Right,
 }
 
 impl Surface {
     /// Writes one line of text with its top at `y`, and its left edge, its
     /// middle or its right edge at `x`. A character there is no letter for is
     /// left blank.
-    pub fn write(&mut self, words: &str, x: i32, y: i32, how: Lettering) {
+    pub fn write(&mut self, words: &str, (x, y): (i32, i32), how: Lettering) {
         let Lettering { face, align, ink } = how;
         let known = |letter| letter == ' ' || place_of(letter).is_some();
         debug_assert!(
@@ -179,7 +170,7 @@ impl Surface {
         let ink = Stamp::OVER.inked(ink);
         face.set(words, |letter, column| {
             let picture = face.picture(letter);
-            self.stamp(picture, left + column - margin, y - margin, ink);
+            self.stamp(picture, (left + column - margin, y - margin), ink);
         });
     }
 }
@@ -187,14 +178,15 @@ impl Surface {
 /// A whole number with commas between its thousands.
 pub fn grouped(number: i64) -> String {
     let digits = number.unsigned_abs().to_string();
-    let groups: Vec<&str> = digits
-        .as_bytes()
-        .rchunks(3)
-        .rev()
-        .map(|group| std::str::from_utf8(group).expect("digits are text"))
-        .collect();
-    let sign = if number < 0 { "-" } else { "" };
-    format!("{sign}{}", groups.join(","))
+    let mut grouped = String::from(if number < 0 { "-" } else { "" });
+    for (place, digit) in digits.chars().enumerate() {
+        let to_come = digits.len() - place;
+        if place > 0 && to_come.is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    grouped
 }
 
 #[cfg(test)]
@@ -207,9 +199,21 @@ mod tests {
         [Typeface::heavy(40), Typeface::light(21), Typeface::light(14)];
     const GOLD: Pixel = rgb(0xFFC83C);
 
+    impl Typeface {
+        /// Words as the strokes of an SVG path, and how wide those are: for a page
+        /// that writes them without the game.
+        pub(crate) fn path(&self, words: &str) -> (String, i32) {
+            let mut path = String::new();
+            self.set(words, |letter, column| {
+                path += &self.pen.path(&LETTERS[letter], column)
+            });
+            (path, self.pen.thick)
+        }
+    }
+
     fn written(words: &str, x: i32, how: Lettering) -> Surface {
         let mut frame = Surface::filled(600, 80, BLACK);
-        frame.write(words, x, 12, how);
+        frame.write(words, (x, 12), how);
         frame
     }
 
@@ -297,25 +301,24 @@ mod tests {
     #[test]
     fn text_off_the_surface_is_clipped_not_fatal() {
         let mut frame = Surface::filled(10, 10, BLACK);
-        frame.write("STRUTHIO", -30, -5, FACES[1].left(WHITE));
-        frame.write("STRUTHIO", 500, 500, FACES[1].right(WHITE));
+        frame.write("STRUTHIO", (-30, -5), FACES[1].left(WHITE));
+        frame.write("STRUTHIO", (500, 500), FACES[1].right(WHITE));
     }
 
     #[test]
     fn no_two_characters_look_alike() {
         for face in &FACES {
-            let pictures: Vec<Surface> = LETTERS
-                .iter()
-                .map(|(_, letter)| face.pen.draw(letter))
-                .collect();
-            for (n, (character, _)) in LETTERS.iter().enumerate() {
+            let pictures: Vec<Surface> =
+                LETTERS.iter().map(|letter| face.pen.draw(letter)).collect();
+            for (n, letter) in LETTERS.iter().enumerate() {
                 let twin = pictures[..n]
                     .iter()
                     .position(|other| *other == pictures[n]);
                 assert_eq!(
-                    twin.map(|n| LETTERS[n].0),
+                    twin.map(|n| LETTERS[n].character),
                     None,
-                    "{character} at {} pixels",
+                    "{} at {} pixels",
+                    letter.character,
                     face.height()
                 );
             }
