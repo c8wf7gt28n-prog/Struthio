@@ -19,6 +19,7 @@ const LEFT: InFlight = InFlight::Beat(Wings::One(Side::Left));
 const RIGHT: InFlight = InFlight::Beat(Wings::One(Side::Right));
 const BOTH: InFlight = InFlight::Beat(Wings::Both);
 
+/// Every key the game has a use for: in flight, and on a menu.
 const KEYS: [(&str, InFlight, Move); 11] = [
     ("ArrowLeft", LEFT, Move::Left),
     ("KeyA", LEFT, Move::Left),

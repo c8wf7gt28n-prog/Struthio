@@ -121,7 +121,8 @@ pub struct Bird {
     /// It is ready for a wing beat. When it is not, a beat waits a few ticks
     /// rather than being wasted.
     pub can_flap: bool,
-    /// The way a dart goes when no side was chosen.
+    /// The way it faces. A dart goes that way when no side was chosen, and the
+    /// thumbs note it, to turn the bird back after a late second wing.
     pub facing: Side,
 }
 

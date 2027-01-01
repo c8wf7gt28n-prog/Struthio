@@ -62,7 +62,7 @@ fn write_state(out: &mut String, state: &State) -> fmt::Result {
     write!(out, "]}}}}")
 }
 
-/// Counts and clocks: anything that only ever goes up from nothing.
+/// Counts and clocks, whether they go up or down: never less than nothing.
 const COUNT: RangeInclusive<i64> = 0..=LARGEST_NUMBER;
 /// Numbers that begin at one: rounds and the names of actors.
 const ORDINAL: RangeInclusive<i64> = 1..=LARGEST_NUMBER;
