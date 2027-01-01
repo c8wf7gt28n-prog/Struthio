@@ -10,15 +10,13 @@
 //! The wings are the left and right arrows (or A and D), the two wing pads
 //! under the thumbs, and a controller's stick or d-pad. Two wings pressed
 //! together are one hard, straight-up flap; so is the spot between them, Up, W,
-//! Space, Enter or any face button of a pad. Nobody's thumbs land together to
-//! the tick, or lift together, so there is some grace: the second wing may come
-//! a little late, and the one that is left down a little longer does not steer.
-//! A downward flick on a wing pad, or Down or S, is a dart.
+//! Space, Enter or any face button of a pad. When two presses are one beat is
+//! told in `thumbs.rs`. A downward flick on a wing pad, or Down or S, is a dart.
 //!
 //! What the session does with it:
 //!
 //! - hands over every signal as it arrives, with the time of its frame:
-//!   `controls.signal(&signal, now_ms)`;
+//!   `controls.hear(&signal, now_ms)`;
 //! - says where the wing pads are whenever the frame's layout changes
 //!   ([`Controls::set_wing_pads`]), and whether the bird is flying
 //!   ([`Controls::set_mode`]): a change of mode lets go of everything, so the
@@ -42,41 +40,42 @@
 //! let mut controls = Controls::new(Device::Touch);
 //!
 //! // On a menu the keys choose.
-//! controls.signal(&key("ArrowDown"), 0.0);
-//! controls.signal(&key("Enter"), 16.0);
+//! controls.hear(&key("ArrowDown"), 0.0);
+//! controls.hear(&key("Enter"), 16.0);
 //! assert_eq!(controls.moves(), [Move::Down, Move::Accept]);
 //!
-//! // In flight they beat the wings: both arrows inside the chord window are
-//! // one straight flap, which the next tick hands to the rules.
+//! // In flight they beat the wings: two arrows pressed close together are one
+//! // straight flap, which the next tick hands to the rules.
 //! controls.set_mode(Mode::Flying);
-//! controls.signal(&key("ArrowLeft"), 1000.0);
-//! controls.signal(&key("ArrowRight"), 1040.0);
+//! controls.hear(&key("ArrowLeft"), 1000.0);
+//! controls.hear(&key("ArrowRight"), 1040.0);
 //! let input = controls.tick(Bird { can_flap: true, facing: Side::Right });
 //! assert_eq!((input.flap, input.chord), (Some(Flap::Straight), true));
 //! assert_eq!(controls.device(), Device::Keys);
 //! ```
 mod beats;
-mod deck;
-mod grace;
+mod fingers;
 mod keys;
 mod pads;
+mod thumbs;
+mod wing_pads;
+mod wings;
 
 use std::collections::BTreeMap;
 
-use crate::host::{Phase, Signal};
+use crate::host::Signal;
 use crate::sim::state::{Shell, Side};
 use crate::sim::{Input, State};
-use beats::{Beats, Dart};
-use deck::{Flick, Spot};
-use keys::InFlight;
+use beats::Beats;
+use fingers::Finger;
 use pads::{Pads, Reading};
+use thumbs::Thumbs;
+use wings::Wings;
 
-pub use deck::{LEFT_WING_PAD, RIGHT_WING_PAD, WingPads};
-pub use grace::Grace;
+pub use keys::is_wing_key;
+pub use thumbs::Grace;
+pub use wing_pads::WingPads;
 
-/// A finger that lifts within this many frame pixels of where it landed has
-/// tapped; one that travelled further was doing something else.
-const TAP_SLOP_PIXELS: f32 = 30.0;
 /// Moves nobody has asked for are kept up to this many; then the oldest go.
 const MOVES_KEPT: usize = 32;
 
@@ -92,7 +91,7 @@ pub enum Mode {
 /// The kind of device a player used last.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Device {
-    /// A finger, a pen, or a mouse on the wing pads.
+    /// A finger, a pen or a mouse, anywhere on the frame.
     Touch,
     Keys,
     Pad,
@@ -139,98 +138,27 @@ impl Bird {
     }
 }
 
-/// One wing or the other, each held or not.
-#[derive(Clone, Copy, PartialEq, Eq, Default)]
-struct Wings {
-    left: bool,
-    right: bool,
-}
-
-impl Wings {
-    const BOTH: Wings = Wings { left: true, right: true };
-
-    fn under(spot: Spot) -> Wings {
-        match spot {
-            Spot::Wing(side) => {
-                Wings { left: side == Side::Left, right: side == Side::Right }
-            }
-            Spot::Both => Wings::BOTH,
-        }
-    }
-
-    fn has(self, side: Side) -> bool {
-        match side {
-            Side::Left => self.left,
-            Side::Right => self.right,
-        }
-    }
-
-    fn wing(&mut self, side: Side) -> &mut bool {
-        match side {
-            Side::Left => &mut self.left,
-            Side::Right => &mut self.right,
-        }
-    }
-}
-
-/// A finger on the frame, and what it is there for.
-enum Touch {
-    /// It landed on a wing in flight, or on both. `holding` ends when the
-    /// controls let go (the bird died under it), yet a flick of the same
-    /// finger still darts.
-    Flapping { wings: Wings, holding: bool, flick: Flick, darted: bool },
-    /// It landed on a wing on a menu, and will move the menu when it lifts.
-    Choosing { side: Side },
-    /// It chose, and has stayed down into the flight that followed: the wings
-    /// under it stay lit, and it does nothing more.
-    Resting { wings: Wings },
-    /// It landed on a menu away from the wings.
-    Pointing { landed: [f32; 2] },
-}
-
-/// A wing direction or flap button on a controller.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Hold {
-    Up,
-    Held,
-    /// Down since before the controls last let go: unheard until it is
-    /// released.
-    Blocked,
-}
-
-/// The controller inputs that are held like wings: left, right, and the flap
-/// buttons, which are both wings at once.
-const PAD_WINGS: [Option<Side>; 3] =
-    [Some(Side::Left), Some(Side::Right), None];
-
-/// Whether the key with this code beats a wing, or both, in flight.
-pub fn is_wing_key(code: &str) -> bool {
-    keys::named(code).is_some_and(|key| {
-        matches!(key.in_flight, InFlight::Wing(_) | InFlight::BothWings)
-    })
-}
-
 /// Everything a player holds, presses and touches, read as wing beats or as
 /// moves on a menu. The session owns one, hands it every signal, and asks it
 /// for one `Input` a tick.
 pub struct Controls {
     mode: Mode,
     device: Device,
-    grace: Grace,
-    wing_pads: WingPads,
+    /// When the signal that is being heard arrived.
+    now_ms: f64,
+    thumbs: Thumbs,
     beats: Beats,
-    touches: BTreeMap<u32, Touch>,
+    wing_pads: WingPads,
+    fingers: BTreeMap<u32, Finger>,
     /// The fingers on a menu's wings have had their say (both were down, or
     /// one was taken away): lifting the others moves nothing.
-    menu_spoken: bool,
-    keys_held: Wings,
+    menu_answered: bool,
+    keys_held: Option<Wings>,
     pads: Pads,
     pads_said: Reading,
-    pad_holds: [Hold; 3],
-    /// Ticks until a wing that is left down of two pressed as one steers.
-    lift_ticks: u32,
-    /// The way the bird faced when a wing last came down with none held.
-    faced: Option<Side>,
+    /// The wings that sticks and d-pads hold. A pad's flap button beats both
+    /// wings and holds neither, so that the stick goes on steering.
+    pads_held: Option<Wings>,
     moves: Vec<Move>,
 }
 
@@ -247,40 +175,40 @@ impl Controls {
         Controls {
             mode: Mode::Menu,
             device,
-            grace,
-            wing_pads: WingPads::default(),
+            now_ms: 0.0,
+            thumbs: Thumbs::new(grace),
             beats: Beats::default(),
-            touches: BTreeMap::new(),
-            menu_spoken: false,
-            keys_held: Wings::default(),
+            wing_pads: WingPads::default(),
+            fingers: BTreeMap::new(),
+            menu_answered: false,
+            keys_held: None,
             pads: Pads::default(),
             pads_said: Reading::default(),
-            pad_holds: [Hold::Up; 3],
-            lift_ticks: 0,
-            faced: None,
+            pads_held: None,
             moves: Vec::new(),
         }
     }
 
     /// Something happened outside. `now_ms` is the time of the frame the
-    /// signal arrived in, on any steady millisecond clock; two wings are a
-    /// chord by it. Signals that are not about controls are ignored.
-    pub fn signal(&mut self, signal: &Signal, now_ms: f64) {
+    /// signal arrived in, on any steady millisecond clock; two wings are one
+    /// beat by it. Signals that are not about controls are ignored.
+    pub fn hear(&mut self, signal: &Signal, now_ms: f64) {
+        self.now_ms = now_ms;
         match signal {
             Signal::Pointer { id, phase, x, y, .. } => {
-                self.pointer(*id, *phase, [*x, *y], now_ms)
+                self.touch(*id, *phase, [*x, *y])
             }
             Signal::Key { code, down: true, repeat: false } => {
-                self.key_down(code, now_ms)
+                self.key_down(code)
             }
             Signal::Key { code, down: false, .. } => self.key_up(code),
             Signal::Pad { index, standard, buttons, axes } => {
                 let said = self.pads.read(*index, *standard, *buttons, axes);
-                self.pads_say(said, now_ms);
+                self.pads_say(said);
             }
             Signal::PadGone { index } => {
                 let said = self.pads.unplug(*index);
-                self.pads_say(said, now_ms);
+                self.pads_say(said);
             }
             Signal::Focus(false) => self.drop_everything(),
             _ => {}
@@ -300,61 +228,57 @@ impl Controls {
     }
 
     /// Switches between flying and a menu. A change lets go of everything:
-    /// what is still held down does nothing until it is pressed again.
+    /// what is still held down does nothing until it is pressed again. The
+    /// wings under a finger that chose on the menu stay lit.
     pub fn set_mode(&mut self, mode: Mode) {
         if mode == self.mode {
             return;
         }
         self.mode = mode;
-        self.touches = std::mem::take(&mut self.touches)
-            .into_iter()
-            .filter_map(|(id, touch)| match (mode, touch) {
-                (Mode::Flying, Touch::Choosing { side }) => Some((
-                    id,
-                    Touch::Resting { wings: Wings::under(Spot::Wing(side)) },
-                )),
-                (Mode::Flying, Touch::Resting { wings }) => {
-                    Some((id, Touch::Resting { wings }))
-                }
-                _ => None,
-            })
-            .collect();
-        self.menu_spoken = false;
+        self.fingers.retain(|_, finger| {
+            mode == Mode::Flying && matches!(finger, Finger::Choosing { .. })
+        });
+        self.menu_answered = false;
         self.let_go();
     }
 
     /// Lets go of every wing and forgets every beat that waits: for when the
     /// bird dies. Keys and buttons still down stay unheard until released.
     pub fn let_go(&mut self) {
+        self.thumbs.let_go();
         self.beats.clear();
-        self.faced = None;
-        self.keys_held = Wings::default();
-        for hold in &mut self.pad_holds {
-            if *hold == Hold::Held {
-                *hold = Hold::Blocked;
-            }
-        }
-        for touch in self.touches.values_mut() {
-            if let Touch::Flapping { holding, .. } = touch {
-                *holding = false;
+        self.keys_held = None;
+        self.pads_held = None;
+        for finger in self.fingers.values_mut() {
+            if let Finger::Flapping { holds, .. } = finger {
+                *holds = None;
             }
         }
     }
 
+    /// The player has looked away, and no lift will be heard.
+    fn drop_everything(&mut self) {
+        self.fingers.clear();
+        self.menu_answered = false;
+        self.let_go();
+    }
+
     /// The input for the next tick of the rules. Call it once for every tick
-    /// flown. The flap it carries is never `Flap::Plain`: that kind belongs
-    /// to recordings that say nothing of wings.
+    /// flown; on a menu there is none. The flap it carries is never
+    /// `Flap::Plain`: that kind belongs to recordings that say nothing of
+    /// wings.
     pub fn tick(&mut self, bird: Bird) -> Input {
-        let flying = self.mode == Mode::Flying;
+        if self.mode == Mode::Menu {
+            return Input::default();
+        }
         let beat = self.beats.next_flap(bird.can_flap);
-        let towards = self
-            .steers(bird.facing, beat.is_some_and(|beat| beat.late))
-            .filter(|_| flying);
+        let late_wing = beat.is_some_and(|beat| beat.late);
+        let towards = self.thumbs.steer(self.held(), bird.facing, late_wing);
         Input {
             left: towards == Some(Side::Left),
             right: towards == Some(Side::Right),
-            flap: beat.map(|beat| beat.kind),
-            chord: beat.is_some_and(|beat| beat.chord),
+            flap: beat.map(|beat| beat.wings.flap()),
+            chord: beat.is_some_and(|beat| beat.wings == Wings::Both),
             dart: self.beats.next_dart(bird.facing),
         }
     }
@@ -369,19 +293,15 @@ impl Controls {
 
     /// Whether a wing is down now, by any device: its pad lights up.
     pub fn wing_held(&self, side: Side) -> bool {
-        let rests = |touch: &Touch| match touch {
-            Touch::Choosing { side: on } => *on == side,
-            Touch::Resting { wings } => wings.has(side),
-            _ => false,
-        };
-        self.holds(side) || self.touches.values().any(rests)
+        let lit = self.fingers.values().filter_map(Finger::lit);
+        self.held().into_iter().chain(lit).any(|wings| wings.has(side))
     }
 
     /// Whether a finger now down has flicked into a dart: the pads flare.
     pub fn darting(&self) -> bool {
-        self.touches
-            .values()
-            .any(|touch| matches!(touch, Touch::Flapping { darted: true, .. }))
+        self.fingers.values().any(|finger| {
+            matches!(finger, Finger::Flapping { darted: true, .. })
+        })
     }
 
     /// The kind of device used last: which prompts to show, and whether to
@@ -390,50 +310,28 @@ impl Controls {
         self.device
     }
 
-    /// The side the wings steer to in a tick that finds the bird facing one
-    /// way, and may bring the late wing of a chord.
-    fn steers(&mut self, facing: Side, late_wing: bool) -> Option<Side> {
-        let (left, right) = (self.holds(Side::Left), self.holds(Side::Right));
-        let faced = if left || right {
-            *self.faced.get_or_insert(facing)
-        } else {
-            facing
-        };
-        if !left && !right {
-            self.faced = None;
+    /// Wings were pressed in flight, by whatever means: that is a beat of
+    /// their own, unless a single wing joins the other one's.
+    fn press(&mut self, wings: Wings) {
+        if let Wings::One(side) = wings {
+            let first = side.other();
+            let first_held = self.held().is_some_and(|held| held.has(first));
+            if self.thumbs.join(side, self.now_ms, first_held) {
+                let in_the_air = self.thumbs.grace.late_wing;
+                return self.beats.straighten(first, in_the_air);
+            }
         }
-        if late_wing {
-            // The first wing has turned the bird its own way. It turns back:
-            // the two were meant as one.
-            return Some(faced).filter(|faced| *faced != facing);
-        }
-        if left && right {
-            return None;
-        }
-        if self.lift_ticks > 0 {
-            self.lift_ticks -= 1;
-            return None;
-        }
-        [(left, Side::Left), (right, Side::Right)]
-            .into_iter()
-            .find_map(|(held, side)| held.then_some(side))
+        self.beats.flap(wings);
     }
 
-    /// A wing was pressed in flight, by whatever means.
-    fn beat(&mut self, side: Side, now_ms: f64) {
-        let other_held = self.holds(side.other());
-        let joined = self.beats.wing(side, now_ms, other_held, &self.grace);
-        self.lift_ticks = if joined { self.grace.lift_ticks } else { 0 };
-    }
-
-    /// Whether a wing is held as the rules mean it.
-    fn holds(&self, side: Side) -> bool {
-        let finger = |touch: &Touch| matches!(touch, Touch::Flapping { wings, holding: true, .. } if wings.has(side));
-        let pad = PAD_WINGS
-            .iter()
-            .zip(&self.pad_holds)
-            .any(|(wing, hold)| *wing == Some(side) && *hold == Hold::Held);
-        self.keys_held.has(side) || pad || self.touches.values().any(finger)
+    /// The wings that are held, by all the devices together.
+    fn held(&self) -> Option<Wings> {
+        self.fingers
+            .values()
+            .filter_map(Finger::held)
+            .chain(self.keys_held)
+            .chain(self.pads_held)
+            .fold(None, |all, wings| Some(wings.and(all)))
     }
 
     fn say(&mut self, a_move: Move) {
@@ -442,215 +340,12 @@ impl Controls {
         }
         self.moves.push(a_move);
     }
-
-    fn drop_everything(&mut self) {
-        self.touches.clear();
-        self.menu_spoken = false;
-        self.let_go();
-    }
-
-    fn pointer(&mut self, id: u32, phase: Phase, at: [f32; 2], now_ms: f64) {
-        match phase {
-            Phase::Down => {
-                self.lift(id, at, Phase::Cancel);
-                self.land(id, at, now_ms);
-            }
-            Phase::Move => {
-                if let Some(touch) = self.touches.get_mut(&id) {
-                    watch_for_dart(touch, at, &mut self.beats);
-                }
-            }
-            Phase::Up | Phase::Cancel => self.lift(id, at, phase),
-        }
-    }
-
-    fn land(&mut self, id: u32, at: [f32; 2], now_ms: f64) {
-        self.device = Device::Touch;
-        let touch = match (self.mode, self.wing_pads.spot_at(at)) {
-            (Mode::Flying, Some(spot)) => {
-                match spot {
-                    Spot::Wing(side) => self.beat(side, now_ms),
-                    Spot::Both => self.beats.both_wings(),
-                }
-                let flick = self.wing_pads.flick_from(spot, at);
-                Touch::Flapping {
-                    wings: Wings::under(spot),
-                    holding: true,
-                    flick,
-                    darted: false,
-                }
-            }
-            (Mode::Flying, None) => return,
-            (Mode::Menu, Some(Spot::Wing(side))) => Touch::Choosing { side },
-            (Mode::Menu, Some(Spot::Both)) => {
-                self.say(Move::Accept);
-                Touch::Resting { wings: Wings::BOTH }
-            }
-            (Mode::Menu, None) => Touch::Pointing { landed: at },
-        };
-        self.touches.insert(id, touch);
-        if !self.menu_spoken
-            && self.choosing(Side::Left)
-            && self.choosing(Side::Right)
-        {
-            self.menu_spoken = true;
-            self.say(Move::Accept);
-        }
-    }
-
-    fn lift(&mut self, id: u32, at: [f32; 2], phase: Phase) {
-        let Some(mut touch) = self.touches.remove(&id) else { return };
-        let taken_away = phase == Phase::Cancel;
-        match touch {
-            Touch::Flapping { .. } if !taken_away => {
-                watch_for_dart(&mut touch, at, &mut self.beats)
-            }
-            Touch::Flapping { .. } | Touch::Resting { .. } => {}
-            Touch::Choosing { side } => {
-                if taken_away {
-                    self.menu_spoken = true;
-                } else if !self.menu_spoken {
-                    self.say(match side {
-                        Side::Left => Move::Left,
-                        Side::Right => Move::Right,
-                    });
-                }
-                if !self.choosing(Side::Left) && !self.choosing(Side::Right) {
-                    self.menu_spoken = false;
-                }
-            }
-            Touch::Pointing { landed: [x, y] } => {
-                if !taken_away
-                    && (at[0] - x).hypot(at[1] - y) <= TAP_SLOP_PIXELS
-                {
-                    self.say(Move::Tap { x, y });
-                }
-            }
-        }
-    }
-
-    fn choosing(&self, side: Side) -> bool {
-        self.touches.values().any(|touch| matches!(touch, Touch::Choosing { side: on } if *on == side))
-    }
-
-    fn key_down(&mut self, code: &str, now_ms: f64) {
-        let Some(key) = keys::named(code) else { return };
-        // A phone's own way back is told as Escape: it does not mean that there
-        // is a keyboard.
-        if key.in_flight != InFlight::Pause {
-            self.device = Device::Keys;
-        }
-        if self.mode == Mode::Menu {
-            self.say(key.in_menu);
-            return;
-        }
-        match key.in_flight {
-            InFlight::Wing(side) => {
-                if !std::mem::replace(self.keys_held.wing(side), true) {
-                    self.beat(side, now_ms);
-                }
-            }
-            InFlight::BothWings => {
-                if self.keys_held != Wings::BOTH {
-                    self.keys_held = Wings::BOTH;
-                    self.beats.both_wings();
-                }
-            }
-            InFlight::Dart => {
-                self.beats.dart(match self.keys_held {
-                    Wings { left: true, right: false } => {
-                        Dart::Towards(Side::Left)
-                    }
-                    Wings { left: false, right: true } => {
-                        Dart::Towards(Side::Right)
-                    }
-                    _ => Dart::Ahead,
-                });
-            }
-            InFlight::Pause => self.say(Move::Pause),
-        }
-    }
-
-    fn key_up(&mut self, code: &str) {
-        if keys::swallows_releases(code) {
-            self.keys_held = Wings::default();
-            return;
-        }
-        match keys::named(code).map(|key| key.in_flight) {
-            Some(InFlight::Wing(side)) => *self.keys_held.wing(side) = false,
-            Some(InFlight::BothWings) => self.keys_held = Wings::default(),
-            _ => {}
-        }
-    }
-
-    /// Acts on what all the controllers say together, against what they said
-    /// before.
-    fn pads_say(&mut self, now: Reading, now_ms: f64) {
-        let before = std::mem::replace(&mut self.pads_said, now);
-        let pointed = [
-            (now.left && !before.left, Move::Left),
-            (now.right && !before.right, Move::Right),
-            (now.up && !before.up, Move::Up),
-            (now.down && !before.down, Move::Down),
-        ];
-        let started = now.start && !before.start;
-        if started
-            || (now.flap && !before.flap)
-            || pointed.iter().any(|(pressed, _)| *pressed)
-        {
-            self.device = Device::Pad;
-        }
-        if self.mode == Mode::Menu {
-            for (_, a_move) in
-                pointed.into_iter().filter(|(pressed, _)| *pressed)
-            {
-                self.say(a_move);
-            }
-        }
-        if started {
-            self.say(match self.mode {
-                Mode::Flying => Move::Pause,
-                Mode::Menu => Move::Accept,
-            });
-        }
-        for (slot, down) in
-            [now.left, now.right, now.flap].into_iter().enumerate()
-        {
-            if !down {
-                self.pad_holds[slot] = Hold::Up;
-            } else if self.pad_holds[slot] == Hold::Up {
-                self.pad_holds[slot] = Hold::Held;
-                self.pad_pressed(PAD_WINGS[slot], now_ms);
-            }
-        }
-    }
-
-    /// A controller's wing (or, with no side, its flap button) went down
-    /// afresh.
-    fn pad_pressed(&mut self, wing: Option<Side>, now_ms: f64) {
-        match (self.mode, wing) {
-            (Mode::Flying, Some(side)) => self.beat(side, now_ms),
-            (Mode::Flying, None) => self.beats.both_wings(),
-            (Mode::Menu, None) => self.say(Move::Accept),
-            (Mode::Menu, Some(_)) => {}
-        }
-    }
-}
-
-/// Watches a finger on a wing for the flick that darts. Each finger darts at
-/// most once; if no more darts can wait, it may try again as it moves on.
-fn watch_for_dart(touch: &mut Touch, at: [f32; 2], beats: &mut Beats) {
-    if let Touch::Flapping { flick, darted: darted @ false, .. } = touch
-        && let Some(dart) = flick.dart(at)
-    {
-        *darted = beats.dart(dart);
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::host::Tool;
+    use crate::host::{Phase, Tool};
     use crate::sim::state::Flap;
 
     const ON_LEFT: [f32; 2] = [100.0, 1000.0];
@@ -678,7 +373,7 @@ mod tests {
 
     fn hear(controls: &mut Controls, signals: &[Signal]) {
         for signal in signals {
-            controls.signal(signal, 0.0);
+            controls.hear(signal, 0.0);
         }
     }
 
@@ -715,9 +410,9 @@ mod tests {
     #[test]
     fn a_key_held_down_moves_a_menu_once() {
         let mut controls = Controls::new(Device::Touch);
-        controls.signal(&key("ArrowDown", true), 0.0);
+        controls.hear(&key("ArrowDown", true), 0.0);
         for _ in 0..30 {
-            controls.signal(
+            controls.hear(
                 &Signal::Key {
                     code: "ArrowDown".into(),
                     down: true,
@@ -732,7 +427,7 @@ mod tests {
     #[test]
     fn moves_are_handed_over_once() {
         let mut controls = flying();
-        controls.signal(&key("Escape", true), 0.0);
+        controls.hear(&key("Escape", true), 0.0);
         assert_eq!(controls.moves(), [Move::Pause]);
         assert_eq!(controls.moves(), []);
     }
@@ -741,9 +436,9 @@ mod tests {
     fn moves_nobody_asks_for_do_not_pile_up_for_ever() {
         let mut controls = Controls::new(Device::Touch);
         for _ in 0..1000 {
-            controls.signal(&key("ArrowUp", true), 0.0);
+            controls.hear(&key("ArrowUp", true), 0.0);
         }
-        controls.signal(&key("Enter", true), 0.0);
+        controls.hear(&key("Enter", true), 0.0);
         let moves = controls.moves();
         assert_eq!(moves.len(), MOVES_KEPT);
         assert_eq!(
@@ -819,18 +514,18 @@ mod tests {
             x,
             y,
         };
-        controls.signal(&mouse(Phase::Move, ON_RIGHT), 0.0);
+        controls.hear(&mouse(Phase::Move, ON_RIGHT), 0.0);
         assert_eq!(
             controls.tick(BIRD),
             Input::default(),
             "a mouse passing over a pad presses nothing"
         );
-        controls.signal(&mouse(Phase::Down, ON_RIGHT), 0.0);
+        controls.hear(&mouse(Phase::Down, ON_RIGHT), 0.0);
         let input = controls.tick(BIRD);
         assert_eq!((input.right, input.flap), (true, Some(Flap::Right)));
-        controls.signal(&mouse(Phase::Move, [600.0, 1100.0]), 0.0);
+        controls.hear(&mouse(Phase::Move, [600.0, 1100.0]), 0.0);
         assert_eq!(controls.tick(BIRD).dart, Some(Side::Right));
-        controls.signal(&mouse(Phase::Up, [600.0, 1100.0]), 0.0);
+        controls.hear(&mouse(Phase::Up, [600.0, 1100.0]), 0.0);
         assert!(!controls.wing_held(Side::Right));
     }
 
@@ -847,18 +542,18 @@ mod tests {
         assert!(
             !controls.wing_held(Side::Left) && controls.wing_held(Side::Right)
         );
-        controls.signal(&finger(1, Phase::Up, ON_RIGHT), 0.0);
+        controls.hear(&finger(1, Phase::Up, ON_RIGHT), 0.0);
         assert!(!controls.wing_held(Side::Right));
     }
 
     #[test]
     fn the_pads_flare_while_a_finger_that_darted_stays_down() {
         let mut controls = flying();
-        controls.signal(&finger(1, Phase::Down, ON_LEFT), 0.0);
+        controls.hear(&finger(1, Phase::Down, ON_LEFT), 0.0);
         assert!(!controls.darting());
-        controls.signal(&finger(1, Phase::Move, [100.0, 1100.0]), 0.0);
+        controls.hear(&finger(1, Phase::Move, [100.0, 1100.0]), 0.0);
         assert!(controls.darting());
-        controls.signal(&finger(1, Phase::Up, [100.0, 1100.0]), 0.0);
+        controls.hear(&finger(1, Phase::Up, [100.0, 1100.0]), 0.0);
         assert!(!controls.darting());
     }
 
@@ -866,15 +561,15 @@ mod tests {
     fn the_device_used_last_is_remembered() {
         let mut controls = Controls::new(Device::Keys);
         assert_eq!(controls.device(), Device::Keys);
-        controls.signal(&finger(1, Phase::Down, OFF_THE_WINGS), 0.0);
+        controls.hear(&finger(1, Phase::Down, OFF_THE_WINGS), 0.0);
         assert_eq!(controls.device(), Device::Touch);
-        controls.signal(&pad(0), 0.0);
+        controls.hear(&pad(0), 0.0);
         assert_eq!(
             controls.device(),
             Device::Touch,
             "a pad that only lies there has not been used"
         );
-        controls.signal(&pad(1), 0.0);
+        controls.hear(&pad(1), 0.0);
         assert_eq!(controls.device(), Device::Pad);
         hear(
             &mut controls,
@@ -890,13 +585,13 @@ mod tests {
             Device::Pad,
             "nor has a key the game does not know, a release or a moving mouse"
         );
-        controls.signal(&key("Escape", true), 0.0);
+        controls.hear(&key("Escape", true), 0.0);
         assert_eq!(
             controls.device(),
             Device::Pad,
             "nor has the way back, which a phone has without a keyboard"
         );
-        controls.signal(&key("KeyA", true), 0.0);
+        controls.hear(&key("KeyA", true), 0.0);
         assert_eq!(controls.device(), Device::Keys);
     }
 
@@ -904,7 +599,7 @@ mod tests {
     fn the_key_that_leaves_a_menu_flaps_if_the_session_hands_it_over_again() {
         let mut controls = Controls::new(Device::Keys);
         let start = key("ArrowRight", true);
-        controls.signal(&start, 0.0);
+        controls.hear(&start, 0.0);
         assert_eq!(controls.moves(), [Move::Right]);
         controls.set_mode(Mode::Flying);
         assert_eq!(
@@ -912,7 +607,7 @@ mod tests {
             Input::default(),
             "by itself the key that chose does not flap"
         );
-        controls.signal(&start, 0.0);
+        controls.hear(&start, 0.0);
         let input = controls.tick(BIRD);
         assert_eq!((input.right, input.flap), (true, Some(Flap::Right)));
     }
@@ -924,7 +619,7 @@ mod tests {
             Signal::Pad { index: 1, standard: true, buttons: 0, axes: vec![] };
         hear(&mut controls, &[pad(1), second]);
         assert_eq!(controls.tick(BIRD).flap, Some(Flap::Straight));
-        controls.signal(&Signal::PadGone { index: 1 }, 0.0);
+        controls.hear(&Signal::PadGone { index: 1 }, 0.0);
         assert_eq!(controls.tick(BIRD).flap, None);
         hear(&mut controls, &[Signal::PadGone { index: 0 }, pad(1)]);
         assert_eq!(
@@ -946,11 +641,35 @@ mod tests {
             Signal::Focus(true),
             Signal::MusicAt(12.5),
         ];
-        controls.signal(&key("KeyA", true), 0.0);
+        controls.hear(&key("KeyA", true), 0.0);
         hear(&mut controls, &others);
         let input = controls.tick(BIRD);
         assert_eq!((input.left, input.flap), (true, Some(Flap::Left)));
         assert_eq!(controls.moves(), []);
+    }
+
+    #[test]
+    fn two_taps_close_together_fly_as_one_straight_flap() {
+        let flown = |apart| {
+            let mut controls = flying();
+            for (code, at_ms) in [("KeyA", 1000.0), ("KeyD", 1000.0 + apart)] {
+                controls.hear(&key(code, true), at_ms);
+                controls.hear(&key(code, false), at_ms);
+            }
+            [(); 3].map(|()| {
+                let input = controls.tick(BIRD);
+                (input.flap, input.chord)
+            })
+        };
+        let nothing = (None, false);
+        assert_eq!(
+            flown(100.0),
+            [(Some(Flap::Straight), true), nothing, nothing]
+        );
+        assert_eq!(
+            flown(100.5),
+            [(Some(Flap::Left), false), (Some(Flap::Right), false), nothing]
+        );
     }
 
     #[test]

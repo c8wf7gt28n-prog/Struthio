@@ -37,7 +37,7 @@ impl Flight {
 
     fn thumb(&mut self, side: Side, phase: Phase) {
         let (id, x) = if side == Side::Left { (1, 190.0) } else { (2, 578.0) };
-        self.controls.signal(
+        self.controls.hear(
             &Signal::Pointer { id, phase, tool: Tool::Finger, x, y: 1000.0 },
             self.now_ms,
         );

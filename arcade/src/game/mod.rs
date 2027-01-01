@@ -160,7 +160,7 @@ impl Game for Struthio {
                 return;
             }
         }
-        self.cabinet.controls.signal(&signal, self.now_ms);
+        self.cabinet.controls.hear(&signal, self.now_ms);
     }
 
     fn frame(&mut self, now_ms: f64) -> Option<Frame<'_>> {
