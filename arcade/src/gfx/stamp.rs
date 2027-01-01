@@ -1,4 +1,5 @@
-//! Stamping one picture onto another: every sprite, every layer, every light.
+//! Stamping one picture onto another: a sprite, a layer, a letter, or a light
+//! that has a picture.
 use super::colour::{WHITE, alpha, lit, over, rgba, scaled, tinted};
 use super::{Pixel, Rect, Surface};
 use std::ops::Range;

@@ -1,13 +1,13 @@
 //! A picture made larger or smaller: for fitting art to the frame once, when it
 //! is loaded. Sprites are never resized as they are drawn.
+use super::Surface;
 use super::colour::{pack, unpack};
-use super::{Pixel, Surface};
 
-/// What an old pixel gives to a new one.
+/// What an old pixel, or a row of them, gives to a new one.
 struct Share {
-    /// Where the old one stands in its row, or its row in the picture.
+    /// Where the old one stands in its line.
     from: usize,
-    /// How much of the new one it fills. The shares in a new pixel add up to 1.
+    /// How much of the new one it fills. The shares in a new one add up to 1.
     part: f32,
 }
 
@@ -22,22 +22,16 @@ impl Surface {
         if self.pixels().is_empty() {
             return resized;
         }
-        // Squeeze each row sideways, then blend the squeezed rows downwards.
         let across = shares(self.width(), width);
-        let squeezed: Vec<Vec<Channels>> =
-            self.rows().map(|row| squeeze(row, &across)).collect();
         let down = shares(self.height(), height);
-        let mut blended = vec![[0.0; 4]; width];
-        for (row, shares) in resized.rows_mut().zip(down) {
-            blended.fill([0.0; 4]);
-            for Share { from, part } in shares {
-                for (sum, channels) in blended.iter_mut().zip(&squeezed[from]) {
-                    add(sum, channels, part);
-                }
-            }
-            for (pixel, sum) in row.iter_mut().zip(&blended) {
+        for (row, rows) in resized.rows_mut().zip(&down) {
+            for (pixel, columns) in row.iter_mut().zip(&across) {
+                let blended = blend(rows, |y| {
+                    let old = self.row(y);
+                    blend(columns, |x| unpack(old[x]).map(f32::from))
+                });
                 let [red, green, blue, alpha] =
-                    sum.map(|channel| (channel + 0.5) as u8);
+                    blended.map(|channel| (channel + 0.5) as u8);
                 *pixel = pack(red, green, blue, alpha);
             }
         }
@@ -63,22 +57,15 @@ fn shares(from: usize, to: usize) -> Vec<Vec<Share>> {
     (0..to).map(shares_of).collect()
 }
 
-/// A row of new pixels, each blended of the old ones that it covers.
-fn squeeze(row: &[Pixel], across: &[Vec<Share>]) -> Vec<Channels> {
-    let blend = |shares: &Vec<Share>| {
-        let mut sum = [0.0; 4];
-        for Share { from, part } in shares {
-            add(&mut sum, &unpack(row[*from]).map(f32::from), *part);
+/// What some shares come to, of old ones that have these `channels`.
+fn blend(shares: &[Share], channels: impl Fn(usize) -> Channels) -> Channels {
+    let mut blended = [0.0; 4];
+    for Share { from, part } in shares {
+        for (sum, channel) in blended.iter_mut().zip(channels(*from)) {
+            *sum += channel * part;
         }
-        sum
-    };
-    across.iter().map(blend).collect()
-}
-
-fn add(sum: &mut Channels, channels: &Channels, part: f32) {
-    for (sum, channel) in sum.iter_mut().zip(channels) {
-        *sum += channel * part;
     }
+    blended
 }
 
 #[cfg(test)]
