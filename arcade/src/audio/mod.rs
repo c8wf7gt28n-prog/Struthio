@@ -39,9 +39,10 @@
 //! assert!(matches!(requests.last(), Some(Request::Music(music)) if music.playing));
 //! ```
 mod director;
+mod note;
 mod sound;
 mod voice;
 
 pub use director::{Director, LOUDEST_VOLUME, Moment, USUAL_VOLUME};
+pub use note::SAMPLE_RATE;
 pub use sound::{Instrument, Sound};
-pub use voice::SAMPLE_RATE;
