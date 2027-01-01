@@ -1,7 +1,7 @@
 //! The recorder of the run being flown. It keeps every tick's input, which is
 //! the whole flight, and a few recent snapshots of the state, so that the last
 //! seconds can be flown again without flying the run from its start.
-use super::{Flight, LONGEST_FLIGHT_TICKS};
+use super::{Flight, LONGEST_FLIGHT_TICKS, Summary};
 use crate::sim::{Event, Input, State, step};
 use std::collections::VecDeque;
 
@@ -37,9 +37,7 @@ pub struct Recorder {
     snapshots: VecDeque<Snapshot>,
     /// The recent ticks in which something big happened.
     big_moments: Vec<usize>,
-    score: i64,
-    round: i64,
-    ranked: bool,
+    summary: Summary,
 }
 
 impl Recorder {
@@ -50,9 +48,7 @@ impl Recorder {
             inputs: Vec::new(),
             snapshots: VecDeque::new(),
             big_moments: Vec::new(),
-            score: 0,
-            round: 1,
-            ranked: true,
+            summary: Summary { score: 0, round: 1, ranked: true },
         }
     }
 
@@ -66,12 +62,12 @@ impl Recorder {
     /// Flies one tick of the run, as `sim::step` does, and records it.
     pub fn step(&mut self, state: &mut State, input: &Input) -> Vec<Event> {
         self.snapshot_when_due(state);
-        self.inputs.push(input.to_byte());
         let events = step(state, input);
         if events.iter().any(is_big) {
-            self.big_moments.push(self.inputs.len() - 1);
+            self.big_moments.push(self.ticks());
         }
-        (self.score, self.round) = (state.score, state.climb.round);
+        self.inputs.push(input.to_byte());
+        self.summary = Summary::of(state, self.ranked());
         events
     }
 
@@ -82,20 +78,20 @@ impl Recorder {
 
     /// A run flown from its start by its player alone: not a second chance.
     pub fn ranked(&self) -> bool {
-        self.ranked
+        self.summary.ranked
     }
 
     /// The run so far as a flight. `None` if it was joined in the middle, or
     /// is longer than `LONGEST_FLIGHT_TICKS`.
     pub fn flight(&self) -> Option<Flight> {
-        let seed =
-            self.seed.filter(|_| self.inputs.len() <= LONGEST_FLIGHT_TICKS)?;
+        if self.ticks() > LONGEST_FLIGHT_TICKS {
+            return None;
+        }
+        let seed = self.seed?;
         Some(Flight {
             seed,
             inputs: self.inputs.clone(),
-            score: self.score,
-            round: self.round,
-            ranked: self.ranked,
+            summary: self.summary,
         })
     }
 
@@ -108,11 +104,7 @@ impl Recorder {
     /// The state the run was in before `tick`, flown again from the nearest
     /// snapshot.
     pub(super) fn state_before(&self, tick: usize) -> Option<State> {
-        let snapshot = self
-            .snapshots
-            .iter()
-            .rev()
-            .find(|snapshot| snapshot.tick <= tick)?;
+        let snapshot = self.snapshots.iter().rev().find(|s| s.tick <= tick)?;
         let mut state = snapshot.state.clone();
         for byte in self.inputs.get(snapshot.tick..tick)? {
             step(&mut state, &Input::from_byte(*byte));
@@ -135,29 +127,25 @@ impl Recorder {
         self.inputs.truncate(tick);
         self.big_moments.retain(|moment| *moment < tick);
         self.snapshots.retain(|snapshot| snapshot.tick <= tick);
-        (self.score, self.round) = (state.score, state.climb.round);
-        self.ranked = false;
+        self.summary = Summary::of(state, false);
     }
 
+    /// Keeps the state before the first tick on record, wherever in a run that
+    /// is, and then one every ten seconds. What is long past is let go.
     fn snapshot_when_due(&mut self, state: &State) {
-        let tick = self.inputs.len();
-        let due = match self.snapshots.back() {
-            // The first tick on record, wherever in a run that is.
-            None => true,
-            Some(latest) => {
-                latest.tick != tick && tick.is_multiple_of(SNAPSHOT_TICKS)
-            }
-        };
+        let tick = self.ticks();
+        let due = self.snapshots.back().is_none_or(|latest| {
+            latest.tick != tick && tick.is_multiple_of(SNAPSHOT_TICKS)
+        });
         if !due {
             return;
         }
         self.snapshots.push_back(Snapshot { tick, state: state.clone() });
         if self.snapshots.len() > SNAPSHOTS_KEPT {
             self.snapshots.pop_front();
+            let earliest = self.snapshots[0].tick;
+            self.big_moments.retain(|moment| *moment >= earliest);
         }
-        let earliest =
-            self.snapshots.front().map_or(0, |snapshot| snapshot.tick);
-        self.big_moments.retain(|moment| *moment >= earliest);
     }
 }
 
@@ -183,7 +171,7 @@ mod tests {
         let flight =
             recorder.flight().expect("a run of no ticks is still a flight");
         assert_eq!(
-            (flight.seed(), flight.summary().ticks, flight.summary().round),
+            (flight.seed(), flight.inputs().len(), flight.summary().round),
             (3, 0, 1)
         );
     }
@@ -214,8 +202,8 @@ mod tests {
         assert!(flight.inputs().eq(inputs.iter().copied()));
         let summary = flight.summary();
         assert_eq!(
-            (summary.score, summary.round, summary.ticks, summary.ranked),
-            (state.score, state.climb.round, 4000, true)
+            (summary.score, summary.round, summary.ranked),
+            (state.score, state.climb.round, true)
         );
     }
 

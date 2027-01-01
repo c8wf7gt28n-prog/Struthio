@@ -128,14 +128,13 @@ impl Pilot {
     /// The fastest it lets itself fall, with the aim that far below. Less than
     /// nothing is a climb.
     fn fall_allowed(&self, player: &Player, below: i64) -> i64 {
-        let grounded = player.grounded.is_some();
         match self.course.purpose {
             Purpose::Uppercut => -CLIMB_SPEED,
             Purpose::GiveWay => -SIDESTEP_SPEED,
-            Purpose::Rest if grounded => MAX_FALL,
+            Purpose::Rest if player.grounded.is_some() => MAX_FALL,
             _ if below < -LONG_CLIMB_PX => -LONG_CLIMB_SPEED,
             _ if below < -NEAR_ENOUGH_PX => -CLIMB_SPEED,
-            _ if self.detour.is_some() && !grounded => DETOUR_FALL,
+            _ if self.detour.is_some() => DETOUR_FALL,
             _ if (1..JUST_BELOW_PX).contains(&below) => FAST_FALL,
             _ => MAX_FALL,
         }

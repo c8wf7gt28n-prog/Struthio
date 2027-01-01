@@ -16,7 +16,7 @@
 //! again.
 //!
 //! ```
-//! use struthio::flight::{self, Ghost, Recorder, Replay, Verdict};
+//! use struthio::flight::{self, Ghost, Proof, Recorder, Replay};
 //! use struthio::sim::{Input, State};
 //!
 //! // The run: every tick is flown through its recorder.
@@ -25,33 +25,33 @@
 //!     recorder.step(&mut state, &Input::default());
 //! }
 //!
-//! // LAST FLIGHT: the last five seconds again, one step for each tick of the clock.
-//! let mut replay = Replay::last(&recorder, 300).expect("the run has ticks on record");
+//! // LAST FLIGHT: its last five seconds again.
+//! let mut replay = Replay::last(&recorder, 300).expect("it has flown");
 //! while !replay.finished() {
 //!     let _sounds_and_effects = replay.step();
 //!     let _picture_of = replay.state();
 //! }
 //! assert_eq!(replay.state(), &state);
 //!
-//! // The flight as text, for storage, and back: flown again before it is trusted.
-//! let text = recorder.flight().expect("recorded from its first tick").to_text();
-//! let mut proof = flight::read(&text).expect("the text is undamaged");
+//! // The flight as text, for storage, and back: flown before it is trusted.
+//! let flight = recorder.flight().expect("recorded from its first tick");
+//! let mut claim = flight::read(&flight.to_text()).expect("undamaged");
 //! let best = loop {
-//!     match proof.fly(500) {
-//!         Verdict::Pending(more) => proof = more,
-//!         Verdict::Trusted(flight) => break flight,
-//!         Verdict::Refused => unreachable!("it was recorded a moment ago"),
+//!     match claim.fly(500) {
+//!         Proof::Pending(rest) => claim = rest,
+//!         Proof::Trusted(flight) => break flight,
+//!         Proof::Refused => unreachable!("it was recorded a moment ago"),
 //!     }
 //! };
+//! assert_eq!(best, flight);
 //!
 //! // THE GHOST: one step for each tick of the next run.
 //! let mut ghost = Ghost::of(&best);
 //! ghost.step();
-//! assert!(ghost.bird().is_some());
+//! assert!(ghost.in_sight().is_some());
 //!
 //! // And when that run ends: is it the new best?
-//! let is_new_best = recorder.flight().is_some_and(|flight| flight.summary().beats(Some(best.summary())));
-//! assert!(!is_new_best, "nothing was scored");
+//! assert!(!flight.beats(Some(&best)), "nothing was scored");
 //! ```
 mod ghost;
 mod profile;
@@ -63,9 +63,9 @@ mod verification;
 pub use ghost::Ghost;
 pub use profile::{Mark, Profile};
 pub use recorder::{LONGEST_REPLAY_TICKS, Recorder};
-pub use replay::{Replay, SecondChance, TAKE_OVER_GUARD_STEPS};
+pub use replay::{Replay, SecondChance};
 pub use text::{Damage, read};
-pub use verification::{Verdict, Verification};
+pub use verification::{Proof, Verification};
 
 use crate::sim::{Input, State};
 
@@ -81,9 +81,7 @@ pub struct Flight {
     seed: u32,
     /// One `Input::to_byte` for each tick.
     inputs: Vec<u8>,
-    score: i64,
-    round: i64,
-    ranked: bool,
+    summary: Summary,
 }
 
 impl Flight {
@@ -98,44 +96,37 @@ impl Flight {
     }
 
     pub fn summary(&self) -> Summary {
-        Summary {
-            score: self.score,
-            round: self.round,
-            ticks: self.inputs.len(),
-            ranked: self.ranked,
-        }
+        self.summary
+    }
+
+    /// Whether this flight takes the place of `best`: it must be ranked, have
+    /// scored, and have scored more. A tie leaves the old flight its place.
+    pub fn beats(&self, best: Option<&Flight>) -> bool {
+        let to_beat = best.map_or(0, |best| best.summary.score);
+        self.summary.ranked && self.summary.score > to_beat
     }
 
     /// The flight as text, for storage: see `flight::read` for the way back.
     pub fn to_text(&self) -> String {
         text::write(self)
     }
-
-    /// The flight has reached `state`: does that match what it carries?
-    fn lands_at(&self, state: &State) -> bool {
-        (state.score, state.climb.round) == (self.score, self.round)
-    }
 }
 
-/// What a flight came to. It travels with the flight's text, so it can be
-/// shown before the flight is flown again.
+/// What a flight came to.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Summary {
     pub score: i64,
     /// The round the run ended in, from 1.
     pub round: i64,
-    /// How long the run was, sixty ticks to the second.
-    pub ticks: usize,
     /// A run flown from its start by its player alone. A second chance, taken
     /// over from a replay, is practice: it is not ranked.
     pub ranked: bool,
 }
 
 impl Summary {
-    /// Whether this flight takes the place of `best`: it must be ranked, have
-    /// scored, and have scored more. A tie leaves the old flight its place.
-    pub fn beats(&self, best: Option<Summary>) -> bool {
-        self.ranked && self.score > best.map_or(0, |best| best.score)
+    /// What a run that has got as far as `state` has come to.
+    fn of(state: &State, ranked: bool) -> Summary {
+        Summary { score: state.score, round: state.climb.round, ranked }
     }
 }
 
@@ -193,32 +184,33 @@ mod tests {
         (state, recorder)
     }
 
-    fn summary(score: i64, ranked: bool) -> Summary {
-        Summary { score, round: 1, ticks: 600, ranked }
+    fn flight(score: i64, ranked: bool) -> Flight {
+        let summary = Summary { score, round: 1, ranked };
+        Flight { seed: 1, inputs: vec![0; 600], summary }
     }
 
     #[test]
     fn the_higher_score_is_the_best_flight() {
-        assert!(summary(500, true).beats(Some(summary(400, true))));
-        assert!(!summary(400, true).beats(Some(summary(500, true))));
+        assert!(flight(500, true).beats(Some(&flight(400, true))));
+        assert!(!flight(400, true).beats(Some(&flight(500, true))));
         assert!(
-            !summary(500, true).beats(Some(summary(500, true))),
+            !flight(500, true).beats(Some(&flight(500, true))),
             "a tie leaves the record where it was"
         );
     }
 
     #[test]
     fn the_first_flight_to_score_is_the_best() {
-        assert!(summary(250, true).beats(None));
+        assert!(flight(250, true).beats(None));
         assert!(
-            !summary(0, true).beats(None),
+            !flight(0, true).beats(None),
             "a run that scored nothing is no record"
         );
     }
 
     #[test]
     fn a_practice_run_is_never_the_best() {
-        assert!(!summary(900_000, false).beats(Some(summary(100, true))));
-        assert!(!summary(900_000, false).beats(None));
+        assert!(!flight(900_000, false).beats(Some(&flight(100, true))));
+        assert!(!flight(900_000, false).beats(None));
     }
 }

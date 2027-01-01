@@ -100,7 +100,7 @@ impl Run {
         let camera = Camera::on(&state);
         let moving = Moving::from(Places::of(
             &state,
-            ghost.as_ref().and_then(in_sight),
+            ghost.as_ref().and_then(Ghost::in_sight),
             camera.view(),
         ));
         Run {
@@ -134,7 +134,7 @@ impl Run {
         let view = self.camera.follow(&self.state);
         self.moving.on_to(Places::of(
             &self.state,
-            self.ghost.as_ref().and_then(in_sight),
+            self.ghost.as_ref().and_then(Ghost::in_sight),
             view,
         ));
     }
@@ -150,7 +150,7 @@ impl Run {
 
     /// The ghost's world at this tick, while its bird is there to be seen.
     pub fn ghost(&self) -> Option<&State> {
-        self.ghost.as_ref().and_then(in_sight)
+        self.ghost.as_ref().and_then(Ghost::in_sight)
     }
 
     /// The whole flight so far, if this run may stand as a best flight.
@@ -164,11 +164,6 @@ impl Run {
     pub fn last_flight(&self) -> Option<Replay> {
         Replay::last(&self.recorder, LAST_FLIGHT_TICKS)
     }
-}
-
-/// A ghost's world, while its bird is there to be seen.
-fn in_sight(ghost: &Ghost) -> Option<&State> {
-    ghost.state().filter(|state| state.player.active())
 }
 
 /// The ghost of a flight, wound on to the tick its own first round began: there
@@ -202,7 +197,7 @@ mod tests {
         flown(&mut run, 300);
         let flight =
             run.flight().expect("a run from its first tick has a flight");
-        assert_eq!((flight.seed(), flight.summary().ticks), (7, 300));
+        assert_eq!((flight.seed(), flight.inputs().len()), (7, 300));
         assert!(run.last_flight().is_some());
     }
 

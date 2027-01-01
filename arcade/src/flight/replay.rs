@@ -4,20 +4,6 @@
 use super::{LONGEST_REPLAY_TICKS, Recorder};
 use crate::sim::{Event, State, step};
 
-/// For this many steps (half a second) the wings should not take a replay
-/// over: they may still be held from choosing it.
-pub const TAKE_OVER_GUARD_STEPS: usize = 30;
-
-/// The replay starts to slow this many ticks before a big moment...
-const LEAD_TICKS: f64 = 20.0;
-/// ...and is back to full speed this many ticks after it.
-const TAIL_TICKS: f64 = 16.0;
-/// The slowest a replay flies: about a third of full speed.
-const SLOWEST: f64 = 0.34;
-/// How sharply it slows: the slowest speed is held for the middle of the slow
-/// stretch.
-const EASE_STEEPNESS: f64 = 2.2;
-
 /// The last seconds of a recorded run, flying again.
 ///
 /// Call `step` once for each tick of the clock (wherever the session would
@@ -46,6 +32,10 @@ pub struct SecondChance {
     pub recorder: Recorder,
 }
 
+/// For this many steps (half a second) the wings should not take a replay
+/// over: they may still be held from choosing it.
+const TAKE_OVER_GUARD_STEPS: usize = 30;
+
 impl Replay {
     /// The replay of the last `ticks` ticks on record, or of as many as there
     /// are to replay: no more than `LONGEST_REPLAY_TICKS`, all of a shorter
@@ -53,10 +43,8 @@ impl Replay {
     /// `None`: nothing is on record.
     pub fn last(recorder: &Recorder, ticks: usize) -> Option<Replay> {
         let span = ticks.min(LONGEST_REPLAY_TICKS);
-        let first = recorder
-            .ticks()
-            .saturating_sub(span)
-            .max(recorder.earliest_tick()?);
+        let earliest = recorder.earliest_tick()?;
+        let first = recorder.ticks().saturating_sub(span).max(earliest);
         let state = recorder.state_before(first)?;
         Some(Replay {
             recorder: recorder.clone(),
@@ -97,11 +85,7 @@ impl Replay {
     /// How far along the replay is, from 0 to 1.
     pub fn progress(&self) -> f32 {
         let ticks = self.recorder.ticks() - self.first;
-        if ticks == 0 {
-            1.0
-        } else {
-            (self.next - self.first) as f32 / ticks as f32
-        }
+        (self.next - self.first) as f32 / ticks as f32
     }
 
     /// How fast the replay is flying now: 1 is full speed, and near a big
@@ -130,19 +114,24 @@ impl Replay {
     }
 }
 
+/// The replay starts to slow this many ticks before a big moment...
+const TICKS_BEFORE: f64 = 20.0;
+/// ...and is back to full speed this many ticks after it.
+const TICKS_AFTER: f64 = 16.0;
+/// The slowest a replay flies: about a third of full speed.
+const SLOWEST: f64 = 0.34;
+/// How sharply it slows: the slowest speed is held for the middle of the slow
+/// stretch.
+const EASE_STEEPNESS: f64 = 2.2;
+
 /// The replay's speed at `tick`: it eases down to `SLOWEST` as a big moment
 /// comes, and back up after it.
 fn speed_near(big_moments: &[usize], tick: usize) -> f64 {
     let slowed_by = |moment: &usize| {
-        let ticks_until = *moment as f64 - tick as f64;
-        if !(-TAIL_TICKS..=LEAD_TICKS).contains(&ticks_until) {
-            return 1.0;
-        }
-        let nearness = if ticks_until >= 0.0 {
-            1.0 - ticks_until / LEAD_TICKS
-        } else {
-            1.0 + ticks_until / TAIL_TICKS
-        };
+        let until = *moment as f64 - tick as f64;
+        let stretch = if until > 0.0 { TICKS_BEFORE } else { TICKS_AFTER };
+        // 1 at the moment itself, and 0 where the slow stretch begins or ends.
+        let nearness = (1.0 - until.abs() / stretch).max(0.0);
         1.0 - (1.0 - SLOWEST) * (nearness * EASE_STEEPNESS).min(1.0)
     };
     big_moments.iter().map(slowed_by).fold(1.0, f64::min)

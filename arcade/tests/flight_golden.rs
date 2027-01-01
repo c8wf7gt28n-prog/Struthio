@@ -8,7 +8,7 @@
 mod digest;
 
 use struthio::flight::{
-    self, Flight, Ghost, LONGEST_REPLAY_TICKS, Recorder, Replay, Verdict,
+    self, Flight, Ghost, LONGEST_REPLAY_TICKS, Proof, Recorder, Replay,
     Verification,
 };
 
@@ -128,11 +128,11 @@ impl Golden {
     }
 }
 
-fn verdict_of(mut proof: Verification, slice: usize) -> Verdict {
+fn proof_of(mut claim: Verification, slice: usize) -> Proof {
     loop {
-        match proof.fly(slice) {
-            Verdict::Pending(more) => proof = more,
-            verdict => return verdict,
+        match claim.fly(slice) {
+            Proof::Pending(rest) => claim = rest,
+            proof => return proof,
         }
     }
 }
@@ -143,12 +143,7 @@ fn every_golden_run_written_as_text_and_read_back_flies_its_digest_chain() {
         let text = golden.flight().to_text();
         let read = flight::read(&text)
             .unwrap_or_else(|damage| panic!("{}: {damage}", golden.name));
-        assert_eq!(
-            read.summary().ticks,
-            golden.frames.len(),
-            "{}",
-            golden.name
-        );
+        assert_eq!(read.inputs().len(), golden.frames.len(), "{}", golden.name);
         assert_eq!(
             golden.links_of(read.seed(), read.inputs()),
             golden.links,
@@ -192,13 +187,13 @@ fn a_mortal_run_read_back_from_text_is_trusted_and_a_shielded_one_is_refused() {
     for golden in Golden::all() {
         let (end, recorder) = golden.recorded();
         let flight = recorder.flight().expect("whole");
-        let proof = flight::read(&flight.to_text()).expect("undamaged");
+        let claim = flight::read(&flight.to_text()).expect("undamaged");
         assert_eq!(
-            (proof.summary().score, proof.summary().round),
+            (claim.summary().score, claim.summary().round),
             (end.score, end.climb.round)
         );
-        match verdict_of(proof, 4096) {
-            Verdict::Trusted(trusted) => {
+        match proof_of(claim, 4096) {
+            Proof::Trusted(trusted) => {
                 assert!(
                     !golden.shielded,
                     "{}: the rules alone do not fly a shielded run",
@@ -206,12 +201,12 @@ fn a_mortal_run_read_back_from_text_is_trusted_and_a_shielded_one_is_refused() {
                 );
                 assert_eq!(trusted, flight);
             }
-            Verdict::Refused => assert!(
+            Proof::Refused => assert!(
                 golden.shielded,
                 "{} is a flight of the rules alone",
                 golden.name
             ),
-            Verdict::Pending(_) => unreachable!("flown to a verdict"),
+            Proof::Pending(_) => unreachable!("flown to its end"),
         }
     }
 }
@@ -260,7 +255,7 @@ fn the_last_flight_of_a_mortal_run_is_the_run_again_and_can_be_taken_over_anywhe
 #[test]
 fn the_ghost_of_a_mortal_run_stays_in_step_and_ends_cleanly() {
     for golden in Golden::mortal() {
-        let Verdict::Trusted(best) = verdict_of(
+        let Proof::Trusted(best) = proof_of(
             flight::read(&golden.flight().to_text()).expect("undamaged"),
             4096,
         ) else {
@@ -281,8 +276,9 @@ fn the_ghost_of_a_mortal_run_stays_in_step_and_ends_cleanly() {
         assert!(ghost.finished());
         // The live run outlives it: the ghost stays gone.
         (0..600).for_each(|_| ghost.step());
-        assert_eq!(ghost.ticks_flown(), golden.frames.len());
-        assert_eq!((ghost.state(), ghost.bird()), (None, None));
+        assert!(ghost.finished());
+        assert_eq!(best.inputs().len(), golden.frames.len());
+        assert_eq!((ghost.state(), ghost.in_sight()), (None, None));
     }
 }
 

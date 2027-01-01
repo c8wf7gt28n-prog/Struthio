@@ -8,29 +8,31 @@ use crate::sim::{Input, State, step};
 /// flight takes a moment, so it is flown a slice at a time:
 ///
 /// ```
-/// # use struthio::flight::{self, Recorder, Verdict};
-/// # let text = Recorder::new(1).flight().expect("recorded from its first tick").to_text();
-/// let mut proof = Some(flight::read(&text).expect("the text is undamaged"));
+/// # use struthio::flight::{self, Proof, Recorder};
+/// # let text = Recorder::new(1).flight().expect("whole").to_text();
+/// let mut unproven = flight::read(&text).ok();
 /// let mut best = None;
-/// // Each frame, while there is a proof to finish:
-/// match proof.take().map(|proof| proof.fly(2_000)) {
-///     Some(Verdict::Pending(more)) => proof = Some(more),
-///     Some(Verdict::Trusted(flight)) => best = Some(flight),
-///     Some(Verdict::Refused) | None => {}
+/// // Each frame, while there is a flight to prove:
+/// if let Some(claim) = unproven.take() {
+///     match claim.fly(2_000) {
+///         Proof::Pending(rest) => unproven = Some(rest),
+///         Proof::Trusted(flight) => best = Some(flight),
+///         Proof::Refused => {}
+///     }
 /// }
 /// assert!(best.is_some());
 /// ```
 #[derive(Clone, Debug)]
 pub struct Verification {
     claim: Flight,
-    /// On the heap, so that a verdict is small to hand back.
+    /// On the heap, so that a proof is small to hand back.
     state: Box<State>,
     flown: usize,
 }
 
-/// How a flight's proof stands after a slice of it.
+/// How the proof of a flight stands after a slice of it.
 #[derive(Clone, Debug)]
-pub enum Verdict {
+pub enum Proof {
     /// There are ticks still to fly.
     Pending(Verification),
     /// It flew to the score and the round it claimed.
@@ -57,7 +59,7 @@ impl Verification {
 
     /// What the flight says it came to. Not yet proven.
     pub fn summary(&self) -> Summary {
-        self.claim.summary()
+        self.claim.summary
     }
 
     /// How many ticks are still to fly.
@@ -66,19 +68,18 @@ impl Verification {
     }
 
     /// Flies up to `ticks` more ticks of the flight.
-    pub fn fly(mut self, ticks: usize) -> Verdict {
-        let slice = self.flown
-            ..self.claim.inputs.len().min(self.flown.saturating_add(ticks));
-        for byte in &self.claim.inputs[slice.clone()] {
+    pub fn fly(mut self, ticks: usize) -> Proof {
+        for byte in self.claim.inputs[self.flown..].iter().take(ticks) {
             step(&mut self.state, &Input::from_byte(*byte));
+            self.flown += 1;
         }
-        self.flown = slice.end;
+        let claimed = self.claim.summary;
         if self.ticks_left() > 0 {
-            Verdict::Pending(self)
-        } else if self.claim.lands_at(&self.state) {
-            Verdict::Trusted(self.claim)
+            Proof::Pending(self)
+        } else if Summary::of(&self.state, claimed.ranked) == claimed {
+            Proof::Trusted(self.claim)
         } else {
-            Verdict::Refused
+            Proof::Refused
         }
     }
 }
@@ -88,16 +89,16 @@ mod tests {
     use super::*;
     use crate::flight::tests::flown;
 
-    fn verdict_in_slices(
-        mut proof: Verification,
+    fn proof_in_slices(
+        mut claim: Verification,
         slice: usize,
-    ) -> (Verdict, usize) {
+    ) -> (Proof, usize) {
         let mut slices = 0;
         loop {
             slices += 1;
-            match proof.fly(slice) {
-                Verdict::Pending(more) => proof = more,
-                verdict => return (verdict, slices),
+            match claim.fly(slice) {
+                Proof::Pending(rest) => claim = rest,
+                proof => return (proof, slices),
             }
         }
     }
@@ -107,11 +108,11 @@ mod tests {
         let flight = flown(31, 5000).1.flight().expect("whole");
         for (slice, slices) in [(1, 5000), (999, 6), (5000, 1), (usize::MAX, 1)]
         {
-            let proof = Verification::of(flight.clone());
-            assert_eq!(proof.ticks_left(), 5000);
-            let (verdict, taken) = verdict_in_slices(proof, slice);
+            let claim = Verification::of(flight.clone());
+            assert_eq!(claim.ticks_left(), 5000);
+            let (proof, taken) = proof_in_slices(claim, slice);
             assert!(
-                matches!(verdict, Verdict::Trusted(trusted) if trusted == flight)
+                matches!(proof, Proof::Trusted(trusted) if trusted == flight)
             );
             assert_eq!(taken, slices);
         }
@@ -120,19 +121,21 @@ mod tests {
     #[test]
     fn a_flight_of_no_ticks_is_trusted_at_once() {
         let flight = flown(31, 0).1.flight().expect("whole");
-        assert!(matches!(Verification::of(flight).fly(0), Verdict::Trusted(_)));
+        assert!(matches!(Verification::of(flight).fly(0), Proof::Trusted(_)));
     }
 
     #[test]
     fn a_flight_that_claims_more_than_it_flew_is_refused() {
         let honest = flown(31, 5000).1.flight().expect("whole");
-        let richer = Flight { score: honest.score + 250, ..honest.clone() };
-        let further = Flight { round: honest.round + 1, ..honest.clone() };
+        let mut richer = honest.clone();
+        richer.summary.score += 250;
+        let mut further = honest.clone();
+        further.summary.round += 1;
         let elsewhere = Flight { seed: 32, ..honest };
         for claim in [richer, further, elsewhere] {
             assert!(matches!(
-                verdict_in_slices(Verification::of(claim), 1200).0,
-                Verdict::Refused
+                proof_in_slices(Verification::of(claim), 1200).0,
+                Proof::Refused
             ));
         }
     }

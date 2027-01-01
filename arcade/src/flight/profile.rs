@@ -33,16 +33,15 @@ pub struct Profile {
 impl Profile {
     /// Takes down a tick in which `events` happened and which left `state`.
     pub fn note(&mut self, state: &State, events: &[Event]) {
-        self.marks.extend(
-            events
-                .iter()
-                .filter_map(Mark::of)
-                .map(|mark| (self.path.len(), mark)),
-        );
+        for mark in events.iter().filter_map(Mark::of) {
+            self.marks.push((self.ticks(), mark));
+        }
         // A bird that has fallen is nowhere: the path runs on from where it was
         // last seen.
-        let last = self.path.last().copied().filter(|_| !state.player.active());
-        self.path.push(last.unwrap_or_else(|| middle(state)));
+        self.path.push(match self.path.last() {
+            Some(last) if !state.player.active() => *last,
+            _ => middle(state),
+        });
     }
 
     pub fn ticks(&self) -> usize {
@@ -57,22 +56,22 @@ impl Profile {
 
     /// The lowest and the highest that the bird was between two moments.
     pub fn reach(&self, moments: Range<f32>) -> (f32, f32) {
-        let last = self.path.len().saturating_sub(1);
-        let [from, to] = [moments.start, moments.end]
-            .map(|moment| ((moment * last as f32) as usize).min(last));
-        let path = self.path.get(from..=to).unwrap_or(&[]);
-        let (lowest, highest) = path.iter().map(height).fold(
-            (1.0_f32, 0.0_f32),
-            |(lowest, highest), height| {
-                (lowest.min(height), highest.max(height))
-            },
-        );
+        let last = self.ticks().saturating_sub(1);
+        let tick_at = |moment| ((moment * last as f32) as usize).min(last);
+        let ticks = tick_at(moments.start)..=tick_at(moments.end);
+        let path = self.path.get(ticks).unwrap_or_default();
+        let (mut lowest, mut highest) = (1.0_f32, 0.0_f32);
+        for height in path.iter().map(height) {
+            lowest = lowest.min(height);
+            highest = highest.max(height);
+        }
+        // Where nothing was flown, both are the floor.
         (lowest.min(highest), highest)
     }
 
     /// Every mark: its moment, how high the bird was, and what it is.
     pub fn marks(&self) -> impl Iterator<Item = (f32, f32, Mark)> {
-        let ticks = self.ticks().max(1) as f32;
+        let ticks = self.ticks() as f32;
         self.marks.iter().map(move |(tick, mark)| {
             (*tick as f32 / ticks, height(&self.path[*tick]), *mark)
         })

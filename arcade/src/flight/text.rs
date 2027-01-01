@@ -19,39 +19,62 @@
 //! Every flight has exactly one text, and reading is strict: text that is not
 //! exactly what `Flight::to_text` writes is damaged.
 use super::verification::Verification;
-use super::{Flight, LONGEST_FLIGHT_TICKS};
+use super::{Flight, LONGEST_FLIGHT_TICKS, Summary};
 use crate::fingerprint::fingerprint;
 use crate::sim::Input;
 use crate::sim::state::{Flap, Side};
 use std::fmt;
+use std::iter::Peekable;
+use std::str::{Chars, FromStr};
 
 /// The form's name and its version.
 const FORM: &str = "FLIGHT1";
 /// What every version of the form begins with.
 const FORM_NAME: &str = "FLIGHT";
-const FIELDS: usize = 8;
-const SEPARATOR: u8 = b'.';
-/// The check is this many hexadecimal digits of a SHA-256.
-const CHECK_DIGITS: usize = 16;
-/// No number in a flight needs more decimal digits than this, and one this long
-/// fits an `i64`.
-const LONGEST_NUMBER_DIGITS: usize = 18;
-
-/// A wing beat's place in the letters: none, then each kind.
-const BEATS: [Option<Flap>; 5] = [
-    None,
-    Some(Flap::Plain),
-    Some(Flap::Left),
-    Some(Flap::Right),
-    Some(Flap::Straight),
-];
-
-/// The sides held, by their place in the letters: neither, left, right, both.
-const HOLDS: usize = 4;
-const DART_LEFT: u8 = b'x';
-const DART_RIGHT: u8 = b'y';
 const RANKED: &str = "R";
 const PRACTICE: &str = "P";
+
+pub(super) fn write(flight: &Flight) -> String {
+    let Flight { seed, inputs, summary } = flight;
+    let Summary { score, round, ranked } = summary;
+    let rank = if *ranked { RANKED } else { PRACTICE };
+    let (ticks, runs) = (inputs.len(), runs_of(inputs));
+    let text = format!("{FORM}.{seed}.{ticks}.{score}.{round}.{rank}.{runs}");
+    let check = check_of(&text);
+    format!("{text}.{check}")
+}
+
+/// Reads a flight back from its text. What comes back is not yet a `Flight`:
+/// it must be flown again, by `Verification::fly`, to the score it claims.
+pub fn read(text: &str) -> Result<Verification, Damage> {
+    if !text.starts_with(FORM_NAME) {
+        return Err(Damage::NotAFlight);
+    }
+    if text.split('.').next() != Some(FORM) {
+        return Err(Damage::UnknownVersion);
+    }
+    let (text, check) = text.rsplit_once('.').ok_or(Damage::Check)?;
+    if check != check_of(text) {
+        return Err(Damage::Check);
+    }
+    let fields: Vec<&str> = text.split('.').collect();
+    let [_, seed, ticks, score, round, rank, runs] = fields[..] else {
+        return Err(Damage::Check);
+    };
+    let (seed, ticks) = (number(seed)?, number(ticks)?);
+    let (score, round) = (number(score)?, number(round)?);
+    let ranked = match rank {
+        RANKED => true,
+        PRACTICE => false,
+        _ => return Err(Damage::Summary),
+    };
+    if round < 1 || ticks > LONGEST_FLIGHT_TICKS {
+        return Err(Damage::Summary);
+    }
+    let inputs = read_runs(runs, ticks).ok_or(Damage::Inputs)?;
+    let summary = Summary { score, round, ranked };
+    Ok(Verification::of(Flight { seed, inputs, summary }))
+}
 
 /// Why a text is not a flight.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -83,156 +106,122 @@ impl fmt::Display for Damage {
     }
 }
 
-impl std::error::Error for Damage {}
+/// The check is this many of the digits of a fingerprint.
+const CHECK_DIGITS: usize = 16;
 
-/// Reads a flight back from its text. What comes back is not yet a `Flight`:
-/// it must be flown again, by `Verification::fly`, to the score it claims.
-pub fn read(text: &str) -> Result<Verification, Damage> {
-    let fields: Vec<&str> = text.split(char::from(SEPARATOR)).collect();
-    let form = fields[0];
-    if form != FORM {
-        return Err(if form.starts_with(FORM_NAME) {
-            Damage::UnknownVersion
-        } else {
-            Damage::NotAFlight
-        });
-    }
-    let Ok([_, seed, ticks, score, round, rank, inputs, check]) =
-        <[&str; FIELDS]>::try_from(fields)
-    else {
-        return Err(Damage::Check);
-    };
-    let checked = &text.as_bytes()[..text.len() - check.len() - 1];
-    if check != check_of(checked) {
-        return Err(Damage::Check);
-    }
-    let summary = || Damage::Summary;
-    let seed = number(seed)
-        .and_then(|seed| u32::try_from(seed).ok())
-        .ok_or_else(summary)?;
-    let ticks = number(ticks)
-        .and_then(|ticks| usize::try_from(ticks).ok())
-        .ok_or_else(summary)?;
-    let score = number(score).ok_or_else(summary)?;
-    let round =
-        number(round).filter(|round| *round >= 1).ok_or_else(summary)?;
-    let ranked = match rank {
-        RANKED => true,
-        PRACTICE => false,
-        _ => return Err(Damage::Summary),
-    };
-    if ticks > LONGEST_FLIGHT_TICKS {
-        return Err(Damage::Summary);
-    }
-    let inputs = read_inputs(inputs.as_bytes(), ticks).ok_or(Damage::Inputs)?;
-    Ok(Verification::of(Flight { seed, inputs, score, round, ranked }))
+fn check_of(text: &str) -> String {
+    fingerprint(text.as_bytes())[..CHECK_DIGITS].to_string()
 }
 
-pub(super) fn write(flight: &Flight) -> String {
-    let Flight { seed, inputs, score, round, ranked } = flight;
-    let rank = if *ranked { RANKED } else { PRACTICE };
-    let mut text =
-        format!("{FORM}.{seed}.{}.{score}.{round}.{rank}.", inputs.len());
-    write_inputs(&mut text, inputs);
-    let check = check_of(text.as_bytes());
-    text.push(char::from(SEPARATOR));
-    text.push_str(&check);
-    text
-}
-
-fn check_of(text: &[u8]) -> String {
-    let mut digest = fingerprint(text);
-    digest.truncate(CHECK_DIGITS);
-    digest
-}
+/// No number in a flight needs more decimal digits than this.
+const LONGEST_NUMBER_DIGITS: usize = 18;
 
 /// A whole number written the one way a flight writes it: in decimal digits,
 /// with no sign and no leading zero.
-fn number(digits: &str) -> Option<i64> {
-    let well_formed = !digits.is_empty()
-        && digits.len() <= LONGEST_NUMBER_DIGITS
-        && digits.bytes().all(|digit| digit.is_ascii_digit())
-        && (digits == "0" || !digits.starts_with('0'));
-    if well_formed { digits.parse().ok() } else { None }
+fn number<N: FromStr>(digits: &str) -> Result<N, Damage> {
+    let only_digits = digits.bytes().all(|digit| digit.is_ascii_digit());
+    let leading_zero = digits.starts_with('0') && digits != "0";
+    let too_long = digits.len() > LONGEST_NUMBER_DIGITS;
+    if !only_digits || leading_zero || too_long {
+        return Err(Damage::Summary);
+    }
+    digits.parse().map_err(|_| Damage::Summary)
 }
 
-fn write_inputs(text: &mut String, inputs: &[u8]) {
+/// The inputs of a flight, run by run.
+fn runs_of(inputs: &[u8]) -> String {
+    let mut runs = String::new();
     for run in inputs.chunk_by(|a, b| a == b) {
         let input = Input::from_byte(run[0]);
         match input.dart {
-            Some(Side::Left) => text.push(char::from(DART_LEFT)),
-            Some(Side::Right) => text.push(char::from(DART_RIGHT)),
+            Some(Side::Left) => runs.push(DART_LEFT),
+            Some(Side::Right) => runs.push(DART_RIGHT),
             None => {}
         }
-        text.push(char::from(letter_of(&input)));
+        runs.push(letter_of(&input));
         if run.len() > 1 {
-            text.push_str(&run.len().to_string());
+            runs.push_str(&run.len().to_string());
         }
     }
-}
-
-/// The letter for the sides held and the wing beat of a tick.
-fn letter_of(input: &Input) -> u8 {
-    let hold = usize::from(input.left) + 2 * usize::from(input.right);
-    let beat = BEATS
-        .iter()
-        .position(|beat| *beat == input.flap)
-        .expect("every kind of beat is in the table");
-    let first = if input.chord { b'A' } else { b'a' };
-    first + (beat * HOLDS + hold) as u8
-}
-
-/// The tick a letter stands for.
-fn input_of(letter: u8, dart: Option<Side>) -> Option<Input> {
-    let chord = letter.is_ascii_uppercase();
-    let place = usize::from(letter.to_ascii_lowercase().checked_sub(b'a')?);
-    let flap = *BEATS.get(place / HOLDS)?;
-    Some(Input {
-        left: place & 1 == 1,
-        right: place & 2 == 2,
-        flap,
-        chord,
-        dart,
-    })
+    runs
 }
 
 /// Reads the runs of a flight of exactly `ticks` ticks.
-fn read_inputs(text: &[u8], ticks: usize) -> Option<Vec<u8>> {
+fn read_runs(runs: &str, ticks: usize) -> Option<Vec<u8>> {
     let mut inputs = Vec::with_capacity(ticks);
-    let mut rest = text;
-    while !rest.is_empty() {
-        let dart = match rest[0] {
-            DART_LEFT => Some(Side::Left),
-            DART_RIGHT => Some(Side::Right),
-            _ => None,
+    let mut runs = runs.chars().peekable();
+    while let Some(first) = runs.next() {
+        let (dart, letter) = match first {
+            DART_LEFT => (Some(Side::Left), runs.next()?),
+            DART_RIGHT => (Some(Side::Right), runs.next()?),
+            letter => (None, letter),
         };
-        let (letter, after) =
-            rest[usize::from(dart.is_some())..].split_first()?;
-        let input = input_of(*letter, dart)?.to_byte();
-        let digits =
-            after.iter().take_while(|digit| digit.is_ascii_digit()).count();
-        let (count, after) = after.split_at(digits);
-        let count = if count.is_empty() { 1 } else { run_length(count)? };
+        let input = input_of(letter, dart)?.to_byte();
+        let count = read_count(&mut runs)?;
         // One text for each flight: a run is never written in two parts.
         if inputs.last() == Some(&input) || count > ticks - inputs.len() {
             return None;
         }
         inputs.resize(inputs.len() + count, input);
-        rest = after;
     }
     (inputs.len() == ticks).then_some(inputs)
 }
 
-/// How many ticks a run lasts, where its text says: two or more.
-fn run_length(digits: &[u8]) -> Option<usize> {
-    let count = number(std::str::from_utf8(digits).ok()?)?;
-    usize::try_from(count).ok().filter(|count| *count >= 2)
+/// How many ticks a run lasts. One that lasts a single tick does not say so.
+fn read_count(runs: &mut Peekable<Chars>) -> Option<usize> {
+    let mut digits = String::new();
+    while let Some(digit) = runs.next_if(char::is_ascii_digit) {
+        digits.push(digit);
+    }
+    match digits.as_str() {
+        "" => Some(1),
+        "0" | "1" => None,
+        digits => number(digits).ok(),
+    }
+}
+
+/// Before the letter of a tick, for a dart.
+const DART_LEFT: char = 'x';
+const DART_RIGHT: char = 'y';
+/// The letters: for each wing beat, one for each way of holding the sides.
+const LETTERS: &str = "abcdefghijklmnopqrst";
+const BEATS: [Option<Flap>; 5] = [
+    None,
+    Some(Flap::Plain),
+    Some(Flap::Left),
+    Some(Flap::Right),
+    Some(Flap::Straight),
+];
+/// Neither side, left, right, both.
+const HOLDS: usize = 4;
+
+/// The letter for the sides held and the wing beat of a tick.
+fn letter_of(input: &Input) -> char {
+    let beat = BEATS
+        .iter()
+        .position(|beat| *beat == input.flap)
+        .expect("every kind of beat is in the table");
+    let hold = usize::from(input.left) + 2 * usize::from(input.right);
+    let letter = char::from(LETTERS.as_bytes()[HOLDS * beat + hold]);
+    if input.chord { letter.to_ascii_uppercase() } else { letter }
+}
+
+/// The tick a letter stands for.
+fn input_of(letter: char, dart: Option<Side>) -> Option<Input> {
+    let place = LETTERS.find(letter.to_ascii_lowercase())?;
+    let (beat, hold) = (place / HOLDS, place % HOLDS);
+    Some(Input {
+        left: hold % 2 == 1,
+        right: hold / 2 == 1,
+        flap: BEATS[beat],
+        chord: letter.is_ascii_uppercase(),
+        dart,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flight::Summary;
     use crate::flight::tests::{Dice, flown};
 
     fn all_inputs() -> impl Iterator<Item = Input> {
@@ -267,8 +256,9 @@ mod tests {
         assert_eq!(read.seed(), 2024);
         assert_eq!(
             read.summary(),
-            Summary { score: 1250, round: 2, ticks: 3600, ranked: true }
+            Summary { score: 1250, round: 2, ranked: true }
         );
+        assert_eq!(read.inputs().len(), 3600);
         let both_wings = Input {
             left: true,
             flap: Some(Flap::Plain),
@@ -284,7 +274,7 @@ mod tests {
         assert!(text.starts_with("FLIGHT1.5.3000."));
         assert!(
             text.bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == SEPARATOR)
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.')
         );
     }
 
@@ -309,8 +299,8 @@ mod tests {
             ..Input::default()
         }
         .to_byte();
-        let flight =
-            Flight { seed: 1, inputs, score: 0, round: 1, ranked: false };
+        let summary = Summary { score: 0, round: 1, ranked: false };
+        let flight = Flight { seed: 1, inputs, summary };
         let text = flight.to_text();
         assert!(
             text.starts_with("FLIGHT1.1.36000.0.1.P.a100yQa35899."),
@@ -322,7 +312,7 @@ mod tests {
     /// A text with a good check, whatever it says.
     fn forged(summary: &str, inputs: &str) -> String {
         let text = format!("{summary}.{inputs}");
-        let check = check_of(text.as_bytes());
+        let check = check_of(&text);
         format!("{text}.{check}")
     }
 
