@@ -564,6 +564,7 @@ pub async fn run() {
         Some("--record") => return studio::record(&art, &mut arena).await,
         Some("--trailer") => return studio::trailer(&art, &mut arena).await,
         Some("--capture") => return studio::capture(&art, &mut arena).await,
+        Some("--motion") => return studio::motion(&art, &mut arena).await,
         _ => {}
     }
     let mut g = Game::open(platform::save_dir());

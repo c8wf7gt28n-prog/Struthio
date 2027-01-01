@@ -85,6 +85,7 @@ pub fn birds(dest: &Path) -> Result {
     run(tool(icons).arg(&work.0).stdout(fs::File::create(&rgba)?))?;
     raw(&rgba, &work.path("icons.webp"), 1280, 1792, "92")?;
     files.push("icons.webp".into());
+    files.push("carriage.json".into());
     // Only replace existing art after all sheets are encoded.
     fs::create_dir_all(dest)?;
     for name in &files {

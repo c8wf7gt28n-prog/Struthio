@@ -14,6 +14,8 @@ const RUMP: V = v3(259., 459., 0.);
 pub(super) struct Skeleton<'a> {
     action: &'a Action,
     origin: V,
+    /// Where the chest rests in the cell while the stroke heaves it about.
+    seat: V,
     scale: f64,
     angle: f64,
     contact: [V; 2],
@@ -38,20 +40,17 @@ impl<'a> Skeleton<'a> {
         } else {
             sat((0.99 - p.flap) / 1.89)
         };
-        let (angle, origin, scale) = if p.grounded {
+        let (angle, origin, seat, scale) = if p.grounded {
             let bow = if p.frame == 66 { 0.15 } else { 0. };
             let tilt = -0.596 + 0.46 * p.pitch + 0.18 * p.tilt + 0.24 * p.nod + bow;
-            (
-                tilt,
-                v3(
-                    48. + 1.1 * p.stride,
-                    51.24 + 0.28 * p.bob + 11. * (tilt + 0.58).max(0.),
-                    0.,
-                ),
-                0.1265,
-            )
+            let chest = v3(
+                48. + 1.1 * p.stride,
+                51.24 + 0.28 * p.bob + 11. * (tilt + 0.58).max(0.),
+                0.,
+            );
+            (tilt, chest, chest, 0.1265)
         } else if (54..=56).contains(&p.frame) {
-            (p.pitch, v3(48., 48., 0.), 0.078)
+            (p.pitch, v3(48., 48., 0.), v3(48., 48., 0.), 0.078)
         } else {
             // Both the cycle and its continuous preview have zero pitch and
             // heave at the crest. The angular velocity is continuous there.
@@ -69,11 +68,12 @@ impl<'a> Skeleton<'a> {
             } else {
                 p.bob * 0.74
             };
-            (tilt, v3(44., 49.1 + heave, 0.), 0.085)
+            (tilt, v3(44., 49.1 + heave, 0.), v3(44., 49.1, 0.), 0.085)
         };
         let mut rig = Self {
             action: p,
             origin,
+            seat,
             scale,
             angle,
             contact: [V::default(); 2],
@@ -105,6 +105,12 @@ impl<'a> Skeleton<'a> {
             }
         }
         rig
+    }
+    /// How the pose carries the body: its turn from the attitude of the
+    /// illustration, where the chest rests in the cell, and the scale of the
+    /// painting there.
+    pub(super) fn carriage(&self) -> [f64; 4] {
+        [self.angle, self.seat.x, self.seat.y, self.scale]
     }
     fn project(&self, p: V) -> V {
         self.origin + (p - CHEST).pitch(self.angle) * self.scale

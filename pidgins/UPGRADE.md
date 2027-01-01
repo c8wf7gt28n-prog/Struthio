@@ -5,6 +5,9 @@
 6.2 is the game of 6.1 under names of its own: the same rooms, scoring and flight timing, proven by the same flights.
 
 * **Names of their own.** The three birds of the climb are Crumb, Pepper and Dusk. In the rules their kinds are the dawdler, the cruiser and the swooper, and their habits are to chase, to ambush, to mirror and to be shy. A bird that comes down on another bonks it. A save from 6.0 or 6.1 is read as before.
+* **A bird that carries itself.** Every drawing of a bird is the one painted body in a pose, and the studio now tells the game where each pose holds the chest and how it turns the body (`assets/art/birds/carriage.json`). In the air the game pins the chest and turns the drawing itself, so a body no longer jumps or tips over when one drawing follows another. It leans on a spring: upright to rise and sink on the spot, stretched out along its path the faster it travels, back a little when it is carried backwards, and up on end again to set its feet down. A turn keeps the body's tilt and swings it round.
+* **Straight up looks straight up.** A beat of both wings climbs as it always did. The bird now climbs upright and beats its wings in time with the taps, where it used to be drawn flying sideways.
+* **A tumble in one piece.** A bird that tumbles turns head over heels smoothly. With reduced motion it keeps its three still drawings.
 
 ## New in 6.1
 
@@ -35,6 +38,7 @@
 * Flights the recordings never fly are pinned to checksums taken from 6.0’s own engine before it was removed: wandering pilots, every room in the data, every film, old saves, the edges of the rules, and the sound each flight makes.
 * The rules were broken in 159 places, one at a time, to see what the proofs would catch. They caught 143. Six more are pinned now, two were stores that nothing read and are gone, and eight change nothing that can be seen.
 * `cargo run --release --locked -- --capture DIR` photographs 58 screens along the recorded flights on Linux, for comparing one build with another. `--capture DIR iphone` photographs them on an iPhone’s glass, notch and home bar included.
+* `cargo run --release --locked -- --motion DIR 468 SCRIPT` flies a flight from a script on Linux and photographs every tick of it, with a note in `track.csv` of where the pilot’s feet are on the glass. The script has a letter for each tick: `u` beats both wings, `a` and `d` the left one and the right, `l` and `r` hold one down, `A` and `D` dart, and any other letter rests. Two builds flown from one script can be laid side by side, tick for tick.
 * `cargo xtask trailer` films the game on Linux: the title, the first film, a few seconds of every stage from the recorded climb, two rivals and three of the flock, on an iPhone’s glass, with the game’s own sound. It needs `xvfb-run` and FFmpeg, and writes `pidgins-trailer.mp4` in the target directory.
 * `cargo test --locked` runs 93 tests. The bird studio and the icon tool keep their own, as below.
 

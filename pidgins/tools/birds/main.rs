@@ -150,7 +150,21 @@ fn main() -> io::Result<()> {
             eprintln!("Rendered {}", path.display());
         }
     }
-    Ok(())
+    fs::write(output.join("carriage.json"), carriage())
+}
+
+/// How each of the 67 poses carries the body, for the game to hold a bird
+/// steady by its chest and turn it in the air: a row of the body's turn in
+/// radians, the chest's resting place in a cell of 96, and the painting's
+/// scale.
+fn carriage() -> String {
+    let rows: Vec<String> = (0..67)
+        .map(|frame| {
+            let [turn, x, y, scale] = Bird::new(Pidgin, frame).pilot_action().carriage();
+            format!("[{turn:.5},{x:.4},{y:.4},{scale:.4}]")
+        })
+        .collect();
+    format!("[\n{}\n]\n", rows.join(",\n"))
 }
 
 #[cfg(test)]

@@ -69,6 +69,10 @@ pub struct Arena {
     flight: FlightPath,
     bursts: Vec<Flash>,
     cast: animation::Cast,
+    /// Where the last frame put the room: its top on the glass, then the
+    /// origin and the scale of its rows.
+    #[cfg(target_os = "linux")]
+    rows: (f32, f32, f32),
 }
 
 impl Arena {
@@ -80,7 +84,16 @@ impl Arena {
             flight: FlightPath::default(),
             bursts: Vec::new(),
             cast: animation::Cast::default(),
+            #[cfg(target_os = "linux")]
+            rows: (0., 0., 1.),
         }
+    }
+    /// Where a point of the room came out in the last frame, in the field's
+    /// units. The developer's camera aims by it.
+    #[cfg(target_os = "linux")]
+    pub fn on_glass(&self, x: f32, y: f32) -> Vec2 {
+        let (top, origin, scale) = self.rows;
+        vec2(0., top) + vec2(x, origin + scale * y) * K
     }
     pub fn reset(&mut self) {
         self.camera = Follow::default();
@@ -169,6 +182,10 @@ impl Arena {
         }
         let (scale, origin) = vertical_frame(h, c.as_room().is_some(), cam);
         let offset = origin + shake;
+        #[cfg(target_os = "linux")]
+        {
+            self.rows = (top, offset, scale);
+        }
         let view = View {
             arena: self,
             art,

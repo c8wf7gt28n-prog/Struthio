@@ -167,7 +167,7 @@ impl View<'_> {
             self.top + center_y(feet, size) * K,
             size * K,
             true,
-            WHITE,
+            None,
         );
         if !self.still {
             for j in 0..3 {

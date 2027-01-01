@@ -58,7 +58,7 @@ pub fn main() {
             game::studio::Glass::IPHONE.width,
             game::studio::Glass::IPHONE.height,
         ),
-        Some("--capture") => {
+        Some("--capture" | "--motion") => {
             let glass = game::studio::Glass::asked();
             (glass.width, glass.height)
         }

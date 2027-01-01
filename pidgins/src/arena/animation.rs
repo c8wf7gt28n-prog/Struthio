@@ -1,9 +1,10 @@
 //! Presentation-only history for the 4.0 bird rig. All intervals are measured
 //! in 60 Hz simulation ticks. Painting twice (e.g. on a 120 Hz phone) must
 //! never advance a stroke or consume the first frame of a turn.
-use super::distance;
+use super::{distance, interp, smooth};
 use crate::sim::{across, Body, Class, Event, Lava, Life, Rival, Shell, Showdown, State, World};
 use std::collections::BTreeMap;
+use std::f32::consts::TAU;
 
 const NEVER: i64 = -1_000_000_000;
 const PLAYER: i64 = -1;
@@ -274,6 +275,34 @@ impl Sample {
     }
 }
 
+/// How far a bird in the air leans forward from upright, in radians. It
+/// rises and sinks on the spot upright, and stretches out along its path the
+/// faster it travels: nose up in a climb and down in a dive. Carried
+/// backwards it leans back, and over a perch it is about to reach it
+/// straightens up to set its feet down.
+fn carriage(s: &Sample) -> f32 {
+    /// The attitude of the flight illustration.
+    const FLIGHT: f32 = 0.575;
+    let ahead = (s.vx * s.facing) as f32 / 256.;
+    let rise = -s.vy as f32 / 256.;
+    let travel = smooth(ahead.abs() / 1.2);
+    let (up, down) = ((rise / 2.).clamp(0., 1.), (-rise / 2.5).clamp(0., 1.));
+    let hover = 0.08 * down - 0.19 * up;
+    let lean = if ahead < 0. {
+        hover - 0.14 * travel
+    } else {
+        interp(hover, FLIGHT + 0.26 * down - 0.30 * up, travel)
+    };
+    if s.gap < 30. && s.vy > 0 {
+        lean * (s.gap / 30.).clamp(0., 1.)
+    } else {
+        lean
+    }
+}
+
+/// The ticks in which a tumbling bird goes head over heels once.
+const TUMBLE: i64 = 24;
+
 /// The tick of the wing beat a bird is resting from, if it is.
 fn stroke(tick: i64, period: i64, cooldown: i64) -> i64 {
     if cooldown > 0 && cooldown <= period {
@@ -300,6 +329,10 @@ pub(super) struct Track {
     bank: i64,
     still: i64,
     worried: i64,
+    /// How far the body leaned forward from upright a tick ago, how far it
+    /// leans now, and how fast it is swinging.
+    lean: (f32, f32),
+    swing: f32,
 }
 
 impl Track {
@@ -309,7 +342,10 @@ impl Track {
         } else {
             NEVER
         };
+        let lean = if s.grounded { 0. } else { carriage(&s) };
         Self {
+            lean: (lean, lean),
+            swing: 0.,
             last: Sample {
                 danger: false,
                 hurt: false,
@@ -362,6 +398,20 @@ impl Track {
                 (true, true) => self.run += across(p.x, s.x).abs() as f64 / (256. * 1.8),
                 _ => {}
             }
+            // A turn mirrors the drawing. Mirror the lean with it, and the
+            // body holds its tilt on the glass and swings round from there.
+            if s.facing != p.facing {
+                self.lean = (-self.lean.0, -self.lean.1);
+                self.swing = -self.swing;
+            }
+            // The body swings after its carriage as on a damped spring.
+            for _ in 0..dt.min(30) {
+                self.swing += (carriage(&s) - self.lean.1) * 0.085 - self.swing * 0.48;
+                self.lean = (self.lean.1, self.lean.1 + self.swing);
+            }
+            if s.grounded {
+                (self.lean, self.swing) = ((0., 0.), 0.);
+            }
             if s.facing != p.facing {
                 self.turn = t;
                 if pilot
@@ -405,6 +455,19 @@ impl Track {
         self.last.grounded
     }
 
+    /// How far the body leans forward from upright, in radians, `alpha` of
+    /// the way from the tick before into this one. A bird on its feet is
+    /// drawn as its pose was painted, and one that tumbles goes head over
+    /// heels once in `TUMBLE` ticks.
+    pub(super) fn lean(&self, alpha: f32, reduced: bool) -> Option<f32> {
+        let s = self.last;
+        if s.tumble {
+            let turns = (s.tick % TUMBLE) as f32 + alpha;
+            return (!reduced).then(|| TAU * turns / TUMBLE as f32);
+        }
+        (!s.grounded).then(|| interp(self.lean.0, self.lean.1, alpha))
+    }
+
     pub(super) fn launch_wind(&self) -> Option<(f32, f32, f32)> {
         let age = self.last.tick - self.launch;
         (age < 12 && !self.last.grounded && self.last.role == 0).then_some((
@@ -443,7 +506,8 @@ impl Track {
         let beat = (t - self.beat) as usize;
         let mut facing = s.facing;
         let frame = if s.tumble {
-            178 + tick / 3 % 8
+            // One drawing turns smoothly. Three stand in for it at rest.
+            178 + if reduced { tick / 3 % 8 } else { 0 }
         } else if t - self.hurt < 12 {
             172 + ((t - self.hurt) / 2) as usize
         } else if s.victory {
@@ -473,14 +537,16 @@ impl Track {
                 facing = self.roll_from;
             }
             (if s.facing < 0 { 74 } else { 84 }) + ROLL[roll]
-        } else if s.vy < -360 && s.vx.abs() < 140 {
-            186 + tick / 3 % 6
         } else if t - self.drop < 8 && self.flap < self.drop {
             150 + (t - self.drop) as usize * 12 / 8
         } else if beat < 4 {
             32 + beat * 3
         } else if beat < 12 {
             8 + (beat - 4) * 3
+        } else if s.vy < -360 && s.vx.abs() < 140 {
+            // Between the strokes of a climb straight up the wings keep
+            // fluttering.
+            186 + tick / 3 % 6
         } else if beat < 18 {
             134 + (beat - 12) * 16 / 6
         } else if s.gap < 30. && s.vy > 0 {
@@ -674,7 +740,7 @@ mod tests {
     }
 
     #[test]
-    fn takeoff_has_ten_exposures_then_vertical_climb_has_six_holds() {
+    fn takeoff_has_ten_exposures_and_a_climb_straight_up_flutters_after_the_stroke() {
         let mut s = state();
         let mut cast = Cast::default();
         s.player.grounded_platform_id = Some("deck".into());
@@ -688,7 +754,11 @@ mod tests {
             let (x, y, _) = cast.pilot().unwrap().launch_wind().unwrap();
             assert_eq!((x, y), (111., 165.));
         }
-        for t in 11..54 {
+        // The stroke that launched the bird ends in its last two drawings.
+        for (t, frame) in [(11, 26), (12, 29)] {
+            assert_eq!(pilot(&mut cast, &mut s, t, &[]).0, frame);
+        }
+        for t in 13..54 {
             cast.reduced = t >= 36;
             assert_eq!(
                 pilot(&mut cast, &mut s, t, &[]).0,
@@ -700,6 +770,122 @@ mod tests {
         s.player.body.vy = -500;
         s.player.body.vx = 140;
         assert!(pilot(&mut cast, &mut s, 55, &[]).0 < 186);
+    }
+
+    /// The pilot's lean, a number of ticks into a flight at one velocity.
+    fn lean_after(ticks: i64, vx: i64, vy: i64, facing: i64) -> f32 {
+        let mut s = state();
+        let mut cast = Cast::default();
+        s.player.facing = facing;
+        (s.player.body.vx, s.player.body.vy) = (vx, vy);
+        for t in 0..=ticks {
+            pilot(&mut cast, &mut s, t, &[]);
+        }
+        cast.pilot().unwrap().lean(1., false).unwrap()
+    }
+
+    #[test]
+    fn a_bird_rises_upright_and_stretches_out_along_its_path() {
+        let level = lean_after(60, 444, 0, 1);
+        let (rising, diving) = (lean_after(60, 444, -600, 1), lean_after(60, 444, 700, 1));
+        assert!((0.5..0.65).contains(&level), "level flight leans {level}");
+        assert!(rising < level - 0.2 && diving > level + 0.2);
+        // Straight up and straight down the body stays on end.
+        for vy in [-640, -300, 0, 300, 900] {
+            let lean = lean_after(60, 0, vy, 1);
+            assert!(
+                lean.abs() < 0.2,
+                "at {vy} straight up or down it leans {lean}"
+            );
+        }
+        assert!(
+            lean_after(60, 0, -640, 1) < 0.,
+            "a climb leans back a little"
+        );
+        // Carried backwards, a bird leans away from the way it goes.
+        assert!(lean_after(60, -300, 0, 1) < -0.05);
+        // The way it faces changes nothing but the side.
+        assert_eq!(lean_after(60, -444, 0, -1), level);
+    }
+
+    #[test]
+    fn the_lean_swings_without_a_jump_through_a_flight() {
+        /// A tick of the flight: the lean it ends on, which it must reach
+        /// from `last` without a jump.
+        fn step(cast: &mut Cast, s: &mut State, t: i64, last: f32) -> f32 {
+            pilot(cast, s, t, &[]);
+            let track = cast.pilot().unwrap();
+            let (from, to) = (
+                track.lean(0., false).unwrap(),
+                track.lean(1., false).unwrap(),
+            );
+            assert!(
+                (from - last).abs() < 1e-6,
+                "tick {t} starts where the last ended"
+            );
+            assert!((to - from).abs() < 0.12, "tick {t} swings by {}", to - from);
+            to
+        }
+        let mut s = state();
+        let mut cast = Cast::default();
+        s.player.grounded_platform_id = Some("deck".into());
+        pilot(&mut cast, &mut s, 0, &[]);
+        assert_eq!(cast.pilot().unwrap().lean(1., false), None, "on its feet");
+        s.player.grounded_platform_id = None;
+        // Up off the deck, away to the right, and round to the left.
+        (s.player.body.vx, s.player.body.vy) = (0, -500);
+        let mut lean = (1..20).fold(0., |lean, t| step(&mut cast, &mut s, t, lean));
+        (s.player.body.vx, s.player.body.vy) = (444, 0);
+        lean = (20..60).fold(lean, |lean, t| step(&mut cast, &mut s, t, lean));
+        assert!(lean > 0.5);
+        // A turn mirrors the drawing, and the lean with it: the body keeps
+        // its tilt on the glass.
+        s.player.facing = -1;
+        lean = (60..100).fold(-lean, |lean, t| step(&mut cast, &mut s, t, lean));
+        assert!(lean < -0.1, "flying backwards it leans back: {lean}");
+    }
+
+    #[test]
+    fn a_bird_straightens_up_to_land_and_tumbles_head_over_heels() {
+        let mut s = state();
+        let mut cast = Cast::default();
+        (s.player.body.vx, s.player.body.vy) = (300, 400);
+        s.player.body.y = 100 * 256;
+        for t in 0..40 {
+            pilot(&mut cast, &mut s, t, &[]);
+        }
+        let high = cast.pilot().unwrap().lean(1., false).unwrap();
+        // A deck comes up five pixels under its feet.
+        s.world.platforms = vec![Perch {
+            id: "deck".into(),
+            phase: Motion::Static,
+            tick: 0,
+            rect: [0, 130, 256, 8],
+            collidable: true,
+        }];
+        for t in 40..80 {
+            pilot(&mut cast, &mut s, t, &[]);
+        }
+        let low = cast.pilot().unwrap().lean(1., false).unwrap();
+        assert!(
+            high > 0.5 && low.abs() < 0.15,
+            "from {high} it flares to {low}"
+        );
+
+        s.player.lava_phase = Lava::Sink;
+        let mut turned = 0.;
+        for t in 80..80 + TUMBLE {
+            assert_eq!(pilot(&mut cast, &mut s, t, &[]).0, 178);
+            let track = cast.pilot().unwrap();
+            let (from, to) = (
+                track.lean(0., false).unwrap(),
+                track.lean(1., false).unwrap(),
+            );
+            assert!((to - from - TAU / TUMBLE as f32).abs() < 1e-4);
+            turned += to - from;
+        }
+        assert!((turned - TAU).abs() < 1e-3);
+        assert_eq!(cast.pilot().unwrap().lean(0.5, true), None);
     }
 
     #[test]

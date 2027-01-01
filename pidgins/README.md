@@ -38,7 +38,7 @@ cargo xtask audit
 cargo test --locked --release --lib
 ```
 
-The audit checks for all 55 runtime resources. If the artwork is missing, check that `assets/art/birds/flight0.webp` exists and that there is only one `art` folder in the path.
+The audit checks for all 56 runtime resources. If the artwork is missing, check that `assets/art/birds/flight0.webp` exists and that there is only one `art` folder in the path.
 
 | Target | Build from source |
 | --- | --- |

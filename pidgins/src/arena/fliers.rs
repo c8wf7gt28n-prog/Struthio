@@ -280,11 +280,15 @@ impl View<'_> {
                 }
             }
             let (px, py) = (x * K, self.top + cy * K);
+            // A boss keeps the poses of its own choreography as painted.
+            let lean = track
+                .filter(|_| !entrance && !boss)
+                .and_then(|track| track.lean(alpha, self.still));
             if pilot.is_some() {
-                self.art.pilot(frame, px, py, size * K, flip);
+                self.art.pilot(frame, px, py, size * K, flip, lean);
             } else {
                 self.art
-                    .flying_bird(role, frame, px, py, size * K, flip, WHITE);
+                    .flying_bird(role, frame, px, py, size * K, flip, lean);
             }
             if let Some(phase) = beat {
                 self.crest(s, x, cy, d, phase);

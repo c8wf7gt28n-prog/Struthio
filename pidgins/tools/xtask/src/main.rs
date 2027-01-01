@@ -174,6 +174,9 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result {
     }
     Ok(())
 }
+/// The files the game is built from: art, sound, words and the world.
+const RESOURCES: usize = 56;
+
 fn assets() -> Result<Vec<PathBuf>> {
     for group in ["birds", "backgrounds", "arena"] {
         let folder = Path::new("assets/art").join(group);
@@ -189,8 +192,8 @@ fn assets() -> Result<Vec<PathBuf>> {
     walk(Path::new("assets"), &mut files)?;
     files.retain(|p| p.extension() != Some(OsStr::new("txt")) && !p.ends_with("icon-512.png"));
     files.sort();
-    if files.len() != 55 {
-        return Err(format!("Expected 55 game resources, found {}", files.len()).into());
+    if files.len() != RESOURCES {
+        return Err(format!("Expected {RESOURCES} game resources, found {}", files.len()).into());
     }
     Ok(files)
 }
@@ -295,7 +298,7 @@ fn audit() -> Result {
         }
     }
     println!(
-        "{rust} first-party Rust files. 55 runtime resources. No legacy implementation files."
+        "{rust} first-party Rust files. {RESOURCES} runtime resources. No legacy implementation files."
     );
     println!(
         "PIDGINS {} in the game, its tools and both phone projects.",

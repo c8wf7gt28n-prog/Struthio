@@ -1,11 +1,12 @@
 //! The flight art is rendered offline into independent role sheets.
 //! Keep only four regular roles, one boss, one extra character and two active
 //! portrait banks resident. The icon grid lets the Book show everyone at once.
-use super::{blit, texture, POSES};
+use super::{blit, texture, turned, POSES};
 use ::image::RgbaImage;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 use std::num::NonZeroU32;
+use std::sync::LazyLock;
 
 macro_rules! pages {
     ($name:literal, $($id:literal),+) => { [$(include_bytes!(concat!("../../assets/art/birds/", $name, $id, ".webp")) as &[u8]),+] }
@@ -58,17 +59,24 @@ fn cell(index: usize, columns: usize, size: f32) -> Rect {
     )
 }
 
+/// How a pose carries the body, as the studio drew it: the body's turn from
+/// the attitude of the flight illustration, clockwise in radians, then where
+/// the chest rests in a cell of 96 and the scale of the painting there.
+type Carriage = [f32; 4];
+static CARRIAGE: LazyLock<[Carriage; POSE_COUNT]> = LazyLock::new(|| {
+    let rows: Vec<Carriage> =
+        serde_json::from_slice(include_bytes!("../../assets/art/birds/carriage.json"))
+            .expect("the carriage of the poses");
+    rows.try_into().expect("a carriage for every pose")
+});
+
 // A spread wing needs a wider atlas crop than a folded one, so a flying
 // pose is drawn smaller in its cell than a standing one. Restore the bird's
 // scale about the same actor center on takeoff, in the arena and in the
 // Book alike. Only the visible quad grows, so the physical contacts and
 // the camera remain unchanged.
 fn spread(index: usize) -> f32 {
-    match index {
-        4..=30 | 39..=41 | 45..=47 | 50..=53 | 62..=65 => 0.1265 / 0.085,
-        54..=56 => 0.1265 / 0.078,
-        _ => 1.,
-    }
+    CARRIAGE[0][3] / CARRIAGE[index][3]
 }
 fn flight_bounds(index: usize, rect: Rect) -> Rect {
     let factor = spread(index);
@@ -77,6 +85,30 @@ fn flight_bounds(index: usize, rect: Rect) -> Rect {
         rect.y - rect.h * (factor - 1.) * 0.5,
         rect.w * factor,
         rect.h * factor,
+    )
+}
+
+/// Where a drawing goes for a bird in the air that leans `lean` radians
+/// forward from upright: its box, its turn about the chest, and the chest.
+/// The chest stays where a standing bird's is, whatever the pose, so a body
+/// neither jumps nor tips over as one drawing follows another.
+fn aloft(index: usize, rect: Rect, flip: bool, lean: f32) -> (Rect, f32, Vec2) {
+    let [upright, rest_x, rest_y, standing] = CARRIAGE[0];
+    let [turn, x, y, scale] = CARRIAGE[index];
+    let side = |x: f32| if flip { 96. - x } else { x };
+    let unit = rect.w / 96.;
+    let grown = unit * standing / scale;
+    let chest = rect.point() + vec2(side(rest_x), rest_y) * unit;
+    let turn = upright + lean - turn;
+    (
+        Rect::new(
+            chest.x - side(x) * grown,
+            chest.y - y * grown,
+            96. * grown,
+            96. * grown,
+        ),
+        if flip { -turn } else { turn },
+        chest,
     )
 }
 
@@ -188,6 +220,11 @@ impl Birds {
             icons: texture(ICONS),
         }
     }
+    /// A bird in `rect`, the box of a standing pose. One in the air that
+    /// leans `lean` radians forward from upright is turned about its chest
+    /// to carry its body so. Without a lean a pose is drawn as it was
+    /// painted.
+    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
         role: usize,
@@ -196,6 +233,7 @@ impl Birds {
         flip: bool,
         tint: Color,
         setting: Setting,
+        lean: Option<f32>,
     ) {
         // The large title and gallery poses use the full portrait master.
         if setting == Setting::Page && matches!(frame, 194 | 195) {
@@ -214,7 +252,13 @@ impl Birds {
         let tex = &page.as_ref().unwrap().1;
         let index = pose(frame);
         let src = cell(index, 9, tex.width() / 9.);
-        let rect = flight_bounds(index, rect);
+        let (rect, turn, chest) = match lean {
+            Some(lean) => aloft(index, rect, flip, lean),
+            None => (flight_bounds(index, rect), 0., rect.center()),
+        };
+        let put = |tex: &Texture2D, by: Vec2, tint: Color| {
+            turned(tex, src, rect.offset(by), flip, tint, turn, chest + by)
+        };
         let faded = |color: Color| Color::new(color.r, color.g, color.b, color.a * tint.a);
         // A narrow contact rim on the scenery side of the silhouette. A
         // painting has no ink line of its own, so the rim is a firm one.
@@ -233,14 +277,13 @@ impl Birds {
                 (0., -0.82 * d),
                 (0., 1.35 * d),
             ] {
-                let rect = Rect::new(rect.x + x, rect.y + y, rect.w, rect.h);
-                blit(outline, Some(src), rect, flip, faded(RIM));
+                put(outline, vec2(x, y), faded(RIM));
             }
         }
         if setting == Setting::Pilot {
-            blit(&self.edge, Some(src), rect, flip, faded(EDGE));
+            put(&self.edge, Vec2::ZERO, faded(EDGE));
         }
-        blit(tex, Some(src), rect, flip, tint)
+        put(tex, Vec2::ZERO, tint)
     }
     pub fn portrait(&self, role: usize, row: usize, rect: Rect, flip: bool, tint: Color) {
         debug_assert!(role < 10 && row < PORTRAITS);

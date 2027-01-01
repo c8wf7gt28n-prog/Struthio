@@ -99,6 +99,10 @@ impl Film {
 }
 
 impl Action {
+    /// How the pose carries the body, whichever bird is drawn in it.
+    pub(crate) fn carriage(&self) -> [f64; 4] {
+        joints::Skeleton::new(self).carriage()
+    }
     /// The pose, drawn from the role's own plate.
     pub(crate) fn draw(&self, role: Role, side: usize, ss: usize) -> Vec<u8> {
         let size = ss * side;
