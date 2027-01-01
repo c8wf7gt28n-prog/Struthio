@@ -1,19 +1,21 @@
 //! STRUTHIO on an iPhone or an iPad, straight on Apple's own frameworks.
 //!
-//! | module    | what it is                                                           |
-//! |-----------|----------------------------------------------------------------------|
-//! | `scene`   | the app and its window: how iOS starts it, hides it and shows it again |
-//! | `stage`   | the view it is played on: fingers and keys go in, pictures come out  |
-//! | `picture` | the game's picture, in a form that the screen takes                  |
-//! | `keys`    | the keys of a keyboard                                               |
-//! | `pads`    | game controllers                                                     |
-//! | `device`  | what the device does for the game: a shake, a word, a picture to keep |
+//! | module     | what it is                                                               |
+//! |------------|--------------------------------------------------------------------------|
+//! | `theatre`  | the app and its window: how iOS starts it, hides it and shows it again   |
+//! | `stage`    | the view it is played on: fingers and keys go in, pictures come out      |
+//! | `printer`  | the game's pictures, in a form that the screen takes                     |
+//! | `keys`     | the keys of a keyboard                                                   |
+//! | `gamepads` | game controllers                                                         |
+//! | `handset`  | what the phone does for the game: a shake, a word, a picture to keep     |
+//! | `session`  | how iOS shares out the loudspeaker                                       |
 #![allow(unsafe_code)] // iOS is spoken to, and answers, in Objective-C.
-mod device;
+mod gamepads;
+mod handset;
 mod keys;
-mod pads;
-mod picture;
-mod scene;
+mod printer;
+mod session;
 mod stage;
+mod theatre;
 
-pub use scene::run;
+pub use theatre::run;

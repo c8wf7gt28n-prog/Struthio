@@ -1,8 +1,18 @@
 //! A keyboard, for those who play on an iPad that has one.
-use objc2_ui_kit::UIKeyboardHIDUsage;
+use objc2_ui_kit::{UIKey, UIKeyboardHIDUsage};
+use struthio::host::Signal;
 
-/// The game's name for a key, if it uses it.
-pub fn name_of(key: UIKeyboardHIDUsage) -> Option<&'static str> {
+/// What to tell the game of a key, if it uses it.
+pub fn press(key: &UIKey, down: bool) -> Option<Signal> {
+    Some(Signal::Key {
+        code: name_of(key.keyCode())?.to_string(),
+        down,
+        repeat: false,
+    })
+}
+
+/// The game's name for a key.
+fn name_of(key: UIKeyboardHIDUsage) -> Option<&'static str> {
     Some(match key {
         UIKeyboardHIDUsage::KeyboardLeftArrow => "ArrowLeft",
         UIKeyboardHIDUsage::KeyboardRightArrow => "ArrowRight",

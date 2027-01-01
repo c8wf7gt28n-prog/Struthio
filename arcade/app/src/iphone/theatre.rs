@@ -1,20 +1,16 @@
 //! The app and its window, as iOS starts them, hides them and shows them again.
 use super::stage::Stage;
 use objc2::rc::{Allocated, Retained};
-
 use objc2::{
     ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class,
     msg_send,
 };
-
 use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
-
 use objc2_ui_kit::{
     UIApplication, UIApplicationDelegate, UIRectEdge, UIResponder, UIScene,
     UISceneConnectionOptions, UISceneDelegate, UISceneSession,
     UIViewController, UIWindow, UIWindowScene, UIWindowSceneDelegate,
 };
-
 use std::cell::RefCell;
 
 /// Runs the app. iOS never lets it return.
@@ -22,7 +18,7 @@ pub fn run() -> ! {
     let main_thread =
         MainThreadMarker::new().expect("a program starts on its main thread");
     // `Info.plist` names this class, and iOS looks for it by its name.
-    let _ = Scene::class();
+    let _ = Theatre::class();
     UIApplication::main(
         None,
         Some(&NSString::from_class(App::class())),
@@ -31,7 +27,7 @@ pub fn run() -> ! {
 }
 
 define_class!(
-    /// The app has nothing to do itself: its one scene does it all.
+    /// The app has nothing to do itself: its one theatre does it all.
     // SAFETY: a responder asks nothing of its subclasses, and this one has no
     // `Drop`.
     #[unsafe(super(UIResponder, NSObject))]
@@ -46,22 +42,23 @@ define_class!(
     unsafe impl UIApplicationDelegate for App {}
 );
 
-/// What a scene holds while it is there.
-struct Show {
+/// What a theatre holds from the start to the end.
+struct Performance {
     window: Retained<UIWindow>,
     stage: Retained<Stage>,
 }
 
 define_class!(
+    /// What iOS calls a scene: a window of the app, which comes and goes.
     // SAFETY: a responder asks nothing of its subclasses, and this one has no
     // `Drop`.
     #[unsafe(super(UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "StruthioScene"]
-    #[ivars = RefCell<Option<Show>>]
-    struct Scene;
+    #[ivars = RefCell<Option<Performance>>]
+    struct Theatre;
 
-    impl Scene {
+    impl Theatre {
         #[unsafe(method_id(init))]
         fn init(this: Allocated<Self>) -> Retained<Self> {
             let this = this.set_ivars(RefCell::new(None));
@@ -71,22 +68,30 @@ define_class!(
     }
 
     // SAFETY: there is nothing to it.
-    unsafe impl NSObjectProtocol for Scene {}
+    unsafe impl NSObjectProtocol for Theatre {}
 
     // SAFETY: the methods are named and typed as Apple documents them.
-    unsafe impl UISceneDelegate for Scene {
+    unsafe impl UISceneDelegate for Theatre {
         #[unsafe(method(scene:willConnectToSession:options:))]
-        fn starts(&self, scene: &UIScene, _session: &UISceneSession, _options: &UISceneConnectionOptions) {
-            let Some(scene) = scene.downcast_ref::<UIWindowScene>() else { return };
+        fn starts(
+            &self,
+            scene: &UIScene,
+            _session: &UISceneSession,
+            _options: &UISceneConnectionOptions,
+        ) {
+            let Some(scene) = scene.downcast_ref::<UIWindowScene>() else {
+                return;
+            };
             let main_thread = self.mtm();
-            let window = UIWindow::initWithWindowScene(UIWindow::alloc(main_thread), scene);
+            let window = UIWindow::alloc(main_thread);
+            let window = UIWindow::initWithWindowScene(window, scene);
             let controller = Controller::new(main_thread);
             let stage = Stage::new(&controller, main_thread);
             controller.setView(Some(&stage));
             window.setRootViewController(Some(&controller));
             window.makeKeyAndVisible();
             stage.becomeFirstResponder();
-            *self.ivars().borrow_mut() = Some(Show { window, stage });
+            *self.ivars().borrow_mut() = Some(Performance { window, stage });
         }
 
         #[unsafe(method(sceneWillEnterForeground:))]
@@ -111,7 +116,7 @@ define_class!(
 
         #[unsafe(method(sceneDidDisconnect:))]
         fn ends(&self, _scene: &UIScene) {
-            if let Some(Show { window, stage }) = self.ivars().take() {
+            if let Some(Performance { window, stage }) = self.ivars().take() {
                 stage.strike();
                 window.setRootViewController(None);
             }
@@ -119,15 +124,14 @@ define_class!(
     }
 
     // SAFETY: every method of it may be left out.
-    unsafe impl UIWindowSceneDelegate for Scene {}
+    unsafe impl UIWindowSceneDelegate for Theatre {}
 );
 
-impl Scene {
+impl Theatre {
     fn with_the_stage(&self, act: impl FnOnce(&Stage)) {
         // iOS may call again before it returns from a call: nothing is borrowed
         // meanwhile.
-        let stage =
-            self.ivars().borrow().as_ref().map(|show| show.stage.clone());
+        let stage = self.ivars().borrow().as_ref().map(|on| on.stage.clone());
         if let Some(stage) = stage {
             act(&stage);
         }

@@ -129,7 +129,10 @@ bind_java_type! {
 bind_java_type! {
     pub VibrationEffect => android.os.VibrationEffect,
     methods {
-        static fn create_one_shot(milliseconds: jlong, amplitude: jint) -> VibrationEffect,
+        static fn create_one_shot(
+            milliseconds: jlong,
+            amplitude: jint,
+        ) -> VibrationEffect,
         static fn create_predefined(effect: jint) -> VibrationEffect,
     },
 }
@@ -145,7 +148,11 @@ bind_java_type! {
     pub GlobalSettings => android.provider.Settings::Global,
     type_map { ContentResolver => android.content.ContentResolver },
     methods {
-        static fn get_float(resolver: ContentResolver, name: JString, otherwise: jfloat) -> jfloat,
+        static fn get_float(
+            resolver: ContentResolver,
+            name: JString,
+            otherwise: jfloat,
+        ) -> jfloat,
     },
 }
 
@@ -160,7 +167,10 @@ bind_java_type! {
     },
     methods {
         non_null fn insert(into: Uri, values: ContentValues) -> Uri,
-        non_null fn open_file_descriptor(uri: Uri, mode: JString) -> ParcelFileDescriptor,
+        non_null fn open_file_descriptor(
+            uri: Uri,
+            mode: JString,
+        ) -> ParcelFileDescriptor,
     },
 }
 
@@ -219,7 +229,10 @@ bind_java_type! {
     },
     methods {
         fn add_flags(flags: jint) -> Intent,
-        static fn create_chooser(target: Intent, title: JCharSequence) -> Intent,
+        static fn create_chooser(
+            target: Intent,
+            title: JCharSequence,
+        ) -> Intent,
         fn put_extra(name: JString, value: Parcelable) -> Intent,
         fn set_type(kind: JString) -> Intent,
     },

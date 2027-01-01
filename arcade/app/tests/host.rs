@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use struthio::gfx::Surface;
 use struthio::host::{FRAME_WIDTH, Phase, Signal, Tool};
-use struthio_app::shell::{Phone, Shell};
+use struthio_app::host::{Host, Phone, Shake};
 use struthio_app::sound::Mixer;
 
 /// Writes down what the game asked of it.
@@ -14,8 +14,8 @@ use struthio_app::sound::Mixer;
 struct Notebook(Rc<RefCell<Vec<String>>>);
 
 impl Phone for Notebook {
-    fn buzz(&self, ms: u16) {
-        self.0.borrow_mut().push(format!("buzz {ms}"));
+    fn shake(&self, shake: Shake) {
+        self.0.borrow_mut().push(format!("shake {shake:?}"));
     }
 
     fn announce(&self, words: &str) {
@@ -33,7 +33,7 @@ impl Phone for Notebook {
 
 /// An app that runs at sixty frames a second, faster than time.
 struct App {
-    shell: Shell<Notebook>,
+    host: Host<Notebook>,
     mixer: Mixer,
     notes: Notebook,
     frames: u32,
@@ -47,10 +47,10 @@ struct App {
 impl App {
     fn open(folder: &Path) -> App {
         let notes = Notebook::default();
-        let (mut shell, mixer) = Shell::open(folder, false, notes.clone());
-        shell.tell(Signal::Room { width: 390.0, height: 844.0 });
+        let (mut host, mixer) = Host::open(folder, false, notes.clone());
+        host.tell(Signal::Room { width: 390.0, height: 844.0 });
         App {
-            shell,
+            host,
             mixer,
             notes,
             frames: 0,
@@ -65,7 +65,7 @@ impl App {
             self.frames += 1;
             let (height, fewest_rows) =
                 (&mut self.height, &mut self.fewest_rows);
-            self.shell.turn(f64::from(self.frames) * 1000.0 / 60.0, |frame| {
+            self.host.turn(f64::from(self.frames) * 1000.0 / 60.0, |frame| {
                 assert_eq!(frame.picture.width(), FRAME_WIDTH);
                 *height = frame.picture.height();
                 *fewest_rows = frame.fresh_rows.min(*fewest_rows);
@@ -80,13 +80,7 @@ impl App {
     }
 
     fn finger(&mut self, id: u32, phase: Phase, x: f32, y: f32) {
-        self.shell.tell(Signal::Pointer {
-            id,
-            phase,
-            tool: Tool::Finger,
-            x,
-            y,
-        });
+        self.host.tell(Signal::Pointer { id, phase, tool: Tool::Finger, x, y });
     }
 
     fn tap(&mut self, (x, y): (f32, f32)) {
@@ -98,7 +92,7 @@ impl App {
 
     fn press(&mut self, code: &str) {
         for down in [true, false] {
-            self.shell.tell(Signal::Key {
+            self.host.tell(Signal::Key {
                 code: code.to_string(),
                 down,
                 repeat: false,
@@ -122,7 +116,7 @@ impl App {
 
 fn folder(name: &str) -> PathBuf {
     let folder = std::env::temp_dir()
-        .join(format!("struthio-shell-{}-{name}", std::process::id()));
+        .join(format!("struthio-host-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     folder
 }
@@ -149,7 +143,7 @@ fn a_run_is_played_put_away_and_taken_up_again() {
     for _ in 0..12 {
         app.tap(LEFT_WING);
     }
-    app.shell.look_away();
+    app.host.look_away();
     assert!(app.said("PAUSED"));
     drop(app);
 

@@ -5,13 +5,14 @@ use struthio::gfx::{Pixel, Surface};
 /// The colour of everything around the picture.
 pub use struthio::ui::palette::NIGHT;
 
-/// One of the rows `above` a picture. Row 0 is the first of the screen.
+/// Row `y` of the `above` rows over a picture. Row 0 is the first of the
+/// screen. They grow lighter as the square of the way down.
 pub fn row(
     picture: &Surface,
-    row: usize,
+    y: usize,
     above: usize,
 ) -> impl Iterator<Item = Pixel> {
-    let light = (255 * row * row / (above * above)) as u32;
+    let light = (255 * y * y / (above * above)) as u32;
     picture.row(0).iter().map(move |pixel| mix(NIGHT, *pixel, light))
 }
 
