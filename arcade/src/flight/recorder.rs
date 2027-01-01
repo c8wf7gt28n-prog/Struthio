@@ -232,6 +232,31 @@ mod tests {
     }
 
     #[test]
+    fn a_record_wound_back_and_flown_again_is_the_record_it_was() {
+        let (mut state, mut recorder) = (State::new(8), Recorder::new(8));
+        let inputs: Vec<Input> =
+            wander(8).take(4 * SNAPSHOT_TICKS + 1).collect();
+        for input in &inputs {
+            recorder.step(&mut state, input);
+        }
+        let held = |recorder: &Recorder| {
+            let snapshots = recorder.snapshots.iter().map(|s| s.tick);
+            (snapshots.collect::<Vec<_>>(), recorder.big_moments.clone())
+        };
+        let (snapshots, big_moments) = held(&recorder);
+        // To the very tick of each snapshot, and of each big moment.
+        for tick in snapshots.iter().chain(&big_moments).copied() {
+            let mut state = recorder.state_before(tick).expect("in reach");
+            let mut again = recorder.clone();
+            again.wind_back(tick, &state);
+            for input in &inputs[tick..] {
+                again.step(&mut state, input);
+            }
+            assert_eq!(held(&again), held(&recorder), "wound back to {tick}");
+        }
+    }
+
+    #[test]
     fn a_run_joined_in_the_middle_is_no_flight() {
         let mut state = State::new(8);
         for input in wander(8).take(500) {
