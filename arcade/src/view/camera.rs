@@ -24,12 +24,10 @@
 //! ```
 use super::steady;
 use crate::sim::State;
-use crate::sim::rules::BIRD;
+use crate::sim::rules::{BIRD, PIXEL};
 use crate::sim::tower::TOP_Y;
 use std::ops::RangeInclusive;
 
-/// Subpixels to a pixel of the rules.
-const PIXEL: i64 = 256;
 /// Frame pixels to a pixel of the rules, across and down.
 pub const ACROSS: i64 = 3;
 pub const DOWN: i64 = 6;

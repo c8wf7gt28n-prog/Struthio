@@ -4,6 +4,7 @@ use crate::art::islands::Islands;
 use crate::gfx::colour::{dimmed, mix, of_255, rgb};
 use crate::gfx::{Pixel, Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
+use crate::sim::rules::WORLD_WIDTH;
 use crate::sim::tower::{ISLANDS, TOP_Y};
 
 /// The panes, from the foot of the tower to its summit.
@@ -25,13 +26,12 @@ const DARKEST: f32 = 0.7;
 /// width at the edge, and its rows.
 const TIP: (f32, f32, f32) = (383.5, 6.5, 22.0);
 
-/// The world is this wide, in its own pixels, wraps around, and ends this far
-/// down.
-const WORLD_WIDTH: f32 = 256.0;
+/// The world is this wide, in its own pixels, and ends this far down.
+const WORLD_WIDE: f32 = WORLD_WIDTH as f32;
 const FOOT_Y: f32 = 360.0;
 const WORLD_HEIGHT: f32 = FOOT_Y - TOP_Y as f32;
 /// Columns of the frame to a pixel of the world.
-const COLUMNS_A_PIXEL: f32 = FRAME_WIDTH as f32 / WORLD_WIDTH;
+const COLUMNS_A_PIXEL: f32 = FRAME_WIDTH as f32 / WORLD_WIDE;
 /// No bird gets this far in a tick, in pixels of the world: one that does was
 /// put there.
 const CARRIED: f32 = 24.0;
@@ -89,7 +89,7 @@ impl Glass {
         let climbed = (FOOT_Y - y) / WORLD_HEIGHT * PANES as f32;
         let pane =
             self.panes.get(climbed as usize).filter(|_| climbed >= 0.0)?;
-        let across = x.rem_euclid(WORLD_WIDTH) / WORLD_WIDTH * pane.w as f32;
+        let across = x.rem_euclid(WORLD_WIDE) / WORLD_WIDE * pane.w as f32;
         Some((
             climbed as usize,
             [across, (1.0 - climbed.fract()) * pane.h as f32],
@@ -212,9 +212,9 @@ pub fn follow(
     share: f32,
     mut caught: impl FnMut([f32; 2]),
 ) -> [f32; 2] {
-    let half = WORLD_WIDTH / 2.0;
+    let half = WORLD_WIDE / 2.0;
     let way = [
-        (bird[0] - lamp[0] + half).rem_euclid(WORLD_WIDTH) - half,
+        (bird[0] - lamp[0] + half).rem_euclid(WORLD_WIDE) - half,
         bird[1] - lamp[1],
     ];
     if way[0].abs().max(way[1].abs()) > CARRIED {

@@ -9,6 +9,7 @@ use crate::host::Request;
 use crate::save::Settings;
 use crate::sim::State;
 use crate::sim::event::Event;
+use crate::sim::state::PLAYER;
 use crate::ui::Hud;
 use crate::ui::banner::Banner;
 use crate::view::fx::Effects;
@@ -169,7 +170,7 @@ impl Show {
 fn buzz_ms(event: &Event) -> u16 {
     match event {
         Event::Ring { .. } => 8,
-        Event::JoustClash { a: 0, .. } | Event::JoustClash { b: 0, .. } => 12,
+        Event::JoustClash { a: PLAYER, .. } => 12,
         Event::JoustWin { .. } => 25,
         Event::RoundClear { .. } => 60,
         Event::PlayerDeath(_) => 70,

@@ -6,9 +6,9 @@
 //! frames fall among the ticks. What is left over is kept as near to a whole
 //! tick as the frames allow, so that what the player did is seen at once: on
 //! a screen of sixty frames a second each frame shows the very tick it flew.
+use crate::sim::rules::TICKS_PER_SECOND;
 
-/// The rules count time in ticks, sixty to the second.
-const TICK_MS: f64 = 1000.0 / 60.0;
+const TICK_MS: f64 = 1000.0 / TICKS_PER_SECOND as f64;
 /// A late frame catches up by this many ticks at most; time beyond that is let
 /// go.
 const MOST_TICKS_A_FRAME: u32 = 5;

@@ -3,6 +3,7 @@
 //!
 //! The world is 256 px wide and wraps. `y` grows downwards: the ground is at
 //! 336 and the moon far below zero.
+use super::rules::WORLD_WIDTH;
 use super::state::{Class, Platform};
 
 pub const GROUND_Y: i64 = 336;
@@ -62,10 +63,10 @@ impl Island {
         let out = if tick < half {
             ease(tick, half)
         } else {
-            256 - ease(tick - half, half)
+            FULL - ease(tick - half, half)
         };
         let mut rect = self.rect;
-        rect[axis as usize] += reach * 2 * out / 256 - reach;
+        rect[axis as usize] += reach * 2 * out / FULL - reach;
         Platform { tick, rect }
     }
 
@@ -84,11 +85,14 @@ impl Island {
     }
 }
 
-/// The way gone after `age` of `whole` ticks, in parts of 256: it sets off
-/// gently and arrives gently.
+/// A whole way, in the parts it is counted in.
+const FULL: i64 = 256;
+
+/// The part of its way gone after `age` of `whole` ticks: it sets off gently
+/// and arrives gently.
 fn ease(age: i64, whole: i64) -> i64 {
-    let way = age * 256 / whole;
-    way * way * (3 * 256 - 2 * way) / (256 * 256)
+    let way = age * FULL / whole;
+    way * way * (3 * FULL - 2 * way) / (FULL * FULL)
 }
 
 /// A row of the table below: its name; x, y and width; the art it wears, and
@@ -123,7 +127,7 @@ pub const ISLAND_COUNT: usize = 43;
 
 #[rustfmt::skip]
 pub static ISLANDS: [Island; ISLAND_COUNT] = [
-    Island { id: "GROUND", rect: [0, GROUND_Y, 256, 16], look: 0,
+    Island { id: "GROUND", rect: [0, GROUND_Y, WORLD_WIDTH, 16], look: 0,
              mirror: false, swing: STILL },
     // 1 Launch pad: low perches either side of the grid floor.
     island("T01", [ 14,   284, 56], 5, PLAIN,    STILL),
@@ -265,7 +269,7 @@ pub fn spawn_point(island: usize) -> [i64; 2] {
     const FEET: i64 = super::rules::BIRD.bottom;
     match ISLANDS.get(island) {
         Some(Island { rect: [x, y, w, _], .. }) if island != GROUND => {
-            [(x + w / 2 - 14).rem_euclid(256), y - FEET]
+            [(x + w / 2 - 14).rem_euclid(WORLD_WIDTH), y - FEET]
         }
         _ => [32, GROUND_Y - FEET],
     }

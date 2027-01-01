@@ -17,7 +17,7 @@ use crate::gfx::colour::{dimmed, rgb};
 use crate::gfx::{Pixel, Point, Surface, chance};
 use crate::sim::State;
 use crate::sim::event::{Award, Death, Event};
-use crate::sim::rules::BIRD;
+use crate::sim::rules::{BIRD, PIXEL};
 use crate::sim::state::{Body, Flap, Side};
 use crate::sim::tower::GOLD_RING;
 use air::{Drift, Flock, Sight, Throw, way};
@@ -599,7 +599,7 @@ struct Rider {
 
 /// The middle of a body.
 fn middle(body: &Body) -> Point {
-    let half = |near: i64, far: i64| (near + far) * 256 / 2;
+    let half = |near: i64, far: i64| (near + far) * PIXEL / 2;
     painted_at([
         body.x + half(BIRD.left, BIRD.right),
         body.y + half(BIRD.top, BIRD.bottom),
@@ -608,18 +608,18 @@ fn middle(body: &Body) -> Point {
 
 /// Under the feet of a body, a little above the ground.
 fn feet(body: &Body) -> Point {
-    let half = (BIRD.left + BIRD.right) * 256 / 2;
-    painted_at([body.x + half, body.y + (BIRD.bottom - 1) * 256])
+    let half = (BIRD.left + BIRD.right) * PIXEL / 2;
+    painted_at([body.x + half, body.y + (BIRD.bottom - 1) * PIXEL])
 }
 
 /// Where a pixel of the rules is painted.
 fn painted(pixel: [i64; 2]) -> Point {
-    painted_at(pixel.map(|at| at * 256))
+    painted_at(pixel.map(|at| at * PIXEL))
 }
 
 /// Where a place of the rules, in subpixels, is painted.
 fn painted_at([x, y]: [i64; 2]) -> Point {
-    [(x * ACROSS) as f32 / 256.0, (y * DOWN) as f32 / 256.0]
+    [(x * ACROSS) as f32 / PIXEL as f32, (y * DOWN) as f32 / PIXEL as f32]
 }
 
 #[cfg(test)]

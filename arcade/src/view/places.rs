@@ -7,11 +7,12 @@ use super::camera::View;
 use super::steady::{self, Spot};
 use crate::sim::State;
 use crate::sim::physics::{WRAP, short_way};
+use crate::sim::rules::PIXEL;
 use crate::sim::tower::ISLAND_COUNT;
 
 /// Nothing flies this far in a tick, across or down, in subpixels: it was put
 /// there, as a player is who comes back to life, and is not shown on the way.
-const LEAP: i64 = 16 * 256;
+const LEAP: i64 = 16 * PIXEL;
 
 /// Where everything is at one moment.
 #[derive(Clone, PartialEq, Eq, Debug)]

@@ -121,7 +121,7 @@ pub struct Player {
 impl Player {
     pub fn at([x, y]: [i64; 2]) -> Player {
         Player {
-            body: Body { x: x * 256, y: y * 256, vx: 0, vy: 0 },
+            body: Body { x: x * PIXEL, y: y * PIXEL, vx: 0, vy: 0 },
             grounded: None,
             facing: 1,
             wing: WING_MAX,
@@ -142,6 +142,10 @@ impl Player {
         self.invulnerable <= SHIMMER
     }
 }
+
+/// The player's number among the riders. The rivals' begin at 1, so the player
+/// is always the first of two that clash.
+pub const PLAYER: i64 = 0;
 
 /// A rival, its fallen rider, or its egg.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

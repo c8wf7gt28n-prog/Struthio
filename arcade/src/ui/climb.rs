@@ -13,6 +13,7 @@ use crate::flight::{Mark, Marked, Profile};
 use crate::gfx::colour::{mix, scaled};
 use crate::gfx::plane::{distance_to_line, from_to, length_of};
 use crate::gfx::{Pixel, Point, Rect, Stamp, Surface, Typeface};
+use crate::sim::rules::TICKS_PER_SECOND;
 
 static SMALL: Typeface = Typeface::light(18);
 static COUNTS: Typeface = Typeface::light(21);
@@ -47,8 +48,6 @@ const LINE_ROWS: i32 = 2;
 const DASH: i32 = 5;
 const DASHES_APART: i32 = 12;
 const NAME_GAP: i32 = 12;
-/// The rules count sixty ticks to the second.
-const TICKS_PER_SECOND: usize = 60;
 
 /// From the middle of a ring's hoop to the middle of its band, half of that,
 /// and the reach of a fall's cross.
@@ -246,7 +245,7 @@ fn plural(count: usize, name: &str) -> String {
 
 /// Ticks as minutes and seconds.
 fn clock_time(ticks: usize) -> String {
-    let seconds = ticks / TICKS_PER_SECOND;
+    let seconds = ticks / TICKS_PER_SECOND as usize;
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 

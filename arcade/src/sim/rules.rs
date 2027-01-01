@@ -1,6 +1,13 @@
-//! The rulebook. Lengths are subpixels (256 to the pixel), times are ticks
-//! (60 to the second), unless a name says otherwise.
+//! The rulebook. Lengths are in subpixels and times in ticks, unless a name
+//! says otherwise.
 use std::ops::RangeInclusive;
+
+// The measures.
+/// Subpixels to a pixel.
+pub const PIXEL: i64 = 256;
+/// Pixels round the world: the right edge of the tower meets the left.
+pub const WORLD_WIDTH: i64 = 256;
+pub const TICKS_PER_SECOND: i64 = 60;
 
 pub const START_LIVES: i64 = 11;
 pub const MAX_LIVES: i64 = 11;
@@ -33,8 +40,8 @@ pub const ONE_WING_PUSH: i64 = 210;
 pub const LATE_WING_LIFT: i64 = 96;
 
 // The dart: a dive at the nearest rival below and ahead.
-pub const DART_REACH: i64 = 72 * 256;
-pub const DART_DEPTH: RangeInclusive<i64> = 4 * 256..=104 * 256;
+pub const DART_REACH: i64 = 72 * PIXEL;
+pub const DART_DEPTH: RangeInclusive<i64> = 4 * PIXEL..=104 * PIXEL;
 pub const DART_FALL: i64 = 704;
 /// A dart crosses to its target's column in this many ticks, if its speed
 /// allows.

@@ -3,7 +3,7 @@ use super::rules::*;
 use super::state::{Body, Platform};
 use super::tower::*;
 
-pub const WRAP: i64 = 256 * 256;
+pub const WRAP: i64 = WORLD_WIDTH * PIXEL;
 const SHIFTS: [i64; 3] = [0, -WRAP, WRAP];
 
 /// A box in the world, in subpixels.
@@ -18,19 +18,19 @@ pub struct Area {
 impl Area {
     pub fn of(x: i64, y: i64, b: &Bounds) -> Area {
         Area {
-            left: x + b.left * 256,
-            right: x + b.right * 256,
-            top: y + b.top * 256,
-            bottom: y + b.bottom * 256,
+            left: x + b.left * PIXEL,
+            right: x + b.right * PIXEL,
+            top: y + b.top * PIXEL,
+            bottom: y + b.bottom * PIXEL,
         }
     }
 
     pub fn rect([x, y, w, h]: [i64; 4]) -> Area {
         Area {
-            left: x * 256,
-            right: (x + w) * 256,
-            top: y * 256,
-            bottom: (y + h) * 256,
+            left: x * PIXEL,
+            right: (x + w) * PIXEL,
+            top: y * PIXEL,
+            bottom: (y + h) * PIXEL,
         }
     }
 
@@ -54,9 +54,9 @@ impl Area {
 
     /// Its middle is within `radius` px of `centre`.
     pub fn centred_within(&self, centre: [i64; 2], radius: i64) -> bool {
-        let dx = short_way(centre[0] * 256, (self.left + self.right) / 2);
-        let dy = (self.top + self.bottom) / 2 - centre[1] * 256;
-        dx * dx + dy * dy <= (radius * 256).pow(2)
+        let dx = short_way(centre[0] * PIXEL, (self.left + self.right) / 2);
+        let dy = (self.top + self.bottom) / 2 - centre[1] * PIXEL;
+        dx * dx + dy * dy <= (radius * PIXEL).pow(2)
     }
 }
 
@@ -79,11 +79,11 @@ pub fn standing(
 ) -> Option<usize> {
     let me = Area::of(body.x, body.y, bounds);
     // Islands are at whole pixels, and a body in the air hardly ever is.
-    if me.bottom % 256 != 0 {
+    if me.bottom % PIXEL != 0 {
         return None;
     }
     world.iter().position(|p| {
-        p.rect[1] == me.bottom / 256 && me.shares_column(&Area::rect(p.rect))
+        p.rect[1] == me.bottom / PIXEL && me.shares_column(&Area::rect(p.rect))
     })
 }
 
@@ -95,7 +95,7 @@ fn islands_beside(
     bottom: i64,
 ) -> impl Iterator<Item = (usize, Area)> {
     let beside = move |p: &Platform| {
-        p.rect[1] * 256 <= bottom && (p.rect[1] + p.rect[3]) * 256 >= top
+        p.rect[1] * PIXEL <= bottom && (p.rect[1] + p.rect[3]) * PIXEL >= top
     };
     world
         .iter()
@@ -133,11 +133,11 @@ pub fn integrate(
     let landed = kept_underfoot(body, mover, world)
         .or_else(|| first_top_crossed(&from, bounds, world));
     if let Some(on) = landed {
-        (body.y, body.vy) = ((world[on].rect[1] - bounds.bottom) * 256, 0);
+        (body.y, body.vy) = ((world[on].rect[1] - bounds.bottom) * PIXEL, 0);
     } else if body.vy < 0 {
         bump_head(body, &from, mover, world);
     }
-    let ceiling = (CEILING_Y - bounds.top) * 256;
+    let ceiling = (CEILING_Y - bounds.top) * PIXEL;
     if body.y < ceiling {
         body.y = ceiling;
         if body.vy < 0 {
@@ -169,7 +169,7 @@ fn first_top_crossed(
     if from.vy <= 0 {
         return None;
     }
-    let feet = from.y + bounds.bottom * 256;
+    let feet = from.y + bounds.bottom * PIXEL;
     let crossed = islands_beside(world, feet, feet + from.vy).filter_map(
         |(i, island)| {
             let fall = island.top - feet;
@@ -196,11 +196,11 @@ fn bump_head(body: &mut Body, from: &Body, mover: &Mover, world: &[Platform]) {
         let nudge = corner_nudge(
             now.right + shift - island.left,
             island.right - now.left - shift,
-            mover.corner_px * 256,
+            mover.corner_px * PIXEL,
         );
         if nudge == 0 {
             (body.y, body.vy) =
-                (island.bottom - bounds.top * 256, HEAD_BUMP_VY);
+                (island.bottom - bounds.top * PIXEL, HEAD_BUMP_VY);
             return;
         }
         body.x = wrapped(body.x + nudge);
@@ -226,9 +226,9 @@ fn rebound(
         }
         let Some(shift) = now.shift_over(&island) else { continue };
         if body.vx > 0 {
-            body.x = wrapped(island.left - bounds.right * 256 - shift);
+            body.x = wrapped(island.left - bounds.right * PIXEL - shift);
         } else if body.vx < 0 {
-            body.x = wrapped(island.right - bounds.left * 256 - shift);
+            body.x = wrapped(island.right - bounds.left * PIXEL - shift);
         }
         body.vx = body.vx * WALL_BOUNCE_PERCENT / 100;
         now = Area::of(body.x, body.y, bounds);
@@ -247,5 +247,5 @@ fn corner_nudge(into_left: i64, into_right: i64, reach: i64) -> i64 {
 }
 
 pub fn in_lava(body: &Body, bounds: &Bounds) -> bool {
-    body.y + bounds.bottom * 256 >= LAVA_Y_PX * 256
+    body.y + bounds.bottom * PIXEL >= LAVA_Y_PX * PIXEL
 }

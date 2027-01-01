@@ -1,11 +1,10 @@
 //! The music: how loud and how open it should be. It opens with a run, goes
 //! next door while the game is paused and under water while the rider is down,
 //! and dips under the big moments.
-use super::call::PLAYER;
 use crate::host::{Music, Request};
 use crate::save::Volume;
 use crate::sim::event::Event;
-use crate::sim::state::State;
+use crate::sim::state::{PLAYER, State};
 
 /// The music loop, as the director wants it.
 pub(super) struct MusicLoop {

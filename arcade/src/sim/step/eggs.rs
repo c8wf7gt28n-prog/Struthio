@@ -86,11 +86,11 @@ pub(super) fn fall_steer(
     bounds: &Bounds,
     world: &[Platform],
 ) -> i64 {
-    let feet = body.y + bounds.bottom * 256;
-    let middle = body.x + (bounds.left + bounds.right) * 128;
+    let feet = body.y + bounds.bottom * PIXEL;
+    let middle = body.x + (bounds.left + bounds.right) * PIXEL / 2;
     let mut below: Vec<(i64, i64)> = world
         .iter()
-        .map(|p| (p.rect[1] * 256 - feet, way_over(middle, p)))
+        .map(|p| (p.rect[1] * PIXEL - feet, way_over(middle, p)))
         .filter(|(fall, _)| *fall >= 0)
         .collect();
     below.sort_by_key(|(fall, way)| (*fall, way.abs()));
@@ -110,9 +110,9 @@ const EDGE_MARGIN_PX: i64 = 5;
 /// if it is over it already.
 fn way_over(middle: i64, island: &Platform) -> i64 {
     let [x, _, w, _] = island.rect;
-    let margin = EDGE_MARGIN_PX.min(w / 4) * 256;
-    let to_left = short_way(middle, x * 256 + margin);
-    let to_right = short_way(middle, (x + w) * 256 - margin);
+    let margin = EDGE_MARGIN_PX.min(w / 4) * PIXEL;
+    let to_left = short_way(middle, x * PIXEL + margin);
+    let to_right = short_way(middle, (x + w) * PIXEL - margin);
     if to_left <= 0 && to_right >= 0 {
         0
     } else if to_left.abs() <= to_right.abs() {

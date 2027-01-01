@@ -1,9 +1,6 @@
 //! Who touched whom, and what came of it.
 use super::*;
 
-/// The player's number among the riders. The rivals' begin at 1.
-const PLAYER: i64 = 0;
-
 impl Tick<'_> {
     pub(super) fn jousts(&mut self) {
         if !self.playing() {

@@ -7,7 +7,7 @@ impl Tick<'_> {
         let here = self.state.player.body.y;
         let mut lost_one = false;
         self.state.actors.retain(|a| {
-            let near = (a.body.y - here).abs() <= DESPAWN_DISTANCE * 256;
+            let near = (a.body.y - here).abs() <= DESPAWN_DISTANCE * PIXEL;
             if !near {
                 lost_one |= a.armed();
                 self.events.push(Event::Despawn { actor: a.id });
@@ -58,12 +58,12 @@ impl Tick<'_> {
             tier: (self.rules.tier + one_more).min(HIGHEST_TIER),
             life: Life::Mounted,
             body: Body {
-                x: x * 256,
-                y: y * 256,
+                x: x * PIXEL,
+                y: y * PIXEL,
                 vx: 0,
                 vy: if from_above { ARRIVAL_FALL } else { ARRIVAL_RISE },
             },
-            facing: if x < 128 { 1 } else { -1 },
+            facing: if x < WORLD_WIDTH / 2 { 1 } else { -1 },
             plan: Plan::default(),
             timer: 0,
             rng_draws: 0,
@@ -91,7 +91,7 @@ struct Arrival {
 /// Somewhere clear of islands and more than a screen from the player, so that
 /// a rival is never seen to appear.
 fn arrival_point(s: &mut State) -> Option<Arrival> {
-    let here = s.player.body.y.div_euclid(256);
+    let here = s.player.body.y.div_euclid(PIXEL);
     let room_above = here - ARRIVAL_FAR >= CEILING_Y;
     let room_below = here + ARRIVAL_FAR <= GROUND_Y - 30;
     let rng = &mut s.rng;
@@ -104,7 +104,7 @@ fn arrival_point(s: &mut State) -> Option<Arrival> {
     let distance = ARRIVAL_NEAR + farther;
     let y = if from_above { here - distance } else { here + distance };
     let clear = |x: &i64| {
-        let bird = Area::of(x * 256, y * 256, &BIRD);
+        let bird = Area::of(x * PIXEL, y * PIXEL, &BIRD);
         !s.platforms.iter().any(|p| bird.overlaps(&with_air(p)))
     };
     let x =

@@ -1,7 +1,7 @@
 //! The profile of a flight: where the bird was from moment to moment, and what
 //! befell it on the way.
 use crate::sim::event::Event;
-use crate::sim::rules::BIRD;
+use crate::sim::rules::{BIRD, PIXEL};
 use crate::sim::{State, tower};
 use std::ops::Range;
 
@@ -111,9 +111,6 @@ impl Mark {
     }
 }
 
-/// Subpixels to a pixel of the world.
-const PIXEL: f32 = 256.0;
-
 /// The middle of the player's bird.
 fn middle(state: &State) -> [f32; 2] {
     let body = &state.player.body;
@@ -121,7 +118,7 @@ fn middle(state: &State) -> [f32; 2] {
         (BIRD.left + BIRD.right) as f32 / 2.0,
         (BIRD.top + BIRD.bottom) as f32 / 2.0,
     ];
-    [body.x as f32 / PIXEL + across, body.y as f32 / PIXEL + down]
+    [body.x as f32 / PIXEL as f32 + across, body.y as f32 / PIXEL as f32 + down]
 }
 
 /// How high the feet of a bird are whose middle is at a place on the path: 0 on

@@ -1,6 +1,6 @@
 //! How rivals fly: every class has its nerve, and every ghost its own idea of
 //! where to go.
-use super::physics::short_way;
+use super::physics::{WRAP, short_way};
 use super::rng;
 use super::rules::*;
 use super::state::*;
@@ -45,7 +45,7 @@ pub fn fly(state: &mut State, index: usize) -> Intent {
 }
 
 /// A rival this close to the column it makes for does not steer.
-const NEAR_ENOUGH: i64 = 2 * 256;
+const NEAR_ENOUGH: i64 = 2 * PIXEL;
 /// A hunting rival thinks again after this many ticks.
 const HUNTING_WINDOW: i64 = 4;
 /// Any other waits longer, by this much for every tier below the highest.
@@ -58,7 +58,7 @@ const MIRROR_ABOVE_PX: i64 = 40;
 
 fn decide(state: &mut State, index: usize) -> Plan {
     let (player, active) = (state.player.body, state.player.active());
-    let mirror_y = player.y - MIRROR_ABOVE_PX * 256;
+    let mirror_y = player.y - MIRROR_ABOVE_PX * PIXEL;
     let draw = rng::next(&mut state.rng);
     let actor = &mut state.actors[index];
     actor.rng_draws += 1;
@@ -74,7 +74,7 @@ fn decide(state: &mut State, index: usize) -> Plan {
     };
     let dx = short_way(actor.body.x, target_x);
     let mut dir = if dx.abs() > NEAR_ENOUGH { dx.signum() } else { 0 };
-    let mut wants_flap = target_y - actor.body.y < climb_margin * 256;
+    let mut wants_flap = target_y - actor.body.y < climb_margin * PIXEL;
 
     // Its mood: now and then it turns away, or beats its wings for no reason,
     // and the lower its tier the more often it forgets to steer.
@@ -98,8 +98,8 @@ fn decide(state: &mut State, index: usize) -> Plan {
         wants_flap = actor.body.y > mirror_y;
     }
     // And never into the lava.
-    let feet = actor.body.y + BIRD.bottom * 256;
-    wants_flap |= feet > (LAVA_Y_PX - LAVA_MARGIN_PX) * 256;
+    let feet = actor.body.y + BIRD.bottom * PIXEL;
+    wants_flap |= feet > (LAVA_Y_PX - LAVA_MARGIN_PX) * PIXEL;
 
     let slower = (HIGHEST_TIER - actor.tier) * WINDOW_PER_TIER;
     let window = if hunting { HUNTING_WINDOW } else { patience + slower };
@@ -115,19 +115,22 @@ const CORNER_ABOVE_PX: i64 = 70;
 
 /// Where a ghost would like to be: four ideas, after four famous ones.
 fn target(ghost: Ghost, me: &Body, player: &Body, mirror_y: i64) -> (i64, i64) {
-    const CENTRE_X: i64 = 128 * 256;
+    const CENTRE_X: i64 = WRAP / 2;
     let there = (player.x, player.y);
     let ahead =
         (player.x + LOOK_AHEAD * player.vx, player.y + LOOK_AHEAD * player.vy);
-    let near = short_way(me.x, player.x).abs() <= SHY_PX * 256
-        && (player.y - me.y).abs() <= SHY_PX * 256;
+    let near = short_way(me.x, player.x).abs() <= SHY_PX * PIXEL
+        && (player.y - me.y).abs() <= SHY_PX * PIXEL;
     match ghost {
         Ghost::Blinky => there,
         Ghost::Pinky => ahead,
         Ghost::Inky => (2 * CENTRE_X - ahead.0, 2 * mirror_y - ahead.1),
         Ghost::Clyde if near => {
             let corner = CORNERS_X_PX[usize::from(me.x >= CENTRE_X)];
-            (corner * 256, (player.y.div_euclid(256) - CORNER_ABOVE_PX) * 256)
+            (
+                corner * PIXEL,
+                (player.y.div_euclid(PIXEL) - CORNER_ABOVE_PX) * PIXEL,
+            )
         }
         Ghost::Clyde => there,
     }

@@ -22,12 +22,10 @@ use crate::gfx::colour::{lit, of_255, rgba, scaled};
 use crate::gfx::{Hoop, Pixel, Rect, Stamp, Surface, Typeface, soft_light};
 use crate::sim::State;
 use crate::sim::event::Event;
-use crate::sim::rules::SHIMMER;
-use crate::sim::state::{Actor, Life, Side};
+use crate::sim::rules::{PIXEL, SHIMMER, TICKS_PER_SECOND};
+use crate::sim::state::{Actor, Life, PLAYER, Side};
 use crate::sim::tower::GOLD_RING;
 
-/// The rules count sixty ticks to the second.
-const TICKS_PER_SECOND: f64 = 60.0;
 /// How long a rider shows the jolt of a clash, in ticks.
 const HURT_TICKS: u8 = 8;
 const RING_CYAN: u32 = 0x1488F0;
@@ -286,8 +284,7 @@ impl World {
         let mut clashed = false;
         for event in events {
             match *event {
-                Event::JoustClash { a: 0, .. }
-                | Event::JoustClash { b: 0, .. } => clashed = true,
+                Event::JoustClash { a: PLAYER, .. } => clashed = true,
                 Event::Dart(_) => self.dived = Some(self.age),
                 Event::RoundStart { .. } => self.begin(),
                 Event::GoldRingOpen { .. } => self.gold_born = Some(self.age),
@@ -339,7 +336,7 @@ impl World {
         let moment = Moment {
             climb: shot.places.view.altitude(),
             seconds: (self.age - self.pace * (1.0 - shot.share))
-                / TICKS_PER_SECOND,
+                / TICKS_PER_SECOND as f64,
             moon_turn: self.moon_turn,
             beat: shot.beat,
             motion: if shot.lively { Motion::Full } else { Motion::Reduced },
@@ -658,10 +655,10 @@ fn ring_centre(
     shot: &Shot,
     whole: Rect,
 ) -> Option<(i32, i32)> {
-    let down = shot.places.view.row(y * 256) as i32 + shot.playfield.y;
+    let down = shot.places.view.row(y * PIXEL) as i32 + shot.playfield.y;
     (-RING_REACH..whole.h + RING_REACH)
         .contains(&down)
-        .then_some((column(x * 256) as i32 + shot.playfield.x, down))
+        .then_some((column(x * PIXEL) as i32 + shot.playfield.x, down))
 }
 
 /// What the tag of a ghost says whose cell begins on row `top`, and which row a

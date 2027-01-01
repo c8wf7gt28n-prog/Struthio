@@ -70,8 +70,8 @@ impl Tick<'_> {
             let Some(on) = on else { return };
             let ([x, y, ..], [new_x, new_y, ..]) =
                 (before[on].rect, now[on].rect);
-            body.x = wrapped(body.x + (new_x - x) * 256);
-            body.y += (new_y - y) * 256;
+            body.x = wrapped(body.x + (new_x - x) * PIXEL);
+            body.y += (new_y - y) * PIXEL;
         };
         carry(&mut s.player.body, s.player.grounded);
         for a in s.actors.iter_mut().filter(|a| a.life.moves()) {

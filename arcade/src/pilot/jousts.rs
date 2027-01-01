@@ -3,7 +3,7 @@ use super::hands::FAST_FALL;
 use super::sight::{self, Spot};
 use super::{Course, Pilot, Purpose};
 use crate::sim::State;
-use crate::sim::rules::BIRD;
+use crate::sim::rules::{BIRD, PIXEL};
 use crate::sim::state::{Body, Life, Player, Side};
 use std::ops::RangeInclusive;
 
@@ -96,8 +96,8 @@ impl Meeting {
         (0..=FORESIGHT_TICKS)
             .map(|in_ticks| Meeting {
                 in_ticks,
-                across: across + vx * in_ticks / 256,
-                below: below + vy * in_ticks / 256,
+                across: across + vx * in_ticks / PIXEL,
+                below: below + vy * in_ticks / PIXEL,
             })
             .find(Meeting::touching)
     }
@@ -131,7 +131,7 @@ pub(super) fn strike(player: &Player, rival: &Rival) -> Option<Course> {
         let higher = Spot { x: me.x, y: rival.spot.y - RISE_ABOVE_PX };
         return Some(Course::to(Purpose::Reach, higher));
     }
-    let lead = (rival.vx * LEAD_TICKS).div_euclid(256);
+    let lead = (rival.vx * LEAD_TICKS).div_euclid(PIXEL);
     let aim = rival.spot.moved(lead, -STRIKE_HEIGHT_PX);
     let dart = dart_side(player, across, below);
     Some(Course { dart, ..Course::to(Purpose::Reach, aim) })

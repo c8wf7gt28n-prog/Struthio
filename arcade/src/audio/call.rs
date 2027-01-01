@@ -2,8 +2,8 @@
 //! the stage, and how high.
 use super::sound::Sound;
 use crate::sim::event::Event;
-use crate::sim::physics::WRAP;
-use crate::sim::state::{Class, State};
+use crate::sim::rules::{PIXEL, WORLD_WIDTH};
+use crate::sim::state::{Class, PLAYER, State};
 
 /// A sound, placed and tuned for one playing.
 #[derive(Clone, Copy)]
@@ -29,10 +29,6 @@ impl Call {
         Call { semitones, ..self }
     }
 }
-
-/// The player among the riders, as events number them: the lowest number, and
-/// so the first of two that clash.
-pub(super) const PLAYER: i64 = 0;
 
 /// What an event sounds like. Most are not heard.
 pub(super) fn calls_for(event: &Event, state: &State) -> Vec<Call> {
@@ -114,14 +110,11 @@ fn rider_pan(state: &State, rider: i64) -> f32 {
     actor.map_or(0.0, |actor| body_pan(actor.body.x))
 }
 
-/// The world is this many pixels round.
-const WORLD_WIDTH_PX: i64 = 256;
 /// A rider's middle is this far right of where its body is counted from.
 const RIDER_MIDDLE_PX: i64 = 14;
 
 /// Where a body at `x` is heard.
 fn body_pan(x: i64) -> f32 {
-    let subpixels_a_pixel = WRAP / WORLD_WIDTH_PX;
-    let middle_px = (x / subpixels_a_pixel + RIDER_MIDDLE_PX) % WORLD_WIDTH_PX;
-    pan(middle_px as f32 / WORLD_WIDTH_PX as f32)
+    let middle_px = (x / PIXEL + RIDER_MIDDLE_PX) % WORLD_WIDTH;
+    pan(middle_px as f32 / WORLD_WIDTH as f32)
 }

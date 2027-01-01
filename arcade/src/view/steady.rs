@@ -6,14 +6,12 @@
 //! and whoever stands on it is carried along.
 use crate::sim::State;
 use crate::sim::physics::{self, WRAP};
+use crate::sim::rules::PIXEL;
 use crate::sim::state::{Actor, Body};
 use crate::sim::tower::{ISLAND_COUNT, ISLANDS, Island, Swing};
 
-/// A place in the world, across and down, in the rules' subpixels: 256 to a
-/// pixel.
+/// A place in the world, across and down, in the rules' subpixels.
 pub type Spot = [i64; 2];
-
-const SUBPIXELS: i64 = 256;
 
 /// Where the top-left corner of every island is.
 pub fn islands(state: &State) -> [Spot; ISLAND_COUNT] {
@@ -40,7 +38,7 @@ pub fn actor(state: &State, actor: &Actor) -> Spot {
 /// a pixel, so half a pixel is taken off here: what is seen is never far from
 /// what is felt.
 fn place(island: &Island, tick: i64) -> Spot {
-    let mut place = [island.rect[0] * SUBPIXELS, island.rect[1] * SUBPIXELS];
+    let mut place = [island.rect[0] * PIXEL, island.rect[1] * PIXEL];
     let Some(Swing { axis, reach, period, .. }) = island.swing else {
         return place;
     };
@@ -51,7 +49,7 @@ fn place(island: &Island, tick: i64) -> Spot {
     let eased = way * way * (3.0 - 2.0 * way);
     let out = if tick < half { eased } else { 1.0 - eased };
     place[axis as usize] +=
-        ((reach * SUBPIXELS) as f64 * (2.0 * out - 1.0)) as i64 - SUBPIXELS / 2;
+        ((reach * PIXEL) as f64 * (2.0 * out - 1.0)) as i64 - PIXEL / 2;
     place
 }
 
@@ -62,8 +60,8 @@ fn carried(body: &Body, on: Option<usize>, state: &State) -> Spot {
     let [x, y] = place(&ISLANDS[number], platform.tick);
     let [ruled_x, ruled_y, ..] = platform.rect;
     [
-        (body.x + x - ruled_x * SUBPIXELS).rem_euclid(WRAP),
-        body.y + y - ruled_y * SUBPIXELS,
+        (body.x + x - ruled_x * PIXEL).rem_euclid(WRAP),
+        body.y + y - ruled_y * PIXEL,
     ]
 }
 
@@ -89,7 +87,7 @@ mod tests {
         for (island, tick) in cycles() {
             let (seen, felt) = (place(island, tick), island.at(tick).rect);
             let apart =
-                [0, 1].map(|axis| (seen[axis] - felt[axis] * SUBPIXELS).abs());
+                [0, 1].map(|axis| (seen[axis] - felt[axis] * PIXEL).abs());
             assert!(
                 apart.iter().all(|apart| *apart < 200),
                 "{} is {apart:?} subpixels off at {tick}",
@@ -107,7 +105,7 @@ mod tests {
             );
             let step = [0, 1].map(|axis| (next[axis] - now[axis]).abs());
             assert!(
-                step.iter().all(|step| *step < SUBPIXELS / 4),
+                step.iter().all(|step| *step < PIXEL / 4),
                 "{} moves {step:?} after tick {tick}",
                 island.id
             );
@@ -126,10 +124,10 @@ mod tests {
         for tick in 0..300 {
             state.platforms[bobbing] = ISLANDS[bobbing].at(tick);
             state.player.body.y =
-                (state.platforms[bobbing].rect[1] - BIRD.bottom) * SUBPIXELS;
+                (state.platforms[bobbing].rect[1] - BIRD.bottom) * PIXEL;
             state.player.grounded = Some(bobbing);
             assert_eq!(
-                player(&state)[1] + BIRD.bottom * SUBPIXELS,
+                player(&state)[1] + BIRD.bottom * PIXEL,
                 islands(&state)[bobbing][1]
             );
         }

@@ -11,7 +11,7 @@ use crate::gfx::{Rect, Surface};
 use crate::host::FRAME_WIDTH;
 use crate::input::Device;
 use crate::sim::State;
-use crate::sim::rules::WING_MAX;
+use crate::sim::rules::{TICKS_PER_SECOND, WING_MAX};
 use crate::sim::state::Side;
 use crate::ui::card::Card;
 use crate::ui::deck::{Hands, Pulse};
@@ -31,8 +31,6 @@ const UNFOLDING_TICKS: u64 = 100;
 /// While nobody touches a card its lit choice, which glows, is drawn once in so
 /// many ticks.
 const RESTFUL_TICKS: u64 = 3;
-/// The rules count sixty ticks to the second.
-const TICKS_PER_SECOND: f64 = 60.0;
 
 /// What lies behind a card.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -119,7 +117,7 @@ impl Arcade {
         match self.behind_the_card() {
             Backdrop::Box => {
                 let seconds =
-                    (self.age as f64 - 1.0 + share) / TICKS_PER_SECOND;
+                    (self.age as f64 - 1.0 + share) / TICKS_PER_SECOND as f64;
                 let lively = !cabinet.calm && self.is_on_the_box();
                 self.title.draw_box(
                     frame,

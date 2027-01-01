@@ -39,6 +39,7 @@
 //! ```
 use crate::art::decode;
 use crate::gfx::Surface;
+use crate::sim::rules::TICKS_PER_SECOND;
 use std::iter::repeat;
 
 mod air;
@@ -68,8 +69,6 @@ pub const MOST_ROWS_BELOW: usize = 400;
 const PAINTED_ROWS: usize = 2 * PLAYFIELD_ROWS;
 /// How many it has.
 const PLATE_ROWS: usize = PAINTED_ROWS + MOST_ROWS_BELOW;
-/// The game's clock: ticks in a second.
-const TICKS_PER_SECOND: f64 = 60.0;
 
 /// One moment of the backdrop: everything `draw` needs to know.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -190,7 +189,7 @@ impl Backdrop {
         let shown = frame.height().min(top + PLAYFIELD_ROWS + MOST_ROWS_BELOW);
         // Whatever the host's clock says, the backdrop has an answer.
         let ticks = if moment.seconds.is_finite() {
-            moment.seconds * TICKS_PER_SECOND
+            moment.seconds * TICKS_PER_SECOND as f64
         } else {
             0.0
         };

@@ -7,6 +7,7 @@ use crate::gfx::colour::BLACK;
 use crate::gfx::{Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
 use crate::photo::{Caption, Photograph, Scene, mount};
+use crate::sim::rules::TICKS_PER_SECOND;
 use crate::ui::theme::Theme;
 use crate::ui::title;
 use crate::view::world::World;
@@ -15,7 +16,6 @@ use crate::view::world::World;
 /// second flown, up to a point.
 const SHORTEST_CLIMB_TICKS: usize = 150;
 const LONGEST_CLIMB_TICKS: usize = 420;
-const TICKS_PER_SECOND: usize = 60;
 /// Rows of the frame kept clear beneath the print, for its words and the
 /// choices.
 const ROWS_BENEATH: i32 = 150;
@@ -111,7 +111,8 @@ impl Darkroom {
     /// far across it, and how high in the tower, 0 to 1.
     pub fn expose(&mut self, flight: &Profile, hurried: bool) -> Vec<[f32; 2]> {
         let Some(photograph) = &mut self.photograph else { return Vec::new() };
-        let climb = (SHORTEST_CLIMB_TICKS + flight.ticks() / TICKS_PER_SECOND)
+        let climb = (SHORTEST_CLIMB_TICKS
+            + flight.ticks() / TICKS_PER_SECOND as usize)
             .min(LONGEST_CLIMB_TICKS);
         self.open = if hurried { climb } else { self.open + 1 };
         let share = (self.open as f32 / climb as f32).min(1.0);
@@ -177,7 +178,7 @@ impl Darkroom {
 /// its rings are those in the picture.
 fn caption(run: &Run, ending: Ending, today: &str) -> Caption {
     let (flight, seconds) =
-        (&run.profile, run.profile.ticks() / TICKS_PER_SECOND);
+        (&run.profile, run.profile.ticks() / TICKS_PER_SECOND as usize);
     let rings = match flight.count(Mark::Ring) + flight.count(Mark::Gold) {
         1 => "1 RING".to_string(),
         rings => format!("{rings} RINGS"),
@@ -236,7 +237,7 @@ mod tests {
     #[test]
     fn the_caption_says_what_is_in_the_picture_and_what_to_be_proud_of() {
         let mut run = Run::new(7, Tower::Daily, None);
-        (0..75 * TICKS_PER_SECOND)
+        (0..75 * TICKS_PER_SECOND as usize)
             .for_each(|_| drop(run.fly(&Input::default())));
         let caption = caption(&run, Ending::NewHighScore, "2026-12-25");
         assert_eq!(caption.facts, "ROUND 1 · 0 RINGS · 1:15");

@@ -1,8 +1,7 @@
 //! What the pilot sees: the tower read as a player reads the screen, in whole
 //! pixels, on a world that wraps every 256.
 use crate::sim::State;
-use crate::sim::physics::WRAP;
-use crate::sim::rules::BIRD;
+use crate::sim::rules::{BIRD, PIXEL, WORLD_WIDTH};
 use crate::sim::state::{Body, Platform, Side};
 use crate::sim::tower::{CEILING_Y, GOLD_RING, GROUND};
 
@@ -14,7 +13,6 @@ pub(super) struct Spot {
     pub y: i64,
 }
 
-const WORLD_WIDTH_PX: i64 = WRAP / 256;
 /// The middle of a bird, from the corner its body is placed by; and from there,
 /// how far it is up to its head and down to its feet.
 const MIDDLE_X: i64 = (BIRD.left + BIRD.right) / 2;
@@ -28,16 +26,16 @@ const HEIGHT_COST: i64 = 3;
 impl Spot {
     pub fn of(body: &Body) -> Spot {
         Spot {
-            x: body.x.div_euclid(256) + MIDDLE_X,
-            y: body.y.div_euclid(256) + MIDDLE_Y,
+            x: body.x.div_euclid(PIXEL) + MIDDLE_X,
+            y: body.y.div_euclid(PIXEL) + MIDDLE_Y,
         }
     }
 
     /// Pixels to the right from here to there by the shorter way round
     /// (negative: to the left).
     pub fn across(self, to: Spot) -> i64 {
-        const HALF: i64 = WORLD_WIDTH_PX / 2;
-        (to.x - self.x + HALF).rem_euclid(WORLD_WIDTH_PX) - HALF
+        const HALF: i64 = WORLD_WIDTH / 2;
+        (to.x - self.x + HALF).rem_euclid(WORLD_WIDTH) - HALF
     }
 
     /// Pixels down from here to there (negative: it is above).
@@ -56,7 +54,7 @@ impl Spot {
 
     /// The spot this far to the right and this far down.
     pub fn moved(self, across: i64, down: i64) -> Spot {
-        let x = (self.x + across).rem_euclid(WORLD_WIDTH_PX);
+        let x = (self.x + across).rem_euclid(WORLD_WIDTH);
         Spot { x, y: self.y + down }
     }
 }
@@ -204,7 +202,7 @@ mod tests {
         let mut state = State::new(1);
         for _ in 0..1000 {
             step(&mut state, &Input::default());
-            for x in 0..WORLD_WIDTH_PX {
+            for x in 0..WORLD_WIDTH {
                 let column = islands(&state, Spot { x, y: 0 })
                     .filter(Ledge::in_column)
                     .map(|island| island.top);

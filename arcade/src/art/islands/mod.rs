@@ -57,6 +57,7 @@ pub use glow::{Flow, Glow, GlowRun, glow_gain};
 use crate::art::decode;
 use crate::art::look::Look;
 use crate::gfx::{Cutout, Surface};
+use crate::sim::rules::WORLD_WIDTH;
 use crate::sim::tower::{Axis, ISLAND_COUNT, ISLANDS, Island, Swing};
 use crate::view::camera::{ACROSS, DOWN, View, column};
 use crate::view::steady::Spot;
@@ -68,8 +69,6 @@ use std::ops::Range;
 /// lines, two to a pixel of the rules, so that they are painted square.
 const PIXELS: i64 = ACROSS;
 const LINES_PER_PIXEL: i64 = DOWN / PIXELS;
-/// The world wraps after this many of its own pixels.
-const WORLD_WIDTH: i64 = 256;
 /// The playfield's width in frame pixels: where a picture wraps.
 const PLAYFIELD_WIDTH: i64 = WORLD_WIDTH * PIXELS;
 

@@ -14,7 +14,7 @@ use super::json::{Json, LARGEST_NUMBER};
 use crate::sim::rivals::Plan;
 use crate::sim::rules::{
     EXTRA_LIFE_EVERY, FLAP_COOLDOWN, HIGHEST_TIER, LAVA_Y_PX, MAX_LIVES,
-    MOST_MERCY, WING_MAX, next_life_at,
+    MOST_MERCY, PIXEL, WING_MAX, next_life_at,
 };
 use crate::sim::state::{
     Actor, Body, Class, Climb, Ghost, Kind, Lava, Life, Platform, Player,
@@ -30,7 +30,7 @@ pub fn write(state: &State) -> String {
 }
 
 /// Where the lava lies, in subpixels: 256 to a pixel.
-const LAVA_Y: i64 = LAVA_Y_PX * 256;
+const LAVA_Y: i64 = LAVA_Y_PX * PIXEL;
 
 fn write_state(out: &mut String, state: &State) -> fmt::Result {
     #[rustfmt::skip]
