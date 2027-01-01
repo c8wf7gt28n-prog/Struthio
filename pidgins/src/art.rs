@@ -341,6 +341,17 @@ impl Art {
             Setting::Room(self.light()),
         )
     }
+    /// One of the flock as it comes into a room: as much of it as is
+    /// `seen` yet, and as much of the room's light on it.
+    pub fn arriving_bird(&self, role: usize, pose: Pose, cx: f32, cy: f32, size: f32, seen: f32) {
+        self.birds.draw(
+            role,
+            pose,
+            Rect::new(cx - size / 2., cy - size / 2., size, size),
+            WHITE.with_alpha(seen),
+            Setting::Room(self.light()),
+        )
+    }
     /// Pidgin in a room, as the bird the player flies.
     pub fn pilot(&self, pose: Pose, cx: f32, cy: f32, size: f32) {
         self.birds.draw(

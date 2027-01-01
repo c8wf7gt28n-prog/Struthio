@@ -59,6 +59,14 @@ fn distance(dx: f32) -> f32 {
     (dx + 128.).rem_euclid(256.) - 128.
 }
 
+/// What the room stages of its birds just now.
+fn staging(s: &State, c: &sim::Arena, reduced: bool) -> animation::Staging {
+    animation::Staging {
+        pilot: fliers::brought_in(s, c, reduced),
+        boss: bosses::scripted(s, c, reduced),
+    }
+}
+
 pub struct Arena {
     decks: Decks,
     fx: Effects,
@@ -108,8 +116,8 @@ impl Arena {
     pub fn events(&mut self, s: &State, c: &sim::Arena, events: &[Event]) {
         let tick = s.sim.tick as f32;
         let pilot = place(&s.player.body);
-        let scripted = bosses::scripted(s, c, self.cast.reduced);
-        self.cast.sample(s, c.act, scripted, events);
+        let staging = staging(s, c, self.cast.reduced);
+        self.cast.sample(s, c.act, staging, events);
         self.flight.sample(s, tick, &self.cast);
         for event in events {
             let at = |x: &i64, y: &i64| vec2(*x as f32, *y as f32);
@@ -168,8 +176,7 @@ impl Arena {
     ) {
         // A checkpoint can be painted before its first new simulation step.
         self.cast.reduced = still;
-        self.cast
-            .sample(s, c.act, bosses::scripted(s, c, still), &[]);
+        self.cast.sample(s, c.act, staging(s, c, still), &[]);
         let stage = s.boss.cleared.len().min(5);
         let h = height / K;
         let alpha = alpha.clamp(0., 1.);

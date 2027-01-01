@@ -58,10 +58,33 @@ impl Beat {
         })
     }
 }
-/// The drawing the boss of this lair holds itself as just now, if its
-/// challenge has it in one.
+/// The drawing the boss of this lair holds itself as just now, if it is
+/// staged: as it comes in, and in the parts of its challenge that have it
+/// in one.
 pub(super) fn scripted(s: &State, c: &sim::Arena, reduced: bool) -> Option<usize> {
-    boss_beat(s, c).pose((c.act - 1).clamp(0, 4) as usize, reduced)
+    let i = (c.act - 1).clamp(0, 4) as usize;
+    if let Some(lair) = c.as_lair().filter(|_| s.boss.phase == Showdown::Transition) {
+        let age = s.world.clock() - lair.entrance.place_actors_at;
+        return Some(ENTRANCES[i][((arrival(age as f32, reduced) * 5.) as usize).min(4)]);
+    }
+    boss_beat(s, c).pose(i, reduced)
+}
+/// The drawings each boss passes through as it comes in.
+const ENTRANCES: [[usize; 5]; 5] = [
+    [195, 196, 8, 22, 197],
+    [194, 198, 99, 112, 200],
+    [201, 193, 192, 198, 195],
+    [197, 168, 168, 195, 196],
+    [199, 193, 198, 195, 196],
+];
+/// How far through its entrance a boss is at an age in ticks, from 0 to 1.
+/// Where motion is reduced it is there at once.
+fn arrival(age: f32, reduced: bool) -> f32 {
+    if reduced {
+        1.
+    } else {
+        (age / 42.).clamp(0., 1.)
+    }
 }
 pub(super) fn boss_beat(s: &State, c: &sim::Arena) -> Beat {
     const REST: Beat = Beat {
@@ -131,20 +154,9 @@ impl View<'_> {
     }
     // The five entrances follow distinct paths while steering is locked.
     // Their arcs are in screen space. Simulation spawn positions stay fixed.
-    pub(super) fn enter_boss(&self, role: usize, pos: Vec2, age: f32) {
+    pub(super) fn enter_boss(&self, role: usize, pos: Vec2, age: f32, pose: Pose) {
         let i = role - 4;
-        let marks = [
-            [195, 196, 8, 22, 197],
-            [194, 198, 99, 112, 200],
-            [201, 193, 192, 198, 195],
-            [197, 168, 168, 195, 196],
-            [199, 193, 198, 195, 196],
-        ];
-        let u = if self.still {
-            1.
-        } else {
-            (age / 42.).clamp(0., 1.)
-        };
+        let u = arrival(age, self.still);
         let e = smooth(u / 0.84);
         let arc = (PI * e).sin();
         let side = (TAU * e).sin();
@@ -165,11 +177,10 @@ impl View<'_> {
         ][i];
         let x = pos.x + 15. + dx;
         let feet = self.y(pos.y + 25.) - dy;
-        let frame = marks[i][((u * 5.) as usize).min(4)];
         let size = diameter(role) + arc * if i == 4 { 13. } else { 6. };
         self.art.flying_bird(
             role,
-            Pose::painted(frame, true),
+            pose,
             x * K,
             self.top + center_y(feet, size) * K,
             size * K,

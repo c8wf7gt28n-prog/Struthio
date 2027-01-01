@@ -27,6 +27,9 @@ const RECOVER: f32 = 0.42;
 const EASE: f32 = 0.16;
 /// How far the body rides up on a stroke, in pixels of the painting.
 const HEAVE: f32 = 14.;
+/// The beat of a bird that the room holds in the air: its ticks, and how
+/// far to either side of the stroke it was drawn at its wings go.
+const HOVER: (usize, f32) = (16, 0.28);
 /// The speed of a bird that runs as fast as the rules let it, in pixels a
 /// tick.
 const HURRY: f32 = 393. / 256.;
@@ -248,13 +251,14 @@ impl Track {
         }
     }
 
-    /// The figure the bird is after: how it would hold itself if nothing
-    /// more happened to it.
+    /// The figure the bird is after: the drawing it is staged as, or else
+    /// how it would hold itself if nothing more happened to it.
     pub(super) fn wanted(&self, reduced: bool) -> Figure {
-        if self.last.grounded {
-            self.afoot(reduced)
-        } else {
-            self.aloft(reduced)
+        let s = self.last;
+        match s.scripted {
+            Some(frame) => Pose::painted(frame, false).figure,
+            None if s.grounded => self.afoot(reduced),
+            None => self.aloft(reduced),
         }
     }
 
@@ -269,11 +273,20 @@ impl Track {
     /// Carry the figure a tick on.
     pub(super) fn carry(&mut self, reduced: bool) {
         let s = self.last;
-        // A boss in its challenge holds itself as it was drawn for it.
-        let scripted = s.scripted.map(|frame| Pose::painted(frame, false).figure);
-        let free = scripted.is_none();
-        let aim = scripted.unwrap_or_else(|| self.wanted(reduced));
+        // A staged bird goes after its drawing, at the pace of its parts.
+        let free = s.scripted.is_none();
+        let mut aim = self.wanted(reduced);
         let flying = aim.air > 0.5;
+        // One that the room holds in the air beats its wings about the
+        // drawing's to stay there.
+        let hovering = s.held && flying && !reduced;
+        if hovering {
+            let beat = (s.tick as usize + s.offset) % HOVER.0;
+            let sway = HOVER.1 * (TAU * beat as f32 / HOVER.0 as f32).sin();
+            aim.stroke = (aim.stroke + sway).clamp(0., 1.);
+        }
+        // Wings that beat carry the rest of the bird with them.
+        let beating = free || hovering;
         let (was, mut now, mut pace) = (self.figure.1, self.figure.1, self.pace);
         now.air += (aim.air - now.air) * 0.5;
 
@@ -285,7 +298,7 @@ impl Track {
         };
         now.stroke += (aim.stroke - now.stroke) * pull;
         let swept = now.stroke - was.stroke;
-        let trail = if free {
+        let trail = if beating {
             (swept * if swept > 0. { 3.5 } else { 6. }).clamp(-1., 1.) * aim.air
         } else {
             aim.lag
@@ -295,7 +308,7 @@ impl Track {
         now.bank += (aim.bank - now.bank) * 0.4;
 
         // The body rides up on a stroke, and sinks back as the wings rise.
-        let heave = if free { HEAVE * now.lag } else { 0. };
+        let heave = if beating { HEAVE * now.lag } else { 0. };
         BODY.carry(&mut now.chest.x, &mut pace.chest.x, aim.chest.x);
         BODY.carry(&mut now.chest.y, &mut pace.chest.y, aim.chest.y - heave);
         let turning = if flying { ON_WING } else { ON_FEET };
@@ -317,7 +330,11 @@ impl Track {
 
         // The tail and the feet come last, and swing past where they are
         // going. A stroke pumps them down.
-        let pumped = if free && flying { now.lag.max(0.) } else { 0. };
+        let pumped = if beating && flying {
+            now.lag.max(0.)
+        } else {
+            0.
+        };
         TAIL.carry(&mut now.tail, &mut pace.tail, aim.tail - pumped);
         FEET.carry(&mut now.tuck, &mut pace.tuck, aim.tuck - 0.8 * pumped);
         let reaching = if aim.down > now.down { 0.35 } else { 0.2 };
@@ -384,7 +401,7 @@ mod tests {
                 };
                 let events = rules.tick(&mut s, &input);
                 let act = rules.arena(&s).act;
-                cast.sample(&s, act, None, &events);
+                cast.sample(&s, act, Staging::default(), &events);
                 let track = cast.pilot().expect("the pilot flies");
                 // A tick begins as the last one ended.
                 assert_eq!(track.pose(0., reduced).figure, track.figure.0);

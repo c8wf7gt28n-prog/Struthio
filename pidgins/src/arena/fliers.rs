@@ -46,6 +46,39 @@ fn motion(now: &Body, old: &Body, grounded: bool, a: f32) -> Vec2 {
     at + vec2(dx, if grounded { 0. } else { dy }) * (1. - a)
 }
 
+/// The ticks in which the pilot is brought across to a duel.
+const BROUGHT: f32 = 57.;
+/// The last ticks of an arrival, in which the air lets go of the bird.
+const SETTLING: f32 = 14.;
+
+/// The pilot as it is brought to a duel, if it is being: the drawing it
+/// holds itself as at this tick of the entrance, and the way it faces. It
+/// flies across, sets down, and turns to where its rival will come in.
+pub(super) fn brought_in(s: &State, c: &sim::Arena, reduced: bool) -> Option<(usize, i64)> {
+    let lair = c
+        .as_lair()
+        .filter(|_| s.boss.phase == Showdown::Transition)?;
+    let time = s.world.clock();
+    if reduced {
+        return Some((195, 1));
+    }
+    let frame = match time {
+        ..30 => 44,
+        30..49 => 66,
+        49..62 => 124 + ((time - 49) as f32 * 0.72) as usize,
+        62..82 => 195,
+        82..101 => 197,
+        _ => 196,
+    };
+    let leftward = (lair.duel.player_spawn[0] as f32) < place(&s.player.body).x;
+    let facing = if leftward && (time as f32) < 0.68 * BROUGHT {
+        -1
+    } else {
+        1
+    };
+    Some((frame, facing))
+}
+
 impl View<'_> {
     fn shadow(&self, s: &State, x: f32, feet: f32, egg: bool) {
         let mut gap = 30.;
@@ -130,34 +163,28 @@ impl View<'_> {
         // A boss comes in while the trial's perches are cleared away.
         let entrance = c.as_lair().filter(|_| s.boss.phase == Showdown::Transition);
         let time = s.world.clock() as f32 + self.tick.fract();
-        let mut flip = flier.facing() == -1;
-        // The drawing of an entrance, which is staged.
-        let mut staged = None;
+        let flip = flier.facing() == -1;
+        // A bird holds itself as it has been moving, staged or not. One
+        // that nothing has followed yet stands as it was painted.
+        let pose = track.map_or_else(
+            || Pose::painted(0, flip),
+            |track| track.pose(alpha, self.still),
+        );
         if let (Some(lair), true) = (entrance, boss) {
-            self.enter_boss(role, pos, time - lair.entrance.place_actors_at as f32);
+            let age = time - lair.entrance.place_actors_at as f32;
+            self.enter_boss(role, pos, age, pose);
             return;
         }
         if let (Some(lair), Some(_)) = (entrance, pilot) {
+            // The pilot is brought across to where the duel begins.
             let [x, y] = lair.duel.player_spawn.map(|side| side as f32);
-            let t = if self.still { 1. } else { (time / 57.).min(1.) };
-            flip = t < 0.68 && x < pos.x;
+            let t = if self.still {
+                1.
+            } else {
+                (time / BROUGHT).min(1.)
+            };
             pos = pos.lerp(vec2(x, y), smooth(t));
             pos.x += 13. * (t * PI).sin();
-            staged = Some(if self.still {
-                195
-            } else if time < 30. {
-                44
-            } else if time < 49. {
-                66
-            } else if time < 62. {
-                124 + ((time - 49.) * 0.72) as usize
-            } else if time < 82. {
-                195
-            } else if time < 101. {
-                197
-            } else {
-                196
-            });
         }
         let entrance = entrance.is_some();
         let d = if flip { -1. } else { 1. };
@@ -187,7 +214,15 @@ impl View<'_> {
                 rival.filter(|rival| matches!(rival.lifecycle, Life::Spawning | Life::Remounting))
             {
                 let phase = self.t + rival.id as f32 * 17.;
-                self.icon("air", x, cy, 36.);
+                // In its last ticks the air lets go of the bird, and it is
+                // there as the rules take it up.
+                let left = rival.timer as f32 - self.tick.fract();
+                let there = if self.still {
+                    0.
+                } else {
+                    smooth(1. - left / SETTLING)
+                };
+                self.stamp("air", x, cy, 36., 36., 0., 1. - there);
                 if rival.lifecycle == Life::Remounting && !self.still {
                     let age = 90. - rival.timer as f32 + self.tick.fract();
                     if age < 15. {
@@ -205,15 +240,9 @@ impl View<'_> {
                         );
                     }
                 } else if rival.lifecycle == Life::Spawning {
-                    self.art.bird(
-                        role,
-                        197,
-                        x * K,
-                        self.top + cy * K,
-                        size * K,
-                        flip,
-                        tint(0.37 + 0.16 * (phase * 0.11).sin()),
-                    );
+                    let seen = interp(0.37 + 0.16 * (phase * 0.11).sin(), 1., there);
+                    let (px, py) = (x * K, self.top + cy * K);
+                    self.art.arriving_bird(role, pose, px, py, size * K, seen);
                 }
                 for i in 0..5 {
                     let a = i as f32 * TAU / 5. + phase * 0.07;
@@ -222,7 +251,8 @@ impl View<'_> {
                     } else {
                         (phase + 7. * i as f32) % 32. - 16.
                     };
-                    self.icon("star", x + 15. * a.cos(), cy + dy, 4. + 2. * a.sin());
+                    let star = (4. + 2. * a.sin()) * (1. - there);
+                    self.icon("star", x + 15. * a.cos(), cy + dy, star);
                 }
                 continue;
             }
@@ -280,12 +310,6 @@ impl View<'_> {
                 }
             }
             let (px, py) = (x * K, self.top + cy * K);
-            // A bird holds itself as it has been moving. One that is
-            // brought in holds the drawing it is staged in.
-            let pose = match (staged, track) {
-                (None, Some(track)) => track.pose(alpha, self.still),
-                _ => Pose::painted(staged.unwrap_or(0), flip),
-            };
             if pilot.is_some() {
                 self.art.pilot(pose, px, py, size * K);
             } else {

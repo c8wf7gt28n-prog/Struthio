@@ -19,8 +19,21 @@ const CHEEP: usize = 194;
 const TILT: usize = 195;
 const READY: usize = 196;
 // Frames 197 to 200 are four greetings on the wing. Only the portraits show
-// them: in the air a bird's wings are busy, and its face does the greeting.
+// them, and the birds that are brought in: in the air a bird's wings are
+// busy, and its face does the greeting.
 const PECK: usize = 201;
+/// The drawing one of the flock holds itself as while it comes into a room.
+pub(super) const ARRIVING: usize = 197;
+
+/// What the room stages of its birds just now, in place of how the rules
+/// have them fly: the drawing each holds itself as. A boss is staged as it
+/// comes in and in parts of its challenge, and the pilot as it is brought
+/// to a duel, facing as it is told to.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Staging {
+    pub pilot: Option<(usize, i64)>,
+    pub boss: Option<usize>,
+}
 
 // Cycle, breath, first blink, double-blink interval and the alternating
 // gestures, in the order of the atlas banks.
@@ -206,8 +219,11 @@ struct Sample {
     cue: bool,
     reaction: Reaction,
     reaction_age: i64,
-    /// The drawing a boss holds itself as in its challenge, while it does.
+    /// The drawing a bird that is staged holds itself as, while it is.
     scripted: Option<usize>,
+    /// Whether the room holds the bird where it is shown, as it does one
+    /// that is brought in. Held in the air, it beats its wings to stay.
+    held: bool,
 }
 
 impl Sample {
@@ -286,7 +302,36 @@ impl Sample {
             reaction: Reaction::None,
             reaction_age: s.sim.tick - feedback.start,
             scripted: None,
+            held: false,
         }
+    }
+    /// The bird as the room stages it: it holds itself as a drawing and
+    /// faces as it is told, and is at rest wherever it is shown.
+    fn staged(self, frame: usize, facing: i64) -> Self {
+        Self {
+            vx: 0,
+            vy: 0,
+            facing,
+            grounded: Pose::painted(frame, false).figure.air < 0.5,
+            footing_ticks: 0,
+            flap_at: NEVER,
+            gap: f32::INFINITY,
+            tumble: false,
+            victory: false,
+            danger: false,
+            poised: false,
+            hurt: false,
+            cue: false,
+            scripted: Some(frame),
+            held: true,
+            ..self
+        }
+    }
+    /// How far a staged bird leans forward from upright: as its drawing
+    /// does.
+    fn attitude(&self) -> Option<f32> {
+        let frame = self.scripted?;
+        Some(Pose::painted(frame, false).figure.turn - UPRIGHT)
     }
     /// Whether something good has just happened to the bird.
     fn perk(&self) -> bool {
@@ -414,7 +459,11 @@ impl Track {
         } else {
             NEVER
         };
-        let lean = if s.grounded { 0. } else { carriage(&s) };
+        let lean = match s.attitude() {
+            Some(lean) => lean,
+            None if s.grounded => 0.,
+            None => carriage(&s),
+        };
         let mut track = Self {
             lean: (lean, lean),
             swing: 0.,
@@ -524,6 +573,11 @@ impl Track {
             if s.grounded {
                 (self.lean, self.swing) = ((0., 0.), 0.);
             }
+            // A staged bird keeps the attitude of its drawing, and swings
+            // on from there when it is let go.
+            if let Some(lean) = s.attitude() {
+                (self.lean, self.swing) = ((lean, lean), 0.);
+            }
             // Its height comes back to rest on a spring of its own. Rising
             // or falling fast, it rests a little drawn out, and gathered to
             // take off or to take a knock it rests a little low.
@@ -571,6 +625,10 @@ impl Track {
         }
         if s.cue && !p.cue {
             self.braced = t;
+        }
+        // A bird that is let go springs into its own life.
+        if p.scripted.is_some() && s.scripted.is_none() && p.role < 4 {
+            self.rebound += 0.05;
         }
         // Good news lifts a bird in the air, where it has no wing to wave.
         if !s.grounded && s.perk() && !(p.perk() && p.reaction_age <= s.reaction_age) {
@@ -630,11 +688,12 @@ impl Track {
             || t - self.hurt < 12
             || t - self.worried < 30
             || (s.reaction != Reaction::None && s.reaction_age < 24);
-        if stirred {
+        // A bird that is brought in on the wing greets the room.
+        if stirred || (s.held && !s.grounded) {
             return Bill::Open;
         }
         if s.grounded {
-            return match self.stance(false) {
+            return match s.scripted.unwrap_or_else(|| self.stance(false)) {
                 _ if self.dozing() != Lids::Open => Bill::Shut,
                 CHEEP => Bill::Open,
                 READY | PECK => Bill::Ajar,
@@ -680,8 +739,11 @@ impl Track {
         };
         // A bird that tucks its head in shuts its eyes, and one that tumbles
         // cannot look.
+        let drawn = s
+            .scripted
+            .or_else(|| s.grounded.then(|| self.stance(false)));
         let shut = s.tumble
-            || (s.grounded && Pose::painted(self.stance(false), false).mood.near > Lids::Open);
+            || drawn.is_some_and(|frame| Pose::painted(frame, false).mood.near > Lids::Open);
         let held = if shut { Lids::Shut } else { Lids::Open };
         blink(s.role, t as usize + s.offset)
             .max(glance)
@@ -828,15 +890,9 @@ impl Cast {
         self.tracks.get(&rival.id)
     }
 
-    /// Take in a tick of the flight, in the act of the climb it plays in.
-    /// A boss in its challenge holds itself as the drawing `scripted`.
-    pub(super) fn sample(
-        &mut self,
-        s: &State,
-        act: i64,
-        scripted: Option<usize>,
-        events: &[Event],
-    ) {
+    /// Take in a tick of the flight, in the act of the climb it plays in,
+    /// with what the room stages of its birds.
+    pub(super) fn sample(&mut self, s: &State, act: i64, staging: Staging, events: &[Event]) {
         let room = &s.world.content_id;
         let tick = s.sim.tick;
         if self.room != *room
@@ -852,24 +908,36 @@ impl Cast {
         }
         self.tick = Some(tick);
         self.feedback.update(tick, events);
-        if s.boss.phase == Showdown::Transition {
-            self.tracks.clear();
-            return;
-        }
         if s.player.flies() {
-            self.push(PLAYER, Sample::pilot(s, &self.feedback));
+            let sample = Sample::pilot(s, &self.feedback);
+            self.push(
+                PLAYER,
+                match staging.pilot {
+                    Some((frame, facing)) => sample.staged(frame, facing),
+                    None => sample,
+                },
+            );
         } else {
             self.tracks.remove(&PLAYER);
         }
-        for rival in s
-            .actors
-            .iter()
-            .filter(|rival| rival.lifecycle == Life::Mounted)
-        {
-            let mut sample = Sample::rival(s, rival, role(rival, act), &self.feedback);
-            if rival.class == Class::Boss {
-                sample.scripted = scripted;
-            }
+        let entrance = s.boss.phase == Showdown::Transition;
+        for rival in &s.actors {
+            let sample = || Sample::rival(s, rival, role(rival, act), &self.feedback);
+            let sample = match (rival.lifecycle, rival.class, staging.boss) {
+                // One of the flock comes in as a greeting, seen through.
+                (Life::Spawning, ..) => {
+                    let sample = sample();
+                    sample.staged(ARRIVING, sample.facing)
+                }
+                // A boss comes in facing the pilot it has come for.
+                (Life::Mounted, Class::Boss, Some(frame)) if entrance => sample().staged(frame, -1),
+                (Life::Mounted, Class::Boss, scripted) => Sample {
+                    scripted,
+                    ..sample()
+                },
+                (Life::Mounted, ..) => sample(),
+                _ => continue,
+            };
             self.push(rival.id, sample);
         }
         self.tracks.retain(|_, track| tick - track.last.tick <= 120);
@@ -911,7 +979,7 @@ mod tests {
     /// The pilot as it is to be drawn at the end of a tick.
     pub(super) fn pilot(cast: &mut Cast, s: &mut State, tick: i64, events: &[Event]) -> Pose {
         s.sim.tick = tick;
-        cast.sample(s, 1, None, events);
+        cast.sample(s, 1, Staging::default(), events);
         cast.pilot().unwrap().pose(1., cast.reduced)
     }
     /// A deck with its top at a height, all across the room.
@@ -1475,7 +1543,7 @@ mod tests {
         let mut seen = |s: &mut State, tick: i64, cue: bool| -> (usize, f32) {
             s.sim.tick = tick;
             s.actors[0].phase = if cue { 4 } else { 0 };
-            cast.sample(s, 1, None, &[]);
+            cast.sample(s, 1, Staging::default(), &[]);
             let track = cast.rival(&s.actors[0]).unwrap();
             assert!(track.grounded());
             (track.stance(false), track.build(1., false).1)
