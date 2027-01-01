@@ -136,7 +136,6 @@ impl Surface {
     /// Adds light to a stretch of a row: the square of what `near` says, 0 to
     /// 1, for a pixel so far across from `middle`. Squared, light gathers where
     /// it is brightest and fades out softly.
-    #[inline(always)]
     fn shine(
         &mut self,
         row: usize,

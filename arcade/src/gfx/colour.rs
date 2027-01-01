@@ -69,7 +69,6 @@ pub(crate) const PAIR: u32 = 0x00FF_00FF;
 
 /// Every channel of a pixel multiplied by `by / 255` and rounded: `by` is 0 to
 /// 255.
-#[inline]
 pub const fn scaled(pixel: Pixel, by: u32) -> Pixel {
     let low = divided_by_255((pixel & PAIR) * by);
     let high = divided_by_255((pixel >> 8 & PAIR) * by);
@@ -79,7 +78,6 @@ pub const fn scaled(pixel: Pixel, by: u32) -> Pixel {
 /// A pair of products of two bytes, each divided by 255 to the nearest whole
 /// number, and with no division: a 255th is a 256th, and a 256th of that, and
 /// so on, of which the first two are enough.
-#[inline]
 const fn divided_by_255(products: u32) -> u32 {
     /// Half of a whole, for each of the pair: it rounds to the nearest.
     const HALF: u32 = 0x0080_0080;
@@ -89,13 +87,11 @@ const fn divided_by_255(products: u32) -> u32 {
 
 /// `pixel` laid over `under`: all of the pixel, and as much of what is
 /// beneath as its alpha lets through.
-#[inline]
 pub const fn over(under: Pixel, pixel: Pixel) -> Pixel {
     pixel + scaled(under, 255 - alpha(pixel))
 }
 
 /// `light` added to `under`, each channel stopping at full.
-#[inline]
 pub const fn lit(under: Pixel, light: Pixel) -> Pixel {
     let low = (under & PAIR) + (light & PAIR);
     let high = ((under >> 8) & PAIR) + ((light >> 8) & PAIR);
@@ -103,7 +99,6 @@ pub const fn lit(under: Pixel, light: Pixel) -> Pixel {
 }
 
 /// A pair of channels, each brought back to full if a sum took it past.
-#[inline]
 pub(crate) const fn stopped(pair: u32) -> u32 {
     let past = (pair >> 8) & 0x0001_0001;
     (pair | (past * 0xFF)) & PAIR
@@ -111,7 +106,6 @@ pub(crate) const fn stopped(pair: u32) -> u32 {
 
 /// Each channel of `pixel` multiplied by the same channel of `by`: white
 /// changes nothing, a colour tints, and a low alpha fades.
-#[inline]
 pub const fn tinted(pixel: Pixel, by: Pixel) -> Pixel {
     const fn channel(pixel: Pixel, by: Pixel, at: u32) -> Pixel {
         // Divided by 255 as a pair is, without the masks that keep two apart:

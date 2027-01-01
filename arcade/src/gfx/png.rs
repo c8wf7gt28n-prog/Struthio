@@ -9,19 +9,17 @@ const TRUECOLOUR_ALPHA: [u8; 5] = [8, 6, 0, 0, 0];
 /// The most a stored deflate block holds.
 const BLOCK: usize = 0xffff;
 
-/// The surface as a PNG file.
+/// The surface as a PNG file. It must have a pixel, as every PNG has.
 pub fn encode(surface: &Surface) -> Vec<u8> {
-    let stride = surface.width() * 4;
-    let mut scanlines = Vec::with_capacity((stride + 1) * surface.height());
-    for row in surface.to_rgba().chunks_exact(stride.max(1)) {
+    let size = [surface.width(), surface.height()];
+    let [width, height] = size.map(|side| (side as u32).to_be_bytes());
+    let header = [&width[..], &height, &TRUECOLOUR_ALPHA].concat();
+
+    let mut scanlines = Vec::new();
+    for row in surface.to_rgba().chunks_exact(4 * surface.width()) {
         scanlines.push(0); // each row unfiltered
         scanlines.extend_from_slice(row);
     }
-
-    let mut header = Vec::with_capacity(13);
-    header.extend_from_slice(&(surface.width() as u32).to_be_bytes());
-    header.extend_from_slice(&(surface.height() as u32).to_be_bytes());
-    header.extend_from_slice(&TRUECOLOUR_ALPHA);
 
     let mut png = SIGNATURE.to_vec();
     chunk(&mut png, b"IHDR", &header);
@@ -43,12 +41,10 @@ fn chunk(png: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
 fn stored(bytes: &[u8]) -> Vec<u8> {
     let mut zlib = vec![0x78, 0x01];
     let mut blocks = bytes.chunks(BLOCK).peekable();
-    if blocks.peek().is_none() {
-        zlib.extend_from_slice(&[1, 0, 0, 0xff, 0xff]);
-    }
     while let Some(block) = blocks.next() {
+        let is_last = blocks.peek().is_none();
         let length = block.len() as u16;
-        zlib.push(u8::from(blocks.peek().is_none()));
+        zlib.push(u8::from(is_last));
         zlib.extend_from_slice(&length.to_le_bytes());
         zlib.extend_from_slice(&(!length).to_le_bytes());
         zlib.extend_from_slice(block);
