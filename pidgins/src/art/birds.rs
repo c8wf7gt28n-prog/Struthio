@@ -9,6 +9,7 @@ use super::{blit, smooth, texture, Light, POSES};
 use macroquad::prelude::*;
 use std::cell::RefCell;
 
+mod arcade;
 mod faces;
 mod figure;
 mod parts;
@@ -37,11 +38,8 @@ pub(super) const BATCH: (usize, usize) = (10_000, 20_000);
 pub enum Setting {
     /// A page of the Book, or the title: the painting alone.
     Page,
-    /// A room, as one of the flock, in the room's light.
+    /// A room, in the room's light.
     Room(Light),
-    /// A room, as the pilot: in the same light, and more of it, so that the
-    /// eye finds its own bird at once.
-    Pilot(Light),
 }
 
 /// How a room's light lies on a bird. A painting has no ink line of its
@@ -65,11 +63,6 @@ impl Setting {
                 light,
                 rim: (0.55, 0.50),
                 wash: (0.10, 0.16),
-            }),
-            Setting::Pilot(light) => Some(Lighting {
-                light,
-                rim: (0.95, 0.55),
-                wash: (0.12, 0.14),
             }),
         }
     }
@@ -145,6 +138,7 @@ pub(super) struct Birds {
     easel: RefCell<Easel>,
     gallery: RefCell<Vec<Page>>,
     icons: Texture2D,
+    pilot: arcade::Sprite,
 }
 
 /// The drawing of a frame. The first 192 frames time the poses of the
@@ -195,6 +189,10 @@ impl Birds {
             }),
             gallery: RefCell::new(Vec::with_capacity(2)),
             icons: texture(ICONS),
+            pilot: arcade::Sprite::load(
+                include_bytes!("../../assets/art/arcade/pidgin.webp"),
+                include_str!("../../assets/art/arcade/pidgin.json"),
+            ),
         }
     }
     /// A frame of a bird's animation on a page of the Book or on the
@@ -205,6 +203,13 @@ impl Birds {
             return self.portrait(role, frame - 188, rect, flip, tint);
         }
         self.draw(role, Pose::painted(frame, flip), rect, tint, Setting::Page)
+    }
+    /// Pidgin as the player flies him, in `rect`, the box of a standing pose,
+    /// where a unit is `density` pixels of the glass.
+    pub fn pilot(&self, pose: Pose, rect: Rect, density: f32) {
+        let toes = vec2(rect.center().x, rect.y + rect.h * TOES);
+        let grain = density.round().max(1.);
+        self.pilot.draw(&pose, toes, density, grain, WHITE);
     }
     /// A bird in `rect`, the box of a standing pose.
     pub fn draw(&self, role: usize, pose: Pose, rect: Rect, tint: Color, setting: Setting) {

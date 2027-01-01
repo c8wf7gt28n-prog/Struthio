@@ -529,6 +529,7 @@ impl Game {
 fn paint(g: &Game, art: &Art, arena: &mut Arena, display: Display, t: f32, alpha: f32) -> Buttons {
     clear_background(hex(0x041b40));
     display.apply();
+    art.shown_at(display.k);
     let still = !g.book.settings.motion;
     let (above, below) = display.margins();
     if matches!(g.screen, Screen::Play | Screen::Pause | Screen::Out) && !g.cinema() {

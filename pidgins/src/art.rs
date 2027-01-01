@@ -199,6 +199,8 @@ fn warm_fonts(font: &Font, body: &Font) {
 }
 pub struct Art {
     birds: birds::Birds,
+    /// How many pixels of the glass a unit of the page is.
+    density: std::cell::Cell<f32>,
     pub font: Font,
     pub body: Font,
     pub title: Texture2D,
@@ -285,6 +287,7 @@ impl Art {
             rush: asset!("rush.webp"),
             flock: asset!("flock.webp"),
             birds,
+            density: std::cell::Cell::new(1.),
             font,
             body,
             title,
@@ -358,14 +361,16 @@ impl Art {
             Setting::Room(self.light()),
         )
     }
+    /// The page is shown with this many pixels of the glass to a unit.
+    pub fn shown_at(&self, density: f32) {
+        self.density.set(density);
+    }
     /// Pidgin in a room, as the bird the player flies.
     pub fn pilot(&self, pose: Pose, cx: f32, cy: f32, size: f32) {
-        self.birds.draw(
-            0,
+        self.birds.pilot(
             pose,
             Rect::new(cx - size / 2., cy - size / 2., size, size),
-            WHITE,
-            Setting::Pilot(self.light()),
+            self.density.get(),
         )
     }
     pub fn portrait(&self, role: usize, pose: usize, x: f32, y: f32, size: f32) {
