@@ -32,8 +32,8 @@ impl Shelf {
         kept
     }
 
-    /// Keeps `value` under `key`. Whatever happens on the way, there is always
-    /// either the old value or the new one.
+    /// Keeps `value` under `key`. Wherever the app is stopped on the way, there
+    /// is either the old value or the new one.
     pub fn store(&self, key: &str, value: &str) -> io::Result<()> {
         let place = self.place(key)?;
         let unfinished = self.folder.join(format!("{key}{UNFINISHED}"));

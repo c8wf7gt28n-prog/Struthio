@@ -24,8 +24,7 @@ mod window;
 
 use android_activity::AndroidApp;
 
-/// Android calls this, on a thread made for it, whenever the player opens the
-/// app.
+/// It is called on a thread made for it, whenever the player opens the app.
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
     stage::Stage::new(app).run();

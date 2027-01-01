@@ -182,8 +182,8 @@ impl Outbox {
         self
     }
 
-    /// Many numbers, one after another. There can be millions, and one
-    /// `put` for each would take three times as long.
+    /// Many numbers, one after another. There can be millions, and one `put`
+    /// for each would take several times as long.
     fn each<T: Copy>(
         &mut self,
         numbers: &[T],

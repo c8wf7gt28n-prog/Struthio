@@ -1,5 +1,7 @@
 //! The part of Android that only speaks Java: just what the app has to say to
-//! it. Every item here is one of Android's own, under its own name.
+//! it. Every type here is one of Android's own, with its name there on the
+//! right. A method is called what it is called there, as Rust writes names:
+//! `get_window` is `getWindow`.
 use jni::bind_java_type;
 
 bind_java_type! {
