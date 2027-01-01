@@ -3,11 +3,11 @@
 //! are large and the code is small.
 use super::Surface;
 
-const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 /// Eight bits a channel, red green blue alpha, no interlace.
 const TRUECOLOUR_ALPHA: [u8; 5] = [8, 6, 0, 0, 0];
 /// The most a stored deflate block holds.
-const BLOCK: usize = 0xffff;
+const BLOCK: usize = 0xFFFF;
 
 /// The surface as a PNG file. It must have a pixel, as every PNG has.
 pub fn encode(surface: &Surface) -> Vec<u8> {
@@ -56,7 +56,7 @@ fn stored(bytes: &[u8]) -> Vec<u8> {
 fn crc32(bytes: &[u8]) -> u32 {
     !bytes.iter().fold(!0u32, |crc, &byte| {
         (0..8).fold(crc ^ u32::from(byte), |crc, _| {
-            if crc & 1 == 1 { crc >> 1 ^ 0xedb8_8320 } else { crc >> 1 }
+            if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 }
         })
     })
 }
@@ -67,7 +67,7 @@ fn adler32(bytes: &[u8]) -> u32 {
         let a = (a + u32::from(byte)) % MODULUS;
         (a, (b + a) % MODULUS)
     });
-    b << 16 | a
+    (b << 16) | a
 }
 
 #[cfg(test)]

@@ -125,10 +125,12 @@ fn light(radius: f32) -> Surface {
     let thick = 1.2 + radius / 70.0;
     Surface::painted_from_the_middle(side, |from_the_middle| {
         let away = length_of(from_the_middle);
-        // From -1 on the far side to 1 on the near one: over the ball, and on
-        // the line around it.
-        let towards = dot(from_the_middle, LIGHT_FROM) / radius;
-        let facing = (towards * radius / away).clamp(-1.0, 1.0);
+        // By how many pixels it is nearer to the light than the middle is, and
+        // so from -1 on the far side to 1 on the near one: over the ball, and
+        // on the line around it.
+        let nearer = dot(from_the_middle, LIGHT_FROM);
+        let towards = nearer / radius;
+        let facing = (nearer / away).clamp(-1.0, 1.0);
         let line =
             ((thick + 1.0) / 2.0 - (away - radius).abs()).clamp(0.0, 1.0);
         let ball = if away < radius { shading(towards) } else { CLEAR };
