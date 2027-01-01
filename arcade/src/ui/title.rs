@@ -70,7 +70,7 @@ pub struct Title {
 }
 
 /// The front of the box as it was painted, `width` pixels wide.
-pub fn cover(width: usize) -> Surface {
+fn cover(width: usize) -> Surface {
     let painted = decode(include_bytes!("../../art/hero-art.webp"));
     painted.resized(width, painted.height() * width / painted.width())
 }
@@ -79,11 +79,6 @@ impl Title {
     /// Takes the box out and puts its lights on. It takes a moment: do it once.
     pub fn load() -> Title {
         Title { front: cover(FRAME_WIDTH), glows: LAMPS.map(|lamp| glow(lamp.reach as usize)) }
-    }
-
-    /// The front of the box.
-    pub fn front(&self) -> &Surface {
-        &self.front
     }
 
     /// The panel on a frame of `rows`: below the box if there is room, else below its picture, else at the

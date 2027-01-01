@@ -1,8 +1,8 @@
 //! The flight photograph: a whole run in one picture, taken with the shutter
 //! open from its first beat to its last.
 //!
-//! It is the box the game came in, and in the window of the box, where the
-//! painting was, is the night of the run. The tower stands there whole, from
+//! It is the front of a box like the game's own, and in its window, where a
+//! painting would be, is the night of the run. The tower stands there whole, from
 //! its floor to the moon, in three panes: the foot of the climb on the left,
 //! the summit on the right. The bird is gone, as moving things are from a
 //! long exposure. What is left of it is the light of its lamp: a line
@@ -20,6 +20,7 @@ mod glass;
 mod lens;
 mod night;
 
+use crate::art::decode;
 use crate::art::islands::Islands;
 use crate::flight::{Mark, Profile};
 use crate::gfx::colour::{lit, mix, over, scaled, tinted};
@@ -64,6 +65,11 @@ pub struct Photograph {
     lamp: Option<[f32; 2]>,
     /// The ticks of the flight that are on the film.
     ticks: usize,
+}
+
+/// The box a photograph is mounted in, for [`Photograph::of`]: painted for it, with its frame where the glass goes.
+pub fn mount(width: usize, height: usize) -> Surface {
+    decode(include_bytes!("../../art/photo-frame.webp")).resized(width, height)
 }
 
 /// One third of the tower.
@@ -249,6 +255,19 @@ mod tests {
             let lit_up = by_light(rgba(0xE0F8FF, cover), 255, rgb(0xFFFFFF));
             assert!(unpack(lit_up).iter().all(|ink| *ink <= cover) && unpack(lit_up)[3] == cover, "{cover}");
         }
+    }
+
+    #[test]
+    fn the_mount_has_its_frame_where_the_glass_goes() {
+        let (mount, glass) = (mount(768, 1364), Glass::of(768).area());
+        let (middle, level) = (glass.x + glass.w / 2, glass.y + glass.h / 2);
+        let around =
+            [(glass.x - 6, level), (glass.right() + 5, level), (150, glass.y - 6), (middle, glass.bottom() + 5)];
+        for (x, y) in around {
+            let [red, green, blue, _] = unpack(mount.at(x as usize, y as usize));
+            assert!(red > 180 && green < 90 && blue < 90, "no frame at {x}, {y}: {red} {green} {blue}");
+        }
+        assert!(unpack(mount.at(middle as usize, level as usize))[..3].iter().all(|ink| *ink < 8));
     }
 
     #[test]

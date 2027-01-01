@@ -358,7 +358,7 @@ impl Arcade {
     fn develop(&mut self, cabinet: &mut Cabinet) {
         let Some(darkroom) = &mut self.darkroom else { return };
         let flight = &self.run.profile;
-        let subject = Subject { flight, world: &self.show.world, title: &self.title };
+        let subject = Subject { flight, world: &self.show.world };
         darkroom.set_up(&subject, cabinet.layout.height as i32);
         if darkroom.developed(flight, cabinet.keeps_pictures) {
             return self.listen(cabinet);

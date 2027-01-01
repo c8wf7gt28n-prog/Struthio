@@ -6,9 +6,9 @@ use crate::flight::{Mark, Profile};
 use crate::gfx::colour::BLACK;
 use crate::gfx::{Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
-use crate::photo::{Caption, Photograph, Scene};
+use crate::photo::{Caption, Photograph, Scene, mount};
 use crate::ui::theme::Theme;
-use crate::ui::{Title, title};
+use crate::ui::title;
 use crate::view::world::World;
 
 /// The light of a flight takes this many ticks to climb, and one more for every second flown, up to a point.
@@ -31,7 +31,6 @@ pub fn print_area(rows: i32) -> Rect {
 pub struct Subject<'a> {
     pub flight: &'a Profile,
     pub world: &'a World,
-    pub title: &'a Title,
 }
 
 pub struct Darkroom {
@@ -84,7 +83,7 @@ impl Darkroom {
         let area = print_area(rows);
         let fits = |photograph: &Photograph| photograph.print().width() == area.w as usize;
         if self.dark && !self.photograph.as_ref().is_some_and(fits) {
-            let cover = subject.title.front().resized(area.w as usize, area.h as usize);
+            let cover = mount(area.w as usize, area.h as usize);
             self.photograph = Some(self.photographed(subject, cover, self.lit));
         }
     }
@@ -103,7 +102,7 @@ impl Darkroom {
     /// Makes a print to keep, large enough for a phone or a wall. Answers what it is called, and the print.
     pub fn enlarge(&mut self, subject: &Subject) -> (String, Surface) {
         self.enlarged = true;
-        let cover = title::cover(KEPT_WIDTH);
+        let cover = mount(KEPT_WIDTH, (KEPT_WIDTH * title::BOX_FOOT as usize).div_ceil(FRAME_WIDTH));
         (self.name.clone(), self.photographed(subject, cover, subject.flight.ticks()).into_print())
     }
 
