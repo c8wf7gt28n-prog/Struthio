@@ -215,10 +215,10 @@ const TWELVE_ROUNDS: Flight = Flight {
 /// `--nocapture`.
 fn assert_sound(flight: &Flight, log: &Log) {
     println!(
-        "{} (seed {}, {}): {} ticks, {} rounds, {} rings, {} deaths, {} arrivals, {} saves",
+        "{} (seed {}, {:?}): {} ticks, {} rounds, {} rings, {} deaths, {} arrivals, {} saves",
         flight.name,
         flight.seed,
-        flight.skill.name(),
+        flight.skill,
         log.ticks,
         log.rounds,
         log.rings + log.gold_rings,
@@ -259,10 +259,8 @@ fn pilots_climb_twelve_rounds_with_every_promise_kept() {
         let log = fly(&flight);
         assert_sound(&flight, &log);
         assert_eq!(
-            log.rounds,
-            12,
-            "the {} pilot of seed {seed} climbed too slowly: {} ticks",
-            skill.name(),
+            log.rounds, 12,
+            "the {skill:?} pilot of seed {seed} climbed too slowly: {} ticks",
             log.ticks
         );
         assert_eq!(
