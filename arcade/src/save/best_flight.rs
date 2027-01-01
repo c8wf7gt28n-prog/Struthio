@@ -1,7 +1,9 @@
 //! The best flight on record, sealed for storage. The flight is another
-//! module's text and is kept exactly as given; the seal is a line in front of
-//! it carrying its SHA-256, so a flight that comes back cut short or changed
-//! is dropped rather than flown as a ghost that goes wrong half way up.
+//! module's text and is kept exactly as given. The seal stands in front of it
+//! and carries its SHA-256, so a flight that comes back cut short or changed
+//! is dropped here. (It would be found out later as well: a flight has a check
+//! of its own, and is flown again before it is a ghost. The memory knows
+//! nothing of that. It gives back what it was given, or nothing.)
 use crate::fingerprint::fingerprint;
 
 /// A longer flight than this is not kept. An hour of play is far shorter.
@@ -9,8 +11,6 @@ pub const FLIGHT_LIMIT_BYTES: usize = 1024 * 1024;
 
 /// What every sealed flight begins with; the checksum and one space follow.
 const SEAL: &str = "struthio-arcade-flight 1 ";
-/// A SHA-256 in hexadecimal.
-const CHECKSUM_LENGTH: usize = 64;
 
 /// The flight as text to store, or `None` if it is too long to keep.
 pub fn seal(flight: &str) -> Option<String> {
@@ -18,19 +18,11 @@ pub fn seal(flight: &str) -> Option<String> {
         .then(|| format!("{SEAL}{} {flight}", fingerprint(flight.as_bytes())))
 }
 
-/// The flight that stored text holds, if it is whole and unchanged.
-pub fn open(text: &str) -> Option<&str> {
-    let flight = unsealed(text)?;
-    let checksum = text.strip_prefix(SEAL)?.get(..CHECKSUM_LENGTH)?;
-    (flight.len() <= FLIGHT_LIMIT_BYTES
-        && fingerprint(flight.as_bytes()) == checksum)
-        .then_some(flight)
-}
-
-/// The flight inside text that `open` has already found good, without
-/// taking its checksum again.
-pub fn unsealed(text: &str) -> Option<&str> {
-    text.strip_prefix(SEAL)?.get(CHECKSUM_LENGTH..)?.strip_prefix(' ')
+/// The flight under a seal, if it is whole and unchanged: sealed again, it
+/// must make the same text.
+pub fn open(sealed: &str) -> Option<&str> {
+    let (_, flight) = sealed.strip_prefix(SEAL)?.split_once(' ')?;
+    (seal(flight)? == sealed).then_some(flight)
 }
 
 #[cfg(test)]
@@ -42,9 +34,7 @@ mod tests {
         for flight in
             ["", "seed 7\nAAEC//8=\n", " leading and trailing ", "月 🌙 \t\r\n"]
         {
-            let sealed = seal(flight).unwrap();
-            assert_eq!(open(&sealed), Some(flight));
-            assert_eq!(unsealed(&sealed), Some(flight));
+            assert_eq!(open(&seal(flight).unwrap()), Some(flight));
         }
     }
 

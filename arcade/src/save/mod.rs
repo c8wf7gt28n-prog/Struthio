@@ -1,56 +1,40 @@
 //! What outlives the tab: records, settings and the run in progress.
 //!
 //! A host keeps text under keys and knows nothing of what it means. `Memory`
-//! is the game's side of that: the session gives it every `Signal` at
-//! start-up, asks it questions, tells it what has changed, and hands the
-//! `Request`s it leaves to the host.
+//! is the game's side of that: the arcade gives it every `Signal`, asks it
+//! questions, tells it what has changed, and hands the `Request`s it leaves to
+//! the host. What is kept, and under which key, is the table in
+//! `keepsakes.rs`.
 //!
 //! ```
 //! use struthio::host::{Request, Signal};
-//! use struthio::save::{Memory, Run, Settings, Volume};
+//! use struthio::save::{Entry, Memory, Settings, Volume};
 //! use struthio::sim::State;
 //!
 //! let mut memory = Memory::default();
 //! // At start-up: everything the host remembered, one signal at a time.
-//! memory.hear(&Signal::Stored { key: "struthio.arcade.v1.run.active".into(), value: "A".into() });
+//! let (key, value) = ("struthio.arcade.v1.run.active".into(), "A".into());
+//! memory.hear(&Signal::Stored { key, value });
 //! assert!(memory.run_to_continue().is_none(), "a pointer alone is no run");
 //!
-//! // At NEW RUN, at each `Event::Checkpoint`, and when the game is hidden, with the flight so far if it is on record:
+//! // At NEW RUN, at each `Event::Checkpoint`, and when the game is hidden,
+//! // with the flight so far if it is on record:
 //! let state = State::new(7);
 //! memory.save_run(&state, None);
 //! assert_eq!(memory.run_to_continue(), Some(&state));
 //!
 //! // At game over:
-//! let standing = memory.record(Run::of(&state, "2026-12-25", false));
-//! assert_eq!(standing.place, None, "a run that scored nothing is no record");
+//! let placing = memory.record(Entry::of(&state, "2026-12-25", false));
+//! assert_eq!(placing.place, None, "a run that scored nothing is no record");
 //!
 //! // From the settings screen:
-//! memory.set_settings(Settings { music: Volume::new(4), ..memory.settings() });
+//! let music = Volume::new(4);
+//! memory.set_settings(Settings { music, ..memory.settings() });
 //!
 //! // Every frame: what the host should now keep.
-//! let requests = memory.requests();
-//! assert!(matches!(&requests[0], Request::Store { key, .. } if key == "struthio.arcade.v1.run.A"));
+//! let Request::Store { key, .. } = &memory.requests()[0] else { panic!() };
+//! assert_eq!(key, "struthio.arcade.v1.run.A");
 //! ```
-//!
-//! # What is kept, and where
-//!
-//! Everything lives under the old game's namespace, `struthio.arcade.v1`, and
-//! what the old game kept is kept in exactly its form, so its saves are read
-//! and it reads ours:
-//!
-//! | key ends            | holds                                                     |
-//! |---------------------|-----------------------------------------------------------|
-//! | `.run.A`, `.run.B`  | the run in progress, in two slots written in turn (`run`) |
-//! | `.run.active`       | `A` or `B`: the slot holding the last finished save       |
-//! | `.run.flight`       | new: how that run got there, from its first tick          |
-//! | `.records`          | the old game's best run                                   |
-//! | `.table`            | new: the ten best runs (`Records`)                        |
-//! | `.settings`         | new: `Settings`                                           |
-//! | `.flight`           | new: the best flight, sealed with its checksum            |
-//!
-//! At the desk (`Seat::Desk`) the run lives under `struthio.arcade.v1.desk.`
-//! instead, so one left mid-climb on the web is never touched; everything else
-//! is shared.
 //!
 //! # What can go wrong, and what happens then
 //!
@@ -62,94 +46,28 @@
 //! of the visit. `Memory::run_at_risk` tells of a run that will not outlive the
 //! tab.
 mod best_flight;
+mod fields;
 pub mod json;
+mod keepsakes;
 mod records;
 pub mod run;
 mod settings;
 mod slots;
 pub mod state;
 
-pub use best_flight::FLIGHT_LIMIT_BYTES;
-
-pub use records::{
-    DATE_LIMIT_CHARACTERS, Records, Run, Standing, TABLE_LENGTH,
-};
-
-pub use settings::{Plumage, Settings, Volume};
-pub use slots::{Saved, Slot};
+use std::collections::BTreeMap;
 
 use crate::host::{Request, Signal};
 use crate::sim::State;
 use crate::sim::state::Shell;
-use std::collections::BTreeMap;
+use best_flight::FLIGHT_LIMIT_BYTES;
+use keepsakes::Keepsake;
+use records::{Placing, Records};
 
-/// Every key the game stores under begins with this and a full stop.
-const NAMESPACE: &str = "struthio.arcade.v1";
-
-const RECORDS_KEY: &str = "struthio.arcade.v1.records";
-const TABLE_KEY: &str = "struthio.arcade.v1.table";
-const SETTINGS_KEY: &str = "struthio.arcade.v1.settings";
-const FLIGHT_KEY: &str = "struthio.arcade.v1.flight";
-
-const SHARED_KEYS: [&str; 4] =
-    [RECORDS_KEY, TABLE_KEY, SETTINGS_KEY, FLIGHT_KEY];
-
-/// Where the game is being played. Each seat has a run in progress of its own.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Seat {
-    /// The game as most people meet it: on a phone, or in a browser tab.
-    #[default]
-    Web,
-    /// Desk mode: at a keyboard, asked for with `desk` in the page address.
-    Desk,
-}
-
-impl Seat {
-    const BOTH: [Seat; 2] = [Seat::Web, Seat::Desk];
-
-    /// The seat a `desk` flag asks for: the desk when the flag is bare or
-    /// says 1, true, on or yes, as the old game read it.
-    pub fn from_flag(value: &str) -> Seat {
-        let yes = ["", "1", "true", "on", "yes"]
-            .iter()
-            .any(|word| value.eq_ignore_ascii_case(word));
-        if yes { Seat::Desk } else { Seat::Web }
-    }
-
-    fn key(self, part: Part) -> String {
-        let seat = match self {
-            Seat::Web => "",
-            Seat::Desk => "desk.",
-        };
-        format!("{NAMESPACE}.{seat}{}", part.name())
-    }
-}
-
-/// The things each seat keeps for itself.
-#[derive(Clone, Copy)]
-enum Part {
-    Slot(Slot),
-    Pointer,
-    Flight,
-}
-
-impl Part {
-    const ALL: [Part; 4] =
-        [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer, Part::Flight];
-
-    /// What a saved run cannot do without.
-    const VITAL: [Part; 3] =
-        [Part::Slot(Slot::A), Part::Slot(Slot::B), Part::Pointer];
-
-    fn name(self) -> &'static str {
-        match self {
-            Part::Slot(Slot::A) => "run.A",
-            Part::Slot(Slot::B) => "run.B",
-            Part::Pointer => "run.active",
-            Part::Flight => "run.flight",
-        }
-    }
-}
+pub use keepsakes::Seat;
+pub use records::Entry;
+pub use settings::{Plumage, Settings, Volume};
+pub use slots::{Saved, Slot};
 
 /// Everything the game remembers between visits.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -168,20 +86,21 @@ pub struct Memory {
 
 impl Memory {
     /// Takes in a signal from the host. `Stored`, `NotStored` and `Forgetful`
-    /// matter here; any other signal is ignored, so the session may pass every
-    /// one along.
+    /// matter here; any other signal is ignored, so every one may be passed
+    /// along.
     pub fn hear(&mut self, signal: &Signal) {
         match signal {
-            Signal::Stored { key, value } if is_ours(key) => {
-                if key != FLIGHT_KEY || best_flight::open(value).is_some() {
-                    self.kept.insert(key.clone(), value.clone());
-                    self.recall();
-                }
+            Signal::Stored { key, value } if Keepsake::is_under(key) => {
+                self.kept.insert(key.clone(), value.clone());
+                self.recall();
             }
             Signal::Forgetful => self.forgetful = true,
             Signal::NotStored { key } => {
-                self.unsaved |=
-                    Part::VITAL.iter().any(|part| self.seat.key(*part) == *key);
+                // A run is no worse off without its flight.
+                self.unsaved |= Keepsake::OF_THE_RUN
+                    .into_iter()
+                    .filter(|keepsake| *keepsake != Keepsake::RunFlight)
+                    .any(|keepsake| keepsake.key(self.seat) == *key);
             }
             _ => {}
         }
@@ -215,7 +134,7 @@ impl Memory {
     /// The flight that was saved with the run, as it was given to `save_run`. A
     /// save that was cut off may have left it older or newer than the run.
     pub fn flight_so_far(&self) -> Option<&str> {
-        self.kept.get(&self.seat.key(Part::Flight)).map(String::as_str)
+        self.text(Keepsake::RunFlight)
     }
 
     /// Saves the run, and its `flight` from the first tick if that is on
@@ -232,23 +151,21 @@ impl Memory {
             return;
         }
         match flight.filter(|flight| flight.len() <= FLIGHT_LIMIT_BYTES) {
-            Some(flight) => {
-                self.store(self.seat.key(Part::Flight), flight.to_string())
-            }
-            None => self.forget(&self.seat.key(Part::Flight)),
+            Some(flight) => self.store(Keepsake::RunFlight, flight),
+            None => self.forget(Keepsake::RunFlight),
         }
         let slot = self.saved.next_slot();
-        self.store(self.seat.key(Part::Slot(slot)), text);
-        self.store(self.seat.key(Part::Pointer), slot.name().to_string());
+        self.store(Keepsake::Run(slot), &text);
+        self.store(Keepsake::Pointer, slot.name());
         self.recall();
     }
 
     /// Forgets this seat's run in progress.
     pub fn clear_run(&mut self) {
-        for part in Part::ALL {
-            self.forget(&self.seat.key(part));
+        for keepsake in Keepsake::OF_THE_RUN {
+            self.forget(keepsake);
         }
-        self.saved = Saved::default();
+        self.recall();
     }
 
     pub fn records(&self) -> &Records {
@@ -256,18 +173,15 @@ impl Memory {
     }
 
     /// Enters a finished run in the records and says where it came in.
-    pub fn record(&mut self, run: Run) -> Standing {
-        let standing = self.records.enter(run);
-        if standing.place.is_some() {
-            self.store(TABLE_KEY.to_string(), self.records.table_text());
+    pub fn record(&mut self, entry: Entry) -> Placing {
+        let placing = self.records.enter(entry);
+        if placing.place.is_some() {
+            self.store(Keepsake::Table, &self.records.table_text());
         }
-        if standing.best {
-            self.store(
-                RECORDS_KEY.to_string(),
-                self.records.old_records_text(),
-            );
+        if placing.best {
+            self.store(Keepsake::OldRecords, &self.records.old_records_text());
         }
-        standing
+        placing
     }
 
     pub fn settings(&self) -> Settings {
@@ -277,26 +191,22 @@ impl Memory {
     pub fn set_settings(&mut self, settings: Settings) {
         if settings != self.settings {
             self.settings = settings;
-            self.store(SETTINGS_KEY.to_string(), settings.written());
+            self.store(Keepsake::Settings, &settings.written());
         }
     }
 
     /// The best flight on record, exactly as it was given to
-    /// `keep_best_flight`.
+    /// `keep_best_flight`. Its checksum is taken anew each time.
     pub fn best_flight(&self) -> Option<&str> {
-        best_flight::unsealed(self.kept.get(FLIGHT_KEY)?)
+        best_flight::open(self.text(Keepsake::BestFlight)?)
     }
 
     /// Keeps a flight as the best on record, in place of the one before.
-    /// Returns false, and keeps the one before, if it is longer than
-    /// `FLIGHT_LIMIT_BYTES`.
+    /// Returns false, and keeps the one before, if it is too long to keep.
     pub fn keep_best_flight(&mut self, flight: &str) -> bool {
-        let sealed = best_flight::seal(flight);
-        let kept = sealed.is_some();
-        if let Some(sealed) = sealed {
-            self.store(FLIGHT_KEY.to_string(), sealed);
-        }
-        kept
+        let Some(sealed) = best_flight::seal(flight) else { return false };
+        self.store(Keepsake::BestFlight, &sealed);
+        true
     }
 
     /// The host cannot store anything. The game remembers all the same until
@@ -319,44 +229,36 @@ impl Memory {
 
     /// Reads again everything that is read from stored text.
     fn recall(&mut self) {
-        let part = |part: Part| {
-            self.kept.get(&self.seat.key(part)).map(String::as_str)
-        };
         self.saved = Saved::read(
-            part(Part::Slot(Slot::A)),
-            part(Part::Slot(Slot::B)),
-            part(Part::Pointer),
+            self.text(Keepsake::Run(Slot::A)),
+            self.text(Keepsake::Run(Slot::B)),
+            self.text(Keepsake::Pointer),
         );
-        let shared = |key: &str| self.kept.get(key).map(String::as_str);
-        self.records = Records::read(shared(RECORDS_KEY), shared(TABLE_KEY));
-        self.settings = Settings::read(shared(SETTINGS_KEY));
+        self.records = Records::read(
+            self.text(Keepsake::OldRecords),
+            self.text(Keepsake::Table),
+        );
+        self.settings = Settings::read(self.text(Keepsake::Settings));
     }
 
-    fn store(&mut self, key: String, value: String) {
+    fn text(&self, keepsake: Keepsake) -> Option<&str> {
+        self.kept.get(&keepsake.key(self.seat)).map(String::as_str)
+    }
+
+    fn store(&mut self, keepsake: Keepsake, text: &str) {
+        let (key, value) = (keepsake.key(self.seat), text.to_string());
+        self.kept.insert(key.clone(), value.clone());
         if !self.forgetful {
-            self.requests.push(Request::Store {
-                key: key.clone(),
-                value: value.clone(),
-            });
-        }
-        self.kept.insert(key, value);
-    }
-
-    fn forget(&mut self, key: &str) {
-        if self.kept.remove(key).is_some() && !self.forgetful {
-            self.requests.push(Request::Forget { key: key.to_string() });
+            self.requests.push(Request::Store { key, value });
         }
     }
-}
 
-/// Whether a stored key is one the game keeps something under.
-fn is_ours(key: &str) -> bool {
-    let seated = || {
-        Seat::BOTH
-            .iter()
-            .any(|seat| Part::ALL.iter().any(|part| seat.key(*part) == key))
-    };
-    SHARED_KEYS.contains(&key) || seated()
+    fn forget(&mut self, keepsake: Keepsake) {
+        let key = keepsake.key(self.seat);
+        if self.kept.remove(&key).is_some() && !self.forgetful {
+            self.requests.push(Request::Forget { key });
+        }
+    }
 }
 
 #[cfg(test)]
@@ -435,7 +337,6 @@ mod tests {
     }
 
     // ---- what the old game promised of its saves
-    // -----------------------------------------
 
     #[test]
     fn saves_alternate_between_the_slots_and_the_latest_is_restored() {
@@ -534,7 +435,6 @@ mod tests {
     }
 
     // ---- torn writes
-    // -------------------------------------------------------------------
 
     #[test]
     fn a_save_cut_off_at_any_request_leaves_a_good_save_behind() {
@@ -606,7 +506,6 @@ mod tests {
     }
 
     // ---- a run that is over, a host that forgets
-    // ---------------------------------------
 
     #[test]
     fn a_finished_run_is_saved_but_is_not_one_to_continue() {
@@ -631,7 +530,7 @@ mod tests {
         memory
             .set_settings(Settings { scanlines: true, ..Settings::default() });
         assert!(memory.keep_best_flight("a flight"));
-        memory.record(Run {
+        memory.record(Entry {
             score: 700,
             round: 1,
             rivals: 2,
@@ -652,7 +551,7 @@ mod tests {
     {
         let mut memory = Memory::default();
         let not_stored = |part: &str| Signal::NotStored {
-            key: format!("{NAMESPACE}.{part}"),
+            key: format!("struthio.arcade.v1.{part}"),
         };
         memory.save_run(&State::new(9), Some("a flight"));
         for spared in ["run.flight", "settings", "desk.run.A", "run.C"] {
@@ -676,7 +575,9 @@ mod tests {
         memory.save_run(&State::new(9), Some("the way here"));
         let requests = memory.requests();
         let keys = requests.iter().map(|request| match request {
-            Request::Store { key, .. } => key.strip_prefix(NAMESPACE).unwrap(),
+            Request::Store { key, .. } => {
+                key.strip_prefix("struthio.arcade.v1").unwrap()
+            }
             other => panic!("saving a run asked the host for {other:?}"),
         });
         // Cut off after any of them, the flight reaches as far as the run or
@@ -724,12 +625,11 @@ mod tests {
     }
 
     // ---- records, settings, the best flight
-    // --------------------------------------------
 
     #[test]
     fn records_settings_and_the_best_flight_come_back_on_the_next_visit() {
         let (mut storage, mut memory) = (Storage::default(), Memory::default());
-        let run = Run {
+        let run = Entry {
             score: 4250,
             round: 2,
             rivals: 9,
@@ -739,7 +639,7 @@ mod tests {
         };
         assert_eq!(
             memory.record(run.clone()),
-            Standing { place: Some(0), best: true }
+            Placing { place: Some(0), best: true }
         );
         let settings = Settings {
             sound: Volume::new(7),
@@ -752,7 +652,7 @@ mod tests {
         storage.carry_out(&mut memory);
         let keys: Vec<&str> = storage.0.keys().map(String::as_str).collect();
         let expected = ["flight", "records", "settings", "table"]
-            .map(|name| format!("{NAMESPACE}.{name}"));
+            .map(|name| format!("struthio.arcade.v1.{name}"));
         assert_eq!(keys, expected);
 
         for seat in Seat::BOTH {
@@ -776,7 +676,7 @@ mod tests {
     fn a_run_outside_the_table_changes_nothing_and_one_below_the_best_leaves_the_old_record_alone()
      {
         let mut memory = Memory::default();
-        let scoring = |score| Run {
+        let scoring = |score| Entry {
             score,
             round: 1,
             rivals: 0,
@@ -793,7 +693,7 @@ mod tests {
         memory.record(scoring(8000));
         let requests = memory.requests();
         assert!(
-            matches!(requests.as_slice(), [Request::Store { key, .. }] if key == TABLE_KEY)
+            matches!(requests.as_slice(), [Request::Store { key, .. }] if key == "struthio.arcade.v1.table")
         );
         memory.record(scoring(0));
         assert_eq!(memory.requests(), []);
@@ -841,7 +741,6 @@ mod tests {
     }
 
     // ---- the desk
-    // ----------------------------------------------------------------------
 
     #[test]
     fn the_desk_flag_is_read_as_the_old_game_read_it() {
@@ -857,7 +756,7 @@ mod tests {
     fn the_desk_has_a_run_of_its_own_and_shares_the_records() {
         let (mut storage, _, web_run) = two_saves();
         let mut web = storage.visit(Seat::Web);
-        web.record(Run {
+        web.record(Entry {
             score: 4250,
             round: 2,
             rivals: 9,
@@ -916,7 +815,7 @@ mod tests {
             "clearing the desk run leaves the web's save and the records untouched"
         );
 
-        desk.record(Run {
+        desk.record(Entry {
             score: 9999,
             round: 4,
             rivals: 20,

@@ -8,7 +8,7 @@ use struthio::fingerprint::fingerprint;
 use struthio::host::Signal;
 use struthio::save::json::Json;
 use struthio::save::run::{self, Rejected};
-use struthio::save::{Memory, Run, Saved, Seat, Settings, Slot};
+use struthio::save::{Entry, Memory, Saved, Seat, Settings, Slot};
 use struthio::sim::state::Flap;
 use struthio::sim::{Input, State, step};
 
@@ -230,7 +230,7 @@ fn junk_under_every_key_panics_nothing_and_the_game_carries_on() {
         // Whatever was there, the game can still use its memory.
         memory.save_run(&state, None);
         assert_eq!(memory.run_to_continue(), Some(&state));
-        memory.record(Run::of(
+        memory.record(Entry::of(
             &State { score: 1000 + round, ..state.clone() },
             "2026-12-25",
             false,

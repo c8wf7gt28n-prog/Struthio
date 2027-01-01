@@ -129,7 +129,7 @@ fn any_signal(dice: &mut Dice) -> Signal {
 /// Lifts every finger, releases every key and unplugs every pad.
 fn release_everything(controls: &mut Controls, now_ms: f64) {
     for id in 0..FINGERS {
-        controls.signal(
+        controls.hear(
             &Signal::Pointer {
                 id,
                 phase: Phase::Up,
@@ -141,13 +141,13 @@ fn release_everything(controls: &mut Controls, now_ms: f64) {
         );
     }
     for code in CODES {
-        controls.signal(
+        controls.hear(
             &Signal::Key { code: code.into(), down: false, repeat: false },
             now_ms,
         );
     }
     for index in 0..PADS {
-        controls.signal(&Signal::PadGone { index }, now_ms);
+        controls.hear(&Signal::PadGone { index }, now_ms);
     }
 }
 
@@ -187,7 +187,7 @@ fn storm(seed: u64, signals: usize) {
                 );
             }
             13 => drop(controls.moves()),
-            _ => controls.signal(&any_signal(&mut dice), now_ms),
+            _ => controls.hear(&any_signal(&mut dice), now_ms),
         }
         if count % 500 == 0 {
             release_everything(&mut controls, now_ms);

@@ -13,7 +13,7 @@ use struthio::fingerprint;
 use struthio::host::{Request, Signal};
 use struthio::save::run::Rejected;
 use struthio::save::state;
-use struthio::save::{Memory, Run, Seat, Settings, Slot, Volume};
+use struthio::save::{Entry, Memory, Seat, Settings, Slot, Volume};
 use struthio::sim::state::{Flap, Shell};
 use struthio::sim::{Input, State, step};
 
@@ -239,7 +239,7 @@ fn a_visit_after_the_old_game() -> (Storage, String) {
         Some(Slot::A),
         "the old save in B is spared"
     );
-    let standing = web.record(Run::of(
+    let standing = web.record(Entry::of(
         &State { score: 61_500, ..state.clone() },
         "2026-12-25",
         true,

@@ -2,7 +2,7 @@
 //! choices, and what picking a choice does.
 use crate::gfx::text::grouped;
 use crate::host::Extra;
-use crate::save::{Run as Entry, Settings};
+use crate::save::{Entry, Settings};
 use crate::ui::card::{Card, Choice, Mood, Row, Tone};
 use crate::ui::climb;
 

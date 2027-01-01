@@ -1,6 +1,6 @@
-//! Two slots and a pointer. Each save goes to the slot the pointer does not
-//! name, and only then is the pointer moved: a tab closed half way through a
-//! write costs that write and never the save before it.
+//! Two slots and a pointer. Each save goes to the slot that does not hold the
+//! last good one, and only then is the pointer moved there: a tab closed half
+//! way through a write costs that write and never the save before it.
 use super::run::{self, Rejected};
 use crate::sim::State;
 
@@ -39,42 +39,45 @@ pub struct Saved {
 }
 
 impl Saved {
-    /// Reads the slots as the old game did: the slot the pointer names if it
-    /// is good; with no good pointer, the later of two good saves (A when
-    /// they are level), or the only good one.
+    /// Reads the slots as the old game did. Of two good saves it is the one the
+    /// pointer names; with no good pointer, the later one (A when they are
+    /// level).
     pub fn read(
         a: Option<&str>,
         b: Option<&str>,
         pointer: Option<&str>,
     ) -> Saved {
-        let [a, b] = [a, b].map(|text| text.map(run::read));
-        let refused = [&a, &b].map(|slot| {
-            slot.as_ref().and_then(|read| read.as_ref().err().copied())
-        });
-        let pointed = match pointer {
-            Some("A") => Some(Slot::A),
-            Some("B") => Some(Slot::B),
-            _ => None,
-        };
-        let [a, b] = [a, b].map(|slot| slot.and_then(Result::ok));
-        let slot = match (&a, &b, pointed) {
-            (Some(_), _, Some(Slot::A)) | (Some(_), None, _) => Some(Slot::A),
-            (_, Some(_), Some(Slot::B)) | (None, Some(_), _) => Some(Slot::B),
-            (Some(a), Some(b), _) => {
-                Some(if a.tick >= b.tick { Slot::A } else { Slot::B })
+        let (a, a_refused) = read_slot(a);
+        let (b, b_refused) = read_slot(b);
+        let run = match (a, b) {
+            (Some(a), Some(b)) => {
+                let it_is_a = match pointer {
+                    Some("A") => true,
+                    Some("B") => false,
+                    _ => a.tick >= b.tick,
+                };
+                Some(if it_is_a { (a, Slot::A) } else { (b, Slot::B) })
             }
-            (None, None, _) => None,
+            (Some(a), None) => Some((a, Slot::A)),
+            (None, Some(b)) => Some((b, Slot::B)),
+            (None, None) => None,
         };
-        let run = slot.and_then(|slot| {
-            Some((if slot == Slot::A { a } else { b }?, slot))
-        });
-        Saved { run, refused }
+        Saved { run, refused: [a_refused, b_refused] }
     }
 
     /// The slot the next save belongs in: never the one holding the last good
     /// save.
     pub fn next_slot(&self) -> Slot {
         self.run.as_ref().map_or(Slot::A, |(_, slot)| slot.other())
+    }
+}
+
+/// The run a slot holds, or else why it was refused; an empty one has neither.
+fn read_slot(text: Option<&str>) -> (Option<State>, Option<Rejected>) {
+    match text.map(run::read) {
+        Some(Ok(state)) => (Some(state), None),
+        Some(Err(why)) => (None, Some(why)),
+        None => (None, None),
     }
 }
 

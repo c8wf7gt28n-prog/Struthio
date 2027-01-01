@@ -138,7 +138,7 @@ mod tests {
         let mut cabinet = Cabinet::new();
         let mut hear = |signal: Signal| {
             cabinet.hear(&signal);
-            cabinet.controls.signal(&signal, 0.0);
+            cabinet.controls.hear(&signal, 0.0);
             cabinet.fit();
             cabinet.layout.has_deck()
         };

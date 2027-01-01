@@ -6,87 +6,96 @@ use super::json::{Json, LARGEST_NUMBER};
 use crate::host::VERSION;
 use crate::sim::State;
 
-/// The table holds this many runs.
-pub const TABLE_LENGTH: usize = 10;
-/// A date is kept to this many characters: "2026-12-25" is ten.
-pub const DATE_LIMIT_CHARACTERS: usize = 16;
-
-const TABLE_FORMAT: &str = "struthio-arcade-table";
-const TABLE_VERSION: i64 = 1;
-
 /// One finished run, as the table shows it.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Run {
+pub struct Entry {
     pub score: i64,
     /// The round it ended in, from 1.
     pub round: i64,
     /// Rivals unseated.
     pub rivals: i64,
     pub deaths: i64,
-    /// The day it was flown, as the session chose to write it.
+    /// The day it was flown, as the host writes it.
     pub date: String,
     /// It was flown on a daily tower.
     pub daily: bool,
 }
 
-impl Run {
+/// A date is kept to this many characters: "2026-12-25" is ten.
+const DATE_LIMIT_CHARACTERS: usize = 16;
+
+impl Entry {
     /// The run a state has come to.
-    pub fn of(state: &State, date: &str, daily: bool) -> Run {
-        let (rivals, deaths) = (state.climb.kills, state.deaths);
-        Run {
+    pub fn of(state: &State, date: &str, daily: bool) -> Entry {
+        Entry {
             score: state.score,
             round: state.climb.round,
-            rivals,
-            deaths,
+            rivals: state.climb.kills,
+            deaths: state.deaths,
             date: date.to_string(),
             daily,
         }
-        .tidied()
     }
 
-    /// The run with every number in the range a record may hold, and its date
-    /// one line no longer than a date.
-    fn tidied(self) -> Run {
-        Run {
+    /// The entry a stored object holds. Only a score is asked of it; the old
+    /// game called the rivals unseated `kills`, and the table calls them
+    /// `rivals`.
+    fn read(json: &Json, rivals_key: &str) -> Option<Entry> {
+        let number = |key: &str| json.field(key).and_then(Json::number);
+        let date = json.field("date").and_then(Json::text);
+        let entry = Entry {
+            score: number("score").filter(|score| *score > 0)?,
+            round: number("round").unwrap_or(1),
+            rivals: number(rivals_key).unwrap_or(0),
+            deaths: number("deaths").unwrap_or(0),
+            date: date.unwrap_or_default().to_string(),
+            daily: json.field("daily").and_then(Json::bool).unwrap_or(false),
+        };
+        Some(entry.tidied())
+    }
+
+    /// The same with every number in the range a record may hold, and its date
+    /// cut to one short line.
+    fn tidied(self) -> Entry {
+        let date = self.date.chars().filter(|letter| !letter.is_control());
+        Entry {
             score: self.score.clamp(0, LARGEST_NUMBER),
             round: self.round.clamp(1, LARGEST_NUMBER),
             rivals: self.rivals.clamp(0, LARGEST_NUMBER),
             deaths: self.deaths.clamp(0, LARGEST_NUMBER),
-            date: self
-                .date
-                .chars()
-                .filter(|character| !character.is_control())
-                .take(DATE_LIMIT_CHARACTERS)
-                .collect(),
+            date: date.take(DATE_LIMIT_CHARACTERS).collect(),
             daily: self.daily,
         }
     }
 
-    /// A run from a stored object. Only a score is asked of it; the old game
-    /// called the rivals unseated `kills`, and the table calls them `rivals`.
-    fn read(json: &Json, rivals_key: &str) -> Option<Run> {
-        let count = |key: &str| {
-            json.field(key).and_then(Json::number).filter(|number| *number >= 0)
-        };
-        let run = Run {
-            score: count("score").filter(|score| *score > 0)?,
-            round: count("round").unwrap_or(1),
-            rivals: count(rivals_key).unwrap_or(0),
-            deaths: count("deaths").unwrap_or(0),
-            date: json
-                .field("date")
-                .and_then(Json::text)
-                .unwrap_or_default()
-                .to_string(),
-            daily: json.field("daily").and_then(Json::bool).unwrap_or(false),
-        };
-        Some(run.tidied())
+    /// As a row of the table.
+    fn row(&self) -> Json {
+        Json::object([
+            ("score", Json::Number(self.score)),
+            ("round", Json::Number(self.round)),
+            ("rivals", Json::Number(self.rivals)),
+            ("deaths", Json::Number(self.deaths)),
+            ("date", Json::Text(self.date.clone())),
+            ("daily", Json::Bool(self.daily)),
+        ])
+    }
+
+    /// As the old game wrote its best run.
+    fn old_best(&self) -> Json {
+        Json::object([
+            ("score", Json::Number(self.score)),
+            ("round", Json::Number(self.round)),
+            ("kills", Json::Number(self.rivals)),
+            ("deaths", Json::Number(self.deaths)),
+            ("build", Json::Text(format!("STRUTHIO-ARCADE-{VERSION}"))),
+            ("date", Json::Text(self.date.clone())),
+        ])
     }
 }
 
 /// Where a finished run came in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Standing {
+pub struct Placing {
     /// Its place in the table, 0 for the top, if it made the table.
     pub place: Option<usize>,
     /// It beat the best score there was. As in the old game, a run that scored
@@ -97,11 +106,17 @@ pub struct Standing {
 /// The table of the best runs, best first.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Records {
-    table: Vec<Run>,
+    table: Vec<Entry>,
     /// Whatever else the old game's records held beside its best run. It is
     /// written back untouched, as the old game wrote it back.
     others: Vec<(String, Json)>,
 }
+
+/// The table holds this many runs.
+const TABLE_LENGTH: usize = 10;
+/// What a stored table calls itself.
+const TABLE_FORMAT: &str = "struthio-arcade-table";
+const TABLE_VERSION: i64 = 1;
 
 impl Records {
     /// The records two stored texts hold: the old game's, and the table.
@@ -110,117 +125,85 @@ impl Records {
         old_records: Option<&str>,
         table: Option<&str>,
     ) -> Records {
-        let old_records = old_records.and_then(|text| Json::read(text).ok());
-        let table =
-            table.and_then(|text| Json::read(text).ok()).filter(|table| {
-                let format = table.field("format").and_then(Json::text);
-                let version = table.field("version").and_then(Json::number);
-                format == Some(TABLE_FORMAT) && version == Some(TABLE_VERSION)
-            });
-        let runs = table
-            .as_ref()
-            .and_then(|table| table.field("runs"))
-            .and_then(Json::list)
-            .unwrap_or_default();
-        let mut records = Records {
-            table: Vec::new(),
-            others: old_records
-                .as_ref()
-                .and_then(Json::object_fields)
-                .unwrap_or_default()
-                .to_vec(),
+        let (old, table) = (Json::stored(old_records), Json::stored(table));
+        let mut others = old.object_fields().unwrap_or_default().to_vec();
+        others.retain(|(key, _)| key != "best");
+        let mut records = Records { table: Vec::new(), others };
+
+        let rows = if table.is_of(TABLE_FORMAT, TABLE_VERSION) {
+            table.field("runs").and_then(Json::list).unwrap_or_default()
+        } else {
+            &[]
         };
-        records.others.retain(|(key, _)| key != "best");
-        let old_best = old_records
-            .as_ref()
-            .and_then(|records| Run::read(records.field("best")?, "kills"));
-        for run in runs.iter().filter_map(|run| Run::read(run, "rivals")) {
-            records.place(run);
+        for entry in rows.iter().filter_map(|row| Entry::read(row, "rivals")) {
+            records.place(entry);
         }
         // The old game may have set a record since the table was last written.
-        if let Some(best) = old_best.filter(|best| !records.holds(best)) {
+        if let Some(best) = old.field("best")
+            && let Some(best) = Entry::read(best, "kills")
+            && !records.holds(&best)
+        {
             records.place(best);
         }
         records
     }
 
     /// The best run there has been.
-    pub fn best(&self) -> Option<&Run> {
+    pub fn best(&self) -> Option<&Entry> {
         self.table.first()
     }
 
     /// The ten best runs, or as many as there have been, best first.
-    pub fn table(&self) -> &[Run] {
+    pub fn table(&self) -> &[Entry] {
         &self.table
     }
 
     /// Enters a finished run and says where it came in.
-    pub(super) fn enter(&mut self, run: Run) -> Standing {
-        let run = run.tidied();
-        if run.score == 0 {
-            return Standing { place: None, best: false };
+    pub(super) fn enter(&mut self, entry: Entry) -> Placing {
+        let entry = entry.tidied();
+        if entry.score == 0 {
+            return Placing { place: None, best: false };
         }
-        let place = self.place(run);
-        Standing { place, best: place == Some(0) }
+        let place = self.place(entry);
+        Placing { place, best: place == Some(0) }
     }
 
     /// The best run in the old game's form, to store under its records key.
     pub(super) fn old_records_text(&self) -> String {
-        let mut fields = Vec::new();
+        let mut fields = self.others.clone();
         if let Some(best) = self.best() {
-            let best = Json::object([
-                ("score", Json::Number(best.score)),
-                ("round", Json::Number(best.round)),
-                ("kills", Json::Number(best.rivals)),
-                ("deaths", Json::Number(best.deaths)),
-                ("build", Json::Text(format!("STRUTHIO-ARCADE-{VERSION}"))),
-                ("date", Json::Text(best.date.clone())),
-            ]);
-            fields.push(("best".to_string(), best));
+            fields.insert(0, ("best".to_string(), best.old_best()));
         }
-        fields.extend(self.others.iter().cloned());
         Json::Object(fields).written()
     }
 
     /// The table as text to store.
     pub(super) fn table_text(&self) -> String {
-        let run = |run: &Run| {
-            Json::object([
-                ("score", Json::Number(run.score)),
-                ("round", Json::Number(run.round)),
-                ("rivals", Json::Number(run.rivals)),
-                ("deaths", Json::Number(run.deaths)),
-                ("date", Json::Text(run.date.clone())),
-                ("daily", Json::Bool(run.daily)),
-            ])
-        };
+        let runs = self.table.iter().map(Entry::row).collect();
         Json::object([
             ("format", Json::Text(TABLE_FORMAT.to_string())),
             ("version", Json::Number(TABLE_VERSION)),
-            ("runs", Json::List(self.table.iter().map(run).collect())),
+            ("runs", Json::List(runs)),
         ])
         .written()
     }
 
-    fn holds(&self, run: &Run) -> bool {
+    /// Whether the table has this run of the old game's record already. That
+    /// record does not say whether a run was daily, so score and round must do.
+    fn holds(&self, entry: &Entry) -> bool {
         self.table
             .iter()
-            .any(|held| held.score == run.score && held.round == run.round)
+            .any(|held| (held.score, held.round) == (entry.score, entry.round))
     }
 
     /// Puts a run below every run that scored as much or more, if that is
     /// still in the table.
-    fn place(&mut self, run: Run) -> Option<usize> {
-        let place = self
-            .table
-            .iter()
-            .position(|held| held.score < run.score)
-            .unwrap_or(self.table.len());
-        (place < TABLE_LENGTH).then(|| {
-            self.table.insert(place, run);
-            self.table.truncate(TABLE_LENGTH);
-            place
-        })
+    fn place(&mut self, entry: Entry) -> Option<usize> {
+        let place =
+            self.table.partition_point(|held| held.score >= entry.score);
+        self.table.insert(place, entry);
+        self.table.truncate(TABLE_LENGTH);
+        (place < TABLE_LENGTH).then_some(place)
     }
 }
 
@@ -228,8 +211,8 @@ impl Records {
 mod tests {
     use super::*;
 
-    fn scoring(score: i64) -> Run {
-        Run {
+    fn scoring(score: i64) -> Entry {
+        Entry {
             score,
             round: 1 + score / 10_000,
             rivals: score / 500,
@@ -251,7 +234,7 @@ mod tests {
     #[test]
     fn the_old_games_best_is_the_record_and_heads_the_table() {
         let records = Records::read(Some(OLD_RECORDS), None);
-        let best = Run {
+        let best = Entry {
             score: 48250,
             round: 3,
             rivals: 31,
@@ -268,15 +251,15 @@ mod tests {
         let mut records = Records::default();
         assert_eq!(
             records.enter(scoring(5000)),
-            Standing { place: Some(0), best: true }
+            Placing { place: Some(0), best: true }
         );
         assert_eq!(
             records.enter(scoring(9000)),
-            Standing { place: Some(0), best: true }
+            Placing { place: Some(0), best: true }
         );
         assert_eq!(
             records.enter(scoring(7000)),
-            Standing { place: Some(1), best: false }
+            Placing { place: Some(1), best: false }
         );
         for score in 1..=8 {
             records.enter(scoring(score * 1000));
@@ -289,11 +272,11 @@ mod tests {
         );
         assert_eq!(
             records.enter(scoring(1500)),
-            Standing { place: None, best: false }
+            Placing { place: None, best: false }
         );
         assert_eq!(
             records.enter(scoring(2000)),
-            Standing { place: None, best: false },
+            Placing { place: None, best: false },
             "level with the last is too late"
         );
         assert_eq!(records.table().len(), TABLE_LENGTH);
@@ -304,20 +287,20 @@ mod tests {
         let mut records = Records::default();
         assert_eq!(
             records.enter(scoring(0)),
-            Standing { place: None, best: false }
+            Placing { place: None, best: false }
         );
         assert!(records.table().is_empty());
         records.enter(scoring(4000));
         assert_eq!(
             records.enter(scoring(4000)),
-            Standing { place: Some(1), best: false }
+            Placing { place: Some(1), best: false }
         );
     }
 
     #[test]
     fn what_is_written_is_read_back() {
         let mut records = Records::read(Some(OLD_RECORDS), None);
-        records.enter(Run { daily: true, ..scoring(60_000) });
+        records.enter(Entry { daily: true, ..scoring(60_000) });
         records.enter(scoring(12_000));
         let again = Records::read(
             Some(&records.old_records_text()),
@@ -332,7 +315,7 @@ mod tests {
     fn the_best_is_written_as_the_old_game_wrote_it() {
         let mut records =
             Records::read(Some(r#"{"best":null,"theirs":[1,2]}"#), None);
-        records.enter(Run {
+        records.enter(Entry {
             score: 4250,
             round: 2,
             rivals: 9,
@@ -425,7 +408,9 @@ mod tests {
                 .iter()
                 .all(|run| run.date.chars().count() <= DATE_LIMIT_CHARACTERS)
         );
-        let two_lines = Run::of(&State::new(1), "25 DEC\n2026\u{7}", false);
-        assert_eq!(two_lines.date, "25 DEC2026");
+        let mut records = Records::default();
+        records
+            .enter(Entry { date: "25 DEC\n2026\u{7}".into(), ..scoring(500) });
+        assert_eq!(records.table()[0].date, "25 DEC2026", "one line");
     }
 }

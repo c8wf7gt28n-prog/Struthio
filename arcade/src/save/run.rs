@@ -17,8 +17,9 @@
 //! let cheat = text.replace("\"score\":0", "\"score\":9999");
 //! assert_eq!(run::read(&cheat), Err(run::Rejected::Checksum));
 //! ```
+use super::fields::Fields;
 use super::json::Json;
-use super::state::{self, Fields};
+use super::state;
 use crate::fingerprint::fingerprint;
 use crate::sim::State;
 
@@ -26,6 +27,8 @@ use crate::sim::State;
 pub const FORMAT: &str = "struthio-arcade-save";
 /// The version of the record around the state. The state carries its own.
 pub const FORMAT_VERSION: i64 = 1;
+/// A SHA-256 in hexadecimal.
+const CHECKSUM_DIGITS: usize = 64;
 
 /// Why stored text was not taken for a run. The old game gave the same
 /// reasons, and looked for them in the same order.
@@ -52,15 +55,13 @@ fn record(payload: &str, checksum: &str) -> String {
     format!(r#"{head},"payload":{payload},"checksum":"{checksum}"}}"#)
 }
 
-const CHECKSUM_DIGITS: usize = 64;
-
 /// The fingerprint of the record with its keys in the order of the alphabet,
 /// and zeros where the checksum itself will stand.
 fn checksum_of(payload: &str) -> String {
     let zeros = "0".repeat(CHECKSUM_DIGITS);
     let head = format!(r#"{{"checksum":"{zeros}","format":"{FORMAT}""#);
-    let version = FORMAT_VERSION;
-    let record = format!(r#"{head},"payload":{payload},"version":{version}}}"#);
+    let tail = format!(r#""version":{FORMAT_VERSION}}}"#);
+    let record = format!(r#"{head},"payload":{payload},{tail}"#);
     fingerprint(record.as_bytes())
 }
 
@@ -70,13 +71,11 @@ pub fn read(text: &str) -> Result<State, Rejected> {
     if !matches!(record, Json::Object(_) | Json::List(_)) {
         return Err(Rejected::Parse);
     }
-    let format = record.field("format").and_then(Json::text);
-    let version = record.field("version").and_then(Json::number);
-    if format != Some(FORMAT) || version != Some(FORMAT_VERSION) {
+    if !record.is_of(FORMAT, FORMAT_VERSION) {
         return Err(Rejected::UnknownFormat);
     }
-    let (state, payload, checksum) =
-        record_parts(&record).ok_or(Rejected::Schema)?;
+    let (payload, checksum) = signed(&record).ok_or(Rejected::Schema)?;
+    let state = state::read(payload).ok_or(Rejected::Schema)?;
     // The sum is over the payload as it was stored, which an earlier build
     // may have written with fewer fields than this one writes.
     if checksum_of(&payload.canonical()) != checksum {
@@ -85,9 +84,8 @@ pub fn read(text: &str) -> Result<State, Rejected> {
     Ok(state)
 }
 
-/// The state a record holds, the payload it was read from, and the checksum
-/// the record claims.
-fn record_parts(record: &Json) -> Option<(State, &Json, &str)> {
+/// The payload of a record and the checksum that signs it.
+fn signed(record: &Json) -> Option<(&Json, &str)> {
     let mut fields = Fields::of(record)?;
     fields.field("format")?;
     fields.field("version")?;
@@ -96,7 +94,7 @@ fn record_parts(record: &Json) -> Option<(State, &Json, &str)> {
     fields.end()?;
     let well_formed = checksum.len() == CHECKSUM_DIGITS
         && checksum.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
-    well_formed.then_some((state::read(payload)?, payload, checksum))
+    well_formed.then_some((payload, checksum))
 }
 
 #[cfg(test)]

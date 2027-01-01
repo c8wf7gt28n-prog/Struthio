@@ -82,7 +82,7 @@ fn fly(name: &str) -> Controls {
                     "up" => Phase::Up,
                     _ => Phase::Cancel,
                 };
-                controls.signal(
+                controls.hear(
                     &Signal::Pointer {
                         id: number(id),
                         phase,
@@ -94,7 +94,7 @@ fn fly(name: &str) -> Controls {
                 );
             }
             ["key", code, phase] => {
-                controls.signal(
+                controls.hear(
                     &Signal::Key {
                         code: code.into(),
                         down: phase != "up",
@@ -111,7 +111,7 @@ fn fly(name: &str) -> Controls {
                     .filter(|axis| *axis != "-")
                     .map(number)
                     .collect();
-                controls.signal(
+                controls.hear(
                     &Signal::Pad {
                         index: number(index),
                         standard: standard == "1",
@@ -121,15 +121,16 @@ fn fly(name: &str) -> Controls {
                     now_ms,
                 );
             }
-            ["gone", index] => controls
-                .signal(&Signal::PadGone { index: number(index) }, now_ms),
+            ["gone", index] => {
+                controls.hear(&Signal::PadGone { index: number(index) }, now_ms)
+            }
             ["mode", mode] => controls.set_mode(if mode == "fly" {
                 Mode::Flying
             } else {
                 Mode::Menu
             }),
             ["letgo"] => controls.let_go(),
-            ["blur"] => controls.signal(&Signal::Focus(false), now_ms),
+            ["blur"] => controls.hear(&Signal::Focus(false), now_ms),
             ["tick", can_flap, facing] => {
                 heard = Some(answer(&mut controls, can_flap, facing))
             }

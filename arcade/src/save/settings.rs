@@ -18,6 +18,12 @@ impl Volume {
         Volume(level.min(Volume::LOUDEST))
     }
 
+    /// The volume a stored number stands for, if it stands for any.
+    fn numbered(number: i64) -> Option<Volume> {
+        let level = u8::try_from(number).ok()?;
+        (level <= Volume::LOUDEST).then_some(Volume(level))
+    }
+
     /// 0 to `Volume::LOUDEST`.
     pub fn level(self) -> u8 {
         self.0
@@ -74,13 +80,17 @@ impl Plumage {
 
     /// The next one, and after the last the first again.
     pub fn next(self) -> Plumage {
-        Plumage::ALL[(self as usize + 1) % Plumage::ALL.len()]
+        self.further(1)
     }
 
     /// The one before, and before the first the last.
     pub fn previous(self) -> Plumage {
-        Plumage::ALL
-            [(self as usize + Plumage::ALL.len() - 1) % Plumage::ALL.len()]
+        self.further(Plumage::ALL.len() - 1)
+    }
+
+    /// The one this many steps further round.
+    fn further(self, steps: usize) -> Plumage {
+        Plumage::ALL[(self as usize + steps) % Plumage::ALL.len()]
     }
 
     fn named(name: &str) -> Option<Plumage> {
@@ -104,7 +114,7 @@ pub struct Settings {
     pub ghost: bool,
     /// The device buzzes, where it can.
     pub vibration: bool,
-    /// How the wings under the thumbs look.
+    /// How the bird and the wings under the thumbs look.
     pub plumage: Plumage,
 }
 
@@ -126,40 +136,26 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// The settings stored text holds, with the default for each one it lacks.
+    /// The settings stored text holds, with the usual one for each it lacks.
     pub(super) fn read(text: Option<&str>) -> Settings {
-        let defaults = Settings::default();
-        let Some(json) = text.and_then(|text| Json::read(text).ok()) else {
-            return defaults;
+        let (json, usual) = (Json::stored(text), Settings::default());
+        let volume = |key: &str, usual: Volume| {
+            let number = json.field(key).and_then(Json::number);
+            number.and_then(Volume::numbered).unwrap_or(usual)
         };
-        let volume = |key: &str, default: Volume| {
-            let level = json
-                .field(key)
-                .and_then(Json::number)
-                .and_then(|level| u8::try_from(level).ok());
-            level
-                .filter(|level| *level <= Volume::LOUDEST)
-                .map_or(default, Volume::new)
+        let switch = |key: &str, usual: bool| {
+            json.field(key).and_then(Json::bool).unwrap_or(usual)
         };
-        let switch = |key: &str, default: bool| {
-            json.field(key).and_then(Json::bool).unwrap_or(default)
-        };
+        let plumage = json.field("plumage").and_then(Json::text);
         Settings {
-            sound: volume("sound", defaults.sound),
-            music: volume("music", defaults.music),
-            shake: switch("shake", defaults.shake),
-            reduced_flashing: switch(
-                "reducedFlashing",
-                defaults.reduced_flashing,
-            ),
-            scanlines: switch("scanlines", defaults.scanlines),
-            ghost: switch("ghost", defaults.ghost),
-            vibration: switch("vibration", defaults.vibration),
-            plumage: json
-                .field("plumage")
-                .and_then(Json::text)
-                .and_then(Plumage::named)
-                .unwrap_or(defaults.plumage),
+            sound: volume("sound", usual.sound),
+            music: volume("music", usual.music),
+            shake: switch("shake", usual.shake),
+            reduced_flashing: switch("reducedFlashing", usual.reduced_flashing),
+            scanlines: switch("scanlines", usual.scanlines),
+            ghost: switch("ghost", usual.ghost),
+            vibration: switch("vibration", usual.vibration),
+            plumage: plumage.and_then(Plumage::named).unwrap_or(usual.plumage),
         }
     }
 
