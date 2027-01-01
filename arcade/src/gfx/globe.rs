@@ -61,8 +61,8 @@ impl Globe {
     /// hang over the top or the foot of the surface, but not over its sides.
     pub fn draw(&self, onto: &mut Surface, (x, y): (i32, i32), turn: f32) {
         let around = self.map.width() as u32 * PARTS;
-        let turn = if turn.is_finite() { turn.rem_euclid(1.0) } else { 0.0 };
-        let turned = (around - (turn * around as f32) as u32) % around;
+        let turned = turn.rem_euclid(1.0) * around as f32;
+        let turned = (around - turned as u32) % around;
         let across = self.chords.len() as i32;
         let disc = Rect::new(x - across / 2, y - across / 2, across, across);
         for (row, run) in onto.runs_within(disc) {
