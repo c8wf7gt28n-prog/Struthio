@@ -42,7 +42,8 @@ pub const TALLEST_FRAME: usize = 1664;
 #[derive(Clone, PartialEq, Debug)]
 pub enum Signal {
     /// A switch from whoever launched the game, such as `desk` or `seed=7` in
-    /// a page address. All of them arrive before the first frame.
+    /// a page address. All of them arrive before the first frame, and `date`
+    /// again whenever the player is back: it may be another by then.
     Flag { name: String, value: String },
     /// Something remembered from an earlier visit. All of them arrive before
     /// the first frame.

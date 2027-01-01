@@ -4,6 +4,7 @@
 //! little-endian; text is its length in bytes as a `u32`, then UTF-8.
 //!
 //! `struthio.js` has the same two tables from the other side.
+use crate::gfx::Surface;
 use crate::host::{Music, Phase, Request, Signal, Tool};
 
 /// The page names a phase and a tool by their places in these.
@@ -46,7 +47,7 @@ impl Inbox<'_> {
                 index: self.u8()?,
                 standard: self.bool()?,
                 buttons: self.u32()?,
-                axes: self.axes()?,
+                axes: self.sticks()?,
             },
             8 => Signal::PadGone { index: self.u8()? },
             9 => Signal::Focus(self.bool()?),
@@ -62,7 +63,7 @@ impl Inbox<'_> {
     }
 
     /// A controller's sticks: how many, then each.
-    fn axes(&mut self) -> Option<Vec<f32>> {
+    fn sticks(&mut self) -> Option<Vec<f32>> {
         (0..self.u8()?).map(|_| self.f32()).collect()
     }
 
@@ -110,106 +111,92 @@ pub fn bytes(requests: Vec<Request>) -> Vec<u8> {
     outbox.written
 }
 
-/// What the page is to read, written from the front.
+/// What the page is to read, written from the front. Every word of it hands the
+/// outbox on, so that a request is written in one breath.
 #[derive(Default)]
 struct Outbox {
     written: Vec<u8>,
 }
 
 impl Outbox {
-    fn request(&mut self, request: Request) {
+    fn request(&mut self, request: Request) -> &mut Outbox {
         match request {
             Request::Learn { sound, rate, samples } => {
-                self.u8(0);
-                self.u16(sound);
-                self.u32(rate);
-                self.u32(samples.len() as u32);
-                self.each(&samples, f32::to_le_bytes);
+                self.u8(0).u16(sound).u32(rate).samples(&samples)
             }
             Request::Play { sound, gain, pan, pitch } => {
-                self.u8(1);
-                self.u16(sound);
-                self.f32(gain);
-                self.f32(pan);
-                self.f32(pitch);
+                self.u8(1).u16(sound).f32(gain).f32(pan).f32(pitch)
             }
             Request::Music(Music { playing, gain, brightness, glide_ms }) => {
-                self.u8(2);
-                self.bool(playing);
-                self.f32(gain);
-                self.f32(brightness);
-                self.u16(glide_ms);
+                self.u8(2).bool(playing).f32(gain).f32(brightness).u16(glide_ms)
             }
-            Request::Store { key, value } => {
-                self.u8(3);
-                self.text(&key);
-                self.text(&value);
-            }
-            Request::Forget { key } => {
-                self.u8(4);
-                self.text(&key);
-            }
-            Request::Buzz { ms } => {
-                self.u8(5);
-                self.u16(ms);
-            }
-            Request::Announce(words) => {
-                self.u8(6);
-                self.text(&words);
-            }
+            Request::Store { key, value } => self.u8(3).text(&key).text(&value),
+            Request::Forget { key } => self.u8(4).text(&key),
+            Request::Buzz { ms } => self.u8(5).u16(ms),
+            Request::Announce(words) => self.u8(6).text(&words),
             Request::Picture { name, picture } => {
-                self.u8(7);
-                self.text(&name);
-                self.u32(picture.width() as u32);
-                self.u32(picture.height() as u32);
-                self.each(picture.pixels(), u32::to_le_bytes);
+                self.u8(7).text(&name).picture(&picture)
             }
             Request::KeepPicture => self.u8(8),
             // A page is left with the browser's own button, and has no extras.
-            Request::Leave | Request::HandOver(_) => {}
+            Request::Leave | Request::HandOver(_) => self,
         }
     }
 
-    fn text(&mut self, text: &str) {
-        self.u32(text.len() as u32);
-        self.put(text.as_bytes());
+    fn samples(&mut self, samples: &[f32]) -> &mut Outbox {
+        self.u32(samples.len() as u32).each(samples, f32::to_le_bytes)
     }
 
-    fn bool(&mut self, yes: bool) {
-        self.u8(yes.into());
+    fn picture(&mut self, picture: &Surface) -> &mut Outbox {
+        self.u32(picture.width() as u32)
+            .u32(picture.height() as u32)
+            .each(picture.pixels(), u32::to_le_bytes)
     }
 
-    fn u8(&mut self, number: u8) {
-        self.put(&number.to_le_bytes());
+    fn text(&mut self, text: &str) -> &mut Outbox {
+        self.u32(text.len() as u32).put(text.as_bytes())
     }
 
-    fn u16(&mut self, number: u16) {
-        self.put(&number.to_le_bytes());
+    fn bool(&mut self, yes: bool) -> &mut Outbox {
+        self.u8(yes.into())
     }
 
-    fn u32(&mut self, number: u32) {
-        self.put(&number.to_le_bytes());
+    fn u8(&mut self, number: u8) -> &mut Outbox {
+        self.put(&number.to_le_bytes())
     }
 
-    fn f32(&mut self, number: f32) {
-        self.put(&number.to_le_bytes());
+    fn u16(&mut self, number: u16) -> &mut Outbox {
+        self.put(&number.to_le_bytes())
     }
 
-    fn put(&mut self, bytes: &[u8]) {
+    fn u32(&mut self, number: u32) -> &mut Outbox {
+        self.put(&number.to_le_bytes())
+    }
+
+    fn f32(&mut self, number: f32) -> &mut Outbox {
+        self.put(&number.to_le_bytes())
+    }
+
+    fn put(&mut self, bytes: &[u8]) -> &mut Outbox {
         self.written.extend_from_slice(bytes);
+        self
     }
 
     /// Many numbers, one after another. There can be millions, and one
     /// `put` for each would take three times as long.
-    fn each<T: Copy>(&mut self, numbers: &[T], bytes: impl Fn(T) -> [u8; 4]) {
+    fn each<T: Copy>(
+        &mut self,
+        numbers: &[T],
+        bytes: impl Fn(T) -> [u8; 4],
+    ) -> &mut Outbox {
         self.written.extend(numbers.iter().flat_map(|number| bytes(*number)));
+        self
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::Surface;
 
     /// A text as it is written.
     fn text(words: &str) -> Vec<u8> {

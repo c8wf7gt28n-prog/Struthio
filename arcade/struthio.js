@@ -55,6 +55,7 @@ function run(game) {
   tellTheStart();
   listen(game);
   findAKeeper();
+  // Every frame asks for the one after it.
   const next = guarded(game, (now) => {
     frame(game, now);
     requestAnimationFrame(next);
