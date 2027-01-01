@@ -1,7 +1,7 @@
 //! The instrument: every sound the game can make, written as a few notes for
-//! the voices and synthesised once, before the first frame. Nine effects are
-//! the old game's, with their recipes; the phrases for the menus and the ends
-//! of a run are new, played on the same voices in the key of the music.
+//! the voices and synthesised once, as the game starts. Nine effects are the
+//! old game's, with their recipes; the phrases for the menus and the ends of a
+//! run are new, played on the same voices in the key of the music.
 use super::note::{Note, SAMPLE_RATE, note, samples};
 use super::voice::{
     CHIME, CLASH, DEATH, FLAP, PLINK, RING, SHUTTER, STING, THUD, WIN, fraction,

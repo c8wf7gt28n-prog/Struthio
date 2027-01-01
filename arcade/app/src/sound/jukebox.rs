@@ -14,7 +14,7 @@ pub struct Jukebox {
     stopwatch: Arc<Stopwatch>,
     /// How the game last asked for its music.
     music: Option<Music>,
-    /// It is silent while the player listens to music of their own.
+    /// The player listens to music of their own, and the game's is silent.
     gives_way: bool,
 }
 

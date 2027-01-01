@@ -137,7 +137,8 @@ struct Mix {
     brightness: f32,
 }
 
-/// A volume as a gain: squared, so that each step sounds as big as the last.
+/// A volume as a gain: squared, so that each step sounds about as big as the
+/// last.
 pub(super) fn taper(volume: Volume) -> f32 {
     (f32::from(volume.level()) / f32::from(Volume::LOUDEST)).powi(2)
 }

@@ -24,7 +24,7 @@ pub enum Moment {
     Back,
     Pause,
     Resume,
-    /// A run begins, new or picked up again: the music starts.
+    /// A run begins, or a second chance at one: the music starts.
     RunStart,
     /// The run has ended. The rules say so too, but only the session knows
     /// whether a run or a replay of one is on the screen, so it tells.

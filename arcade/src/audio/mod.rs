@@ -29,7 +29,7 @@
 //! use struthio::save::Volume;
 //! use struthio::sim::{Input, State, step};
 //!
-//! // Once, before the first frame.
+//! // Once, as the game starts.
 //! let instrument = Instrument::build();
 //! let mut director = Director::new(&instrument);
 //! let mut requests: Vec<Request> = instrument.lessons();

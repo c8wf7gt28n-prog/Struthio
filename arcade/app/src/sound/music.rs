@@ -49,8 +49,8 @@ impl MusicPlayer {
 
     /// How the music is to sound from now on.
     pub fn set(&mut self, music: Music) {
-        // Three glides of this length get as near as makes no difference. The
-        // shortest is just long enough not to click.
+        // After three times this long a glide is as near as makes no
+        // difference. The shortest is just long enough not to click.
         let seconds = (f32::from(music.glide_ms) / 3000.0).max(0.01);
         let gain = if music.playing { music.gain } else { 0.0 };
         self.gain.towards(gain, seconds);
