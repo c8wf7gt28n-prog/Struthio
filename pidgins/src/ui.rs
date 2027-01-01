@@ -8,7 +8,7 @@ use super::*;
 use crate::game::{level, Action, Game, Screen, FILMS};
 use crate::saves::Setting;
 use crate::sim::Showdown;
-use crate::story::{Wipe, RIVALS};
+use crate::story::{eased, Shot, Shown, Story, Wipe, RIVALS};
 use art::blit;
 use macroquad::prelude::*;
 pub struct Ui<'a> {
@@ -20,6 +20,9 @@ pub struct Ui<'a> {
     pub above: f32,
     pub below: f32,
     pub t: f32,
+    /// How far the moment being painted is past the tick before the rules'
+    /// latest, from nought to one.
+    pub alpha: f32,
     pub buttons: Vec<(Rect, Action)>,
 }
 // Vertex colors give smooth lighting at any screen scale without stacking

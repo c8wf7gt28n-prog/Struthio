@@ -17,7 +17,7 @@ mod ios;
 mod saves;
 mod story;
 mod ui;
-use art::{disc, gold, hex, navy, panel, smooth, texture, Art};
+use art::{disc, gold, hex, navy, panel, ring, smooth, texture, Art};
 
 #[cfg(target_os = "android")]
 use android as platform;
@@ -58,7 +58,7 @@ pub fn main() {
             game::studio::Glass::IPHONE.width,
             game::studio::Glass::IPHONE.height,
         ),
-        Some("--capture" | "--motion") => {
+        Some("--capture" | "--motion" | "--screening") => {
             let glass = game::studio::Glass::asked();
             (glass.width, glass.height)
         }

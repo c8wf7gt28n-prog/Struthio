@@ -1,5 +1,6 @@
 //! The developer's camera, on a Linux desk and never on a phone: every screen
-//! photographed, a flight recorded with its sound, and the trailer filmed.
+//! photographed, a flight or a film looked over a tick at a time, a flight
+//! recorded with its sound, and the trailer filmed.
 use super::*;
 use crate::sim::Showdown;
 use std::{
@@ -103,9 +104,12 @@ pub(super) async fn capture(art: &Art, arena: &mut Arena) {
             snap!("pause");
             g.act(Action::Resume);
         }
-        // A boss's name card takes a moment to come in: its picture waits.
+        // A boss's name card takes a moment to come in, and so does a film's
+        // first picture: theirs wait.
         let arriving = g.state.boss.phase == Showdown::Transition && g.state.world.clock() < 6;
-        if g.tick() % 30 == 0 && !arriving {
+        let film = &g.state.cinema;
+        let opening = g.cinema() && film.shot_index == 0 && film.shot_tick < 14;
+        if g.tick() % 30 == 0 && !arriving && !opening {
             // Named as a save names them, so that captures of any version compare.
             let named = |part: serde_json::Value| part.as_str().unwrap_or_default().to_owned();
             let phase = named(serde_json::json!(g.state.boss.phase));
@@ -225,6 +229,49 @@ pub(super) async fn motion(art: &Art, arena: &mut Arena) {
     std::fs::write(dir.join("track.csv"), track).unwrap();
     std::fs::write(dir.join("flock.csv"), flock).unwrap();
     println!("Filmed {} ticks of a scripted flight", letters.len());
+}
+
+/// Photographs a film of the Cinema as it plays by itself, a picture a tick,
+/// to look its cuts, its camera and its lines over up close:
+/// `--screening DIR GLASS FILM [FIRST LAST]`. FILM is the film's place on the
+/// Cinema's shelf, from nought, and FIRST and LAST the ticks to photograph.
+/// Beside the pictures it notes which shot each tick was in, and how far.
+pub(super) async fn screening(art: &Art, arena: &mut Arena) {
+    const USAGE: &str = "--screening DIR GLASS FILM [FIRST LAST]";
+    let asked = |at: usize| {
+        std::env::args()
+            .nth(at)
+            .and_then(|n| n.parse::<usize>().ok())
+    };
+    let dir = std::path::PathBuf::from(std::env::args().nth(2).expect(USAGE));
+    let film = asked(4).expect(USAGE);
+    let (first, last) = (asked(5).unwrap_or(1), asked(6).unwrap_or(usize::MAX));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut g = Game::open(dir.join("screening-save"));
+    let (w, h) = mq::window::screen_size();
+    let glass = Glass::asked();
+    let d = Display::rect(w, h, glass.top, glass.bottom);
+    g.act(Action::Theater);
+    g.act(Action::Film(film));
+    let mut shots = String::from("tick,shot,shot_tick\n");
+    let mut seen = 0;
+    for tick in 1..=last {
+        g.step(&PilotInput::default());
+        if !matches!(g.screen, Screen::Film(_)) {
+            break;
+        }
+        let showing = &g.state.cinema;
+        shots += &format!("{tick},{},{}\n", showing.shot_index, showing.shot_tick);
+        if tick >= first {
+            paint(&g, art, arena, d, tick as f32 / 60., 1.);
+            let path = dir.join(format!("s-{tick:05}.png"));
+            get_screen_data().export_png(path.to_str().unwrap());
+            next_frame().await;
+            seen += 1;
+        }
+    }
+    std::fs::write(dir.join("shots.csv"), shots).unwrap();
+    println!("Photographed {seen} ticks of film {film}");
 }
 
 /// A recording under way. Each frame that is painted is kept, with its

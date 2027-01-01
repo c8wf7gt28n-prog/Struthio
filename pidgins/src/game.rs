@@ -549,6 +549,7 @@ fn paint(g: &Game, art: &Art, arena: &mut Arena, display: Display, t: f32, alpha
         above,
         below,
         t: if still { 0. } else { t },
+        alpha,
         buttons: Vec::new(),
     };
     ui::draw(g, &mut u);
@@ -565,6 +566,7 @@ pub async fn run() {
         Some("--trailer") => return studio::trailer(&art, &mut arena).await,
         Some("--capture") => return studio::capture(&art, &mut arena).await,
         Some("--motion") => return studio::motion(&art, &mut arena).await,
+        Some("--screening") => return studio::screening(&art, &mut arena).await,
         _ => {}
     }
     let mut g = Game::open(platform::save_dir());

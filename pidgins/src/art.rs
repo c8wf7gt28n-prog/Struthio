@@ -87,6 +87,29 @@ pub fn disc(x: f32, y: f32, r: f32, color: Color) {
     let sides = (8. * r.abs().sqrt()).ceil().clamp(20., 72.) as u8;
     draw_poly(x, y, sides, r, 0., color);
 }
+/// A band between two circles, as round as a `disc` of its outer size.
+pub fn ring(x: f32, y: f32, inner: f32, outer: f32, color: Color) {
+    let sides = (8. * outer.abs().sqrt()).ceil().clamp(20., 72.) as u16;
+    let mut band = Mesh {
+        vertices: Vec::new(),
+        indices: Vec::new(),
+        texture: None,
+    };
+    for i in 0..=sides {
+        let about = Vec2::from_angle(i as f32 / sides as f32 * std::f32::consts::TAU);
+        for r in [inner, outer] {
+            let at = vec2(x, y) + about * r;
+            band.vertices
+                .push(Vertex::new(at.x, at.y, 0., 0., 0., color));
+        }
+        if i > 0 {
+            let j = 2 * i;
+            band.indices
+                .extend_from_slice(&[j - 2, j - 1, j, j, j - 1, j + 1]);
+        }
+    }
+    draw_mesh(&band)
+}
 /// The gold of a title.
 pub fn gold() -> Color {
     hex(0xffd34d)
@@ -418,12 +441,16 @@ impl Art {
             .draw(role, Pose::painted(frame, flip), rect, tint, Setting::Page)
     }
     pub fn portrait(&self, role: usize, pose: usize, x: f32, y: f32, size: f32) {
+        self.glimpse(role, pose, x, y, size, 1.)
+    }
+    /// A portrait seen through, as it comes or goes.
+    pub fn glimpse(&self, role: usize, pose: usize, x: f32, y: f32, size: f32, alpha: f32) {
         self.birds.portrait(
             role,
             pose,
             Rect::new(x - size / 2., y - size / 2., size, size),
             false,
-            WHITE,
+            WHITE.with_alpha(alpha),
         )
     }
     pub fn text(&self, label: &str, cx: f32, cy: f32, size: f32, color: Color) {

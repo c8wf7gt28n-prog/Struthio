@@ -557,7 +557,7 @@ mod tests {
             let Some((name, role)) = shot.voice().speaker() else {
                 continue;
             };
-            for face in [shot.face(0, false), shot.face(10, false)] {
+            for face in [0, shot.expression()] {
                 assert!(face < PORTRAITS, "{name}: {}", shot.line());
                 asked.insert((role, face, name, shot.line().to_owned()));
             }
