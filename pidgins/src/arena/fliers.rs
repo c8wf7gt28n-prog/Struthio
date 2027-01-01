@@ -130,8 +130,9 @@ impl View<'_> {
         // A boss comes in while the trial's perches are cleared away.
         let entrance = c.as_lair().filter(|_| s.boss.phase == Showdown::Transition);
         let time = s.world.clock() as f32 + self.tick.fract();
-        let (mut pose, mut flip) =
-            track.map_or((0, flier.facing() == -1), |track| track.pose(self.still));
+        let mut flip = flier.facing() == -1;
+        // The drawing of an entrance, which is staged.
+        let mut staged = None;
         if let (Some(lair), true) = (entrance, boss) {
             self.enter_boss(role, pos, time - lair.entrance.place_actors_at as f32);
             return;
@@ -142,7 +143,7 @@ impl View<'_> {
             flip = t < 0.68 && x < pos.x;
             pos = pos.lerp(vec2(x, y), smooth(t));
             pos.x += 13. * (t * PI).sin();
-            pose = if self.still {
+            staged = Some(if self.still {
                 195
             } else if time < 30. {
                 44
@@ -156,7 +157,7 @@ impl View<'_> {
                 197
             } else {
                 196
-            };
+            });
         }
         let entrance = entrance.is_some();
         let d = if flip { -1. } else { 1. };
@@ -232,11 +233,10 @@ impl View<'_> {
                 self.egg(rival, role, x - 0.5, feet);
                 continue;
             }
-            let mut frame = pose;
             let mut beat = None;
             if boss {
                 let phase = bosses::boss_beat(s, c);
-                frame = self.challenge(role - 4, x, cy, d, phase, frame);
+                self.challenge(role - 4, x, cy, d, phase);
                 beat = Some(phase);
             }
             if pilot.is_some() && !entrance {
@@ -280,23 +280,12 @@ impl View<'_> {
                 }
             }
             let (px, py) = (x * K, self.top + cy * K);
-            // A boss keeps the poses of its own choreography as painted.
-            let free = track.filter(|_| !entrance && !boss);
-            let mut pose = Pose::painted(frame, flip);
-            if let Some(track) = free {
-                if let Some(lean) = track.lean(alpha, self.still) {
-                    (pose.figure.turn, pose.figure.chest) = (UPRIGHT + lean, STANDING);
-                }
-                let (wide, tall) = track.build(alpha, self.still);
-                pose.stretch = vec2(wide * track.side(alpha, self.still), tall);
-                // A drawing that has shut its eyes keeps them shut.
-                let (painted, mood) = (pose.mood, track.mood(self.still));
-                pose.mood = Mood {
-                    near: mood.near.max(painted.near),
-                    far: mood.far.max(painted.far),
-                    ..mood
-                };
-            }
+            // A bird holds itself as it has been moving. One that is
+            // brought in holds the drawing it is staged in.
+            let pose = match (staged, track) {
+                (None, Some(track)) => track.pose(alpha, self.still),
+                _ => Pose::painted(staged.unwrap_or(0), flip),
+            };
             if pilot.is_some() {
                 self.art.pilot(pose, px, py, size * K);
             } else {

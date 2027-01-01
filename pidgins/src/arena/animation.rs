@@ -1,11 +1,15 @@
-//! Presentation-only history for the 4.0 bird rig. All intervals are measured
-//! in 60 Hz simulation ticks. Painting twice (e.g. on a 120 Hz phone) must
-//! never advance a stroke or consume the first frame of a turn.
-use super::{distance, interp, smooth};
-use crate::art::{Bill, Lids, Mood};
+//! What the birds of a flight have been doing, for the drawing of them
+//! only: the rules know none of it. All intervals are measured in 60 Hz
+//! simulation ticks. Painting twice (e.g. on a 120 Hz phone) must never
+//! advance a stroke or consume the first tick of a turn.
+use super::{diameter, distance, interp, smooth};
+use crate::art::{Bill, Figure, Lids, Mood, Pose, STANDING, UPRIGHT};
 use crate::sim::{across, Body, Class, Event, Lava, Life, Rival, Shell, Showdown, State, World};
+use macroquad::prelude::vec2;
 use std::collections::BTreeMap;
 use std::f32::consts::{PI, TAU};
+
+mod motion;
 
 const NEVER: i64 = -1_000_000_000;
 const PLAYER: i64 = -1;
@@ -17,12 +21,6 @@ const READY: usize = 196;
 // Frames 197 to 200 are four greetings on the wing. Only the portraits show
 // them: in the air a bird's wings are busy, and its face does the greeting.
 const PECK: usize = 201;
-// The drawings a gesture passes through on its way in and on its way out: a
-// cheep raises the wing in two steps, and a peck and a crouch go down in one.
-const CHEEP_LOW: usize = 202;
-const CHEEP_HIGH: usize = 203;
-const PECK_HALF: usize = 204;
-const READY_HALF: usize = 205;
 
 // Cycle, breath, first blink, double-blink interval and the alternating
 // gestures, in the order of the atlas banks.
@@ -38,27 +36,6 @@ const EXPRESSIONS: [[usize; 6]; 10] = [
     [298, 130, 175, 5, PECK, TUCK],
     [149, 61, 69, 2, CHEEP, TILT],
 ];
-const ROLL: [usize; 7] = [0, 1, 1, 5, 6, 8, 9];
-/// The drawings of a bird that rides its rise and its fall between two
-/// strokes of its wings, from its steepest climb to its steepest fall: seven
-/// poses, and the two steps the studio drew from each to the next.
-const ARC: [usize; 19] = [
-    61, 206, 207, 57, 208, 209, 54, 210, 211, 44, 212, 213, 64, 214, 215, 67, 216, 217, 71,
-];
-/// How much faster a bird falls, in 256ths of a pixel a tick, from one
-/// drawing of the arc to the next, and how fast it climbs in the first.
-const ARC_STEP: i64 = 66;
-const ARC_TOP: i64 = -600;
-
-/// The drawing of a bird that rides on at this speed downwards.
-fn riding(vy: i64) -> usize {
-    let along = (vy - ARC_TOP + ARC_STEP / 2).div_euclid(ARC_STEP);
-    ARC[along.clamp(0, ARC.len() as i64 - 1) as usize]
-}
-const SOFT: &[usize] = &[0, 1, 6, 7, 8, 9];
-const NORMAL: &[usize] = &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-const HARD: &[usize] = &[0, 1, 3, 4, 4, 5, 5, 6, 7, 7, 8, 9];
-
 /// How far a bird's own rhythm has shut its eyes at a tick. It blinks once
 /// in every cycle of its expressions, a little sooner or later each time,
 /// and in some cycles twice.
@@ -76,22 +53,10 @@ fn blink(role: usize, t: usize) -> Lids {
     }
 }
 
-/// The drawing of a gesture `age` ticks into the `span` it lasts. It goes in
-/// through the drawings between, two ticks on each, and comes out the same
-/// way, so no gesture is there all at once or gone all at once.
-fn passing(gesture: usize, age: usize, span: usize) -> usize {
-    let from_an_end = age.min(span.saturating_sub(age + 1));
-    match (gesture, from_an_end / 2) {
-        (CHEEP, 0) => CHEEP_LOW,
-        (CHEEP, 1) => CHEEP_HIGH,
-        (PECK, 0) => PECK_HALF,
-        (READY, 0) => READY_HALF,
-        _ => gesture,
-    }
-}
-
-/// The drawing of a bird at rest on a perch. Its lids are not a drawing:
-/// they are laid over whichever one it is in.
+/// What a bird at rest on a perch is doing: the drawing of the studio's
+/// that it holds itself as. It comes into a gesture and out of it as it
+/// comes into everything, by itself. Its lids are not a drawing: they are
+/// laid over whichever one it is in.
 fn perch(role: usize, t: usize) -> usize {
     let [span, breath, _, _, first, second] = EXPRESSIONS[role];
     let (cycle, phase) = (t / span, t % span);
@@ -106,14 +71,14 @@ fn perch(role: usize, t: usize) -> usize {
         _ => 14,
     };
     if (32..32 + duration).contains(&phase) {
-        return passing(gesture, phase - 32, duration);
+        return gesture;
     }
     // A bird that pecks pecks twice.
     if gesture == PECK && (49..57).contains(&phase) {
-        return passing(PECK, phase - 49, 8);
+        return PECK;
     }
     if role == 0 && cycle.is_multiple_of(3) && (59..75).contains(&phase) {
-        return passing(CHEEP, phase - 59, 16);
+        return CHEEP;
     }
     if role == 0 && cycle % 3 == 2 && (138..181).contains(&phase) {
         return if (144..176).contains(&phase) {
@@ -241,6 +206,8 @@ struct Sample {
     cue: bool,
     reaction: Reaction,
     reaction_age: i64,
+    /// The drawing a boss holds itself as in its challenge, while it does.
+    scripted: Option<usize>,
 }
 
 impl Sample {
@@ -318,6 +285,7 @@ impl Sample {
             cue: false,
             reaction: Reaction::None,
             reaction_age: s.sim.tick - feedback.start,
+            scripted: None,
         }
     }
     /// Whether something good has just happened to the bird.
@@ -356,8 +324,13 @@ fn carriage(s: &Sample) -> f32 {
 
 /// The ticks in which a tumbling bird goes head over heels once.
 const TUMBLE: i64 = 24;
-/// The ticks a bird takes to turn about in the air.
+/// The ticks a bird takes to turn about in the air, and on its feet.
 const WHEEL: i64 = 8;
+const ABOUT: i64 = 5;
+/// The ticks a pilot rolls through a turn about in the air.
+const ROLL: i64 = 7;
+/// How far a beat of its wings rocks a bird back, as a speed of its lean.
+const KICK: f32 = 0.08;
 /// How deep a bird is from breast to back, against how wide its drawing
 /// shows it from wing to wing.
 const DEPTH: f32 = 0.4;
@@ -384,17 +357,19 @@ fn stroke(tick: i64, period: i64, cooldown: i64) -> i64 {
 
 pub(super) struct Track {
     last: Sample,
+    /// How far it has walked, in pairs of steps.
     run: f64,
     land_speed: i64,
     roll_from: i64,
     roll: i64,
-    /// The tick on which it last began to turn about in the air.
-    wheel: i64,
+    /// The tick on which it last began to turn about, and the ticks the
+    /// turn takes.
+    wheel: (i64, i64),
     land: i64,
     launch: i64,
     lift: (i64, i64),
-    drop: i64,
-    turn: i64,
+    /// The tick of its last beat, and of the last beat that had its time:
+    /// a flurry sheds one feather, and opens the bill once.
     flap: i64,
     beat: i64,
     hurt: i64,
@@ -421,6 +396,15 @@ pub(super) struct Track {
     roused: i64,
     /// How far its bill is shut, and the tick it last moved on.
     bill: (Bill, i64),
+    /// How it held itself a tick ago and holds itself now, and how fast
+    /// the parts of it that swing are moving.
+    figure: (Figure, Figure),
+    pace: motion::Pace,
+    /// The turn its head makes by itself.
+    nod: f32,
+    /// The turn its head has settled to, which it holds against the swings
+    /// of its body.
+    poise: f32,
 }
 
 impl Track {
@@ -449,20 +433,25 @@ impl Track {
             land_speed: 480,
             roll_from: s.facing,
             roll: NEVER,
-            wheel: NEVER,
+            wheel: (NEVER, WHEEL),
             land,
             launch: NEVER,
             lift: (0, 0),
-            drop: NEVER,
-            turn: NEVER,
             flap: NEVER,
             beat: NEVER,
             hurt: NEVER,
             still: s.tick,
             worried: NEVER,
             braced: NEVER,
+            figure: (Figure::painted(0), Figure::painted(0)),
+            pace: motion::Pace::default(),
+            nod: 0.,
+            poise: UPRIGHT,
         };
         track.bill.0 = track.aim();
+        // It is met as it would be at rest where it is.
+        let figure = track.wanted(false);
+        (track.figure, track.nod, track.poise) = ((figure, figure), figure.head, figure.turn);
         track
     }
 
@@ -473,8 +462,8 @@ impl Track {
         let pilot = s.role == 0 && !reduced;
         let stroke = s.flap_at > self.flap;
         if stroke {
-            // Physics accepts inputs seven ticks apart. Finish the twelve
-            // drawings of this stroke before starting another visual beat.
+            // The wings answer every beat. A feather and a cry are for a
+            // beat that has had its time, not for each one of a flurry.
             if s.flap_at - self.flap >= 16 || s.flap_at - self.beat >= 12 {
                 self.beat = s.flap_at;
             }
@@ -487,25 +476,41 @@ impl Track {
                     self.lift = (p.x, p.y);
                     self.rebound += 0.06;
                 }
-                (true, false) => self.drop = t,
                 (false, true) => {
                     self.land = t;
                     self.land_speed = if dt <= 4 { p.vy.max(0) } else { 480 };
                     self.roll = NEVER;
                     // The harder it comes down, the more it gives.
-                    self.rebound -= 0.09 * (self.land_speed as f32 / 640.).clamp(0.35, 1.3);
+                    let hard = (self.land_speed as f32 / 640.).clamp(0.35, 1.3);
+                    self.rebound -= 0.09 * hard;
+                    self.alight(hard);
+                    // Its feet come down together.
+                    self.run = self.run.floor() + 0.25;
                 }
-                (false, false) if stroke => self.rebound -= 0.012,
-                (true, true) => self.run += across(p.x, s.x).abs() as f64 / (256. * 1.8),
+                (false, false) if stroke => {
+                    self.rebound -= 0.012;
+                    self.swing -= KICK;
+                }
+                (true, true) => {
+                    // It sets off with its feet together.
+                    if p.vx.abs() <= 20 && s.vx.abs() > 20 {
+                        self.run = self.run.floor() + 0.25;
+                    }
+                    self.run += motion::stepped(across(p.x, s.x).abs(), &s);
+                }
                 _ => {}
             }
-            // In the air a bird wheels about through its edge, and its lean
-            // goes round with it. Any other turn mirrors the drawing at
-            // once: mirror the lean with it, and the body holds its tilt on
-            // the glass and swings round from there.
+            // A bird wheels about through its edge, and its lean goes round
+            // with it: on its feet with a hop, and in the air more slowly.
+            // Any other turn mirrors it at once: mirror the lean with it,
+            // and the body holds its tilt on the glass and swings round
+            // from there.
             if s.facing != p.facing {
-                if !s.grounded && !p.grounded && dt <= 4 && !s.tumble {
-                    self.wheel = t;
+                if dt <= 4 && !s.tumble {
+                    self.wheel = (t, if s.grounded { ABOUT } else { WHEEL });
+                    if s.grounded {
+                        self.rebound += 0.03;
+                    }
                 } else {
                     self.lean = (-self.lean.0, -self.lean.1);
                     self.swing = -self.swing;
@@ -535,7 +540,6 @@ impl Track {
                 self.stretch = (self.stretch.1, next);
             }
             if s.facing != p.facing {
-                self.turn = t;
                 // A bird blinks as it turns about, unless it has just done so.
                 if t - self.glance > 90 {
                     self.glance = t;
@@ -544,7 +548,7 @@ impl Track {
                     && !s.grounded
                     && !p.grounded
                     && dt <= 4
-                    && t - self.roll >= ROLL.len() as i64
+                    && t - self.roll >= ROLL
                     && p.vx.abs().max(s.vx.abs()) > 60
                     && t - self.launch >= 10
                     && !s.tumble
@@ -560,6 +564,10 @@ impl Track {
         }
         if s.hurt && !p.hurt {
             self.hurt = t;
+            // A knock rocks it back.
+            if !s.grounded {
+                self.swing -= 3. * KICK;
+            }
         }
         if s.cue && !p.cue {
             self.braced = t;
@@ -587,6 +595,9 @@ impl Track {
         let aim = if resting { 1. } else { 0. };
         self.calm += (aim - self.calm) * (1. - 0.94f32.powi(dt.clamp(0, 120) as i32));
         self.last = s;
+        for _ in 0..dt.clamp(0, 30) {
+            self.carry(reduced);
+        }
         // The bill opens as fast as a cheep and shuts at its ease.
         let aim = self.aim();
         if aim < self.bill.0 || (aim > self.bill.0 && t - self.bill.1 >= 3) {
@@ -623,10 +634,10 @@ impl Track {
             return Bill::Open;
         }
         if s.grounded {
-            return match self.pose(false).0 {
+            return match self.stance(false) {
                 _ if self.dozing() != Lids::Open => Bill::Shut,
-                CHEEP | CHEEP_LOW | CHEEP_HIGH => Bill::Open,
-                READY | READY_HALF | PECK | PECK_HALF => Bill::Ajar,
+                CHEEP => Bill::Open,
+                READY | PECK => Bill::Ajar,
                 _ if t - self.land < 10 || s.vx.abs() > 20 => Bill::Ajar,
                 _ => Bill::Shut,
             };
@@ -667,15 +678,21 @@ impl Track {
             4 | 10 if s.reaction == Reaction::Egg => Lids::Half,
             _ => Lids::Open,
         };
+        // A bird that tucks its head in shuts its eyes, and one that tumbles
+        // cannot look.
+        let shut = s.tumble
+            || (s.grounded && Pose::painted(self.stance(false), false).mood.near > Lids::Open);
+        let held = if shut { Lids::Shut } else { Lids::Open };
         blink(s.role, t as usize + s.offset)
             .max(glance)
             .max(beam)
             .max(self.dozing())
+            .max(held)
     }
 
     /// What the bird's face is doing. With motion reduced it keeps the face
     /// it was painted with.
-    pub(super) fn mood(&self, reduced: bool) -> Mood {
+    fn mood(&self, reduced: bool) -> Mood {
         if reduced {
             return Mood::default();
         }
@@ -697,24 +714,35 @@ impl Track {
         s.cue || s.tick - self.worried < 9
     }
 
-    /// How far the body leans forward from upright, in radians, `alpha` of
-    /// the way from the tick before into this one. A bird on its feet is
-    /// drawn as its pose was painted, and one that tumbles goes head over
-    /// heels once in `TUMBLE` ticks.
-    pub(super) fn lean(&self, alpha: f32, reduced: bool) -> Option<f32> {
+    /// How the bird is to be drawn, `alpha` of the way from the tick before
+    /// into this one.
+    pub(super) fn pose(&self, alpha: f32, reduced: bool) -> Pose {
         let s = self.last;
+        let mut figure = self.figure.0.toward(&self.figure.1, alpha);
         if s.tumble {
+            // It goes head over heels once in `TUMBLE` ticks. Where motion
+            // is reduced, three attitudes stand in for the turn.
             let turns = (s.tick % TUMBLE) as f32 + alpha;
-            return (!reduced).then(|| TAU * turns / TUMBLE as f32);
+            figure.turn = if reduced {
+                Figure::painted(54 + (s.tick % TUMBLE * 3 / TUMBLE) as usize).turn
+            } else {
+                UPRIGHT + TAU * turns / TUMBLE as f32
+            };
         }
-        (!s.grounded).then(|| interp(self.lean.0, self.lean.1, alpha))
+        let (wide, tall) = self.build(alpha, reduced);
+        Pose {
+            figure,
+            flip: s.facing < 0,
+            stretch: vec2(wide * self.side(alpha, reduced), tall),
+            mood: self.mood(reduced),
+        }
     }
 
     /// How much wider and how much taller than it was painted the body is
     /// just now, `alpha` of the way from the tick before into this one:
     /// what is left of a landing or a leap, and at rest the rise and fall of
     /// its breath. A pilot that nods off breathes deeper.
-    pub(super) fn build(&self, alpha: f32, reduced: bool) -> (f32, f32) {
+    fn build(&self, alpha: f32, reduced: bool) -> (f32, f32) {
         if reduced {
             return (1., 1.);
         }
@@ -739,11 +767,12 @@ impl Track {
     /// How much of its width the bird shows just now, `alpha` of the way
     /// from the tick before into this one, and which side of it: 1 is the
     /// whole of the side it faces with, and below nothing it is the side it
-    /// showed before. A bird that turns about in the air comes round like
-    /// the solid thing it is: quickly out of the old side, more slowly into
-    /// the new one, and end on it is as wide as a bird is deep.
-    pub(super) fn side(&self, alpha: f32, reduced: bool) -> f32 {
-        let turned = ((self.last.tick - self.wheel) as f32 + alpha) / WHEEL as f32;
+    /// showed before. A bird that turns about comes round like the solid
+    /// thing it is: quickly out of the old side, more slowly into the new
+    /// one, and end on it is as wide as a bird is deep.
+    fn side(&self, alpha: f32, reduced: bool) -> f32 {
+        let (began, ticks) = self.wheel;
+        let turned = ((self.last.tick - began) as f32 + alpha) / ticks as f32;
         if reduced || turned >= 1. {
             return 1.;
         }
@@ -769,89 +798,6 @@ impl Track {
         } else {
             None
         }
-    }
-
-    /// The selected exposure and the direction to show for that drawing.
-    pub(super) fn pose(&self, reduced: bool) -> (usize, bool) {
-        let s = self.last;
-        let t = s.tick;
-        let tick = t as usize;
-        let pilot = s.role == 0 && !reduced;
-        let contact = if pilot && self.land_speed < 310 {
-            SOFT
-        } else if pilot && self.land_speed >= 640 {
-            HARD
-        } else {
-            NORMAL
-        };
-        let land = (t - self.land) as usize;
-        let roll = (t - self.roll) as usize;
-        let beat = (t - self.beat) as usize;
-        let frame = if s.tumble {
-            // One drawing turns smoothly. Three stand in for it at rest.
-            178 + if reduced { tick / 3 % 8 } else { 0 }
-        } else if t - self.hurt < 12 {
-            172 + ((t - self.hurt) / 2) as usize
-        } else if s.victory {
-            8 + tick / 2 % 24
-        } else if s.grounded {
-            if land < contact.len() {
-                124 + contact[land]
-            } else if t - self.turn < 6 {
-                150 + (t - self.turn) as usize * 2
-            } else if s.vx.abs() > 20 {
-                94 + self.run as usize % 20
-            } else if reduced {
-                0
-            } else if s.perk() && s.reaction_age < 14 && !s.cue {
-                // It greets a prize with a wave of the wing.
-                passing(CHEEP, s.reaction_age as usize, 14)
-            } else if s.cue {
-                passing(READY, (t - self.braced) as usize, usize::MAX)
-            } else if self.ready(&s) {
-                passing(READY, (t - self.worried) as usize, 9)
-            } else if land < 16 {
-                1
-            } else if land < 22 {
-                0
-            } else {
-                perch(s.role, (t - self.still) as usize + s.offset)
-            }
-        } else if t - self.launch < 10 && self.flap <= self.launch {
-            114 + (t - self.launch) as usize
-        } else if pilot && roll < ROLL.len() && !s.poised && s.gap > 9. && s.vy < 650 {
-            (if s.facing < 0 { 74 } else { 84 }) + ROLL[roll]
-        } else if t - self.drop < 8 && self.flap < self.drop {
-            150 + (t - self.drop) as usize * 12 / 8
-        } else if beat < 4 {
-            32 + beat * 3
-        } else if beat < 12 {
-            8 + (beat - 4) * 3
-        } else if s.vy < -360 && s.vx.abs() < 140 {
-            // Between the strokes of a climb straight up the wings keep
-            // fluttering.
-            186 + tick / 3 % 6
-        } else if beat < 18 {
-            134 + (beat - 12) * 16 / 6
-        } else if s.gap < 30. && s.vy > 0 {
-            if s.gap < 10. {
-                124
-            } else {
-                134 + (s.gap * 16. / 30.) as usize
-            }
-        } else if s.vy >= 650 {
-            162 + (t - self.flap.max(0)) as usize % 10
-        } else if s.poised {
-            if s.vx.abs() > 180 {
-                170
-            } else {
-                164
-            }
-        } else {
-            riding(s.vy)
-        };
-
-        (frame, s.facing < 0)
     }
 }
 
@@ -883,7 +829,14 @@ impl Cast {
     }
 
     /// Take in a tick of the flight, in the act of the climb it plays in.
-    pub(super) fn sample(&mut self, s: &State, act: i64, events: &[Event]) {
+    /// A boss in its challenge holds itself as the drawing `scripted`.
+    pub(super) fn sample(
+        &mut self,
+        s: &State,
+        act: i64,
+        scripted: Option<usize>,
+        events: &[Event],
+    ) {
         let room = &s.world.content_id;
         let tick = s.sim.tick;
         if self.room != *room
@@ -913,10 +866,11 @@ impl Cast {
             .iter()
             .filter(|rival| rival.lifecycle == Life::Mounted)
         {
-            self.push(
-                rival.id,
-                Sample::rival(s, rival, role(rival, act), &self.feedback),
-            );
+            let mut sample = Sample::rival(s, rival, role(rival, act), &self.feedback);
+            if rival.class == Class::Boss {
+                sample.scripted = scripted;
+            }
+            self.push(rival.id, sample);
         }
         self.tracks.retain(|_, track| tick - track.last.tick <= 120);
     }
@@ -936,7 +890,7 @@ mod tests {
     use crate::sim::{Habit, Motion, Perch, Pilot, Sim};
 
     /// A flight in the first act with the pilot in mid air and nothing else.
-    fn state() -> State {
+    pub(super) fn state() -> State {
         State {
             sim: Sim {
                 shell: Shell::Play,
@@ -954,88 +908,31 @@ mod tests {
             ..State::default()
         }
     }
-    fn pilot(cast: &mut Cast, s: &mut State, tick: i64, events: &[Event]) -> (usize, bool) {
+    /// The pilot as it is to be drawn at the end of a tick.
+    pub(super) fn pilot(cast: &mut Cast, s: &mut State, tick: i64, events: &[Event]) -> Pose {
         s.sim.tick = tick;
-        cast.sample(s, 1, events);
-        cast.pilot().unwrap().pose(cast.reduced)
+        cast.sample(s, 1, None, events);
+        cast.pilot().unwrap().pose(1., cast.reduced)
     }
-
-    #[test]
-    fn repeated_flaps_finish_both_halves_of_the_stroke() {
-        let mut s = state();
-        let mut cast = Cast::default();
-        let expected = [32, 35, 38, 41, 8, 11, 14, 17, 20, 23, 26, 29, 134, 136];
-        for t in 0..42 {
-            s.player.flap_cooldown = 7 - t % 7;
-            let frame = pilot(&mut cast, &mut s, t, &[]);
-            assert_eq!(frame.0, expected[t as usize % 14]);
-            assert_eq!(pilot(&mut cast, &mut s, t, &[]), frame);
+    /// A deck with its top at a height, all across the room.
+    pub(super) fn deck(top: i64) -> Perch {
+        Perch {
+            id: "deck".into(),
+            phase: Motion::Static,
+            tick: 0,
+            rect: [0, top, 256, 8],
+            collidable: true,
         }
     }
-
-    #[test]
-    fn takeoff_has_ten_exposures_and_a_climb_straight_up_flutters_after_the_stroke() {
-        let mut s = state();
-        let mut cast = Cast::default();
+    /// A deck under the pilot's feet, and the pilot standing on it.
+    pub(super) fn stand(s: &mut State) {
+        s.player.body = Body::at([96, 140]);
         s.player.grounded_platform_id = Some("deck".into());
-        pilot(&mut cast, &mut s, 0, &[]);
-        s.player.grounded_platform_id = None;
-        s.player.body.vy = -512;
-        for t in 1..=10 {
-            s.player.flap_cooldown = (8i64 - t).max(0);
-            s.player.body.y = (140 - 2 * t) * 256;
-            assert_eq!(pilot(&mut cast, &mut s, t, &[]).0, 113 + t as usize);
-            let (x, y, _) = cast.pilot().unwrap().launch_wind().unwrap();
-            assert_eq!((x, y), (111., 165.));
-        }
-        // The stroke that launched the bird ends in its last two drawings.
-        for (t, frame) in [(11, 26), (12, 29)] {
-            assert_eq!(pilot(&mut cast, &mut s, t, &[]).0, frame);
-        }
-        for t in 13..54 {
-            cast.reduced = t >= 36;
-            assert_eq!(
-                pilot(&mut cast, &mut s, t, &[]).0,
-                186 + (t as usize % 18) / 3
-            );
-        }
-        // Slower, or carried aside, it rides its arc.
-        s.player.body.vy = -360;
-        assert_eq!(pilot(&mut cast, &mut s, 54, &[]).0, riding(-360));
-        s.player.body.vy = -500;
-        s.player.body.vx = 140;
-        assert_eq!(pilot(&mut cast, &mut s, 55, &[]).0, riding(-500));
+        s.world.platforms = vec![deck(165)];
     }
-
-    #[test]
-    fn between_strokes_a_bird_rides_its_arc_a_drawing_at_a_time() {
-        // The seven poses are where they were,
-        for (vy, pose) in [
-            (-640, 61),
-            (-402, 57),
-            (-204, 54),
-            (0, 44),
-            (192, 64),
-            (390, 67),
-            (649, 71),
-        ] {
-            assert_eq!(riding(vy), pose, "at {vy}");
-        }
-        // and as the climb turns into the fall, under its own weight, a bird
-        // passes through every drawing in order and holds none for long.
-        let fall = (0..)
-            .map(|tick| -640 + 21 * tick)
-            .take_while(|&vy| vy < 650);
-        let mut shown = Vec::new();
-        for frame in fall.map(riding) {
-            match shown.last_mut() {
-                Some((last, held)) if *last == frame => *held += 1,
-                _ => shown.push((frame, 1)),
-            }
-        }
-        let order: Vec<usize> = shown.iter().map(|&(frame, _)| frame).collect();
-        assert_eq!(order, ARC);
-        assert!(shown.iter().all(|&(_, held)| held <= 5), "{shown:?}");
+    /// How far a bird leans forward from upright.
+    fn lean(pose: &Pose) -> f32 {
+        pose.figure.turn - UPRIGHT
     }
 
     /// The pilot's lean, a number of ticks into a flight at one velocity.
@@ -1044,10 +941,8 @@ mod tests {
         let mut cast = Cast::default();
         s.player.facing = facing;
         (s.player.body.vx, s.player.body.vy) = (vx, vy);
-        for t in 0..=ticks {
-            pilot(&mut cast, &mut s, t, &[]);
-        }
-        cast.pilot().unwrap().lean(1., false).unwrap()
+        let flown = (0..=ticks).map(|t| pilot(&mut cast, &mut s, t, &[]));
+        lean(&flown.last().unwrap())
     }
 
     #[test]
@@ -1079,12 +974,8 @@ mod tests {
         /// A tick of the flight: the lean it ends on, which it must reach
         /// from `last` without a jump.
         fn step(cast: &mut Cast, s: &mut State, t: i64, last: f32) -> f32 {
-            pilot(cast, s, t, &[]);
-            let track = cast.pilot().unwrap();
-            let (from, to) = (
-                track.lean(0., false).unwrap(),
-                track.lean(1., false).unwrap(),
-            );
+            let to = lean(&pilot(cast, s, t, &[]));
+            let from = lean(&cast.pilot().unwrap().pose(0., false));
             assert!(
                 (from - last).abs() < 1e-6,
                 "tick {t} starts where the last ended"
@@ -1094,13 +985,17 @@ mod tests {
         }
         let mut s = state();
         let mut cast = Cast::default();
-        s.player.grounded_platform_id = Some("deck".into());
-        pilot(&mut cast, &mut s, 0, &[]);
-        assert_eq!(cast.pilot().unwrap().lean(1., false), None, "on its feet");
+        stand(&mut s);
+        let stood = pilot(&mut cast, &mut s, 0, &[]);
+        assert!(
+            lean(&stood).abs() < 0.01 && stood.figure.air == 0.,
+            "on its feet"
+        );
         s.player.grounded_platform_id = None;
         // Up off the deck, away to the right, and round to the left.
         (s.player.body.vx, s.player.body.vy) = (0, -500);
-        let mut lean = (1..20).fold(0., |lean, t| step(&mut cast, &mut s, t, lean));
+        s.player.body.y -= 40 * 256;
+        let mut lean = (1..20).fold(lean(&stood), |lean, t| step(&mut cast, &mut s, t, lean));
         (s.player.body.vx, s.player.body.vy) = (444, 0);
         lean = (20..60).fold(lean, |lean, t| step(&mut cast, &mut s, t, lean));
         assert!(lean > 0.5);
@@ -1147,16 +1042,24 @@ mod tests {
     }
 
     #[test]
-    fn on_its_feet_a_bird_turns_with_drawings_of_its_own() {
+    fn on_its_feet_a_bird_turns_about_with_a_hop() {
         let mut s = state();
         let mut cast = Cast::default();
-        s.player.grounded_platform_id = Some("deck".into());
+        stand(&mut s);
         for t in 0..30 {
             pilot(&mut cast, &mut s, t, &[]);
         }
         s.player.facing = -1;
-        assert_eq!(pilot(&mut cast, &mut s, 30, &[]), (150, true));
-        assert_eq!(cast.pilot().unwrap().side(0., false), 1.);
+        let turning: Vec<Pose> = (30..30 + ABOUT)
+            .map(|t| pilot(&mut cast, &mut s, t, &[]))
+            .collect();
+        // It faces the new way at once, and shows its old side first.
+        assert!(turning.iter().all(|pose| pose.flip));
+        assert_eq!(cast.pilot().unwrap().side(1., false), 1.);
+        assert!(turning[0].stretch.x < 0. && turning[ABOUT as usize - 1].stretch.x > 0.9);
+        // It is up off its heels as it comes round.
+        let tall = turning.iter().map(|pose| pose.stretch.y).fold(0., f32::max);
+        assert!((1.01..1.06).contains(&tall), "{tall}");
     }
 
     #[test]
@@ -1165,22 +1068,13 @@ mod tests {
         let mut cast = Cast::default();
         (s.player.body.vx, s.player.body.vy) = (300, 400);
         s.player.body.y = 100 * 256;
-        for t in 0..40 {
-            pilot(&mut cast, &mut s, t, &[]);
-        }
-        let high = cast.pilot().unwrap().lean(1., false).unwrap();
+        let flown = |cast: &mut Cast, s: &mut State, ticks: std::ops::Range<i64>| {
+            lean(&ticks.map(|t| pilot(cast, s, t, &[])).last().unwrap())
+        };
+        let high = flown(&mut cast, &mut s, 0..40);
         // A deck comes up five pixels under its feet.
-        s.world.platforms = vec![Perch {
-            id: "deck".into(),
-            phase: Motion::Static,
-            tick: 0,
-            rect: [0, 130, 256, 8],
-            collidable: true,
-        }];
-        for t in 40..80 {
-            pilot(&mut cast, &mut s, t, &[]);
-        }
-        let low = cast.pilot().unwrap().lean(1., false).unwrap();
+        s.world.platforms = vec![deck(130)];
+        let low = flown(&mut cast, &mut s, 40..80);
         assert!(
             high > 0.5 && low.abs() < 0.15,
             "from {high} it flares to {low}"
@@ -1189,47 +1083,60 @@ mod tests {
         s.player.lava_phase = Lava::Sink;
         let mut turned = 0.;
         for t in 80..80 + TUMBLE {
-            assert_eq!(pilot(&mut cast, &mut s, t, &[]).0, 178);
-            let track = cast.pilot().unwrap();
-            let (from, to) = (
-                track.lean(0., false).unwrap(),
-                track.lean(1., false).unwrap(),
-            );
+            let to = pilot(&mut cast, &mut s, t, &[]).figure.turn;
+            let from = cast.pilot().unwrap().pose(0., false).figure.turn;
             assert!((to - from - TAU / TUMBLE as f32).abs() < 1e-4);
             turned += to - from;
+            // It cannot look.
+            assert_eq!(cast.pilot().unwrap().mood(false).near, Lids::Shut);
         }
         assert!((turned - TAU).abs() < 1e-3);
-        assert_eq!(cast.pilot().unwrap().lean(0.5, true), None);
+        // Where motion is reduced, three attitudes stand in for the turn.
+        let stills: Vec<f32> = (54..57)
+            .map(|drawing| Figure::painted(drawing).turn)
+            .collect();
+        let shown = cast.pilot().unwrap().pose(0.5, true).figure.turn;
+        assert!(stills.contains(&shown), "{shown} is none of {stills:?}");
     }
 
     #[test]
-    fn countersteer_has_one_heading_transfer_and_uses_the_existing_beat() {
+    fn a_pilot_rolls_through_a_turn_about_in_the_air() {
         let mut s = state();
         let mut cast = Cast::default();
         s.player.body.vx = 320;
-        pilot(&mut cast, &mut s, 0, &[]);
+        for t in 0..20 {
+            assert_eq!(pilot(&mut cast, &mut s, t, &[]).figure.bank, 0.);
+        }
         s.player.facing = -1;
-        for t in 1..=7 {
-            s.player.body.vx = 180 - (t - 1) * 42;
-            s.player.flap_cooldown = 8 - t;
-            let frame = pilot(&mut cast, &mut s, t, &[]);
-            assert_eq!(frame, (74 + ROLL[t as usize - 1], true));
+        let mut banks = vec![];
+        for t in 20..50 {
+            s.player.body.vx = (320 - (t - 20) * 42).max(-300);
+            banks.push(pilot(&mut cast, &mut s, t, &[]).figure.bank);
+            if t == 20 {
+                // A feather comes off the side it turned from.
+                assert_eq!(cast.pilot().unwrap().feather(), Some(1));
+            }
             // It shows the side it had for the first of the turn, then the new.
             let side = cast.pilot().unwrap().side(1., false);
-            assert_eq!(side < 0., t < 3, "{t}: {side}");
+            assert_eq!(side < 0., t < 22, "{t}: {side}");
         }
-        s.player.flap_cooldown = 7;
-        assert_eq!(pilot(&mut cast, &mut s, 8, &[]), (17, true));
+        // It banks into the turn and comes level again, and never at once.
+        let deepest = banks.iter().copied().fold(0., f32::min);
+        assert!((-0.69..-0.4).contains(&deepest), "{banks:?}");
+        assert!(banks[29].abs() < 0.01, "{banks:?}");
+        for pair in banks.windows(2) {
+            assert!((pair[0] - pair[1]).abs() < 0.3, "{pair:?}");
+        }
+        // In a new room it is met as it is.
         s.world.content_id = "next".into();
-        s.player.flap_cooldown = 0;
-        s.player.body.vy = -500;
-        s.player.body.vx = 0;
-        assert_eq!(pilot(&mut cast, &mut s, 9, &[]), (189, true));
+        s.player.facing = 1;
+        assert_eq!(pilot(&mut cast, &mut s, 50, &[]).figure.bank, 0.);
     }
 
     #[test]
-    fn impact_selects_contact_sequence_and_running_tracks_wrapped_distance() {
-        for (speed, squash) in [(180, 0), (540, 3), (840, 5)] {
+    fn the_harder_a_bird_comes_down_the_wider_it_keeps_its_wings() {
+        let mut spans = vec![];
+        for speed in [180, 540, 840] {
             let mut s = state();
             let mut cast = Cast::default();
             s.player.body.vy = speed;
@@ -1237,52 +1144,33 @@ mod tests {
             s.player.body.vy = 0;
             s.player.grounded_platform_id = Some("floor".into());
             s.player.body.x = 255 * 256;
-            let frames: Vec<_> = (1..14)
-                .map(|t| pilot(&mut cast, &mut s, t, &[]).0)
+            let landed: Vec<Figure> = (1..60)
+                .map(|t| pilot(&mut cast, &mut s, t, &[]).figure)
                 .collect();
-            assert_eq!(frames[0], 124);
-            assert_eq!(
-                frames.iter().filter(|&&f| (127..=129).contains(&f)).count(),
-                squash
+            // It lands with both wings out, and has them folded within a
+            // second.
+            assert!(
+                landed[0].open > 0.35 && landed[0].far > 0.9,
+                "{:?}",
+                landed[0]
             );
+            assert!(landed[58].open.abs() < 0.01 && landed[58].far < 0.01);
+            assert!((landed[58].fold - Figure::painted(0).fold).abs() < 0.01);
+            spans.push(landed[2].open);
+            // It runs on over the edge of the room, and has walked the two
+            // pixels it went, not the room's width back, from where its
+            // feet came down together.
             s.player.body.vx = 320;
             s.player.body.x = 256;
-            assert_eq!(pilot(&mut cast, &mut s, 14, &[]).0, 95);
+            pilot(&mut cast, &mut s, 60, &[]);
+            let run = cast.pilot().unwrap().run - 0.25;
+            assert!((0.05..0.3).contains(&run), "{run} pairs of steps");
         }
+        assert!(spans[0] < spans[1] && spans[1] < spans[2], "{spans:?}");
     }
 
     #[test]
-    fn rival_beats_use_class_cooldowns_and_continue_after_the_timer_ends() {
-        for (class, bird, period) in [
-            (Class::Dawdler, 1, 10),
-            (Class::Cruiser, 2, 8),
-            (Class::Swooper, 3, 8),
-            (Class::Boss, 4, 8),
-        ] {
-            let mut cast = Cast::default();
-            let mut s = state();
-            s.actors = vec![Rival::new(1, class, Habit::Chase, 1, [0, 0])];
-            assert_eq!(role(&s.actors[0], 1), bird);
-            for (t, expected) in [
-                32, 35, 38, 41, 8, 11, 14, 17, 20, 23, 26, 29, 134, 136, 139, 142, 144, 147,
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                s.sim.tick = t as i64;
-                s.actors[0].phase = (period - t as i64).max(0) << 3;
-                cast.sample(&s, 1, &[]);
-                assert_eq!(
-                    cast.rival(&s.actors[0]).unwrap().pose(false).0,
-                    expected,
-                    "{class:?}, tick {t}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn every_bird_blinks_in_its_own_rhythm_whatever_drawing_it_is_in() {
+    fn every_bird_blinks_in_its_own_rhythm_whatever_it_is_doing() {
         for (role, [span, ..]) in EXPRESSIONS.into_iter().enumerate() {
             let lids: Vec<Lids> = (0..40 * span).map(|t| blink(role, t)).collect();
             // A blink is nine ticks: the lids drop, stay shut and lift.
@@ -1303,15 +1191,12 @@ mod tests {
                 (1.0..1.6).contains(&each),
                 "bird {role} blinks {each} times"
             );
-            // No drawing of a perched bird has its lids in it.
-            assert!((0..40 * span).all(|t| perch(role, t) != 6));
         }
     }
 
     /// The pilot's face, a tick on.
     fn face(cast: &mut Cast, s: &mut State, tick: i64) -> Mood {
-        pilot(cast, s, tick, &[]);
-        cast.pilot().unwrap().mood(cast.reduced)
+        pilot(cast, s, tick, &[]).mood
     }
 
     #[test]
@@ -1352,57 +1237,33 @@ mod tests {
     fn left_standing_the_pilot_nods_off_and_a_step_wakes_it() {
         let mut s = state();
         let mut cast = Cast::default();
-        s.player.grounded_platform_id = Some("deck".into());
-        s.world.platforms = vec![Perch {
-            id: "deck".into(),
-            phase: Motion::Static,
-            tick: 0,
-            rect: [0, 165, 256, 8],
-            collidable: true,
-        }];
+        stand(&mut s);
         let mut moods = vec![];
         for t in 0..=ASLEEP + 60 {
             moods.push(face(&mut cast, &mut s, t));
         }
         let lids = |t: i64| moods[t as usize].near;
-        // Awake it blinks, and no more than that.
-        assert!((0..DROWSY).filter(|&t| lids(t) != Lids::Open).count() < 60);
+        // Awake it blinks, and tucks its head in for a nap now and then,
+        // and no more than that.
+        assert!((0..DROWSY).filter(|&t| lids(t) != Lids::Open).count() < 110);
         assert!((DROWSY..ASLEEP).all(|t| lids(t) >= Lids::Half));
         assert!((ASLEEP..ASLEEP + 60).all(|t| lids(t) == Lids::Shut));
         assert_eq!(moods[ASLEEP as usize + 20].bill, Bill::Shut);
         // An egg won beside it wakes it, and so does a step.
-        let egg = Event::Egg {
-            actor: 1,
-            airborne: false,
-            x: 110,
-            y: 158,
-        };
         let woken = ASLEEP + 61;
-        pilot(&mut cast, &mut s, woken, &[egg]);
+        pilot(&mut cast, &mut s, woken, &[egg()]);
         assert_eq!(cast.pilot().unwrap().mood(false).near, Lids::Open);
         let later: Vec<Lids> = (woken + 1..=woken + ASLEEP + 30)
             .map(|t| face(&mut cast, &mut s, t).near)
             .collect();
         let blinking = later[..DROWSY as usize].iter();
-        assert!(blinking.filter(|&&lids| lids != Lids::Open).count() < 60);
+        assert!(blinking.filter(|&&lids| lids != Lids::Open).count() < 110);
         assert_eq!(later.last(), Some(&Lids::Shut));
         s.player.body.vx = 200;
         let awake = (1..40).map(|t| face(&mut cast, &mut s, woken + ASLEEP + 30 + t));
         assert!(awake.filter(|mood| mood.near == Lids::Open).count() > 25);
     }
 
-    /// A deck under the pilot's feet, and the pilot standing on it.
-    fn stand(s: &mut State) {
-        s.player.body = Body::at([96, 140]);
-        s.player.grounded_platform_id = Some("deck".into());
-        s.world.platforms = vec![Perch {
-            id: "deck".into(),
-            phase: Motion::Static,
-            tick: 0,
-            rect: [0, 165, 256, 8],
-            collidable: true,
-        }];
-    }
     /// How much wider and taller than painted the pilot is at a tick.
     fn build(cast: &mut Cast, s: &mut State, tick: i64) -> (f32, f32) {
         pilot(cast, s, tick, &[]);
@@ -1481,46 +1342,25 @@ mod tests {
     }
 
     #[test]
-    fn perch_gestures_are_role_specific_and_ease_in_and_out() {
+    fn every_bird_has_gestures_of_its_own_on_a_perch() {
         assert_eq!(perch(0, 32), TILT);
         assert_eq!(perch(0, 418 + 145), TUCK);
         assert_eq!(perch(3, 32), HALF);
-        let shown = |role, from: usize, ticks: usize| -> Vec<usize> {
-            (from..from + ticks).map(|t| perch(role, t)).collect()
-        };
-        // A wave of the wing goes up through two drawings and comes down
-        // through the same two.
-        let (low, high) = (CHEEP_LOW, CHEEP_HIGH);
-        for (from, ticks) in [(209 + 32, 14), (59, 16)] {
-            let wave = shown(0, from, ticks);
-            assert_eq!(wave[..4], [low, low, high, high]);
-            assert!(wave[4..ticks - 4].iter().all(|&frame| frame == CHEEP));
-            assert_eq!(wave[ticks - 4..], [high, high, low, low]);
-        }
-        // A peck goes down through one, and a bird that pecks pecks twice.
-        let (half, peck) = (PECK_HALF, PECK);
-        assert_eq!(
-            shown(1, 32, 9),
-            [half, half, peck, peck, peck, peck, peck, half, half]
-        );
-        assert_eq!(
-            shown(1, 49, 8),
-            [half, half, peck, peck, peck, peck, half, half]
-        );
-        // So does a crouch.
-        let crouch = shown(2, 32, 14);
-        assert_eq!(crouch[..2], [READY_HALF; 2]);
-        assert_eq!(crouch[2..12], [READY; 10]);
-        assert_eq!(crouch[12..], [READY_HALF; 2]);
-        // Before a gesture and after it the bird stands as it breathes.
-        for (role, from, ticks) in [
-            (0, 241, 14),
-            (0, 59, 16),
-            (1, 32, 9),
-            (1, 49, 8),
-            (2, 32, 14),
+        // A wave of the wing, a peck and a second, and a crouch, each for
+        // its time. Before it and after it the bird stands as it breathes.
+        for (role, gesture, from, ticks) in [
+            (0, CHEEP, 241, 14),
+            (0, CHEEP, 59, 16),
+            (1, PECK, 32, 9),
+            (1, PECK, 49, 8),
+            (2, READY, 32, 14),
         ] {
+            assert!((from..from + ticks).all(|t| perch(role, t) == gesture));
             assert!(perch(role, from - 1) < 8 && perch(role, from + ticks) < 8);
+        }
+        // No drawing of a perched bird has its lids in it.
+        for (role, [span, ..]) in EXPRESSIONS.into_iter().enumerate() {
+            assert!((0..40 * span).all(|t| perch(role, t) != 6));
         }
     }
 
@@ -1538,20 +1378,27 @@ mod tests {
         let mut cast = Cast::default();
         let mut s = state();
         stand(&mut s);
-        // Begin where no gesture of its own is near.
-        for t in 0..80 {
-            pilot(&mut cast, &mut s, t, &[]);
+        // Begin where no gesture of its own is near: the wave of its own
+        // is over, and its wing is back at its side.
+        for t in 0..140 {
+            let wave = pilot(&mut cast, &mut s, t, &[]).figure.wave;
+            assert!(t < 120 || wave.abs() < 0.01, "tick {t}: {wave}");
         }
-        let mut wave = vec![pilot(&mut cast, &mut s, 80, &[egg()]).0];
-        wave.extend((81..94).map(|t| pilot(&mut cast, &mut s, t, &[]).0));
-        let (low, high) = (CHEEP_LOW, CHEEP_HIGH);
-        assert_eq!(wave[..4], [low, low, high, high]);
-        assert_eq!(wave[4..10], [CHEEP; 6]);
-        assert_eq!(wave[10..], [high, high, low, low]);
-        assert!(pilot(&mut cast, &mut s, 94, &[]).0 < 8);
+        let mut waves = vec![pilot(&mut cast, &mut s, 140, &[egg()]).figure.wave];
+        assert_eq!(cast.pilot().unwrap().stance(false), CHEEP);
+        waves.extend((141..190).map(|t| pilot(&mut cast, &mut s, t, &[]).figure.wave));
+        // The wing goes up and comes down again, and is never there or
+        // gone at once.
+        let high = waves.iter().copied().fold(0., f32::max);
+        assert!((0.9..1.15).contains(&high), "{high}");
+        assert!(waves[0] < 0.4 && waves[49].abs() < 0.02, "{waves:?}");
+        for pair in waves.windows(2) {
+            assert!((pair[0] - pair[1]).abs() < 0.35, "{pair:?}");
+        }
         // With motion reduced it stands as it was painted.
         cast.reduced = true;
-        assert_eq!(pilot(&mut cast, &mut s, 100, &[egg()]).0, 0);
+        pilot(&mut cast, &mut s, 190, &[egg()]);
+        assert_eq!(cast.pilot().unwrap().stance(true), 0);
     }
 
     #[test]
@@ -1569,26 +1416,27 @@ mod tests {
         let mut lifts = vec![];
         for t in 0..60 {
             let won = if t == 20 { vec![egg()] } else { vec![] };
-            let frame = pilot(&mut cast, &mut s, t, &won);
-            // No drawing is put in the way of the flight.
-            assert_eq!(frame, pilot(&mut other, &mut plain, t, &[]), "tick {t}");
-            let mood = cast.pilot().unwrap().mood(false);
+            let (with, without) = (
+                pilot(&mut cast, &mut s, t, &won),
+                pilot(&mut other, &mut plain, t, &[]),
+            );
+            // Nothing is put in the way of the flight.
+            assert_eq!(with.figure, without.figure, "tick {t}");
             // It beams: its eyes shut in delight, and its bill is open.
             let lids = match t - 20 {
                 5..=9 => Lids::Shut,
                 4 | 10 => Lids::Half,
                 _ => Lids::Open,
             };
-            assert_eq!((mood.near, mood.far), (lids, lids), "tick {t}");
+            assert_eq!((with.mood.near, with.mood.far), (lids, lids), "tick {t}");
             // The bill opens a stage a tick, and stays open while the
             // delight lasts.
             if (23..36).contains(&t) {
-                assert_eq!(mood.bill, Bill::Open, "tick {t}");
+                assert_eq!(with.mood.bill, Bill::Open, "tick {t}");
             }
             // And it lifts: for a moment it is taller than a bird to which
             // nothing has happened.
-            let tall = |cast: &Cast| cast.pilot().unwrap().build(1., false).1;
-            lifts.push(tall(&cast) - tall(&other));
+            lifts.push(with.stretch.y - without.stretch.y);
         }
         assert!(lifts[..20].iter().all(|&lift| lift == 0.));
         let peak = lifts.iter().copied().fold(0., f32::max);
@@ -1600,14 +1448,22 @@ mod tests {
             lifts[45..].iter().all(|&lift| lift.abs() < 0.004),
             "{lifts:?}"
         );
-        // A knock between two others is nothing to it, and one of its own
-        // is still a knock.
+        // A knock between two others is nothing to it. One of its own
+        // rocks it back with a wing down and its eyes shut.
         assert_eq!(
-            pilot(&mut cast, &mut s, 60, &[clash(2, 3)]),
-            pilot(&mut other, &mut plain, 60, &[])
+            pilot(&mut cast, &mut s, 60, &[clash(2, 3)]).figure,
+            pilot(&mut other, &mut plain, 60, &[]).figure
         );
-        assert_eq!(pilot(&mut cast, &mut s, 61, &[clash(0, 2)]).0, 172);
-        assert_eq!(pilot(&mut cast, &mut s, 72, &[]).0, 177);
+        let knocked: Vec<Pose> = (61..73)
+            .map(|t| {
+                let hit = if t == 61 { vec![clash(0, 2)] } else { vec![] };
+                pilot(&mut cast, &mut s, t, &hit)
+            })
+            .collect();
+        let level = lean(&pilot(&mut other, &mut plain, 61, &[]));
+        assert_eq!(knocked[0].mood.near, Lids::Shut);
+        assert!(knocked[4].figure.bank > 0.25, "{}", knocked[4].figure.bank);
+        assert!(lean(&knocked[4]) < level - 0.1, "{}", lean(&knocked[4]));
     }
 
     #[test]
@@ -1619,22 +1475,21 @@ mod tests {
         let mut seen = |s: &mut State, tick: i64, cue: bool| -> (usize, f32) {
             s.sim.tick = tick;
             s.actors[0].phase = if cue { 4 } else { 0 };
-            cast.sample(s, 1, &[]);
+            cast.sample(s, 1, None, &[]);
             let track = cast.rival(&s.actors[0]).unwrap();
             assert!(track.grounded());
-            (track.pose(false).0, track.build(1., false).1)
+            (track.stance(false), track.build(1., false).1)
         };
         for t in 0..30 {
             // Its own idle gesture is over after the first tick.
-            let (frame, tall) = seen(&mut s, t, false);
-            assert!(t == 0 || frame < 8, "tick {t}: {frame}");
+            let (stance, tall) = seen(&mut s, t, false);
+            assert!(t == 0 || stance < 8, "tick {t}: {stance}");
             assert!((tall - 1.).abs() < 0.02);
         }
-        // It goes down into its crouch through the drawing between, and its
-        // body gives with it: a tell a pilot can read.
+        // It goes down into its crouch, and its body gives with it: a tell
+        // a pilot can read.
         let told: Vec<(usize, f32)> = (30..50).map(|t| seen(&mut s, t, true)).collect();
-        assert_eq!((told[0].0, told[1].0), (READY_HALF, READY_HALF));
-        assert!(told[2..].iter().all(|&(frame, _)| frame == READY));
+        assert!(told.iter().all(|&(stance, _)| stance == READY));
         assert!(told.windows(2).all(|pair| pair[1].1 <= pair[0].1 + 0.004));
         let low = told[19].1;
         assert!(
@@ -1648,8 +1503,8 @@ mod tests {
 
     #[test]
     fn a_rival_in_line_makes_a_bird_start() {
-        // On its feet the pilot crouches a moment, through the drawing
-        // between. In the air it starts, and flies on as it was flying.
+        // On its feet the pilot crouches a moment. In the air it starts,
+        // and flies on as it was flying.
         let mut rival = Rival::new(1, Class::Cruiser, Habit::Chase, 1, [70, 130]);
         rival.body.vx = 0;
         let (mut s, mut cast) = (state(), Cast::default());
@@ -1659,11 +1514,12 @@ mod tests {
         }
         s.actors = vec![rival.clone()];
         let crouch: Vec<usize> = (80..90)
-            .map(|t| pilot(&mut cast, &mut s, t, &[]).0)
+            .map(|t| {
+                pilot(&mut cast, &mut s, t, &[]);
+                cast.pilot().unwrap().stance(false)
+            })
             .collect();
-        assert_eq!(crouch[..2], [READY_HALF; 2]);
-        assert_eq!(crouch[2..7], [READY; 5]);
-        assert_eq!(crouch[7..9], [READY_HALF; 2]);
+        assert_eq!(crouch[..9], [READY; 9]);
         assert!(crouch[9] < 8);
         let (mut s, mut cast) = (state(), Cast::default());
         let (mut plain, mut other) = (state(), Cast::default());
@@ -1674,13 +1530,14 @@ mod tests {
         s.actors = vec![rival];
         let mut lowest = 0f32;
         for t in 30..60 {
-            let frame = pilot(&mut cast, &mut s, t, &[]);
-            assert_eq!(frame, pilot(&mut other, &mut plain, t, &[]), "tick {t}");
-            let tall = |cast: &Cast| cast.pilot().unwrap().build(1., false).1;
-            lowest = lowest.min(tall(&cast) - tall(&other));
+            let (with, without) = (
+                pilot(&mut cast, &mut s, t, &[]),
+                pilot(&mut other, &mut plain, t, &[]),
+            );
+            assert_eq!(with.figure, without.figure, "tick {t}");
+            lowest = lowest.min(with.stretch.y - without.stretch.y);
             // Its bill comes open, a stage a tick.
-            let bill = cast.pilot().unwrap().mood(false).bill;
-            assert!(t < 33 || bill == Bill::Open, "tick {t}");
+            assert!(t < 33 || with.mood.bill == Bill::Open, "tick {t}");
         }
         assert!((-0.06..-0.02).contains(&lowest), "{lowest}");
     }
@@ -1689,11 +1546,8 @@ mod tests {
     fn anticipation_checks_travel_and_foot_contact_checks_exact_tick() {
         let mut s = state();
         s.world.platforms = vec![Perch {
-            id: "deck".into(),
-            phase: Motion::Static,
-            tick: 0,
             rect: [120, 175, 20, 4],
-            collidable: true,
+            ..deck(0)
         }];
         s.player.body.vy = 256;
         s.player.body.vx = 256;

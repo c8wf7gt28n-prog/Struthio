@@ -13,7 +13,7 @@ mod faces;
 mod figure;
 mod parts;
 pub use faces::{Bill, Lids, Mood};
-pub use figure::{Figure, STANDING, UPRIGHT};
+pub use figure::{Figure, STANDING, STRIDE, UPRIGHT};
 use figure::{Part, Skeleton, CELL, DRAWINGS, TOE_LINE};
 use parts::{Sheet, LATTICES};
 

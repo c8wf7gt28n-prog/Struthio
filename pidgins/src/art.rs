@@ -6,7 +6,7 @@ include!("frames.rs");
 mod birds;
 pub mod sky;
 use birds::Setting;
-pub use birds::{Bill, Figure, Lids, Mood, Pose, STANDING, TOES, UPRIGHT};
+pub use birds::{Bill, Figure, Lids, Mood, Pose, STANDING, STRIDE, TOES, UPRIGHT};
 
 type Plates = (Texture2D, Texture2D);
 

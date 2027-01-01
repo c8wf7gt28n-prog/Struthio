@@ -29,6 +29,22 @@ use Part::*;
 
 pub(super) const ORDER: [Part; 6] = [DistantWing, Tail, RightFoot, LeftFoot, Body, Wing];
 
+#[cfg(test)]
+impl Part {
+    /// A part by the name the studio gives it.
+    fn named(name: &str) -> Self {
+        match name {
+            "distant-wing" => DistantWing,
+            "tail" => Tail,
+            "right-foot" => RightFoot,
+            "left-foot" => LeftFoot,
+            "body" => Body,
+            "wing" => Wing,
+            _ => panic!("no part is called {name}"),
+        }
+    }
+}
+
 /// The side of the box a bird is posed in, in its own units, and how far
 /// down it a standing bird's toes rest.
 pub(super) const CELL: f32 = 96.;
@@ -61,6 +77,9 @@ const STANCE: f32 = -1.819;
 pub const UPRIGHT: f32 = -0.575;
 /// Where the chest of a standing bird is, from the middle of its toe line.
 pub const STANDING: Vec2 = vec2(0., -282.2);
+/// How far ahead of its place a foot is set for a stride of one, in units
+/// of the box.
+pub const STRIDE: f32 = 4.4;
 /// The neck: the head turns about its base, and the feathers from the
 /// breast up to the chin go round with it by degrees.
 const NECK: Vec2 = vec2(590., 330.);
@@ -95,6 +114,9 @@ pub struct Figure {
     pub bank: f32,
     /// How far the feet are tucked up behind, from 0 hanging to 1.
     pub tuck: f32,
+    /// In the air: how far the feet are let down to where they would stand,
+    /// from 0 trailing to 1.
+    pub down: f32,
     /// On its feet: how the folded wing lies, as the studio poses it.
     pub fold: f32,
     /// How far both wings are open, as in a landing.
@@ -127,6 +149,7 @@ impl Figure {
             spread: mix(self.spread, to.spread),
             bank: mix(self.bank, to.bank),
             tuck: mix(self.tuck, to.tuck),
+            down: mix(self.down, to.down),
             fold: mix(self.fold, to.fold),
             open: mix(self.open, to.open),
             wave: mix(self.wave, to.wave),
@@ -137,6 +160,35 @@ impl Figure {
             head: mix(self.head, to.head),
             crane: self.crane.lerp(to.crane, along),
         }
+    }
+    /// How far two figures carry the marked points of a bird apart at the
+    /// most, in units of the box: the points of its wings, and the rest of
+    /// them. Two figures that are close to each other look it.
+    #[cfg(test)]
+    pub fn apart(&self, other: &Self) -> (f32, f32) {
+        let (a, b) = (Skeleton::new(self), Skeleton::new(other));
+        let mut most = (0f32, 0f32);
+        for (name, x, y) in &STUDY.probes {
+            let part = Part::named(name);
+            let p = vec2(*x, *y);
+            let moved = (a.carry(part, p).0 - b.carry(part, p).0).length();
+            if matches!(part, Wing | DistantWing) {
+                most.0 = most.0.max(moved);
+            } else {
+                most.1 = most.1.max(moved);
+            }
+        }
+        most
+    }
+    /// Where the near foot and the far one are set, in units of the box:
+    /// how far ahead of the middle of the toe line, and how far above it.
+    #[cfg(test)]
+    pub fn feet(&self) -> [Vec2; 2] {
+        let skeleton = Skeleton::new(self);
+        [(LeftFoot, NEAR_HIP, 0), (RightFoot, FAR_HIP, 1)].map(|(foot, hip, toes)| {
+            let toe = skeleton.carry(foot, hip + vec2(0., STUDY.toes[toes])).0;
+            vec2(toe.x - CELL / 2., TOE_LINE - toe.y)
+        })
     }
     /// The figure of one of the studio's drawings, framed as the studio
     /// framed it.
@@ -218,6 +270,7 @@ static PAINTED: LazyLock<Vec<Painted>> = LazyLock::new(|| {
             spread: told.spread,
             bank: told.bank,
             tuck: told.tuck,
+            down: 0.,
             fold: told.fold,
             open: told.open,
             wave: told.wave,
@@ -446,19 +499,22 @@ impl Skeleton {
             turn: Vec2::from_angle(f.turn),
         };
         let cocked = mix(0.38, 0.12 * f.stroke + 0.09 * f.lag, air) + 0.3 * f.tail;
+        // A bird lets its feet down before it has landed, and trails them
+        // a while after it has left.
+        let trailing = air * (1. - f.down.clamp(0., 1.));
         let foot = |hip: Vec2, side: f32, reach: f32| {
             let ankle = body.carry(hip);
             // A foot on the ground is set down under the body, a step
             // ahead of it or behind, and lifted as it comes forward.
-            let ahead = 2.92 + side * (0.35 + 4.4 * f.stride);
+            let ahead = 2.92 + side * (0.35 + STRIDE * f.stride);
             let lifted = (f.step * side).max(0.) * 3.7;
             let set = vec2(ankle.x + ahead, TOE_LINE - reach * SCALE - lifted);
             // In the air it hangs from the hip, and swings with the stroke.
             let hung = f.turn + 0.18 * (1. - f.tuck) + 0.074 * side * f.stroke + 0.07 * f.lag;
             Hinge {
                 pivot: hip,
-                at: set.lerp(ankle, air),
-                turn: Vec2::from_angle(mix(STANCE, hung, air)),
+                at: set.lerp(ankle, trailing),
+                turn: Vec2::from_angle(mix(STANCE, hung, trailing)),
             }
         };
         let wing = |near: bool| {
@@ -543,18 +599,6 @@ impl Skeleton {
 mod tests {
     use super::*;
 
-    fn part(name: &str) -> Part {
-        match name {
-            "distant-wing" => DistantWing,
-            "tail" => Tail,
-            "right-foot" => RightFoot,
-            "left-foot" => LeftFoot,
-            "body" => Body,
-            "wing" => Wing,
-            _ => panic!("no part is called {name}"),
-        }
-    }
-
     #[test]
     fn the_skeleton_carries_every_drawing_as_the_studio_drew_it() {
         // The studio's own skeleton says where it carries a few points of
@@ -563,7 +607,7 @@ mod tests {
         for (drawing, painted) in PAINTED.iter().enumerate() {
             let pose = Skeleton::new(&painted.figure);
             for (i, (name, x, y)) in STUDY.probes.iter().enumerate() {
-                let (at, _) = pose.carry(part(name), vec2(*x, *y));
+                let (at, _) = pose.carry(Part::named(name), vec2(*x, *y));
                 let carried = (at - pose.chest()) / SCALE;
                 let told = vec2(painted.carried[2 * i], painted.carried[2 * i + 1]);
                 assert!(
@@ -593,6 +637,45 @@ mod tests {
             standing.chest
         );
         assert!((standing.turn - UPRIGHT).abs() < 0.001);
+    }
+
+    #[test]
+    fn feet_let_down_in_the_air_are_where_they_would_stand() {
+        let stands = Figure::painted(0);
+        let standing = Skeleton::new(&stands);
+        // A bird in the air that holds itself as it would stand.
+        let landing = Figure {
+            turn: stands.turn,
+            chest: stands.chest,
+            down: 1.,
+            ..Figure::painted(7)
+        };
+        let (let_down, trailing) = (
+            Skeleton::new(&landing),
+            Skeleton::new(&Figure {
+                down: 0.,
+                ..landing
+            }),
+        );
+        for (part, hip) in [(LeftFoot, NEAR_HIP), (RightFoot, FAR_HIP)] {
+            let toe = hip + vec2(0., 40.);
+            let stood = standing.carry(part, toe).0;
+            assert!((let_down.carry(part, toe).0 - stood).length() < 0.01);
+            assert!((trailing.carry(part, toe).0 - stood).length() > 2.);
+        }
+    }
+
+    #[test]
+    fn a_stride_sets_the_feet_apart_by_twice_its_measure() {
+        let stepping = Figure {
+            stride: 1.,
+            ..Figure::painted(0)
+        };
+        let (still, ahead) = (Skeleton::new(&Figure::painted(0)), Skeleton::new(&stepping));
+        for (part, hip, side) in [(LeftFoot, NEAR_HIP, 1.), (RightFoot, FAR_HIP, -1.)] {
+            let moved = ahead.carry(part, hip).0 - still.carry(part, hip).0;
+            assert!((moved - vec2(side * STRIDE, 0.)).length() < 1e-4, "{moved}");
+        }
     }
 
     #[test]

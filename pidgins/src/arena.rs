@@ -12,7 +12,7 @@ mod sheets;
 mod sparks;
 mod trail;
 use super::*;
-use crate::art::{Mood, Pose, STANDING, UPRIGHT};
+use crate::art::Pose;
 use crate::sim::{
     Body, Class, Event, Lava, Life, Motion, Perch, Pilot, Rival, Shell, Showdown, State,
 };
@@ -92,6 +92,13 @@ impl Arena {
         let (top, origin, scale) = self.rows;
         vec2(0., top) + vec2(x, origin + scale * y) * K
     }
+    /// How the pilot holds itself at the end of the last tick. The
+    /// developer's motion lab notes it.
+    #[cfg(target_os = "linux")]
+    pub fn carriage(&self) -> Option<Pose> {
+        let track = self.cast.pilot()?;
+        Some(track.pose(1., self.cast.reduced))
+    }
     pub fn reset(&mut self) {
         self.camera = Follow::default();
         self.flight = FlightPath::default();
@@ -101,7 +108,8 @@ impl Arena {
     pub fn events(&mut self, s: &State, c: &sim::Arena, events: &[Event]) {
         let tick = s.sim.tick as f32;
         let pilot = place(&s.player.body);
-        self.cast.sample(s, c.act, events);
+        let scripted = bosses::scripted(s, c, self.cast.reduced);
+        self.cast.sample(s, c.act, scripted, events);
         self.flight.sample(s, tick, &self.cast);
         for event in events {
             let at = |x: &i64, y: &i64| vec2(*x as f32, *y as f32);
@@ -160,7 +168,8 @@ impl Arena {
     ) {
         // A checkpoint can be painted before its first new simulation step.
         self.cast.reduced = still;
-        self.cast.sample(s, c.act, &[]);
+        self.cast
+            .sample(s, c.act, bosses::scripted(s, c, still), &[]);
         let stage = s.boss.cleared.len().min(5);
         let h = height / K;
         let alpha = alpha.clamp(0., 1.);

@@ -175,6 +175,10 @@ pub(super) async fn motion(art: &Art, arena: &mut Arena) {
     arena.reset();
     let mut track = String::from("tick,x,y,vx,vy,grounded,facing\n");
     let mut flock = String::from("tick,id,life,x,y,vx,vy,facing\n");
+    let mut poses = String::from(
+        "tick,air,turn,chest_x,chest_y,stroke,lag,spread,bank,tuck,down,fold,open,wave,far,tail,\
+         stride,step,head,crane_x,crane_y,wide,tall\n",
+    );
     // Where every bird's feet are on the glass, and how fast it moves.
     let mut note = |tick: usize, s: &State, arena: &Arena| {
         let place = |body: &crate::sim::Body| {
@@ -189,6 +193,36 @@ pub(super) async fn motion(art: &Art, arena: &mut Arena) {
         for rival in &s.actors {
             let (id, life, facing) = (rival.id, rival.lifecycle, rival.facing);
             flock += &format!("{tick},{id},{life:?},{},{facing}\n", place(&rival.body));
+        }
+        // How the pilot holds itself, a measure of its figure to a column.
+        if let Some(pose) = arena.carriage() {
+            let f = pose.figure;
+            let measures = [
+                f.air,
+                f.turn,
+                f.chest.x,
+                f.chest.y,
+                f.stroke,
+                f.lag,
+                f.spread,
+                f.bank,
+                f.tuck,
+                f.down,
+                f.fold,
+                f.open,
+                f.wave,
+                f.far,
+                f.tail,
+                f.stride,
+                f.step,
+                f.head,
+                f.crane.x,
+                f.crane.y,
+                pose.stretch.x,
+                pose.stretch.y,
+            ];
+            let row: Vec<String> = measures.iter().map(|m| format!("{m:.3}")).collect();
+            poses += &format!("{tick},{}\n", row.join(","));
         }
     };
     for (flown, &byte) in CLIMB[..after].iter().enumerate() {
@@ -228,6 +262,7 @@ pub(super) async fn motion(art: &Art, arena: &mut Arena) {
     }
     std::fs::write(dir.join("track.csv"), track).unwrap();
     std::fs::write(dir.join("flock.csv"), flock).unwrap();
+    std::fs::write(dir.join("poses.csv"), poses).unwrap();
     println!("Filmed {} ticks of a scripted flight", letters.len());
 }
 

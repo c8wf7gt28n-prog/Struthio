@@ -12,14 +12,16 @@ pub(super) struct Beat {
     remaining: i32,
 }
 impl Beat {
-    fn pose(self, i: usize, base: usize, reduced: bool) -> usize {
+    /// The drawing a boss holds itself as in this part of its challenge, if
+    /// it is not flying as any bird does.
+    fn pose(self, i: usize, reduced: bool) -> Option<usize> {
         let Beat { part, q, remaining } = self;
         if reduced {
             return match part {
-                1 => 196,
-                2 => 168,
-                4 => 175,
-                _ => base,
+                1 => Some(196),
+                2 => Some(168),
+                4 => Some(175),
+                _ => None,
             };
         }
         let wind = [
@@ -43,7 +45,7 @@ impl Beat {
             [197, 192, 197, 196],
             [199, 199, 192, 195],
         ];
-        match part {
+        Some(match part {
             0 if remaining <= 7 => [197, 194, 195, 198, 192][i],
             1 => wind[i][((q * 6.) as usize).min(5)],
             2 => rush[i][((q * 6.) as usize).min(5)],
@@ -52,9 +54,14 @@ impl Beat {
             4 if remaining > 77 => 172,
             4 if remaining > 70 => 175,
             4 if q < 0.53 => settle[i][((q / 0.53 * 4.) as usize).min(3)],
-            _ => base,
-        }
+            _ => return None,
+        })
     }
+}
+/// The drawing the boss of this lair holds itself as just now, if its
+/// challenge has it in one.
+pub(super) fn scripted(s: &State, c: &sim::Arena, reduced: bool) -> Option<usize> {
+    boss_beat(s, c).pose((c.act - 1).clamp(0, 4) as usize, reduced)
 }
 pub(super) fn boss_beat(s: &State, c: &sim::Arena) -> Beat {
     const REST: Beat = Beat {
@@ -180,18 +187,10 @@ impl View<'_> {
         }
     }
 
-    pub(super) fn challenge(
-        &self,
-        i: usize,
-        x: f32,
-        y: f32,
-        d: f32,
-        beat: Beat,
-        base: usize,
-    ) -> usize {
-        let frame = beat.pose(i, base, self.still);
+    /// What flies round a boss in its challenge.
+    pub(super) fn challenge(&self, i: usize, x: f32, y: f32, d: f32, beat: Beat) {
         if self.still {
-            return frame;
+            return;
         }
         let q = beat.q;
         match beat.part {
@@ -243,7 +242,6 @@ impl View<'_> {
             }
             _ => {}
         }
-        frame
     }
 
     pub(super) fn crest(&self, s: &State, x: f32, cy: f32, d: f32, beat: Beat) {
@@ -299,31 +297,34 @@ mod tests {
         s.player.invulnerable_ticks = 0;
         let c = rules.arena(&s);
         let starts = c.as_lair().unwrap().duel_starts;
-        for (age, frame) in [
-            (52, 44),
-            (53, 197),
-            (59, 197),
-            (60, 195),
-            (83, 38),
-            (84, 8),
-            (120, 199),
-            (174, 44),
+        // Between the parts of its challenge it flies as any bird does.
+        for (age, drawing) in [
+            (52, None),
+            (53, Some(197)),
+            (59, Some(197)),
+            (60, Some(195)),
+            (83, Some(38)),
+            (84, Some(8)),
+            (120, Some(199)),
+            (173, Some(44)),
+            (174, None),
         ] {
             s.world.set_clock(starts + 1 + age);
-            assert_eq!(boss_beat(&s, &c).pose(0, 44, false), frame, "tick {age}");
+            assert_eq!(boss_beat(&s, &c).pose(0, false), drawing, "tick {age}");
+            assert_eq!(scripted(&s, &c, false), drawing);
         }
-        for (remaining, frame) in [
-            (84, 172),
-            (78, 172),
-            (77, 175),
-            (71, 175),
-            (70, 195),
-            (1, 44),
+        for (remaining, drawing) in [
+            (84, Some(172)),
+            (78, Some(172)),
+            (77, Some(175)),
+            (71, Some(175)),
+            (70, Some(195)),
+            (1, None),
         ] {
             s.boss.hurt = remaining;
             let beat = boss_beat(&s, &c);
-            assert_eq!(beat.pose(0, 44, false), frame);
-            assert_eq!(beat.pose(0, 44, true), 175);
+            assert_eq!(beat.pose(0, false), drawing);
+            assert_eq!(beat.pose(0, true), Some(175));
         }
     }
 }
