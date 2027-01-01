@@ -1,6 +1,6 @@
 //! Looks over the flock's finished sheets, as the game ships them:
 //! cargo run --release --locked --example check_flock
-//! Every bird has all 71 flight drawings and all 14 portraits, each inside its
+//! Every bird has all 83 flight drawings and all 14 portraits, each inside its
 //! cell, and all ten stand on one toe line in one body. Prints the measurements
 //! kept in reports/bird-report.json. The sheets are decoded; nothing is rendered.
 use image::RgbaImage;
@@ -33,8 +33,8 @@ const FLIGHT: Kind = Kind {
     name: "flight",
     edge: 192,
     across: 9,
-    down: 8,
-    drawings: 71,
+    down: 10,
+    drawings: 83,
 };
 const PORTRAIT: Kind = Kind {
     name: "face",

@@ -3,8 +3,8 @@
   "birds": [
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 15.7,
+        "drawings": 83,
+        "median_occupied_area_pct": 15.52,
         "standing_height_px": 152,
         "toe_y": 173,
         "width_px": 86.68
@@ -20,8 +20,8 @@
     },
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 15.89,
+        "drawings": 83,
+        "median_occupied_area_pct": 15.71,
         "standing_height_px": 169,
         "toe_y": 173,
         "width_px": 86.68
@@ -37,8 +37,8 @@
     },
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 15.85,
+        "drawings": 83,
+        "median_occupied_area_pct": 15.67,
         "standing_height_px": 155,
         "toe_y": 173,
         "width_px": 86.68
@@ -54,8 +54,8 @@
     },
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 15.76,
+        "drawings": 83,
+        "median_occupied_area_pct": 15.58,
         "standing_height_px": 159,
         "toe_y": 173,
         "width_px": 86.68
@@ -71,8 +71,8 @@
     },
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 16.47,
+        "drawings": 83,
+        "median_occupied_area_pct": 16.29,
         "standing_height_px": 167,
         "toe_y": 173,
         "width_px": 86.68
@@ -88,8 +88,8 @@
     },
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 16.34,
+        "drawings": 83,
+        "median_occupied_area_pct": 16.19,
         "standing_height_px": 160,
         "toe_y": 173,
         "width_px": 86.68
@@ -105,8 +105,8 @@
     },
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 16.54,
+        "drawings": 83,
+        "median_occupied_area_pct": 16.36,
         "standing_height_px": 162,
         "toe_y": 173,
         "width_px": 86.68
@@ -122,8 +122,8 @@
     },
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 17.19,
+        "drawings": 83,
+        "median_occupied_area_pct": 17.01,
         "standing_height_px": 165,
         "toe_y": 173,
         "width_px": 86.68
@@ -139,8 +139,8 @@
     },
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 16.62,
+        "drawings": 83,
+        "median_occupied_area_pct": 16.45,
         "standing_height_px": 161,
         "toe_y": 173,
         "width_px": 86.68
@@ -156,8 +156,8 @@
     },
     {
       "flight": {
-        "drawings": 71,
-        "median_occupied_area_pct": 15.7,
+        "drawings": 83,
+        "median_occupied_area_pct": 15.52,
         "standing_height_px": 152,
         "toe_y": 173,
         "width_px": 86.68
@@ -177,7 +177,7 @@
     "portrait": 384
   },
   "drawings": {
-    "flight": 710,
+    "flight": 830,
     "portrait": 140
   },
   "edition": "6.2.0",

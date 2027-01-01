@@ -147,15 +147,21 @@ pub(super) async fn capture(art: &Art, arena: &mut Arena) {
 }
 
 /// A flight flown from a script and photographed at every tick, with a note
-/// of where the pilot's feet are on the glass, to look a bird's motion over
-/// up close: `--motion DIR GLASS SCRIPT`. The script is a file with a letter
-/// for each tick: `u` beats both wings, `a` and `d` the left one and the
-/// right, `l` and `r` hold one down, `A` and `D` dart, and any other letter
-/// rests.
+/// of where the feet of the pilot and of every rival are on the glass, to
+/// look a bird's motion over up close: `--motion DIR GLASS SCRIPT [AFTER]`.
+/// The script is a file with a letter for each tick: `u` beats both wings,
+/// `a` and `d` the left one and the right, `l` and `r` hold one down, `A`
+/// and `D` dart, `*` does as the recorded climb did at that tick, and any
+/// other letter rests. With AFTER the flight first follows the recorded
+/// climb for that many ticks, noted but not photographed.
 pub(super) async fn motion(art: &Art, arena: &mut Arena) {
-    const USAGE: &str = "--motion DIR GLASS SCRIPT";
+    const USAGE: &str = "--motion DIR GLASS SCRIPT [AFTER]";
+    const CLIMB: &[u8] = include_bytes!("../../tests/campaign.bin");
     let dir = std::path::PathBuf::from(std::env::args().nth(2).expect(USAGE));
     let script = std::fs::read_to_string(std::env::args().nth(4).expect(USAGE)).unwrap();
+    let after: usize = std::env::args()
+        .nth(5)
+        .map_or(0, |n| n.parse().expect(USAGE));
     std::fs::create_dir_all(&dir).unwrap();
     let mut g = Game::open(dir.join("motion-save"));
     let (w, h) = mq::window::screen_size();
@@ -164,7 +170,30 @@ pub(super) async fn motion(art: &Art, arena: &mut Arena) {
     g.act(Action::Skip);
     arena.reset();
     let mut track = String::from("tick,x,y,vx,vy,grounded,facing\n");
-    for letter in script.chars().filter(|letter| !letter.is_whitespace()) {
+    let mut flock = String::from("tick,id,life,x,y,vx,vy,facing\n");
+    // Where every bird's feet are on the glass, and how fast it moves.
+    let mut note = |tick: usize, s: &State, arena: &Arena| {
+        let place = |body: &crate::sim::Body| {
+            let feet = arena.on_glass(body.x as f32 / 256. + 15., body.y as f32 / 256. + 25.);
+            let feet = vec2(d.x, d.y) + feet * d.k;
+            format!("{:.1},{:.1},{},{}", feet.x, feet.y, body.vx, body.vy)
+        };
+        let pilot = &s.player;
+        let grounded = pilot.grounded_platform_id.is_some() as u8;
+        let facing = pilot.facing;
+        track += &format!("{tick},{},{grounded},{facing}\n", place(&pilot.body));
+        for rival in &s.actors {
+            let (id, life, facing) = (rival.id, rival.lifecycle, rival.facing);
+            flock += &format!("{tick},{id},{life:?},{},{facing}\n", place(&rival.body));
+        }
+    };
+    for (flown, &byte) in CLIMB[..after].iter().enumerate() {
+        let events = g.step(&crate::replay::input(byte));
+        arena.events(&g.state, &g.place, &events);
+        note(flown + 1, &g.state, arena);
+    }
+    let letters: Vec<char> = script.chars().filter(|c| !c.is_whitespace()).collect();
+    for (flown, &letter) in (after..).zip(&letters) {
         let (left, right) = (Some(Wing::Left), Some(Wing::Right));
         let (steer, flap, dart) = match letter {
             'u' => (None, Some(Flap::Climb), None),
@@ -176,35 +205,26 @@ pub(super) async fn motion(art: &Art, arena: &mut Arena) {
             'D' => (None, None, right),
             _ => (None, None, None),
         };
-        let input = PilotInput {
-            steer,
-            flap,
-            dart,
-            held: steer.is_some(),
+        let input = match CLIMB.get(flown) {
+            Some(&byte) if letter == '*' => crate::replay::input(byte),
+            _ => PilotInput {
+                steer,
+                flap,
+                dart,
+                held: steer.is_some(),
+            },
         };
         let events = g.step(&input);
         arena.events(&g.state, &g.place, &events);
         paint(&g, art, arena, d, g.tick() as f32 / 60., 1.);
-        let path = dir.join(format!("m-{:04}.png", g.tick()));
+        let path = dir.join(format!("m-{:04}.png", flown + 1));
         get_screen_data().export_png(path.to_str().unwrap());
         next_frame().await;
-        let pilot = &g.state.player;
-        let body = &pilot.body;
-        let feet = arena.on_glass(body.x as f32 / 256. + 15., body.y as f32 / 256. + 25.);
-        let feet = vec2(d.x, d.y) + feet * d.k;
-        track += &format!(
-            "{},{:.1},{:.1},{},{},{},{}\n",
-            g.tick(),
-            feet.x,
-            feet.y,
-            body.vx,
-            body.vy,
-            pilot.grounded_platform_id.is_some() as u8,
-            pilot.facing
-        );
+        note(flown + 1, &g.state, arena);
     }
     std::fs::write(dir.join("track.csv"), track).unwrap();
-    println!("Filmed {} ticks of a scripted flight", g.tick());
+    std::fs::write(dir.join("flock.csv"), flock).unwrap();
+    println!("Filmed {} ticks of a scripted flight", letters.len());
 }
 
 /// A recording under way. Each frame that is painted is kept, with its

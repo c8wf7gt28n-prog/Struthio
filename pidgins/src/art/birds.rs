@@ -19,8 +19,9 @@ static FACE: [&[u8]; 10] = pages!("face", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
 const ICONS: &[u8] = include_bytes!("../../assets/art/birds/icons.webp");
 type Page = (usize, Texture2D);
 /// The drawings in a flight bank: the 57 poses of flight, the ten greetings,
-/// and the four drawings a greeting passes through on its way in and out.
-const POSE_COUNT: usize = 71;
+/// the four drawings a greeting passes through on its way in and out, and
+/// the twelve between the poses of a bird's rise and fall.
+const POSE_COUNT: usize = 83;
 /// The portraits each bird has: poses 0, 1, 3 and 42, then the ten greetings.
 const PORTRAITS: usize = 14;
 /// The side of a drawing in a bank's halo.
@@ -448,12 +449,12 @@ mod tests {
         assert_eq!(flight_bounds(0, r), r);
         assert_eq!(flight_bounds(43, r), r);
         assert!((flight_bounds(7, r).w * 0.085 - r.w * 0.1265).abs() < 0.001);
-        // Of the greetings and the drawings between, only the four in the
-        // air are drawn smaller.
-        for greeting in 57..POSE_COUNT {
+        // Of the greetings and the drawings between, only those in the air
+        // are drawn smaller: four greetings, and the steps of rise and fall.
+        for drawing in 57..POSE_COUNT {
             assert_eq!(
-                flight_bounds(greeting, r) == r,
-                !(62..=65).contains(&greeting)
+                flight_bounds(drawing, r) == r,
+                !(62..=65).contains(&drawing) && drawing < 71
             );
         }
     }
@@ -494,7 +495,7 @@ mod tests {
     #[test]
     fn every_gesture_and_flight_drawing_is_addressable() {
         let mut used = [false; POSE_COUNT];
-        for i in 0..206 {
+        for i in 0..192 + POSE_COUNT - 57 {
             used[drawing(i)] = true;
         }
         assert!(used.iter().all(|&u| u));
@@ -505,9 +506,10 @@ mod tests {
                 drawing(6),
                 drawing(124),
                 drawing(201),
-                drawing(205)
+                drawing(205),
+                drawing(217)
             ],
-            [0, 1, 3, 42, 66, 70]
+            [0, 1, 3, 42, 66, 70, 82]
         );
     }
     #[test]
@@ -518,7 +520,10 @@ mod tests {
                 (FACE[role], 4, 384, PORTRAITS as u32),
             ] {
                 let img = ::image::load_from_memory(bytes).unwrap().into_rgba8();
-                assert_eq!(img.dimensions(), (columns * size, 1536));
+                assert_eq!(
+                    img.dimensions(),
+                    (columns * size, n.div_ceil(columns) * size)
+                );
                 for id in 0..n {
                     let (x, y) = ((id % columns) * size, (id / columns) * size);
                     let ink = (0..size)

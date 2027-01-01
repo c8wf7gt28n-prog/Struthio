@@ -286,7 +286,10 @@ impl View<'_> {
                 frame,
                 flip,
                 lean: free.and_then(|track| track.lean(alpha, self.still)),
-                stretch: free.map_or(Vec2::ONE, |track| track.build(alpha, self.still).into()),
+                stretch: free.map_or(Vec2::ONE, |track| {
+                    let (wide, tall) = track.build(alpha, self.still);
+                    vec2(wide * track.side(alpha, self.still), tall)
+                }),
                 mood: free.map_or_else(Mood::default, |track| track.mood(self.still)),
             };
             if pilot.is_some() {

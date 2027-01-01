@@ -87,7 +87,7 @@ impl Bank {
     fn dimensions(self) -> (usize, usize, usize, usize) {
         match self {
             // Columns and rows of cells, size multiplier, samples per world unit.
-            Self::Flight => (9, 8, 2, 8),
+            Self::Flight => (9, (DRAWINGS as usize).div_ceil(9), 2, 8),
             Self::Face => (4, 4, 4, 12),
         }
     }

@@ -71,11 +71,14 @@ pub fn birds(dest: &Path) -> Result {
         for (bank, width) in [("flight", 1728), ("face", 1536)] {
             let stem = format!("{bank}{id}");
             let name = format!("{stem}.webp");
+            // The studio makes a sheet as tall as its drawings need.
+            let sheet = work.path(format!("{stem}.rgba"));
+            let height = fs::metadata(&sheet)?.len() / (4 * width);
             raw(
-                &work.path(format!("{stem}.rgba")),
+                &sheet,
                 &work.path(&name),
                 width,
-                1536,
+                height,
                 if id == 0 { "96" } else { "90" },
             )?;
             files.push(name);
@@ -101,8 +104,11 @@ pub fn birds(dest: &Path) -> Result {
     for name in &files {
         fs::copy(work.path(name), dest.join(name))?;
     }
+    let carriage: Vec<serde_json::Value> =
+        serde_json::from_slice(&fs::read(work.path("carriage.json"))?)?;
     println!(
-        "10 birds • 710 drawings • 140 portraits • 35 moods • 22 sheets written to {}",
+        "10 birds • {} drawings • 140 portraits • 35 moods • 22 sheets written to {}",
+        10 * carriage.len(),
         dest.display()
     );
     Ok(())

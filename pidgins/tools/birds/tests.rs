@@ -20,7 +20,7 @@ fn bank_order_matches_runtime() {
     );
     assert_eq!(
         (CAST.len() * DRAWINGS as usize, CAST.len() * GALLERY.len()),
-        (710, 140)
+        (830, 140)
     );
 }
 
@@ -188,6 +188,6 @@ fn a_gesture_passes_through_drawings_of_their_own() {
             );
         }
     }
-    assert_eq!(steps.len(), 3);
-    assert_eq!(rig::DRAWINGS, 67 + 4);
+    assert_eq!(steps.len(), 3 + 6);
+    assert_eq!(rig::DRAWINGS, 67 + 16);
 }

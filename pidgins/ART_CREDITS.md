@@ -10,7 +10,7 @@ The birds blink and shut their bills in 6.2. The lids are the ones the bird stud
 
 ## Drawings between the poses
 
-Every bird has four more flight drawings in 6.2, for a wave of the wing, a peck and a crouch to pass through. Nothing was painted for them. The bird studio renders them from the cover as it renders the 67 poses, with the skeleton part of the way from the standing pose to the gesture (`PASSING` in `tools/birds/rig.rs`). The 67 poses are unchanged, byte for byte, before they are packed.
+Every bird has sixteen more flight drawings in 6.2: four for a wave of the wing, a peck and a crouch to pass through, and twelve between the seven poses of its rise and fall. Nothing was painted for them. The bird studio renders them from the cover as it renders the 67 poses, with the skeleton part of the way from one pose to the next (`PASSING` in `tools/birds/rig.rs`). The 67 poses are unchanged, byte for byte, before they are packed.
 
 # PIDGINS 6.1 credits
 

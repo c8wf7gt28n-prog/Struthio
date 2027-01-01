@@ -5,7 +5,7 @@ use super::{distance, interp, smooth};
 use crate::art::{Bill, Lids, Mood};
 use crate::sim::{across, Body, Class, Event, Lava, Life, Rival, Shell, Showdown, State, World};
 use std::collections::BTreeMap;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 const NEVER: i64 = -1_000_000_000;
 const PLAYER: i64 = -1;
@@ -39,6 +39,22 @@ const EXPRESSIONS: [[usize; 6]; 10] = [
     [149, 61, 69, 2, CHEEP, TILT],
 ];
 const ROLL: [usize; 7] = [0, 1, 1, 5, 6, 8, 9];
+/// The drawings of a bird that rides its rise and its fall between two
+/// strokes of its wings, from its steepest climb to its steepest fall: seven
+/// poses, and the two steps the studio drew from each to the next.
+const ARC: [usize; 19] = [
+    61, 206, 207, 57, 208, 209, 54, 210, 211, 44, 212, 213, 64, 214, 215, 67, 216, 217, 71,
+];
+/// How much faster a bird falls, in 256ths of a pixel a tick, from one
+/// drawing of the arc to the next, and how fast it climbs in the first.
+const ARC_STEP: i64 = 66;
+const ARC_TOP: i64 = -600;
+
+/// The drawing of a bird that rides on at this speed downwards.
+fn riding(vy: i64) -> usize {
+    let along = (vy - ARC_TOP + ARC_STEP / 2).div_euclid(ARC_STEP);
+    ARC[along.clamp(0, ARC.len() as i64 - 1) as usize]
+}
 const SOFT: &[usize] = &[0, 1, 6, 7, 8, 9];
 const NORMAL: &[usize] = &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const HARD: &[usize] = &[0, 1, 3, 4, 4, 5, 5, 6, 7, 7, 8, 9];
@@ -340,6 +356,11 @@ fn carriage(s: &Sample) -> f32 {
 
 /// The ticks in which a tumbling bird goes head over heels once.
 const TUMBLE: i64 = 24;
+/// The ticks a bird takes to turn about in the air.
+const WHEEL: i64 = 8;
+/// How deep a bird is from breast to back, against how wide its drawing
+/// shows it from wing to wing.
+const DEPTH: f32 = 0.4;
 /// How much shorter and how much taller than it was painted a body may get,
 /// as parts of its height.
 const GIVE: (f32, f32) = (-0.16, 0.10);
@@ -367,6 +388,8 @@ pub(super) struct Track {
     land_speed: i64,
     roll_from: i64,
     roll: i64,
+    /// The tick on which it last began to turn about in the air.
+    wheel: i64,
     land: i64,
     launch: i64,
     lift: (i64, i64),
@@ -375,7 +398,6 @@ pub(super) struct Track {
     flap: i64,
     beat: i64,
     hurt: i64,
-    bank: i64,
     still: i64,
     worried: i64,
     /// The tick on which it last gathered itself to take off.
@@ -427,6 +449,7 @@ impl Track {
             land_speed: 480,
             roll_from: s.facing,
             roll: NEVER,
+            wheel: NEVER,
             land,
             launch: NEVER,
             lift: (0, 0),
@@ -435,7 +458,6 @@ impl Track {
             flap: NEVER,
             beat: NEVER,
             hurt: NEVER,
-            bank: NEVER,
             still: s.tick,
             worried: NEVER,
             braced: NEVER,
@@ -477,11 +499,17 @@ impl Track {
                 (true, true) => self.run += across(p.x, s.x).abs() as f64 / (256. * 1.8),
                 _ => {}
             }
-            // A turn mirrors the drawing. Mirror the lean with it, and the
-            // body holds its tilt on the glass and swings round from there.
+            // In the air a bird wheels about through its edge, and its lean
+            // goes round with it. Any other turn mirrors the drawing at
+            // once: mirror the lean with it, and the body holds its tilt on
+            // the glass and swings round from there.
             if s.facing != p.facing {
-                self.lean = (-self.lean.0, -self.lean.1);
-                self.swing = -self.swing;
+                if !s.grounded && !p.grounded && dt <= 4 && !s.tumble {
+                    self.wheel = t;
+                } else {
+                    self.lean = (-self.lean.0, -self.lean.1);
+                    self.swing = -self.swing;
+                }
             }
             // The body swings after its carriage as on a damped spring.
             for _ in 0..dt.min(30) {
@@ -528,13 +556,6 @@ impl Track {
                     self.roll = t;
                     self.roll_from = p.facing;
                 }
-            }
-            if !s.grounded
-                && !stroke
-                && (!pilot || (t - self.bank >= 10 && t - self.roll >= 12))
-                && ((s.vx - p.vx).abs() >= 10 * dt || s.facing != p.facing)
-            {
-                self.bank = t;
             }
         }
         if s.hurt && !p.hurt {
@@ -715,6 +736,21 @@ impl Track {
         )
     }
 
+    /// How much of its width the bird shows just now, `alpha` of the way
+    /// from the tick before into this one, and which side of it: 1 is the
+    /// whole of the side it faces with, and below nothing it is the side it
+    /// showed before. A bird that turns about in the air comes round like
+    /// the solid thing it is: quickly out of the old side, more slowly into
+    /// the new one, and end on it is as wide as a bird is deep.
+    pub(super) fn side(&self, alpha: f32, reduced: bool) -> f32 {
+        let turned = ((self.last.tick - self.wheel) as f32 + alpha) / WHEEL as f32;
+        if reduced || turned >= 1. {
+            return 1.;
+        }
+        let (end_on, side_on) = (PI * (1. - (1. - turned).powi(2))).sin_cos();
+        -side_on.signum() * side_on.hypot(DEPTH * end_on)
+    }
+
     pub(super) fn launch_wind(&self) -> Option<(f32, f32, f32)> {
         let age = self.last.tick - self.launch;
         (age < 12 && !self.last.grounded && self.last.role == 0).then_some((
@@ -751,7 +787,6 @@ impl Track {
         let land = (t - self.land) as usize;
         let roll = (t - self.roll) as usize;
         let beat = (t - self.beat) as usize;
-        let mut facing = s.facing;
         let frame = if s.tumble {
             // One drawing turns smoothly. Three stand in for it at rest.
             178 + if reduced { tick / 3 % 8 } else { 0 }
@@ -785,9 +820,6 @@ impl Track {
         } else if t - self.launch < 10 && self.flap <= self.launch {
             114 + (t - self.launch) as usize
         } else if pilot && roll < ROLL.len() && !s.poised && s.gap > 9. && s.vy < 650 {
-            if roll == 0 {
-                facing = self.roll_from;
-            }
             (if s.facing < 0 { 74 } else { 84 }) + ROLL[roll]
         } else if t - self.drop < 8 && self.flap < self.drop {
             150 + (t - self.drop) as usize * 12 / 8
@@ -815,17 +847,11 @@ impl Track {
             } else {
                 164
             }
-        } else if t - self.bank < 10 && s.vx.abs() > 60 {
-            (if s.vx < 0 { 74 } else { 84 }) + (t - self.bank) as usize
-        } else if s.vy < -90 {
-            54 + ((-s.vy - 90) / 60).min(9) as usize
-        } else if s.vy > 150 {
-            64 + ((s.vy - 150) / 55).min(9) as usize
         } else {
-            44 + tick / 4 % 10
+            riding(s.vy)
         };
 
-        (frame, facing < 0)
+        (frame, s.facing < 0)
     }
 }
 
@@ -973,11 +999,43 @@ mod tests {
                 186 + (t as usize % 18) / 3
             );
         }
+        // Slower, or carried aside, it rides its arc.
         s.player.body.vy = -360;
-        assert!(pilot(&mut cast, &mut s, 54, &[]).0 < 186);
+        assert_eq!(pilot(&mut cast, &mut s, 54, &[]).0, riding(-360));
         s.player.body.vy = -500;
         s.player.body.vx = 140;
-        assert!(pilot(&mut cast, &mut s, 55, &[]).0 < 186);
+        assert_eq!(pilot(&mut cast, &mut s, 55, &[]).0, riding(-500));
+    }
+
+    #[test]
+    fn between_strokes_a_bird_rides_its_arc_a_drawing_at_a_time() {
+        // The seven poses are where they were,
+        for (vy, pose) in [
+            (-640, 61),
+            (-402, 57),
+            (-204, 54),
+            (0, 44),
+            (192, 64),
+            (390, 67),
+            (649, 71),
+        ] {
+            assert_eq!(riding(vy), pose, "at {vy}");
+        }
+        // and as the climb turns into the fall, under its own weight, a bird
+        // passes through every drawing in order and holds none for long.
+        let fall = (0..)
+            .map(|tick| -640 + 21 * tick)
+            .take_while(|&vy| vy < 650);
+        let mut shown = Vec::new();
+        for frame in fall.map(riding) {
+            match shown.last_mut() {
+                Some((last, held)) if *last == frame => *held += 1,
+                _ => shown.push((frame, 1)),
+            }
+        }
+        let order: Vec<usize> = shown.iter().map(|&(frame, _)| frame).collect();
+        assert_eq!(order, ARC);
+        assert!(shown.iter().all(|&(_, held)| held <= 5), "{shown:?}");
     }
 
     /// The pilot's lean, a number of ticks into a flight at one velocity.
@@ -1046,11 +1104,59 @@ mod tests {
         (s.player.body.vx, s.player.body.vy) = (444, 0);
         lean = (20..60).fold(lean, |lean, t| step(&mut cast, &mut s, t, lean));
         assert!(lean > 0.5);
-        // A turn mirrors the drawing, and the lean with it: the body keeps
-        // its tilt on the glass.
+        // It wheels about with its lean as it is, and swings on from there.
         s.player.facing = -1;
-        lean = (60..100).fold(-lean, |lean, t| step(&mut cast, &mut s, t, lean));
+        lean = (60..100).fold(lean, |lean, t| step(&mut cast, &mut s, t, lean));
         assert!(lean < -0.1, "flying backwards it leans back: {lean}");
+    }
+
+    #[test]
+    fn a_bird_wheels_about_in_the_air_and_is_never_a_line() {
+        let mut s = state();
+        let mut cast = Cast::default();
+        (s.player.body.vx, s.player.body.vy) = (300, 0);
+        for t in 0..10 {
+            pilot(&mut cast, &mut s, t, &[]);
+        }
+        assert_eq!(cast.pilot().unwrap().side(1., false), 1.);
+        s.player.facing = -1;
+        // It sets out from the whole of the side it showed,
+        pilot(&mut cast, &mut s, 10, &[]);
+        assert_eq!(cast.pilot().unwrap().side(0., false), -1.);
+        // comes round without ever going back, and never thinner than it
+        // is deep,
+        let mut last = -1.;
+        for t in 10..10 + WHEEL {
+            pilot(&mut cast, &mut s, t, &[]);
+            for part in 1..=4 {
+                let side = cast.pilot().unwrap().side(part as f32 / 4., false);
+                assert!(
+                    side >= last && side.abs() >= DEPTH,
+                    "{t}: {last} then {side}"
+                );
+                last = side;
+            }
+        }
+        // and ends on the whole of the side it faces with.
+        assert_eq!(last, 1.);
+        // Where motion is reduced it is turned at once.
+        s.player.facing = 1;
+        pilot(&mut cast, &mut s, 10 + WHEEL, &[]);
+        assert_eq!(cast.pilot().unwrap().side(0.5, true), 1.);
+        assert!(cast.pilot().unwrap().side(0.5, false) < 0.);
+    }
+
+    #[test]
+    fn on_its_feet_a_bird_turns_with_drawings_of_its_own() {
+        let mut s = state();
+        let mut cast = Cast::default();
+        s.player.grounded_platform_id = Some("deck".into());
+        for t in 0..30 {
+            pilot(&mut cast, &mut s, t, &[]);
+        }
+        s.player.facing = -1;
+        assert_eq!(pilot(&mut cast, &mut s, 30, &[]), (150, true));
+        assert_eq!(cast.pilot().unwrap().side(0., false), 1.);
     }
 
     #[test]
@@ -1107,7 +1213,10 @@ mod tests {
             s.player.body.vx = 180 - (t - 1) * 42;
             s.player.flap_cooldown = 8 - t;
             let frame = pilot(&mut cast, &mut s, t, &[]);
-            assert_eq!(frame, (74 + ROLL[t as usize - 1], t != 1));
+            assert_eq!(frame, (74 + ROLL[t as usize - 1], true));
+            // It shows the side it had for the first of the turn, then the new.
+            let side = cast.pilot().unwrap().side(1., false);
+            assert_eq!(side < 0., t < 3, "{t}: {side}");
         }
         s.player.flap_cooldown = 7;
         assert_eq!(pilot(&mut cast, &mut s, 8, &[]), (17, true));
