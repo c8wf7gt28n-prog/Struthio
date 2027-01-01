@@ -72,7 +72,8 @@ impl Pen {
             room = room.grown(broader - margin);
         }
         let half = self.thick as f32 / 2.0;
-        let reach = half + broader as f32 + 1.0;
+        // Half a pixel further out nothing is covered any more.
+        let reach = half + broader as f32 + 0.5;
         for segment in
             letter.strokes.iter().flat_map(|stroke| self.segments(stroke))
         {
@@ -100,23 +101,23 @@ impl Pen {
             places = vec![[x, y - half], [x, y + half]];
         }
         let last = places.len() - 1;
-        // The ends of a stroke that comes back to where it began are joined.
-        let open = places[0] != places[last];
+        let bends = (1..last).map(|n| {
+            let turns = [places[n - 1], places[n], places[n + 1]];
+            Bend::round(turns, stroke[n].radius * self.unit())
+        });
+
+        // Its ends are cut, unless it comes back to where it began.
+        let cut = places[0] != places[last];
         let mut segments = Vec::new();
-        let mut from = places[0];
-        for n in 1..last {
-            let bend = Bend::round(
-                [places[n - 1], places[n], places[n + 1]],
-                stroke[n].radius * self.unit(),
-            );
-            let [to, next] = bend.ends;
-            let cut = [open && n == 1, false];
-            segments.push(Segment::Line(Line::new([from, to], cut)));
+        let mut from = End { at: places[0], cut };
+        for bend in bends {
+            let [to, next] = bend.ends.map(|at| End { at, cut: false });
+            segments.push(Segment::Line(Line::new(from, to)));
             segments.push(Segment::Bend(bend));
             from = next;
         }
-        let cut = [open && last == 1, open];
-        segments.push(Segment::Line(Line::new([from, places[last]], cut)));
+        let to = End { at: places[last], cut };
+        segments.push(Segment::Line(Line::new(from, to)));
         segments
     }
 }
@@ -127,13 +128,19 @@ enum Segment {
     Bend(Bend),
 }
 
-/// Straight on from one point to another. An end that is cut is square; any
-/// other is round, and the next segment goes on from there.
+/// Straight on from one end to another.
 struct Line {
-    ends: [Point; 2],
-    cut: [bool; 2],
+    ends: [End; 2],
     way: Point,
     length: f32,
+}
+
+/// An end that is cut is square. Any other is round, and the next segment goes
+/// on from there.
+#[derive(Clone, Copy)]
+struct End {
+    at: Point,
+    cut: bool,
 }
 
 /// Round a corner, along a part of a circle.
@@ -148,7 +155,9 @@ impl Segment {
     /// The pixels within reach of it.
     fn room(&self, reach: f32) -> Rect {
         match self {
-            Segment::Line(Line { ends, .. }) => Rect::around(ends, reach),
+            Segment::Line(Line { ends, .. }) => {
+                Rect::around(&ends.map(|end| end.at), reach)
+            }
             Segment::Bend(Bend { ends: [from, to], corner, .. }) => {
                 Rect::around(&[*from, *corner, *to], reach)
             }
@@ -166,19 +175,21 @@ impl Segment {
 }
 
 impl Line {
-    fn new(ends: [Point; 2], cut: [bool; 2]) -> Line {
-        let [from, to] = ends;
-        let (way, length) = (direction(from, to), length_of(from_to(from, to)));
-        Line { ends, cut, way, length }
+    fn new(from: End, to: End) -> Line {
+        Line {
+            ends: [from, to],
+            way: direction(from.at, to.at),
+            length: length_of(from_to(from.at, to.at)),
+        }
     }
 
     fn outside(&self, point: Point, half: f32) -> f32 {
-        let off = from_to(self.ends[0], point);
+        let off = from_to(self.ends[0].at, point);
         let along = dot(off, self.way);
         let (before, after) = (-along, along - self.length);
         // How far it is beyond the ends that are round, and beyond those that
         // are cut.
-        let (round, square) = match self.cut {
+        let (round, square) = match self.ends.map(|end| end.cut) {
             [false, false] => (before.max(after), f32::MIN),
             [true, false] => (after, before),
             [false, true] => (before, after),
@@ -259,9 +270,13 @@ mod tests {
                             } else {
                                 f32::MIN..=f32::MAX
                             };
-                            let [from, to] = line.ends.map(|[x, y]| {
-                                place([x.clamp(*room.start(), *room.end()), y])
-                            });
+                            let [from, to] =
+                                line.ends.map(|End { at: [x, y], .. }| {
+                                    place([
+                                        x.clamp(*room.start(), *room.end()),
+                                        y,
+                                    ])
+                                });
                             if order == 0 {
                                 format!("M{from}L{to}")
                             } else {

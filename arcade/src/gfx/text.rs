@@ -20,20 +20,14 @@ use super::pen::Pen;
 use super::{Pixel, Stamp, Surface};
 use std::sync::OnceLock;
 
-/// How a line of text is written: in which typeface and ink, and which point of
-/// the line stands at the `x` it is given. A typeface makes one.
-#[derive(Clone, Copy)]
-pub struct Lettering<'a> {
-    face: &'a Typeface,
-    align: Align,
-    ink: Pixel,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Align {
-    Left,
-    Centre,
-    Right,
+/// One of the hands at one size. Make each a `static`: a letter is drawn when
+/// it is first wanted, and kept.
+pub struct Typeface {
+    pen: Pen,
+    /// Clear columns between two letters, and the columns of a space.
+    gap: i32,
+    space: i32,
+    pictures: [OnceLock<Surface>; LETTERS.len()],
 }
 
 /// How the letters of a hand are written, in hundredths of their height: how
@@ -46,16 +40,6 @@ struct Hand {
 
 const HEAVY: Hand = Hand { thick: 22, gap: 10, space: 30 };
 const LIGHT: Hand = Hand { thick: 15, gap: 30, space: 40 };
-
-/// One of the hands at one size. Make each a `static`: a letter is drawn when
-/// it is first wanted, and kept.
-pub struct Typeface {
-    pen: Pen,
-    /// Clear columns between two letters, and the columns of a space.
-    gap: i32,
-    space: i32,
-    pictures: [OnceLock<Surface>; LETTERS.len()],
-}
 
 impl Typeface {
     /// The heavy hand, its letters `height` pixels high.
@@ -72,9 +56,9 @@ impl Typeface {
         // The dark line is a pixel more for every twenty of height, up to four.
         let edge = if height < 60 { 1 + height / 20 } else { 4 };
         Typeface {
-            pen: Pen { height, thick: share(height, hand.thick), edge },
-            gap: share(height, hand.gap),
-            space: share(height, hand.space),
+            pen: Pen { height, thick: hundredths_of(height, hand.thick), edge },
+            gap: hundredths_of(height, hand.gap),
+            space: hundredths_of(height, hand.space),
             pictures: [const { OnceLock::new() }; LETTERS.len()],
         }
     }
@@ -146,8 +130,24 @@ impl Typeface {
 }
 
 /// So many hundredths of a height, to the nearest pixel.
-const fn share(height: i32, hundredths: i32) -> i32 {
+const fn hundredths_of(height: i32, hundredths: i32) -> i32 {
     (height * hundredths + 50) / 100
+}
+
+/// How a line of text is written: in which typeface and ink, and which point of
+/// the line stands at the `x` it is given. A typeface makes one.
+#[derive(Clone, Copy)]
+pub struct Lettering<'a> {
+    face: &'a Typeface,
+    align: Align,
+    ink: Pixel,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Align {
+    Left,
+    Centre,
+    Right,
 }
 
 impl Surface {
