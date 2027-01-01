@@ -351,7 +351,7 @@ impl Hud {
         frame.lay(jouster.cutout(), x, y, Stamp::OVER);
         if notes.touch {
             let light = if notes.pausable { 255 } else { 70 };
-            let button = Stamp::OVER.inked(CREAM).faded(light);
+            let button = Stamp::OVER.faded(light);
             frame.stamp(
                 &self.pause,
                 strip.x + PAUSE.0,

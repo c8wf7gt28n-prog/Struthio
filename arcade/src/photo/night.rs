@@ -4,8 +4,7 @@ use super::film::Soft;
 use super::glass::Glass;
 use crate::gfx::chance::chance;
 use crate::gfx::colour::{BLACK, lit, mix, rgb, scaled};
-use crate::gfx::shape::glow;
-use crate::gfx::{Pixel, Stamp, Surface};
+use crate::gfx::{Pixel, Stamp, Surface, soft_light};
 use crate::sim::tower::GOLD_RING;
 
 /// The sky from the top of the window to its foot.
@@ -116,7 +115,7 @@ fn draw_moon(night: &mut Surface, glass: &Glass, moon: &Surface) {
     let middle = [(glass.pane(pane).x - glass.area().x) as f32 + across, down];
     let radius = MOON * glass.scale();
     for (reach, light) in [(3.4, 70), (1.7, 90)] {
-        let halo = glow((radius * reach) as usize);
+        let halo = soft_light((radius * reach) as usize);
         let middle = (middle[0] as i32, middle[1] as i32);
         let light = Stamp::LIGHT.tinted(0x8FB4FF, light);
         night.stamp_centred(&halo, middle, light);

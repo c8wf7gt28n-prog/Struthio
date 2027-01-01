@@ -132,12 +132,11 @@ fn lay(
     facing: Side,
 ) {
     let (left, top) = picture.corner(standing, facing);
-    page.lay(
-        picture.cutout(),
-        left,
-        top,
-        Stamp::OVER.mirrored(facing == Side::Left),
-    );
+    let how = match facing {
+        Side::Left => Stamp::OVER.mirrored(),
+        Side::Right => Stamp::OVER,
+    };
+    page.lay(picture.cutout(), left, top, how);
 }
 
 fn write(path: &Path, picture: &Surface) {

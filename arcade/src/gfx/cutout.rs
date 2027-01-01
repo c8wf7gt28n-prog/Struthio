@@ -15,41 +15,44 @@
 //! let arrow = Cutout::of(&arrow);
 //!
 //! let mut frame = Surface::filled(32, 8, BLACK);
-//! frame.lay(&arrow, 10, 2, Stamp::OVER.mirrored(true));
+//! frame.lay(&arrow, 10, 2, Stamp::OVER.mirrored());
 //! assert_eq!((frame.at(25, 3), frame.at(10, 3)), (rgb(0xFFC040), BLACK));
 //! ```
 use super::colour::{CLEAR, alpha};
-use super::{Blend, Pixel, Rect, Stamp, Surface, stamp};
+use super::{Pixel, Rect, Stamp, Surface};
 use std::ops::Range;
-
-/// A clear gap narrower than this is cheaper to blend across than to step over.
-const NARROWEST_GAP: usize = 8;
-/// A solid run shorter than this is blended with the soft edge beside it.
-const SHORTEST_SOLID: usize = 16;
 
 /// The paint of a picture, and where on each of its rows it lies.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Cutout {
     width: usize,
-    /// Where each row's runs start in `runs`, and one more for the end.
+    /// Where each row's stretches start in `stretches`, and one more for the
+    /// end.
     starts: Vec<u32>,
-    runs: Vec<Run>,
-    /// The paint of all the runs, one after the other.
+    stretches: Vec<Stretch>,
+    /// The paint of all the stretches, one after the other.
     paint: Vec<Pixel>,
 }
 
 /// A stretch of one row with paint on it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct Run {
+struct Stretch {
     /// Where its paint starts in `paint`.
     paint: u32,
     from: u16,
     to: u16,
-    /// Nothing beneath it shows through.
-    solid: bool,
+    cover: Cover,
 }
 
-impl Run {
+/// How much paint covers of what lies beneath it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Cover {
+    Clear,
+    Soft,
+    Solid,
+}
+
+impl Stretch {
     fn columns(self) -> Range<usize> {
         usize::from(self.from)..usize::from(self.to)
     }
@@ -72,19 +75,22 @@ impl Cutout {
         let mut cutout = Cutout {
             width: picture.width(),
             starts: vec![0],
-            runs: Vec::new(),
+            stretches: Vec::new(),
             paint: Vec::new(),
         };
         for row in picture.rows() {
-            let first = cutout.runs.len();
-            outline(row, &mut cutout.runs);
-            for run in &mut cutout.runs[first..] {
-                run.paint = cutout.paint.len() as u32;
-                cutout.paint.extend_from_slice(&row[run.columns()]);
+            for (columns, cover) in outline(row) {
+                cutout.stretches.push(Stretch {
+                    paint: cutout.paint.len() as u32,
+                    from: columns.start as u16,
+                    to: columns.end as u16,
+                    cover,
+                });
+                cutout.paint.extend_from_slice(&row[columns]);
             }
-            cutout.starts.push(cutout.runs.len() as u32);
+            cutout.starts.push(cutout.stretches.len() as u32);
         }
-        cutout.runs.shrink_to_fit();
+        cutout.stretches.shrink_to_fit();
         cutout.paint.shrink_to_fit();
         cutout
     }
@@ -97,7 +103,7 @@ impl Cutout {
         self.starts.len() - 1
     }
 
-    /// The rectangle it fills with its top-left corner at (0, 0).
+    /// The whole of it, as a rectangle with its top-left corner at (0, 0).
     pub fn bounds(&self) -> Rect {
         Rect::new(0, 0, self.width() as i32, self.height() as i32)
     }
@@ -105,7 +111,7 @@ impl Cutout {
     /// The bytes it takes in memory.
     pub fn bytes(&self) -> usize {
         size_of_val(&*self.paint)
-            + size_of_val(&*self.runs)
+            + size_of_val(&*self.stretches)
             + size_of_val(&*self.starts)
     }
 
@@ -113,8 +119,9 @@ impl Cutout {
     pub fn picture(&self) -> Surface {
         let mut picture = Surface::new(self.width(), self.height());
         for (y, row) in picture.rows_mut().enumerate() {
-            for run in self.runs_of(y) {
-                row[run.columns()].copy_from_slice(&self.paint[run.paint()]);
+            for stretch in self.stretches_of(y) {
+                row[stretch.columns()]
+                    .copy_from_slice(&self.paint[stretch.paint()]);
             }
         }
         picture
@@ -130,71 +137,68 @@ impl Cutout {
         model: &Cutout,
         mut brush: impl FnMut(usize, &[Pixel], &mut [Pixel]),
     ) {
-        for run in
-            &self.runs[self.starts[row] as usize..self.starts[row + 1] as usize]
-        {
+        for stretch in model.stretches_of(row) {
             brush(
-                run.columns().start,
-                &model.paint[run.paint()],
-                &mut self.paint[run.paint()],
+                stretch.columns().start,
+                &model.paint[stretch.paint()],
+                &mut self.paint[stretch.paint()],
             );
         }
     }
 
-    /// Lays `columns` of one row on `onto`, which is as long as they are many.
-    pub fn lay_row(
+    /// Lays one of its rows over another, as far as that goes.
+    pub fn lay_row(&self, row: usize, onto: &mut [Pixel]) {
+        self.lay_columns(row, 0..onto.len(), Stamp::OVER, onto);
+    }
+
+    /// Lays some columns of one row on `onto`, which is as long as they are
+    /// many.
+    fn lay_columns(
         &self,
         row: usize,
         columns: Range<usize>,
         how: Stamp,
         onto: &mut [Pixel],
     ) {
-        for run in self.runs_of(row) {
-            let shown = run.columns().start.max(columns.start)
-                ..run.columns().end.min(columns.end);
+        for stretch in self.stretches_of(row) {
+            let whole = stretch.columns();
+            let shown =
+                whole.start.max(columns.start)..whole.end.min(columns.end);
             if shown.is_empty() {
                 continue;
             }
-            let from = &self.paint[run.paint()]
-                [shown.start - run.columns().start..][..shown.len()];
-            let across = if how.mirror {
+            let paint = &self.paint[stretch.paint()];
+            let paint = &paint[shown.start - whole.start..][..shown.len()];
+            let at = if how.mirror {
                 columns.end - shown.end
             } else {
                 shown.start - columns.start
             };
-            // Nothing shows through solid paint, so it may as well take the
-            // place of what it is laid over.
-            let hides =
-                run.solid && how.blend == Blend::Over && alpha(how.tint) == 255;
-            let how = if hides {
-                Stamp { blend: Blend::Replace, ..how }
-            } else {
-                how
+            let how = match stretch.cover {
+                Cover::Solid => how.of_solid_paint(),
+                _ => how,
             };
-            stamp::lay(&mut onto[across..][..shown.len()], from, how);
+            how.lay(paint, &mut onto[at..][..shown.len()]);
         }
     }
 
-    fn runs_of(&self, row: usize) -> &[Run] {
-        &self.runs[self.starts[row] as usize..self.starts[row + 1] as usize]
+    fn stretches_of(&self, row: usize) -> &[Stretch] {
+        let [start, end] = [self.starts[row], self.starts[row + 1]];
+        &self.stretches[start as usize..end as usize]
     }
 }
 
 impl Surface {
     /// Lays a cutout with its top-left corner at (`x`, `y`). Whatever falls
     /// outside this surface is not drawn. A cutout is paint and nothing else:
-    /// it goes over what is there or adds its light to it, and cannot clear
-    /// what lies around it.
+    /// it may go over what is there or add its light to it, but it clears
+    /// nothing around itself.
     pub fn lay(&mut self, cutout: &Cutout, x: i32, y: i32, how: Stamp) {
-        debug_assert!(
-            how.blend != Blend::Replace,
-            "a cutout is laid over what is there, or as light"
-        );
         let place = cutout.bounds().moved(x, y);
         let seen = place.intersection(self.bounds());
         let columns = how.columns_seen(place, seen);
-        for (row, onto) in self.runs_within(seen) {
-            cutout.lay_row((row - y) as usize, columns.clone(), how, onto);
+        for (row, run) in self.runs_within(seen) {
+            cutout.lay_columns((row - y) as usize, columns.clone(), how, run);
         }
     }
 
@@ -210,48 +214,43 @@ impl Surface {
     }
 }
 
-/// Finds the painted runs of one row.
-fn outline(row: &[Pixel], runs: &mut Vec<Run>) {
-    let first = runs.len();
+/// A clear gap narrower than this is cheaper to blend across than to step over.
+const NARROWEST_GAP: usize = 8;
+/// A solid stretch shorter than this is blended with the soft edge beside it.
+const SHORTEST_SOLID: usize = 16;
+
+/// The columns of each painted stretch of a row, and how it covers them.
+fn outline(row: &[Pixel]) -> Vec<(Range<usize>, Cover)> {
+    let mut outline: Vec<(Range<usize>, Cover)> = Vec::new();
     let mut from = 0;
-    for run in row.chunk_by(|&left, &right| kind(left) == kind(right)) {
-        let to = from + run.len();
-        let solid = kind(run[0]) == Kind::Solid && run.len() >= SHORTEST_SOLID;
-        if kind(run[0]) != Kind::Clear {
-            match runs[first..].last_mut() {
+    for alike in row.chunk_by(|left, right| cover(*left) == cover(*right)) {
+        let columns = from..from + alike.len();
+        from = columns.end;
+        match cover(alike[0]) {
+            Cover::Clear => {}
+            Cover::Solid if alike.len() >= SHORTEST_SOLID => {
+                outline.push((columns, Cover::Solid));
+            }
+            Cover::Solid | Cover::Soft => match outline.last_mut() {
                 // Soft paint joins the soft paint before it, across a narrow
                 // gap if need be.
-                Some(last)
-                    if !last.solid
-                        && !solid
-                        && from - usize::from(last.to) < NARROWEST_GAP =>
+                Some((last, Cover::Soft))
+                    if columns.start - last.end < NARROWEST_GAP =>
                 {
-                    last.to = to as u16;
+                    last.end = columns.end;
                 }
-                _ => runs.push(Run {
-                    paint: 0,
-                    from: from as u16,
-                    to: to as u16,
-                    solid,
-                }),
-            }
+                _ => outline.push((columns, Cover::Soft)),
+            },
         }
-        from = to;
     }
+    outline
 }
 
-#[derive(PartialEq, Eq)]
-enum Kind {
-    Clear,
-    Soft,
-    Solid,
-}
-
-fn kind(pixel: Pixel) -> Kind {
+fn cover(pixel: Pixel) -> Cover {
     match pixel {
-        CLEAR => Kind::Clear,
-        _ if alpha(pixel) == 255 => Kind::Solid,
-        _ => Kind::Soft,
+        CLEAR => Cover::Clear,
+        _ if alpha(pixel) == 255 => Cover::Solid,
+        _ => Cover::Soft,
     }
 }
 
@@ -295,7 +294,7 @@ mod tests {
             Stamp::OVER.faded(90),
             Stamp::LIGHT.tinted(0x9FE8FF, 190),
         ] {
-            for how in [how, how.mirrored(true)] {
+            for how in [how, how.mirrored()] {
                 for (x, y) in [
                     (3, 5),
                     (-13, -4),
@@ -319,11 +318,9 @@ mod tests {
     fn nothing_is_laid_outside_its_place() {
         let cutout = Cutout::of(&Surface::filled(20, 5, WHITE));
         let window = Rect::new(8, 6, 20, 5);
-        for how in [
-            Stamp::OVER,
-            Stamp::OVER.mirrored(true),
-            Stamp::LIGHT.mirrored(true),
-        ] {
+        for how in
+            [Stamp::OVER, Stamp::OVER.mirrored(), Stamp::LIGHT.mirrored()]
+        {
             let mut frame = sky();
             frame.lay(&cutout, 8, 6, how);
             for (y, row) in frame.rows().enumerate() {
@@ -353,7 +350,7 @@ mod tests {
         let mut dot = Surface::new(300, 300);
         dot.fill(Rect::new(140, 140, 20, 20), WHITE);
         let cutout = Cutout::of(&dot);
-        assert_eq!((cutout.paint.len(), cutout.runs.len()), (400, 20));
+        assert_eq!((cutout.paint.len(), cutout.stretches.len()), (400, 20));
         assert!(cutout.bytes() < 4000, "{} bytes", cutout.bytes());
         assert_eq!(Cutout::of(&Surface::new(300, 300)).paint, []);
     }
@@ -365,14 +362,14 @@ mod tests {
         row.fill(Rect::new(6, 0, 20, 1), rgb(0xFFFFFF));
         row.fill(Rect::new(26, 0, 2, 1), rgba(0xFFFFFF, 90));
         row.fill(Rect::new(30, 0, 1, 1), rgb(0xFFFFFF));
-        let runs: Vec<_> = Cutout::of(&row)
-            .runs
+        let stretches: Vec<_> = Cutout::of(&row)
+            .stretches
             .iter()
-            .map(|run| (run.from, run.to, run.solid))
+            .map(|stretch| (stretch.from, stretch.to, stretch.cover))
             .collect();
         assert_eq!(
-            runs,
-            [(4, 6, false), (6, 26, true), (26, 31, false)],
+            stretches,
+            [(4, 6, Cover::Soft), (6, 26, Cover::Solid), (26, 31, Cover::Soft)],
             "a speck of solid joins the edge beside it"
         );
     }

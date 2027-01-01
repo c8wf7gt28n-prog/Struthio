@@ -21,8 +21,7 @@ use struthio::art::look::Look;
 use struthio::art::riders::{self, Livery, Pose, Riders};
 use struthio::game::Struthio;
 use struthio::gfx::colour::{BLACK, lit, rgba, scaled};
-use struthio::gfx::shape::glow;
-use struthio::gfx::{Rect, Stamp, Surface};
+use struthio::gfx::{Rect, Stamp, Surface, soft_light};
 use struthio::host::{FRAME_WIDTH, Game, Signal};
 use struthio::save::Plumage;
 use struthio::sim::event::{Award, Death, Event};
@@ -103,7 +102,7 @@ fn main() {
     let summit = View { top: FLOOR_TOP - 7 * SCREEN };
     let [at_the_floor, up_halfway, at_the_moon] =
         [floor, halfway, summit].map(|view| Places::of(&state, None, view));
-    let light = glow(48);
+    let light = soft_light(48);
     let fallen = two_ticks_after(&the_player_struck_down(), &state);
     let golden = two_ticks_after(&the_gold_ring_taken(), &state);
     let card = paused_card();
@@ -343,16 +342,13 @@ fn ways<'a>(picture: &'a Surface, playfield: Rect) -> Vec<Layer<'a>> {
     };
     vec![
         layer("stamp, replacing", stamp(Stamp::REPLACE)),
-        layer(
-            "stamp, replacing, mirrored",
-            stamp(Stamp::REPLACE.mirrored(true)),
-        ),
+        layer("stamp, replacing, mirrored", stamp(Stamp::REPLACE.mirrored())),
         layer("stamp, over", stamp(Stamp::OVER)),
-        layer("stamp, over, mirrored", stamp(Stamp::OVER.mirrored(true))),
+        layer("stamp, over, mirrored", stamp(Stamp::OVER.mirrored())),
         layer("stamp, over, faded", stamp(Stamp::OVER.faded(128))),
         layer(
             "stamp, over, tinted, mirrored",
-            stamp(Stamp::OVER.tinted(0x9FE8FF, 120).mirrored(true)),
+            stamp(Stamp::OVER.tinted(0x9FE8FF, 120).mirrored()),
         ),
         layer("stamp, as light", stamp(Stamp::LIGHT)),
         layer(
@@ -492,7 +488,10 @@ fn draw_riders(riders: &Riders, frame: &mut Surface, playfield: Rect) {
         let picture = riders.picture(livery, pose);
         for place in riders::places(spot, View { top: 0 }) {
             let (left, top) = picture.corner(place.standing(), side);
-            let ink = Stamp::OVER.mirrored(side == Side::Left);
+            let ink = match side {
+                Side::Left => Stamp::OVER.mirrored(),
+                Side::Right => Stamp::OVER,
+            };
             frame.lay(
                 picture.cutout(),
                 left + playfield.x,

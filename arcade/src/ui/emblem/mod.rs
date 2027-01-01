@@ -155,7 +155,7 @@ pub fn both(theme: &Theme) -> Surface {
     }
     let mut medal = Medal::new(BOTH_WIDTH, BOTH_HEIGHT);
     medal.picture.stamp(&half.picture, 0, 0, Stamp::OVER);
-    medal.picture.stamp(&half.picture, 0, 0, Stamp::OVER.mirrored(true));
+    medal.picture.stamp(&half.picture, 0, 0, Stamp::OVER.mirrored());
     medal.paint_head(TIP, [0.0, -1.0], &HEAD, [inks[0], inks[1], inks[2]]);
     medal.picture
 }

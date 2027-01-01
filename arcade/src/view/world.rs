@@ -20,8 +20,7 @@ use crate::art::rings::{
 
 use crate::gfx::colour::{lit, rgba, scaled};
 use crate::gfx::light::Hoop;
-use crate::gfx::shape::glow;
-use crate::gfx::{Pixel, Rect, Stamp, Surface, Typeface};
+use crate::gfx::{Pixel, Rect, Stamp, Surface, Typeface, soft_light};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::rules::SHIMMER;
@@ -130,8 +129,8 @@ impl Loading {
             riders: self.riders.take()?,
             props,
             rings,
-            ring_light: glow(RING_LIGHT_REACH),
-            halo: glow(HALO_REACH),
+            ring_light: soft_light(RING_LIGHT_REACH),
+            halo: soft_light(HALO_REACH),
             halo_ink: scaled(PLAYERS_OWN[2], HALO_LIGHT),
             feather_light: PLAYERS_OWN[1],
             gait: Gait::new(),
@@ -595,7 +594,10 @@ impl World {
     fn draw_rider(&self, frame: &mut Surface, mount: &Mount, shot: &Shot) {
         let side = Side::of(mount.facing);
         let picture = self.riders.picture(mount.livery, mount.pose);
-        let ink = mount.ink.mirrored(side == Side::Left);
+        let ink = match side {
+            Side::Left => mount.ink.mirrored(),
+            Side::Right => mount.ink,
+        };
         for place in riders::places(mount.at, shot.places.view) {
             let (left, top) = picture.corner(place.standing(), side);
             frame.lay(

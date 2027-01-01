@@ -1,5 +1,5 @@
-//! Plain shapes: filled and shaded rectangles, outlines, and soft lights.
-use super::colour::{WHITE, alpha, mix, over, scaled};
+//! Plain shapes: filled and shaded rectangles, and outlines.
+use super::colour::{alpha, mix, over, scaled};
 use super::{Pixel, Rect, Surface};
 
 impl Surface {
@@ -129,28 +129,10 @@ fn paint(run: &mut [Pixel], colour: Pixel) {
     }
 }
 
-/// A soft round light, `2 * radius` pixels across: white at its centre and
-/// fading to nothing at its rim. Stamp it with `Stamp::LIGHT`, tinted to
-/// colour it; make it once and keep it.
-pub fn glow(radius: usize) -> Surface {
-    let mut glow = Surface::new(2 * radius, 2 * radius);
-    let reach = radius as f32;
-    for (y, row) in glow.rows_mut().enumerate() {
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let (dx, dy) = (x as f32 + 0.5 - reach, y as f32 + 0.5 - reach);
-            let nearness = (1.0 - (dx * dx + dy * dy).sqrt() / reach).max(0.0);
-            // Squared, so the light gathers at the centre and its rim is faint.
-            *pixel =
-                scaled(WHITE, (nearness * nearness * 255.0).round() as u32);
-        }
-    }
-    glow
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, rgb, rgba, unpack};
+    use crate::gfx::colour::{BLACK, WHITE, rgb, rgba, unpack};
 
     #[test]
     fn a_fill_stays_inside_its_rectangle_and_inside_the_surface() {
@@ -242,13 +224,5 @@ mod tests {
             [0, 1, 3, 7, 1, 0]
         );
         frame.diamond(0, 0, 40, WHITE);
-    }
-
-    #[test]
-    fn a_glow_is_brightest_in_the_middle_and_gone_at_the_rim() {
-        let glow = glow(16);
-        assert!(unpack(glow.at(16, 16))[3] > 220);
-        assert!(unpack(glow.at(8, 16))[3] < unpack(glow.at(12, 16))[3]);
-        assert_eq!([glow.at(0, 0), glow.at(31, 16) >> 24], [0, 0]);
     }
 }

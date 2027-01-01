@@ -95,16 +95,10 @@ struct Flare {
 
 impl Flare {
     fn seen(&self, scale: f32) -> Surface {
-        let reach = (self.reach * scale).round();
-        let side = 2 * reach as usize + 1;
-        let mut flare = Surface::new(side, side);
-        for (y, row) in flare.rows_mut().enumerate() {
-            for (x, pixel) in row.iter_mut().enumerate() {
-                *pixel =
-                    self.at([x, y].map(|side| (side as f32 - reach) / scale));
-            }
-        }
-        flare
+        let side = 2 * (self.reach * scale).round() as usize + 1;
+        Surface::painted_from_the_middle(side, |from_the_middle| {
+            self.at(from_the_middle.map(|far| far / scale))
+        })
     }
 
     /// The light this far from its middle.

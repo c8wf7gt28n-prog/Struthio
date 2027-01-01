@@ -9,8 +9,7 @@ use super::palette::{CYAN, WHITE};
 use super::{plate, trim};
 use crate::art::decode;
 use crate::gfx::colour::{BLACK, lit, scaled, unpack};
-use crate::gfx::shape::glow;
-use crate::gfx::{Pixel, Rect, Stamp, Surface};
+use crate::gfx::{Pixel, Rect, Stamp, Surface, soft_light};
 use crate::host::FRAME_WIDTH;
 
 /// Where the painted picture ends on the box, and where the box does, in frame
@@ -110,7 +109,7 @@ impl Title {
     pub fn load() -> Title {
         Title {
             front: cover(FRAME_WIDTH),
-            glows: LAMPS.map(|lamp| glow(lamp.reach as usize)),
+            glows: LAMPS.map(|lamp| soft_light(lamp.reach as usize)),
         }
     }
 

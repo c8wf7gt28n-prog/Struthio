@@ -8,8 +8,7 @@ use super::theme::Theme;
 use super::trim::Stripes;
 use crate::gfx::colour::{lit, mix, over, scaled};
 use crate::gfx::plane::length_of;
-use crate::gfx::shape::glow;
-use crate::gfx::{Cutout, Pixel, Stamp, Surface, ease};
+use crate::gfx::{Cutout, Pixel, Stamp, Surface, ease, soft_light};
 use crate::save::Plumage;
 
 /// How much light falls on what a thumb holds, of 255, and how far it is
@@ -104,7 +103,7 @@ impl Deck {
             (theme.lit(HELD_LIGHT), Theme::of(Plumage::Ember).lit(HELD_LIGHT));
         let left = [theme, lit, burning].map(|theme| emblem::wing(&theme));
         let right = left.each_ref().map(flipped);
-        let halo = glow(HALO_REACH as usize);
+        let halo = soft_light(HALO_REACH as usize);
         let lights = [
             (theme.spark, HALO_AT_REST),
             (theme.spark, HALO_HELD),
@@ -263,29 +262,26 @@ impl Wings {
 /// A round piece of night, whole as far from its middle as the first length
 /// says and gone at the second.
 fn shade([whole, gone]: [f32; 2]) -> Cutout {
-    let side = 2 * gone as usize;
-    let mut shade = Surface::new(side, side);
-    for (y, row) in shade.rows_mut().enumerate() {
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let away = length_of([x, y].map(|at| at as f32 + 0.5 - gone));
-            *pixel =
-                scaled(NIGHT, (SHADE * (1.0 - ease(whole, gone, away))) as u32);
-        }
-    }
-    Cutout::of(&shade)
+    Cutout::of(&Surface::painted_from_the_middle(
+        2 * gone as usize,
+        |from_the_middle| {
+            let light = ease(whole, gone, length_of(from_the_middle));
+            scaled(NIGHT, (SHADE * (1.0 - light)) as u32)
+        },
+    ))
 }
 
 /// A picture flipped left to right.
 fn flipped(picture: &Surface) -> Surface {
     let mut flipped = Surface::new(picture.width(), picture.height());
-    flipped.stamp(picture, 0, 0, Stamp::REPLACE.mirrored(true));
+    flipped.stamp(picture, 0, 0, Stamp::REPLACE.mirrored());
     flipped
 }
 
 /// A picture in a colour.
 fn tinted(picture: &Surface, tint: Pixel) -> Surface {
     let mut tinted = Surface::new(picture.width(), picture.height());
-    tinted.stamp(picture, 0, 0, Stamp { tint, ..Stamp::REPLACE });
+    tinted.stamp(picture, 0, 0, Stamp::REPLACE.inked(tint));
     tinted
 }
 

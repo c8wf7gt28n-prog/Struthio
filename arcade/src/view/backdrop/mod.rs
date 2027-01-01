@@ -188,7 +188,6 @@ impl Backdrop {
             "the backdrop is painted for a frame {WIDTH} wide"
         );
         let shown = frame.height().min(top + PLAYFIELD_ROWS + MOST_ROWS_BELOW);
-        let rows = &mut frame.pixels_mut()[..shown * WIDTH];
         // Whatever the host's clock says, the backdrop has an answer.
         let ticks = if moment.seconds.is_finite() {
             moment.seconds * TICKS_PER_SECOND
@@ -203,16 +202,14 @@ impl Backdrop {
         };
         let rest = 1.0 - climb;
 
+        let rows = &mut frame.pixels_mut()[..shown * WIDTH];
         let night_top = plate_top(rest, PAINTED_ROWS, top);
         self.rear.night.draw(rows, night_top, ticks, moment.beat, alive);
         if alive {
             self.rear.sky.draw(rows, night_top, ticks, moment.beat);
         }
-        self.rear.moon.draw(
-            &mut rows[top.min(shown) * WIDTH..],
-            climb,
-            moment.moon_turn,
-        );
+        self.rear.moon.draw(frame, top, climb, moment.moon_turn);
+        let rows = &mut frame.pixels_mut()[..shown * WIDTH];
         let pillars_top = plate_top(rest, pillars::PAINTED_ROWS, top);
         self.pillars.draw(rows, pillars_top, ticks, moment.beat, alive);
     }

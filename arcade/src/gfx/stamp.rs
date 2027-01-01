@@ -1,41 +1,41 @@
 //! Stamping one picture onto another: every sprite, every layer, every light.
-use super::colour::{WHITE, lit, over, rgba, tinted};
+use super::colour::{WHITE, alpha, lit, over, rgba, scaled, tinted};
 use super::{Pixel, Rect, Surface};
 use std::ops::Range;
 
+/// How a picture is stamped. Start from `Stamp::REPLACE`, `Stamp::OVER` or
+/// `Stamp::LIGHT` and say what differs: `Stamp::OVER.faded(128).mirrored()`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stamp {
+    blend: Blend,
+    /// Flipped left to right, as a rider that faces the other way.
+    pub(super) mirror: bool,
+    /// Multiplied into every pixel: white changes nothing, a colour tints, a
+    /// low alpha fades.
+    tint: Pixel,
+}
+
 /// How a stamped pixel meets the pixel beneath it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Blend {
-    /// It takes the place of what was there, clear pixels and all.
+enum Blend {
     Replace,
-    /// It is laid over what was there, which shows through where it is clear.
     Over,
-    /// It is added like light: what was there only ever gets brighter.
     Light,
 }
 
-/// How a picture is stamped. Start from `Stamp::OVER`, `Stamp::REPLACE` or
-/// `Stamp::LIGHT` and say what differs: `Stamp { mirror: true, ..Stamp::OVER
-/// }`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Stamp {
-    pub blend: Blend,
-    /// Flipped left to right, as a rider that faces the other way.
-    pub mirror: bool,
-    /// Multiplied into every pixel: white changes nothing, a colour tints, a
-    /// low alpha fades.
-    pub tint: Pixel,
-}
-
 impl Stamp {
-    pub const REPLACE: Stamp =
-        Stamp { blend: Blend::Replace, mirror: false, tint: WHITE };
+    /// It takes the place of what was there, clear pixels and all.
+    pub const REPLACE: Stamp = Stamp::new(Blend::Replace);
 
-    pub const OVER: Stamp =
-        Stamp { blend: Blend::Over, mirror: false, tint: WHITE };
+    /// It is laid over what was there, which shows through where it is clear.
+    pub const OVER: Stamp = Stamp::new(Blend::Over);
 
-    pub const LIGHT: Stamp =
-        Stamp { blend: Blend::Light, mirror: false, tint: WHITE };
+    /// It is added like light: what was there only ever gets brighter.
+    pub const LIGHT: Stamp = Stamp::new(Blend::Light);
+
+    const fn new(blend: Blend) -> Stamp {
+        Stamp { blend, mirror: false, tint: WHITE }
+    }
 
     /// The same stamp in a colour (`0xRRGGBB`) at an opacity of 0 to 255.
     pub const fn tinted(self, hex: u32, opacity: u8) -> Stamp {
@@ -49,23 +49,12 @@ impl Stamp {
 
     /// The same stamp at an opacity of 0 to 255.
     pub const fn faded(self, opacity: u8) -> Stamp {
-        self.tinted(0xFFFFFF, opacity)
+        self.inked(scaled(self.tint, opacity as u32))
     }
 
-    /// The same stamp, flipped left to right if `mirror` is true.
-    pub const fn mirrored(self, mirror: bool) -> Stamp {
-        Stamp { mirror, ..self }
-    }
-
-    /// Which columns of a picture at this `place` are `seen`. A mirrored one
-    /// shows its far columns first.
-    pub(super) fn columns_seen(self, place: Rect, seen: Rect) -> Range<usize> {
-        let first = if self.mirror {
-            place.right() - seen.right()
-        } else {
-            seen.x - place.x
-        };
-        first as usize..(first + seen.w) as usize
+    /// The same stamp, flipped left to right.
+    pub const fn mirrored(self) -> Stamp {
+        Stamp { mirror: true, ..self }
     }
 }
 
@@ -83,8 +72,8 @@ impl Surface {
         (x, y): (i32, i32),
         how: Stamp,
     ) {
-        let (across, down) = (picture.width() as i32, picture.height() as i32);
-        self.stamp(picture, x - across / 2, y - down / 2, how);
+        let Rect { w, h, .. } = picture.bounds();
+        self.stamp(picture, x - w / 2, y - h / 2, how);
     }
 
     /// Stamps as much of `picture` as falls `within` a rectangle, when its
@@ -99,17 +88,9 @@ impl Surface {
         let place = picture.bounds().moved(x, y);
         let seen = place.intersection(within).intersection(self.bounds());
         let columns = how.columns_seen(place, seen);
-        for (row, onto) in self.runs_within(seen) {
-            let from = &picture.row((row - y) as usize)[columns.clone()];
-            lay(onto, from, how);
+        for (row, run) in self.runs_within(seen) {
+            how.lay(&picture.row((row - y) as usize)[columns.clone()], run);
         }
-    }
-
-    /// The part of this picture inside `area`, as a picture of its own.
-    pub fn part(&self, area: Rect) -> Surface {
-        let mut part = Surface::new(area.w as usize, area.h as usize);
-        part.stamp(self, -area.x, -area.y, Stamp::REPLACE);
-        part
     }
 
     /// Stamps `picture` stretched or squeezed to fill `onto`, taking for each
@@ -120,57 +101,89 @@ impl Surface {
         onto: Rect,
         how: Stamp,
     ) {
-        let whole = picture.bounds();
-        if whole.is_empty() {
-            return;
-        }
+        let Rect { w, h, .. } = picture.bounds();
         let column = |x: i32| {
-            let across = (x - onto.x) * whole.w / onto.w;
-            (if how.mirror { whole.w - 1 - across } else { across }) as usize
+            let across = (x - onto.x) * w / onto.w;
+            (if how.mirror { w - 1 - across } else { across }) as usize
         };
         let seen = onto.intersection(self.bounds());
-        for (y, run) in self.runs_within(onto) {
-            let from = picture.row(((y - onto.y) * whole.h / onto.h) as usize);
-            let pixels = (seen.x..seen.right())
-                .map(|x| tinted_if(from[column(x)], how.tint));
-            meet(run, pixels, how.blend);
+        for (y, run) in self.runs_within(seen) {
+            let from = picture.row(((y - onto.y) * h / onto.h) as usize);
+            how.lay_each((seen.x..seen.right()).map(|x| from[column(x)]), run);
+        }
+    }
+
+    /// The part of this picture inside `area`, as a picture of its own.
+    pub fn part(&self, area: Rect) -> Surface {
+        let mut part = Surface::new(area.w as usize, area.h as usize);
+        part.stamp(self, -area.x, -area.y, Stamp::REPLACE);
+        part
+    }
+}
+
+impl Stamp {
+    /// Which columns of a picture at this `place` are `seen`. A mirrored one
+    /// shows its far columns first.
+    pub(super) fn columns_seen(self, place: Rect, seen: Rect) -> Range<usize> {
+        let first = if self.mirror {
+            place.right() - seen.right()
+        } else {
+            seen.x - place.x
+        };
+        first as usize..(first + seen.w) as usize
+    }
+
+    /// Lays a run of a picture's pixels on a run of a row, which is as long.
+    pub(super) fn lay(self, pixels: &[Pixel], run: &mut [Pixel]) {
+        let pixels = pixels.iter().copied();
+        if self.mirror {
+            self.lay_each(pixels.rev(), run);
+        } else {
+            self.lay_each(pixels, run);
+        }
+    }
+
+    /// Lays some pixels on a run of a row. Whatever is the same for all of them
+    /// is asked once, out here, so that each loop does one thing and the
+    /// compiler can do it to many pixels at a time.
+    fn lay_each(self, pixels: impl Iterator<Item = Pixel>, run: &mut [Pixel]) {
+        if self.tint == WHITE {
+            self.blend.lay(pixels, run);
+        } else {
+            self.blend.lay(pixels.map(|pixel| tinted(pixel, self.tint)), run);
+        }
+    }
+
+    /// The same stamp for solid paint. Nothing shows through that, so it may as
+    /// well take the place of what it is laid over, which is quicker.
+    pub(super) fn of_solid_paint(self) -> Stamp {
+        if self.blend == Blend::Over && alpha(self.tint) == 255 {
+            Stamp { blend: Blend::Replace, ..self }
+        } else {
+            self
         }
     }
 }
 
-/// Lays a run of a picture's pixels on a run of a row.
-pub(super) fn lay(onto: &mut [Pixel], from: &[Pixel], how: Stamp) {
-    let (from, plain) = (from.iter().copied(), how.tint == WHITE);
-    let dyed = |pixel| tinted(pixel, how.tint);
-    match (how.mirror, plain) {
-        (false, true) => meet(onto, from, how.blend),
-        (true, true) => meet(onto, from.rev(), how.blend),
-        (false, false) => meet(onto, from.map(dyed), how.blend),
-        (true, false) => meet(onto, from.rev().map(dyed), how.blend),
-    }
-}
-
-fn meet(onto: &mut [Pixel], from: impl Iterator<Item = Pixel>, blend: Blend) {
-    let pairs = onto.iter_mut().zip(from);
-    match blend {
-        Blend::Replace => pairs.for_each(|(under, pixel)| *under = pixel),
-        Blend::Over => {
-            pairs.for_each(|(under, pixel)| *under = over(*under, pixel))
-        }
-        Blend::Light => {
-            pairs.for_each(|(under, pixel)| *under = lit(*under, pixel))
+impl Blend {
+    fn lay(self, pixels: impl Iterator<Item = Pixel>, run: &mut [Pixel]) {
+        let pairs = run.iter_mut().zip(pixels);
+        match self {
+            Blend::Replace => pairs.for_each(|(under, pixel)| *under = pixel),
+            Blend::Over => {
+                pairs.for_each(|(under, pixel)| *under = over(*under, pixel))
+            }
+            Blend::Light => {
+                pairs.for_each(|(under, pixel)| *under = lit(*under, pixel))
+            }
         }
     }
-}
-
-fn tinted_if(pixel: Pixel, tint: Pixel) -> Pixel {
-    if tint == WHITE { pixel } else { tinted(pixel, tint) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, rgb, scaled};
+    use crate::gfx::colour::{BLACK, rgb};
 
     /// Three by two, every pixel different: its column in red, its row in
     /// green.
@@ -223,7 +236,7 @@ mod tests {
 
     #[test]
     fn a_mirrored_stamp_is_flipped_left_to_right_even_when_clipped() {
-        let mirror = Stamp { mirror: true, ..Stamp::REPLACE };
+        let mirror = Stamp::REPLACE.mirrored();
         let frame = stamped(0, 0, mirror);
         assert_eq!(
             [frame.at(0, 0), frame.at(1, 0), frame.at(2, 0)],
@@ -282,6 +295,11 @@ mod tests {
         );
         assert_eq!(frame.at(0, 0), rgb(0x808080));
         assert_eq!(Stamp::OVER.faded(128).tint, scaled(WHITE, 128));
+        assert_eq!(
+            Stamp::OVER.inked(rgb(0xFF0000)).faded(128),
+            Stamp::OVER.tinted(0xFF0000, 128),
+            "a colour that fades is still that colour"
+        );
     }
 
     #[test]
@@ -299,7 +317,7 @@ mod tests {
         frame.stamp_stretched(
             &chart(),
             Rect::new(0, 0, 6, 2),
-            Stamp { mirror: true, ..Stamp::REPLACE },
+            Stamp::REPLACE.mirrored(),
         );
         assert_eq!(frame.at(0, 0), chart().at(2, 0));
     }

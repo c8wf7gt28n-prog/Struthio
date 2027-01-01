@@ -2,7 +2,7 @@
 //! byte order a browser canvas reads, so a finished frame reaches the screen
 //! untouched.
 use super::colour::{CLEAR, opaque, premultiply, straight};
-use super::{Pixel, Rect};
+use super::{Pixel, Point, Rect};
 use std::fmt;
 
 /// A rectangle of pixels.
@@ -22,6 +22,23 @@ impl Surface {
     /// A surface of one pixel throughout.
     pub fn filled(width: usize, height: usize, pixel: Pixel) -> Surface {
         Surface { width, height, pixels: vec![pixel; width * height] }
+    }
+
+    /// A square surface, `side` pixels across. For every pixel `paint` is told
+    /// where its middle is from the middle of them all, to the right and down,
+    /// and says what is there.
+    pub fn painted_from_the_middle(
+        side: usize,
+        paint: impl Fn(Point) -> Pixel,
+    ) -> Surface {
+        let half = side as f32 / 2.0;
+        let mut surface = Surface::new(side, side);
+        for (y, row) in surface.rows_mut().enumerate() {
+            for (x, pixel) in row.iter_mut().enumerate() {
+                *pixel = paint([x, y].map(|at| at as f32 + 0.5 - half));
+            }
+        }
+        surface
     }
 
     /// A surface from the bytes an image file holds: red, green, blue, alpha,

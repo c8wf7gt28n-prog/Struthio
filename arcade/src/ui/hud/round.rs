@@ -8,8 +8,7 @@ use super::fresh;
 use crate::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings};
 use crate::gfx::chance::chance;
 use crate::gfx::colour::{mix, rgb};
-use crate::gfx::shape::glow;
-use crate::gfx::{Globe, Pixel, Stamp, Surface};
+use crate::gfx::{Globe, Pixel, Stamp, Surface, soft_light};
 use crate::sim::state::Climb;
 
 pub const RINGS_IN_A_ROUND: usize = 6;
@@ -110,12 +109,12 @@ impl Round {
         };
         Round {
             moon: Globe::new(map(), RADIUS),
-            halo: glow(HALO),
+            halo: soft_light(HALO),
             rings: [
                 small(RingPicture::Locked),
                 small(RingPicture::Band { step: 0 }),
             ],
-            ring_light: glow(RING),
+            ring_light: soft_light(RING),
             gold: std::array::from_fn(|step| {
                 rings
                     .picture(RingKind::Gold, RingPicture::Band { step })
@@ -138,8 +137,7 @@ impl Round {
         let moonlight = if open { GOLDLIGHT } else { MOONLIGHT };
         let light = Stamp::LIGHT.tinted(moonlight, shine);
         frame.stamp_centred(&self.halo, (x, y), light);
-        let width = frame.width();
-        self.moon.draw(frame.pixels_mut(), width, (x, y), motion.moon_turn);
+        self.moon.draw(frame, (x, y), motion.moon_turn);
         if open {
             let step = (motion.age / BAND_TICKS) as usize % BAND_STEPS;
             frame.stamp_centred(&self.gold[step], (x, y), Stamp::OVER);
@@ -293,12 +291,7 @@ mod tests {
         let round = Round::new(&Rings::load());
         for step in 0..24 {
             let mut disc = Surface::new(64, 64);
-            round.moon.draw(
-                disc.pixels_mut(),
-                64,
-                (32, 32),
-                step as f32 / 24.0,
-            );
+            round.moon.draw(&mut disc, (32, 32), step as f32 / 24.0);
             let gold =
                 disc.pixels().iter().filter(|pixel| is_gold(**pixel)).count();
             assert!(
