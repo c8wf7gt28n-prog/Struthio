@@ -61,7 +61,7 @@ mod text;
 mod verification;
 
 pub use ghost::Ghost;
-pub use profile::{Mark, Profile};
+pub use profile::{Mark, Marked, Profile};
 pub use recorder::{LONGEST_REPLAY_TICKS, Recorder};
 pub use replay::{Replay, SecondChance};
 pub use text::{Damage, read};

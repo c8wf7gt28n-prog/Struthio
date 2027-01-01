@@ -5,22 +5,6 @@ use super::{Flight, LONGEST_FLIGHT_TICKS, Summary};
 use crate::sim::{Event, Input, State, step};
 use std::collections::VecDeque;
 
-/// A snapshot of the state is kept every ten seconds of flight.
-pub(super) const SNAPSHOT_TICKS: usize = 600;
-/// The snapshots kept: the last thirty to forty seconds can be flown again.
-const SNAPSHOTS_KEPT: usize = 4;
-/// The longest replay there is: the thirty seconds a recorder can always reach
-/// back.
-pub const LONGEST_REPLAY_TICKS: usize = (SNAPSHOTS_KEPT - 1) * SNAPSHOT_TICKS;
-
-/// The state a run was in before one of its ticks.
-#[derive(Clone, Debug)]
-struct Snapshot {
-    /// How many ticks had been recorded.
-    tick: usize,
-    state: State,
-}
-
 /// Records a run as it is flown.
 ///
 /// Fly every tick of the run through `step`, and change nothing in the state
@@ -38,6 +22,14 @@ pub struct Recorder {
     /// The recent ticks in which something big happened.
     big_moments: Vec<usize>,
     summary: Summary,
+}
+
+/// The state a run was in before one of its ticks.
+#[derive(Clone, Debug)]
+struct Snapshot {
+    /// How many ticks had been recorded.
+    tick: usize,
+    state: State,
 }
 
 impl Recorder {
@@ -94,6 +86,40 @@ impl Recorder {
             summary: self.summary,
         })
     }
+}
+
+/// The moments a replay slows down for: a rival unseated, a death, the gold
+/// ring.
+fn is_big(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::JoustWin { .. } | Event::PlayerDeath(_) | Event::GoldRing
+    )
+}
+
+/// A snapshot of the state is kept every ten seconds of flight.
+pub(super) const SNAPSHOT_TICKS: usize = 600;
+/// The snapshots kept: the last thirty to forty seconds can be flown again.
+const SNAPSHOTS_KEPT: usize = 4;
+/// The longest replay there is: the thirty seconds a recorder can always reach
+/// back.
+pub const LONGEST_REPLAY_TICKS: usize = (SNAPSHOTS_KEPT - 1) * SNAPSHOT_TICKS;
+
+impl Recorder {
+    /// Keeps the state before the first tick on record, and then one every ten
+    /// seconds. What is long past is let go.
+    fn snapshot_when_due(&mut self, state: &State) {
+        let tick = self.ticks();
+        if !tick.is_multiple_of(SNAPSHOT_TICKS) {
+            return;
+        }
+        self.snapshots.push_back(Snapshot { tick, state: state.clone() });
+        if self.snapshots.len() > SNAPSHOTS_KEPT {
+            self.snapshots.pop_front();
+            let earliest = self.snapshots[0].tick;
+            self.big_moments.retain(|moment| *moment >= earliest);
+        }
+    }
 
     /// The earliest tick that can still be reached. `None`: nothing is
     /// recorded.
@@ -121,41 +147,14 @@ impl Recorder {
     }
 
     /// Winds the record back to `tick`, where the run was in `state`, for a
-    /// player who takes over a replay there. What they fly from here is
-    /// practice.
+    /// player who takes over a replay there: `tick` is the next one to be
+    /// flown. What they fly from here is practice.
     pub(super) fn wind_back(&mut self, tick: usize, state: &State) {
         self.inputs.truncate(tick);
+        self.snapshots.retain(|snapshot| snapshot.tick < tick);
         self.big_moments.retain(|moment| *moment < tick);
-        self.snapshots.retain(|snapshot| snapshot.tick <= tick);
         self.summary = Summary::of(state, false);
     }
-
-    /// Keeps the state before the first tick on record, wherever in a run that
-    /// is, and then one every ten seconds. What is long past is let go.
-    fn snapshot_when_due(&mut self, state: &State) {
-        let tick = self.ticks();
-        let due = self.snapshots.back().is_none_or(|latest| {
-            latest.tick != tick && tick.is_multiple_of(SNAPSHOT_TICKS)
-        });
-        if !due {
-            return;
-        }
-        self.snapshots.push_back(Snapshot { tick, state: state.clone() });
-        if self.snapshots.len() > SNAPSHOTS_KEPT {
-            self.snapshots.pop_front();
-            let earliest = self.snapshots[0].tick;
-            self.big_moments.retain(|moment| *moment >= earliest);
-        }
-    }
-}
-
-/// The moments a replay slows down for: a rival unseated, a death, the gold
-/// ring.
-fn is_big(event: &Event) -> bool {
-    matches!(
-        event,
-        Event::JoustWin { .. } | Event::PlayerDeath(_) | Event::GoldRing
-    )
 }
 
 #[cfg(test)]

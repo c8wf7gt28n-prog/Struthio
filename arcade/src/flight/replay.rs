@@ -17,10 +17,99 @@ pub struct Replay {
     /// The first tick replayed, and the next one to fly.
     first: usize,
     next: usize,
-    /// Slow motion in hand: how much of the last tick flown the clock has paid
-    /// for, never more than all of it.
-    paid: f64,
+    /// Where the picture is between the last two states: 0 is the one before,
+    /// and 1 is `state`, where it always is at full speed.
+    share: f64,
+    /// Ticks of the clock since it began, whether one was flown in them or not.
     steps: usize,
+}
+
+impl Replay {
+    /// The replay of the last `ticks` ticks on record: no more than
+    /// `LONGEST_REPLAY_TICKS`, and no further back than the recorder reaches.
+    /// `None`: nothing is on record.
+    pub fn last(recorder: &Recorder, ticks: usize) -> Option<Replay> {
+        let span = ticks.min(LONGEST_REPLAY_TICKS);
+        let earliest = recorder.earliest_tick()?;
+        let first = recorder.ticks().saturating_sub(span).max(earliest);
+        let state = recorder.state_before(first)?;
+        Some(Replay {
+            recorder: recorder.clone(),
+            state,
+            first,
+            next: first,
+            share: 1.0,
+            steps: 0,
+        })
+    }
+
+    /// Lets one tick of the clock pass. At full speed that flies one tick of
+    /// the run, and what happened in it is returned, for sounds and effects;
+    /// in slow motion most steps fly none.
+    pub fn step(&mut self) -> Option<Vec<Event>> {
+        let input = self.recorder.input(self.next)?;
+        self.steps += 1;
+        self.share += self.speed();
+        // Until the picture has passed `state` there is no need of another.
+        if self.share <= 1.0 {
+            return None;
+        }
+        self.share -= 1.0;
+        self.next += 1;
+        Some(step(&mut self.state, &input))
+    }
+
+    /// The run as it was at the tick the replay has reached: draw this.
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+
+    /// Where the picture is between the last two states: 0 is the one before,
+    /// and 1 is `state`.
+    pub fn share(&self) -> f64 {
+        self.share
+    }
+
+    /// How far along the replay is, from 0 to 1.
+    pub fn progress(&self) -> f32 {
+        let ticks = self.recorder.ticks() - self.first;
+        (self.next - self.first) as f32 / ticks as f32
+    }
+
+    /// The replay has shown the run's last tick.
+    pub fn finished(&self) -> bool {
+        self.next == self.recorder.ticks()
+    }
+
+    /// How fast the replay is flying now: 1 is full speed, and near a big
+    /// moment it eases down to about a third. Effects and sounds can keep time
+    /// with it.
+    pub fn speed(&self) -> f64 {
+        speed_near(self.recorder.big_moments(), self.next)
+    }
+}
+
+/// The replay starts to slow this many ticks before a big moment...
+const TICKS_BEFORE: f64 = 20.0;
+/// ...and is back to full speed this many ticks after it.
+const TICKS_AFTER: f64 = 16.0;
+/// The slowest a replay flies: about a third of full speed.
+const SLOWEST: f64 = 0.34;
+/// How sharply it slows: the slowest speed is held for the middle of the slow
+/// stretch.
+const EASE_STEEPNESS: f64 = 2.2;
+
+/// The replay's speed at `tick`: it eases down to `SLOWEST` as a big moment
+/// comes, and back up after it. With several near, the slowest speed counts.
+fn speed_near(big_moments: &[usize], tick: usize) -> f64 {
+    let speed_near_one = |moment: &usize| {
+        let until = *moment as f64 - tick as f64;
+        let stretch = if until > 0.0 { TICKS_BEFORE } else { TICKS_AFTER };
+        // 1 at the moment itself, and 0 where the slow stretch begins or ends.
+        let nearness = (1.0 - until.abs() / stretch).max(0.0);
+        1.0 - (1.0 - SLOWEST) * (nearness * EASE_STEEPNESS).min(1.0)
+    };
+    big_moments.iter().map(speed_near_one).fold(1.0, f64::min)
 }
 
 /// What a player gets who takes over a replay: the run as it was at that
@@ -37,69 +126,6 @@ pub struct SecondChance {
 const TAKE_OVER_GUARD_STEPS: usize = 30;
 
 impl Replay {
-    /// The replay of the last `ticks` ticks on record, or of as many as there
-    /// are to replay: no more than `LONGEST_REPLAY_TICKS`, all of a shorter
-    /// run, and what was flown since a restored run was taken up again.
-    /// `None`: nothing is on record.
-    pub fn last(recorder: &Recorder, ticks: usize) -> Option<Replay> {
-        let span = ticks.min(LONGEST_REPLAY_TICKS);
-        let earliest = recorder.earliest_tick()?;
-        let first = recorder.ticks().saturating_sub(span).max(earliest);
-        let state = recorder.state_before(first)?;
-        Some(Replay {
-            recorder: recorder.clone(),
-            state,
-            first,
-            next: first,
-            paid: 1.0,
-            steps: 0,
-        })
-    }
-
-    /// Lets one tick of the clock pass. At full speed that flies one tick of
-    /// the run, and what happened in it is returned, for sounds and effects;
-    /// in slow motion most steps fly none.
-    pub fn step(&mut self) -> Option<Vec<Event>> {
-        let input = self.recorder.input(self.next)?;
-        self.steps += 1;
-        self.paid += self.speed();
-        if self.paid <= 1.0 {
-            return None;
-        }
-        self.paid -= 1.0;
-        self.next += 1;
-        Some(step(&mut self.state, &input))
-    }
-
-    /// The run as it was at the tick the replay has reached: draw this.
-    pub fn state(&self) -> &State {
-        &self.state
-    }
-
-    /// How far the replay's moment is from the tick before last to the last one
-    /// flown, 0 to 1.
-    pub fn share(&self) -> f64 {
-        self.paid
-    }
-
-    /// How far along the replay is, from 0 to 1.
-    pub fn progress(&self) -> f32 {
-        let ticks = self.recorder.ticks() - self.first;
-        (self.next - self.first) as f32 / ticks as f32
-    }
-
-    /// How fast the replay is flying now: 1 is full speed, and near a big
-    /// moment it eases down to about a third. Effects and sounds can keep time
-    /// with it.
-    pub fn speed(&self) -> f64 {
-        speed_near(self.recorder.big_moments(), self.next)
-    }
-
-    /// The replay has shown the run's last tick.
-    pub fn finished(&self) -> bool {
-        self.next == self.recorder.ticks()
-    }
-
     /// Whether a wing beat should take the replay over now: not in its first
     /// half second, and not once it has finished.
     pub fn open_to_take_over(&self) -> bool {
@@ -112,29 +138,6 @@ impl Replay {
         recorder.wind_back(next, &state);
         SecondChance { state, recorder }
     }
-}
-
-/// The replay starts to slow this many ticks before a big moment...
-const TICKS_BEFORE: f64 = 20.0;
-/// ...and is back to full speed this many ticks after it.
-const TICKS_AFTER: f64 = 16.0;
-/// The slowest a replay flies: about a third of full speed.
-const SLOWEST: f64 = 0.34;
-/// How sharply it slows: the slowest speed is held for the middle of the slow
-/// stretch.
-const EASE_STEEPNESS: f64 = 2.2;
-
-/// The replay's speed at `tick`: it eases down to `SLOWEST` as a big moment
-/// comes, and back up after it.
-fn speed_near(big_moments: &[usize], tick: usize) -> f64 {
-    let slowed_by = |moment: &usize| {
-        let until = *moment as f64 - tick as f64;
-        let stretch = if until > 0.0 { TICKS_BEFORE } else { TICKS_AFTER };
-        // 1 at the moment itself, and 0 where the slow stretch begins or ends.
-        let nearness = (1.0 - until.abs() / stretch).max(0.0);
-        1.0 - (1.0 - SLOWEST) * (nearness * EASE_STEEPNESS).min(1.0)
-    };
-    big_moments.iter().map(slowed_by).fold(1.0, f64::min)
 }
 
 #[cfg(test)]

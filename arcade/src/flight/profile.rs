@@ -1,23 +1,9 @@
 //! The profile of a flight: where the bird was from moment to moment, and what
 //! befell it on the way.
-use std::ops::Range;
-
 use crate::sim::event::Event;
 use crate::sim::rules::BIRD;
 use crate::sim::{State, tower};
-
-/// Subpixels to a pixel of the world.
-const PIXEL: f32 = 256.0;
-
-/// Something that happened to the bird.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mark {
-    /// It took one of the six rings of a round.
-    Ring,
-    /// It took the gold ring, which ended a round.
-    Gold,
-    Fall,
-}
+use std::ops::Range;
 
 /// A profile grows a tick at a time. Its moments are shares of the flight so
 /// far, from 0 to 1.
@@ -28,6 +14,25 @@ pub struct Profile {
     path: Vec<[f32; 2]>,
     /// By the tick they were made in.
     marks: Vec<(usize, Mark)>,
+}
+
+/// Something that happened to the bird.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mark {
+    /// It took one of the six rings of a round.
+    Ring,
+    /// It took the gold ring, which ended a round.
+    Gold,
+    /// It lost a life.
+    Fall,
+}
+
+/// A mark with its place on the line of the climb.
+pub struct Marked {
+    pub moment: f32,
+    /// How high the bird was: 0 on the floor of the tower, 1 at the moon.
+    pub height: f32,
+    pub mark: Mark,
 }
 
 impl Profile {
@@ -69,11 +74,13 @@ impl Profile {
         (lowest.min(highest), highest)
     }
 
-    /// Every mark: its moment, how high the bird was, and what it is.
-    pub fn marks(&self) -> impl Iterator<Item = (f32, f32, Mark)> {
+    /// Every mark, in the order in which they were made.
+    pub fn marks(&self) -> impl Iterator<Item = Marked> {
         let ticks = self.ticks() as f32;
-        self.marks.iter().map(move |(tick, mark)| {
-            (*tick as f32 / ticks, height(&self.path[*tick]), *mark)
+        self.marks.iter().map(move |(tick, mark)| Marked {
+            moment: *tick as f32 / ticks,
+            height: height(&self.path[*tick]),
+            mark: *mark,
         })
     }
 
@@ -103,6 +110,9 @@ impl Mark {
         }
     }
 }
+
+/// Subpixels to a pixel of the world.
+const PIXEL: f32 = 256.0;
 
 /// The middle of the player's bird.
 fn middle(state: &State) -> [f32; 2] {
@@ -158,14 +168,13 @@ mod tests {
             State::new(11).lives - state.lives
         );
         let moments: Vec<f32> =
-            profile.marks().map(|(moment, ..)| moment).collect();
+            profile.marks().map(|marked| marked.moment).collect();
         assert!(
             moments.is_sorted()
                 && moments.iter().all(|moment| (0.0..=1.0).contains(moment))
         );
-        let (_, height, last) =
-            profile.marks().last().expect("six rings and a gold one");
-        assert!(last == Mark::Gold && height > 0.9);
+        let last = profile.marks().last().expect("six rings and a gold one");
+        assert!(last.mark == Mark::Gold && last.height > 0.9);
     }
 
     #[test]

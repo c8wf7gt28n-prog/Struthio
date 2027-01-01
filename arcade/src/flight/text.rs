@@ -24,7 +24,6 @@ use crate::fingerprint::fingerprint;
 use crate::sim::Input;
 use crate::sim::state::{Flap, Side};
 use std::fmt;
-use std::iter::Peekable;
 use std::str::{Chars, FromStr};
 
 /// The form's name and its version.
@@ -149,7 +148,7 @@ fn runs_of(inputs: &[u8]) -> String {
 /// Reads the runs of a flight of exactly `ticks` ticks.
 fn read_runs(runs: &str, ticks: usize) -> Option<Vec<u8>> {
     let mut inputs = Vec::with_capacity(ticks);
-    let mut runs = runs.chars().peekable();
+    let mut runs = runs.chars();
     while let Some(first) = runs.next() {
         let (dart, letter) = match first {
             DART_LEFT => (Some(Side::Left), runs.next()?),
@@ -168,15 +167,15 @@ fn read_runs(runs: &str, ticks: usize) -> Option<Vec<u8>> {
 }
 
 /// How many ticks a run lasts. One that lasts a single tick does not say so.
-fn read_count(runs: &mut Peekable<Chars>) -> Option<usize> {
-    let mut digits = String::new();
-    while let Some(digit) = runs.next_if(char::is_ascii_digit) {
-        digits.push(digit);
-    }
-    match digits.as_str() {
+fn read_count(runs: &mut Chars) -> Option<usize> {
+    let text = runs.as_str();
+    let end = text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len());
+    let (digits, rest) = text.split_at(end);
+    *runs = rest.chars();
+    match digits {
         "" => Some(1),
         "0" | "1" => None,
-        digits => number(digits).ok(),
+        _ => number(digits).ok(),
     }
 }
 
