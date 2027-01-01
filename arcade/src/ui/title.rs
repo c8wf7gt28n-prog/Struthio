@@ -2,8 +2,8 @@
 //! panel with the choices.
 //!
 //! The paint is still. What moves is light laid over it: a gleam that runs
-//! across the name every few seconds, the stars on the name and between the
-//! lances, and the glow of the ring.
+//! across the name every few seconds, the stars on the name and at the tip of
+//! the lance, and the glow of the nearest ring.
 use super::card::{Card, Choice, Tone};
 use super::palette::{CYAN, WHITE};
 use super::{plate, trim};
@@ -25,7 +25,7 @@ const SHALLOWEST_PANEL: i32 = 296;
 pub(super) const WAKING: &str = "WAKING THE BIRDS";
 
 /// The rows of the box the name is painted on.
-const NAME: std::ops::Range<usize> = 64..290;
+const NAME: std::ops::Range<usize> = 30..232;
 /// The gleam crosses the name every so many seconds, at this many frame pixels a second. It is this wide,
 /// and leans a column to the left for every two rows down.
 const GLEAM_EVERY: f64 = 6.0;
@@ -45,10 +45,10 @@ struct Lamp {
 }
 
 const LAMPS: [Lamp; 4] = [
-    Lamp { at: (382, 80), reach: 57, colour: WHITE, breath: 3.7, dim: 0.05, bright: 0.55 },
-    Lamp { at: (382, 225), reach: 66, colour: WHITE, breath: 2.9, dim: 0.10, bright: 0.60 },
-    Lamp { at: (493, 567), reach: 74, colour: 0xFFFF_D9A0, breath: 1.3, dim: 0.15, bright: 0.80 },
-    Lamp { at: (111, 726), reach: 127, colour: CYAN, breath: 4.6, dim: 0.10, bright: 0.45 },
+    Lamp { at: (383, 47), reach: 57, colour: WHITE, breath: 3.7, dim: 0.05, bright: 0.55 },
+    Lamp { at: (383, 174), reach: 66, colour: WHITE, breath: 2.9, dim: 0.10, bright: 0.60 },
+    Lamp { at: (742, 339), reach: 74, colour: 0xFFFF_D9A0, breath: 1.3, dim: 0.15, bright: 0.80 },
+    Lamp { at: (213, 999), reach: 127, colour: CYAN, breath: 4.6, dim: 0.10, bright: 0.45 },
 ];
 
 /// The moment of the title being drawn.
