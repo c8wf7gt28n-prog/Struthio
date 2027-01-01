@@ -153,10 +153,12 @@ mod tests {
 
     #[test]
     fn a_beat_of_two_spends_both_presses_so_a_third_wing_starts_afresh() {
-        let mut thumbs = thumbs();
-        assert!(!thumbs.join(LEFT, 0.0, false));
-        assert!(thumbs.join(RIGHT, 10.0, false));
-        assert!(!thumbs.join(LEFT, 20.0, false));
+        for third in [LEFT, RIGHT] {
+            let mut thumbs = thumbs();
+            assert!(!thumbs.join(LEFT, 0.0, false));
+            assert!(thumbs.join(RIGHT, 10.0, false));
+            assert!(!thumbs.join(third, 20.0, false));
+        }
     }
 
     #[test]
