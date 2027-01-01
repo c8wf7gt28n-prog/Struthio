@@ -1,4 +1,4 @@
-//! Plain shapes: filled and shaded rectangles, and outlines.
+//! Plain shapes: filled, shaded and rounded rectangles, and outlines.
 use super::brush::covered;
 use super::colour::{alpha, mix, over, scaled};
 use super::plane::{from_to, length_of};
@@ -59,18 +59,20 @@ impl Surface {
             ];
             length_of(from_to(nearest, [x, y])) - radius as f32
         };
-        self.fill(Rect::new(area.x, inner.y, area.w, inner.h), colour);
-        for y in [area.y, inner.bottom()] {
+        let (left, right) = (area.x, inner.right());
+        let (top, foot) = (area.y, inner.bottom());
+        self.fill(Rect::new(left, inner.y, area.w, inner.h), colour);
+        for y in [top, foot] {
             self.fill(Rect::new(inner.x, y, inner.w, radius), colour);
-            for x in [area.x, inner.right()] {
-                let corner = Rect::new(x, y, radius, radius);
-                self.for_each_within(corner, |at, pixel| {
-                    let outside = outside(at);
-                    if outside < 0.5 {
-                        *pixel = mix(ground, colour, covered(outside));
-                    }
-                });
-            }
+        }
+        for (x, y) in [(left, top), (right, top), (left, foot), (right, foot)] {
+            let corner = Rect::new(x, y, radius, radius);
+            self.for_each_within(corner, |at, pixel| {
+                let outside = outside(at);
+                if outside < 0.5 {
+                    *pixel = mix(ground, colour, covered(outside));
+                }
+            });
         }
     }
 
