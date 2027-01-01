@@ -122,7 +122,7 @@ For 2.3, two new AI-generated illustrations carry the cast into the Rival Rush l
 
 The 2.2 title, share picture, application icons, cast portraits, six background paintings and film illustrations use AI-generated artwork directed from the original game designs. The supervising visual idea was a bright miniature store seen from the scale of a pigeon, moving from blue morning sky to the warm light of the seed pallet. The title illustration and cast portraits also supply menu and ending art.
 
-The retail objects and foreground cutouts remain in use. The game draws egg and Spark effects, material highlights and foreground lighting. The illustrated field manual and boss cards use the existing portrait artwork.
+The retail objects and foreground cutouts remain in use. In 6.2 the stands and effects (`assets/art/arena/decks.webp` and `fx.webp`) are the same pictures with their dark outlines recolored from the color beside each line and their highlights softened, to match the painted birds and rooms. The game draws egg and Spark effects, material highlights and foreground lighting. The illustrated field manual and boss cards use the existing portrait artwork.
 
 Wings Above the Plaza uses the project's supplied stereo recording. This version adjusts dynamics, level and peak headroom. In-game sound effects use the local synthesizer and presentation stage.
 

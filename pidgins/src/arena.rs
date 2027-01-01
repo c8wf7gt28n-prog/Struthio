@@ -12,7 +12,7 @@ mod sheets;
 mod sparks;
 mod trail;
 use super::*;
-use crate::art::Pose;
+use crate::art::{Light, Pose};
 use crate::sim::{
     Body, Class, Event, Lava, Life, Motion, Perch, Pilot, Rival, Shell, Showdown, State,
 };

@@ -19,6 +19,12 @@ pub struct Light {
 }
 
 impl Light {
+    /// What becomes of white in this light: as much of `tone` as the thing
+    /// it falls on takes up.
+    pub fn falling(tone: Color, taken: f32) -> Color {
+        let mix = |level: f32| 1. + (level - 1.) * taken;
+        Color::new(mix(tone.r), mix(tone.g), mix(tone.b), 1.)
+    }
     /// The sky of a painting is its top third. The light is sunlight with
     /// a quarter of that sky in it, and the shade is the whole painting at
     /// dusk.
@@ -328,7 +334,7 @@ impl Art {
         )
     }
     /// The light of the room whose plates are up.
-    fn light(&self) -> Light {
+    pub fn light(&self) -> Light {
         self.background.borrow().2
     }
     /// One of the flock in a room.

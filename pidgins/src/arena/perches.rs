@@ -56,6 +56,13 @@ impl View<'_> {
         let depth = (uv.h - cap) / 3. * (1. - spring * 0.15);
         let t = self.t;
         let seed = deck.seed;
+        // A perch stands in the light the birds fly in: sun on its top, and
+        // the room's shade on its front.
+        let light = self.art.light();
+        let (sunlit, shaded) = (
+            Light::falling(light.above, 0.35),
+            Light::falling(light.below, 0.08),
+        );
         for shift in [-256., 0., 256.] {
             let x = box_.x + shift;
             if x + w <= 0. || x >= 256. {
@@ -68,14 +75,14 @@ impl View<'_> {
                 Rect::new(uv.x, uv.y, uv.w, cap),
                 Rect::new(x, y - rise, w, rise + 0.08),
                 0.,
-                WHITE,
+                sunlit,
             );
             self.sprite(
                 &self.arena.decks.sheet,
                 Rect::new(uv.x, uv.y + cap, uv.w, uv.h - cap),
                 Rect::new(x, y, w, depth),
                 0.,
-                WHITE,
+                shaded,
             );
             for &[q, j, r] in &deck.rotors {
                 let cx = x + w * q / 100.;
