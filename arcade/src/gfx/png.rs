@@ -1,6 +1,7 @@
-//! Writing a surface as a PNG file, for previews, tests and keepsakes. The
-//! pixels are stored, not squeezed: the files are large and the code is small.
-use super::surface::Surface;
+//! Writing a surface as a PNG file, for the programs in `examples` that save
+//! pictures of the game's art. The pixels are stored, not squeezed: the files
+//! are large and the code is small.
+use super::Surface;
 
 const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 /// Eight bits a channel, red green blue alpha, no interlace.

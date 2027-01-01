@@ -93,8 +93,8 @@ impl Surface {
         }
     }
 
-    /// Stamps `picture` stretched or squeezed to fill `onto`, taking for each
-    /// pixel the nearest one of the picture.
+    /// Stamps `picture` stretched or squeezed to fill `onto`. Each pixel is
+    /// given the one of the picture that its top-left corner falls on.
     pub fn stamp_stretched(
         &mut self,
         picture: &Surface,
@@ -104,7 +104,8 @@ impl Surface {
         let Rect { w, h, .. } = picture.bounds();
         let column = |x: i32| {
             let across = (x - onto.x) * w / onto.w;
-            (if how.mirror { w - 1 - across } else { across }) as usize
+            let across = if how.mirror { w - 1 - across } else { across };
+            across as usize
         };
         let seen = onto.intersection(self.bounds());
         for (y, run) in self.runs_within(seen) {

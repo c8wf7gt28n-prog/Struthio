@@ -142,7 +142,7 @@ impl Surface {
 
     /// Visits every pixel that lies inside `area`, and says where its middle
     /// is.
-    pub fn for_each_within(
+    pub(super) fn for_each_within(
         &mut self,
         area: Rect,
         mut visit: impl FnMut(Point, &mut Pixel),

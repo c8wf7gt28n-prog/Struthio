@@ -22,14 +22,14 @@ impl Surface {
         let kept = pixels.len() - moved;
         if down > 0 {
             pixels.copy_within(..kept, moved);
-            (0..moved).step_by(width).for_each(|bare| {
-                pixels.copy_within(moved..moved + width, bare)
-            });
+            for bare in (0..moved).step_by(width) {
+                pixels.copy_within(moved..moved + width, bare);
+            }
         } else if down < 0 {
             pixels.copy_within(moved.., 0);
-            (kept..kept + moved)
-                .step_by(width)
-                .for_each(|bare| pixels.copy_within(kept - width..kept, bare));
+            for bare in (kept..pixels.len()).step_by(width) {
+                pixels.copy_within(kept - width..kept, bare);
+            }
         }
     }
 }

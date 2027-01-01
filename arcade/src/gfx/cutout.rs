@@ -44,10 +44,9 @@ struct Stretch {
     cover: Cover,
 }
 
-/// How much paint covers of what lies beneath it.
+/// How paint covers what lies beneath it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Cover {
-    Clear,
     Soft,
     Solid,
 }
@@ -176,7 +175,7 @@ impl Cutout {
             };
             let how = match stretch.cover {
                 Cover::Solid => how.of_solid_paint(),
-                _ => how,
+                Cover::Soft => how,
             };
             how.lay(paint, &mut onto[at..][..shown.len()]);
         }
@@ -223,34 +222,34 @@ const SHORTEST_SOLID: usize = 16;
 fn outline(row: &[Pixel]) -> Vec<(Range<usize>, Cover)> {
     let mut outline: Vec<(Range<usize>, Cover)> = Vec::new();
     let mut from = 0;
-    for alike in row.chunk_by(|left, right| cover(*left) == cover(*right)) {
+    for alike in row.chunk_by(|a, b| cover_of(*a) == cover_of(*b)) {
         let columns = from..from + alike.len();
         from = columns.end;
-        match cover(alike[0]) {
-            Cover::Clear => {}
-            Cover::Solid if alike.len() >= SHORTEST_SOLID => {
-                outline.push((columns, Cover::Solid));
-            }
-            Cover::Solid | Cover::Soft => match outline.last_mut() {
-                // Soft paint joins the soft paint before it, across a narrow
-                // gap if need be.
-                Some((last, Cover::Soft))
-                    if columns.start - last.end < NARROWEST_GAP =>
-                {
-                    last.end = columns.end;
-                }
-                _ => outline.push((columns, Cover::Soft)),
-            },
+        let cover = match cover_of(alike[0]) {
+            None => continue,
+            Some(Cover::Solid) if alike.len() >= SHORTEST_SOLID => Cover::Solid,
+            Some(_) => Cover::Soft,
+        };
+        // Soft paint joins the soft paint before it, across a narrow gap if
+        // need be.
+        if cover == Cover::Soft
+            && let Some((last, Cover::Soft)) = outline.last_mut()
+            && columns.start - last.end < NARROWEST_GAP
+        {
+            last.end = columns.end;
+        } else {
+            outline.push((columns, cover));
         }
     }
     outline
 }
 
-fn cover(pixel: Pixel) -> Cover {
+/// How a pixel covers what lies beneath it, if there is any paint in it.
+fn cover_of(pixel: Pixel) -> Option<Cover> {
     match pixel {
-        CLEAR => Cover::Clear,
-        _ if alpha(pixel) == 255 => Cover::Solid,
-        _ => Cover::Soft,
+        CLEAR => None,
+        _ if alpha(pixel) == 255 => Some(Cover::Solid),
+        _ => Some(Cover::Soft),
     }
 }
 

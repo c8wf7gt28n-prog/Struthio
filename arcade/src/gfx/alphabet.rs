@@ -250,8 +250,18 @@ pub fn place_of(character: char) -> Option<usize> {
     LETTERS.iter().position(|letter| letter.character == capital)
 }
 
+/// How much further apart than others two letters stand to look evenly spaced,
+/// in units of the skeleton. Where one letter leaves room the other one is let
+/// in.
+pub fn apart(left: char, right: char) -> f32 {
+    match (Flank::right(left), Flank::left(right)) {
+        (Flank::RoomAbove, Flank::RoomBelow)
+        | (Flank::RoomBelow, Flank::RoomAbove) => -3.0,
+        (ends, begins) => ends.room() + begins.room(),
+    }
+}
+
 /// What a letter is like on one side, to the letter beside it.
-#[derive(Clone, Copy, PartialEq, Eq)]
 enum Flank {
     Upright,
     Round,
@@ -262,36 +272,40 @@ enum Flank {
     Other,
 }
 
-/// How much further apart than others two letters stand to look evenly spaced,
-/// in units of the skeleton. Two upright strokes need the most room between
-/// them, and where one letter leaves room the other one is let in.
-pub fn apart(left: char, right: char) -> f32 {
-    use Flank::*;
-    let own = |flank| match flank {
-        Upright => 0.5,
-        Round => -0.2,
-        RoomAbove | RoomBelow => -0.25,
-        Other => 0.0,
-    };
-    let ends = match left.to_ascii_uppercase() {
-        'H' | 'I' | 'J' | 'M' | 'N' | 'U' => Upright,
-        'B' | 'C' | 'D' | 'E' | 'G' | 'K' | 'O' | 'Q' | 'R' | 'S' | 'X'
-        | 'Z' => Round,
-        'A' | 'L' => RoomAbove,
-        'F' | 'P' | 'T' | 'V' | 'W' | 'Y' => RoomBelow,
-        _ => Other,
-    };
-    let begins = match right.to_ascii_uppercase() {
-        'B' | 'D' | 'F' | 'H' | 'I' | 'K' | 'L' | 'M' | 'N' | 'P' | 'R'
-        | 'U' => Upright,
-        'C' | 'E' | 'G' | 'O' | 'Q' | 'S' | 'X' | 'Z' => Round,
-        'A' | 'J' => RoomAbove,
-        'T' | 'V' | 'W' | 'Y' => RoomBelow,
-        _ => Other,
-    };
-    match (ends, begins) {
-        (RoomAbove, RoomBelow) | (RoomBelow, RoomAbove) => -3.0,
-        _ => own(ends) + own(begins),
+impl Flank {
+    /// The right side of a letter.
+    fn right(letter: char) -> Flank {
+        match letter.to_ascii_uppercase() {
+            'H' | 'I' | 'J' | 'M' | 'N' | 'U' => Flank::Upright,
+            'B' | 'C' | 'D' | 'E' | 'G' | 'K' | 'O' | 'Q' | 'R' | 'S' | 'X'
+            | 'Z' => Flank::Round,
+            'A' | 'L' => Flank::RoomAbove,
+            'F' | 'P' | 'T' | 'V' | 'W' | 'Y' => Flank::RoomBelow,
+            _ => Flank::Other,
+        }
+    }
+
+    /// The left side of a letter.
+    fn left(letter: char) -> Flank {
+        match letter.to_ascii_uppercase() {
+            'B' | 'D' | 'F' | 'H' | 'I' | 'K' | 'L' | 'M' | 'N' | 'P' | 'R'
+            | 'U' => Flank::Upright,
+            'C' | 'E' | 'G' | 'O' | 'Q' | 'S' | 'X' | 'Z' => Flank::Round,
+            'A' | 'J' => Flank::RoomAbove,
+            'T' | 'V' | 'W' | 'Y' => Flank::RoomBelow,
+            _ => Flank::Other,
+        }
+    }
+
+    /// Its half of the room between two letters, more than others get or less.
+    /// Two upright strokes need the most.
+    fn room(self) -> f32 {
+        match self {
+            Flank::Upright => 0.5,
+            Flank::Round => -0.2,
+            Flank::RoomAbove | Flank::RoomBelow => -0.25,
+            Flank::Other => 0.0,
+        }
     }
 }
 

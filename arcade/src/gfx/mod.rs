@@ -4,7 +4,8 @@
 //! memory, and the game composes it with these few tools: `stamp` lays one
 //! picture on another (a sprite, a layer, a light), `lay` does the same
 //! faster for a picture that knows its outline, `fill` and `shade` paint
-//! rectangles, and `write` sets text in the lettering of the game's box.
+//! rectangles, `glow` and its like add light, and `write` sets text in the
+//! lettering of the game's box.
 //!
 //! ```
 //! use struthio::gfx::colour::{BLACK, WHITE, rgb};
@@ -32,7 +33,7 @@ mod stamp;
 mod brush;
 mod lamp;
 mod light;
-pub mod plane;
+pub(crate) mod plane;
 mod shape;
 
 // Words.

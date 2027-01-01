@@ -83,6 +83,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_rectangle_around_points_holds_whole_pixels_and_what_is_to_spare() {
+        let points = [[3.5, 10.0], [1.2, 12.5], [2.0, 11.0]];
+        assert_eq!(Rect::around(&points, 0.0), Rect::new(1, 10, 3, 3));
+        assert_eq!(Rect::around(&points, 1.0), Rect::new(0, 9, 5, 5));
+        assert_eq!(Rect::around(&points[..1], 0.5), Rect::new(3, 9, 1, 2));
+    }
+
+    #[test]
     fn rectangles_share_what_overlaps_and_nothing_otherwise() {
         let a = Rect::new(0, 0, 10, 10);
         assert_eq!(

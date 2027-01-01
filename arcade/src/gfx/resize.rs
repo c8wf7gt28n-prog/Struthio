@@ -48,8 +48,9 @@ impl Surface {
 /// For each of `to` new pixels, laid along a line of `from` old ones, the
 /// shares of those it covers.
 fn shares(from: usize, to: usize) -> Vec<Vec<Share>> {
+    // So many old pixels go to a new one.
     let step = from as f32 / to as f32;
-    let shares = |new: usize| {
+    let shares_of = |new: usize| {
         let (start, end) = (new as f32 * step, (new + 1) as f32 * step);
         let first = start as usize;
         let last = (end.ceil() as usize).max(first + 1).min(from);
@@ -59,7 +60,7 @@ fn shares(from: usize, to: usize) -> Vec<Vec<Share>> {
         };
         (first..last).map(share).collect()
     };
-    (0..to).map(shares).collect()
+    (0..to).map(shares_of).collect()
 }
 
 /// A row of new pixels, each blended of the old ones that it covers.

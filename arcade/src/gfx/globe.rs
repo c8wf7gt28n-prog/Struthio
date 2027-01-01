@@ -112,6 +112,7 @@ const LIGHT_FROM: [f32; 2] = [FRAC_1_SQRT_2, -FRAC_1_SQRT_2];
 /// the line around it.
 fn light(radius: f32) -> Surface {
     let side = 2 * (radius.ceil() as usize + AROUND);
+    // The line is a pixel thicker for every seventy of radius.
     let thick = 1.2 + radius / 70.0;
     Surface::painted_from_the_middle(side, |[right, down]| {
         let away = (right * right + down * down).sqrt();
@@ -133,6 +134,8 @@ const SHINE: f32 = 0.26;
 const SHINE_COLOUR: u32 = 0x3C78D2;
 
 fn shading(towards: f32) -> Pixel {
+    // Dusk begins just inside the near side, slowly, and is as deep as it gets
+    // just inside the far one.
     let dusk = DUSK * (0.5 - 0.55 * towards).clamp(0.0, 1.0).powf(1.4);
     let shine = SHINE * towards.max(0.0).powi(3);
     over(rgba(0x000000, share(dusk)), rgba(SHINE_COLOUR, share(shine)))

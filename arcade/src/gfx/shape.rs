@@ -2,21 +2,24 @@
 use super::brush::covered;
 use super::colour::{alpha, mix, over, scaled};
 use super::plane::{from_to, length_of};
-use super::{Pixel, Rect, Surface};
+use super::{Pixel, Point, Rect, Surface};
 
 impl Surface {
     /// Fills a rectangle. A solid colour replaces what was there; a
     /// translucent one is laid over it.
     pub fn fill(&mut self, area: Rect, colour: Pixel) {
-        self.runs_within(area).for_each(|(_, run)| paint(run, colour));
+        for (_, run) in self.runs_within(area) {
+            paint(run, colour);
+        }
     }
 
     /// Fills a rectangle with a colour that runs from `top` to `bottom`.
     pub fn shade(&mut self, area: Rect, top: Pixel, bottom: Pixel) {
         let last = (area.h - 1).max(1);
-        self.runs_within(area).for_each(|(y, run)| {
-            paint(run, mix(top, bottom, ((y - area.y) * 255 / last) as u32))
-        });
+        for (y, run) in self.runs_within(area) {
+            let along = (y - area.y) * 255 / last;
+            paint(run, mix(top, bottom, along as u32));
+        }
     }
 
     /// Lays a solid colour over a rectangle, as thickly as `cover` says for how
@@ -28,10 +31,10 @@ impl Surface {
         cover: impl Fn(f32) -> f32,
     ) {
         let last = (area.h - 1).max(1) as f32;
-        self.runs_within(area).for_each(|(y, run)| {
+        for (y, run) in self.runs_within(area) {
             let cover = cover((y - area.y) as f32 / last);
             paint(run, scaled(colour, (cover * 255.0) as u32));
-        });
+        }
     }
 
     /// Fills a rectangle with a solid colour, and makes its corners quarters of
@@ -47,20 +50,22 @@ impl Surface {
         ground: Pixel,
     ) {
         let radius = radius.min(area.w / 2).min(area.h / 2).max(0);
-        // What is to be filled is all that lies within `radius` of this.
+        // What is filled is all that lies within `radius` of this.
         let inner = area.grown(-radius);
+        let outside = |[x, y]: Point| {
+            let nearest = [
+                x.clamp(inner.x as f32, inner.right() as f32),
+                y.clamp(inner.y as f32, inner.bottom() as f32),
+            ];
+            length_of(from_to(nearest, [x, y])) - radius as f32
+        };
         self.fill(Rect::new(area.x, inner.y, area.w, inner.h), colour);
         for y in [area.y, inner.bottom()] {
             self.fill(Rect::new(inner.x, y, inner.w, radius), colour);
             for x in [area.x, inner.right()] {
                 let corner = Rect::new(x, y, radius, radius);
-                self.for_each_within(corner, |[x, y], pixel| {
-                    let nearest = [
-                        x.clamp(inner.x as f32, inner.right() as f32),
-                        y.clamp(inner.y as f32, inner.bottom() as f32),
-                    ];
-                    let outside =
-                        length_of(from_to(nearest, [x, y])) - radius as f32;
+                self.for_each_within(corner, |at, pixel| {
+                    let outside = outside(at);
                     if outside < 0.5 {
                         *pixel = mix(ground, colour, covered(outside));
                     }

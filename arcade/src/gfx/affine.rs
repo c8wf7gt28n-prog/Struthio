@@ -71,6 +71,7 @@ impl Affine {
     /// cannot be undone; what comes back then lies nowhere near anything.
     pub fn undone(&self) -> Affine {
         let Affine { right: [a, b], down: [c, d], .. } = *self;
+        // So many pixels become of one.
         let size = a * d - b * c;
         let back = Affine {
             right: [d / size, -b / size],
