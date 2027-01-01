@@ -2,8 +2,8 @@
 //! writes what happened into the inbox, asks for a frame, copies the picture
 //! to a canvas, and reads what the game asks of it from the outbox.
 //!
-//! The module imports nothing, so it starts with an empty import object, and
-//! there is no graphics card anywhere on the path: a frame is bytes in memory.
+//! The module imports nothing: all it can do is answer. There is no graphics
+//! card anywhere on the path either: a frame is bytes in memory.
 //!
 //! | The page calls              | and the game                                              |
 //! |-----------------------------|-----------------------------------------------------------|

@@ -24,7 +24,8 @@ pub trait Game {
 pub struct Frame<'a> {
     pub picture: &'a Surface,
     /// How many rows, from the top, may differ from the last frame's: the rest
-    /// need not be shown again. All of them, if the last was not as tall.
+    /// need not be shown again. All of them, if the frame is taller or shorter
+    /// than the last.
     pub fresh_rows: usize,
 }
 
