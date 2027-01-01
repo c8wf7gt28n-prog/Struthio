@@ -10,7 +10,7 @@ fn bank_order_matches_runtime() {
     }
     assert_eq!(
         Bank::Flight.poses(),
-        (0..67).enumerate().collect::<Vec<_>>()
+        (0..DRAWINGS).enumerate().collect::<Vec<_>>()
     );
     // The films ask for a speaker's face by its place in the gallery, so no
     // bird may lack one.
@@ -18,13 +18,15 @@ fn bank_order_matches_runtime() {
         Bank::Face.poses(),
         GALLERY.into_iter().enumerate().collect::<Vec<_>>()
     );
-    assert_eq!((CAST.len() * 67, CAST.len() * GALLERY.len()), (670, 140));
+    assert_eq!(
+        (CAST.len() * DRAWINGS as usize, CAST.len() * GALLERY.len()),
+        (710, 140)
+    );
 }
 
 fn cell(studio: &mut Studio, role: Role, frame: i32) -> Vec<u8> {
     studio.clear();
-    let mut bird = Bird::new(role, frame);
-    let bytes = bird.cell(studio, 2);
+    let bytes = rig::cell(role, frame, studio, 2);
     assert_eq!(bytes.len(), 192 * 192 * 4);
     for (i, pixel) in bytes.chunks_exact(4).enumerate() {
         if matches!(i % 192, 0 | 191) || matches!(i / 192, 0 | 191) {
@@ -98,13 +100,13 @@ fn every_pose_fits_its_cell_and_keeps_its_contacts() {
     // Pidgin's own head. They too must stay clear of the cell's edge.
     let mut studio = Studio::new(8);
     for role in CAST {
-        for frame in 0..67 {
+        for frame in 0..DRAWINGS {
             let art = cell(&mut studio, role, frame);
             let last = art
                 .chunks_exact(4)
                 .rposition(|p| p[3] > 0)
                 .expect("empty painted pose");
-            if Bird::new(role, frame).grounded() {
+            if rig::action(frame).grounded {
                 assert_eq!(
                     last / 192,
                     173,
@@ -152,4 +154,40 @@ fn every_bird_flies_pidgins_strokes() {
             );
         }
     }
+}
+
+#[test]
+fn a_gesture_passes_through_drawings_of_their_own() {
+    // Count the pixels in which two drawings disagree about where the bird
+    // is. A drawing on the way from one pose to another is plainly neither
+    // of them, and has not gone further than the pose it is on its way to.
+    // Of two steps of one gesture the later has left the start further
+    // behind and has the end nearer.
+    let mut studio = Studio::new(8);
+    let mut shape = |drawing| -> Vec<bool> {
+        cell(&mut studio, Pidgin, drawing)
+            .chunks_exact(4)
+            .map(|p| p[3] > 128)
+            .collect()
+    };
+    let apart = |a: &[bool], b: &[bool]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let mut steps = std::collections::BTreeMap::new();
+    for (drawing, (from, to, along)) in (67..).zip(rig::PASSING) {
+        assert!(0. < along && along < 1.);
+        let (start, between, end) = (shape(from), shape(drawing), shape(to));
+        let whole = apart(&start, &end);
+        let (left, right) = (apart(&start, &between), apart(&between, &end));
+        assert!(
+            left.min(right) * 8 > whole && left < whole,
+            "drawing {drawing}: {left} from pose {from}, {right} from pose {to}, {whole} between them"
+        );
+        if let Some((before, after)) = steps.insert((from, to), (left, right)) {
+            assert!(
+                left > before && right < after,
+                "drawing {drawing} does not go on from the one before it"
+            );
+        }
+    }
+    assert_eq!(steps.len(), 3);
+    assert_eq!(rig::DRAWINGS, 67 + 4);
 }

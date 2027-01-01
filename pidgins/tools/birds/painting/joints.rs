@@ -41,8 +41,7 @@ impl<'a> Skeleton<'a> {
             sat((0.99 - p.flap) / 1.89)
         };
         let (angle, origin, seat, scale) = if p.grounded {
-            let bow = if p.frame == 66 { 0.15 } else { 0. };
-            let tilt = -0.596 + 0.46 * p.pitch + 0.18 * p.tilt + 0.24 * p.nod + bow;
+            let tilt = -0.596 + 0.46 * p.pitch + 0.18 * p.tilt + 0.24 * p.nod + p.bow;
             let chest = v3(
                 48. + 1.1 * p.stride,
                 51.24 + 0.28 * p.bob + 11. * (tilt + 0.58).max(0.),
@@ -255,8 +254,8 @@ impl<'a> Skeleton<'a> {
 fn pose_changes_preserve_anatomy() {
     // Check in 3D before projection. Apparent span may decrease when the
     // wing banks away from us, but the humerus must retain its length.
-    for id in 0..67 {
-        let action = Bird::new(Pidgin, id).pilot_action();
+    for id in 0..crate::rig::DRAWINGS {
+        let action = crate::rig::action(id);
         let rig = Skeleton::new(&action);
         for (part, points) in [
             (
@@ -310,7 +309,7 @@ fn wing_landmarks_keep_their_length_as_the_hand_folds() {
     let mut widths = [0.; 24];
     for (i, width) in widths.iter_mut().enumerate() {
         let phase = 2. * PI * i as f64 / 24.;
-        let mut a = Bird::new(Pidgin, 7).pilot_action();
+        let mut a = crate::rig::action(7);
         a.flap = 0.051 + 0.949 * phase.cos();
         a.stride = phase.sin();
         let rig = Skeleton::new(&a);

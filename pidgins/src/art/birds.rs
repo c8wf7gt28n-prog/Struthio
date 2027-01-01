@@ -1,7 +1,7 @@
 //! The flight art is rendered offline into independent role sheets.
 //! Keep only four regular roles, one boss, one extra character and two active
 //! portrait banks resident. The icon grid lets the Book show everyone at once.
-use super::{blit, smooth, texture, Light, Placed, POSES};
+use super::{blit, smooth, stretched, texture, Light, Placed, POSES};
 use ::image::RgbaImage;
 use macroquad::prelude::*;
 use std::cell::RefCell;
@@ -18,12 +18,15 @@ static FLIGHT: [&[u8]; 10] = pages!("flight", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
 static FACE: [&[u8]; 10] = pages!("face", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
 const ICONS: &[u8] = include_bytes!("../../assets/art/birds/icons.webp");
 type Page = (usize, Texture2D);
-/// The drawings in a flight bank.
-const POSE_COUNT: usize = 67;
+/// The drawings in a flight bank: the 57 poses of flight, the ten greetings,
+/// and the four drawings a greeting passes through on its way in and out.
+const POSE_COUNT: usize = 71;
 /// The portraits each bird has: poses 0, 1, 3 and 42, then the ten greetings.
 const PORTRAITS: usize = 14;
 /// The side of a drawing in a bank's halo.
 const HALO: u32 = 96;
+/// How far down its box a standing bird's toes rest, as the studio sets them.
+pub const TOES: f32 = 87. / 96.;
 
 /// What a bird is shown against.
 #[derive(Clone, Copy, PartialEq)]
@@ -79,6 +82,9 @@ pub struct Pose {
     /// radians: it is turned about its chest to carry itself so. Without a
     /// lean a pose is drawn as it was painted.
     pub lean: Option<f32>,
+    /// How much wider and taller than it was painted it is just now, about
+    /// its toes on a perch and about its chest in the air.
+    pub stretch: Vec2,
     /// What its face is doing.
     pub mood: Mood,
 }
@@ -90,6 +96,7 @@ impl Pose {
             frame,
             flip,
             lean: None,
+            stretch: Vec2::ONE,
             mood: Mood::default(),
         }
     }
@@ -120,12 +127,15 @@ pub(super) struct Birds {
     icons: Texture2D,
 }
 
+/// The drawing of a frame. The first 192 frames time the poses of flight,
+/// and every later drawing has a frame of its own.
 fn drawing(frame: usize) -> usize {
+    const OWN: usize = POSE_COUNT - 57;
     if frame < 192 {
         POSES[frame]
     } else {
-        debug_assert!(frame < 202);
-        57 + (frame - 192) % 10
+        debug_assert!(frame < 192 + OWN);
+        57 + (frame - 192) % OWN
     }
 }
 fn cell(index: usize, columns: usize, size: f32) -> Rect {
@@ -326,6 +336,7 @@ impl Birds {
             frame,
             flip,
             lean,
+            stretch,
             mood,
         } = pose;
         // The large title and gallery poses use the full portrait master.
@@ -361,30 +372,36 @@ impl Birds {
             ink.plain(&bank.ink, tint);
             self.faces.draw(role, index, mood, &ink, tint);
         };
-        let Some(Lighting { light, rim, wash }) = setting.lighting() else {
-            return painted();
+        let hold = match lean {
+            Some(_) => about,
+            None => vec2(rect.center().x, rect.y + rect.h * TOES),
         };
-        let lit = |color: Color, strength: f32| Color {
-            a: strength * tint.a,
-            ..color
-        };
-        // Light falls from above and shade gathers below, level on the
-        // glass however the bird is turned. `height` runs from about -0.3
-        // at the top of a bird to 0.3 at its feet.
-        let height = |y: f32| (y - rect.center().y) / side;
-        let fall = |slope: f32, from: f32, strength: f32, color: Color| {
-            move |y: f32| lit(color, strength * smooth(from + height(y) * slope))
-        };
-        // Behind the bird the shade slips down and the glow up, and each
-        // shows along its own side of the outline.
-        halo.slipped(vec2(0.004, 0.026) * side)
-            .graded(&bank.halo, fall(1.7, 0.55, rim.1, light.below));
-        halo.slipped(vec2(-0.004, -0.018) * side)
-            .graded(&bank.halo, fall(-1.7, 0.62, rim.0, light.above));
-        painted();
-        // Across the bird, a little of both.
-        halo.graded(&bank.halo, fall(-2.2, 0.5, wash.0, light.above));
-        halo.graded(&bank.halo, fall(2., 0.45, wash.1, light.below));
+        stretched(hold, stretch, || {
+            let Some(Lighting { light, rim, wash }) = setting.lighting() else {
+                return painted();
+            };
+            let lit = |color: Color, strength: f32| Color {
+                a: strength * tint.a,
+                ..color
+            };
+            // Light falls from above and shade gathers below, level on the
+            // glass however the bird is turned. `height` runs from about
+            // -0.3 at the top of a bird to 0.3 at its feet.
+            let height = |y: f32| (y - rect.center().y) / side;
+            let fall = |slope: f32, from: f32, strength: f32, color: Color| {
+                move |y: f32| lit(color, strength * smooth(from + height(y) * slope))
+            };
+            // Behind the bird the shade slips down and the glow up, and each
+            // shows along its own side of the outline.
+            halo.slipped(vec2(0.004, 0.026) * side)
+                .graded(&bank.halo, fall(1.7, 0.55, rim.1, light.below));
+            halo.slipped(vec2(-0.004, -0.018) * side)
+                .graded(&bank.halo, fall(-1.7, 0.62, rim.0, light.above));
+            painted();
+            // Across the bird, a little of both.
+            halo.graded(&bank.halo, fall(-2.2, 0.5, wash.0, light.above));
+            halo.graded(&bank.halo, fall(2., 0.45, wash.1, light.below));
+        });
     }
     pub fn portrait(&self, role: usize, row: usize, rect: Rect, flip: bool, tint: Color) {
         debug_assert!(role < 10 && row < PORTRAITS);
@@ -425,14 +442,15 @@ mod tests {
     #[test]
     fn spread_wings_do_not_move_the_actor() {
         let r = Rect::new(31., 17., 46., 46.);
-        for id in 0..67 {
+        for id in 0..POSE_COUNT {
             assert!((flight_bounds(id, r).center() - r.center()).length() < 0.001);
         }
         assert_eq!(flight_bounds(0, r), r);
         assert_eq!(flight_bounds(43, r), r);
         assert!((flight_bounds(7, r).w * 0.085 - r.w * 0.1265).abs() < 0.001);
-        // Of the greetings, the four in the air keep the standing scale too.
-        for greeting in 57..67 {
+        // Of the greetings and the drawings between, only the four in the
+        // air are drawn smaller.
+        for greeting in 57..POSE_COUNT {
             assert_eq!(
                 flight_bounds(greeting, r) == r,
                 !(62..=65).contains(&greeting)
@@ -475,8 +493,8 @@ mod tests {
     }
     #[test]
     fn every_gesture_and_flight_drawing_is_addressable() {
-        let mut used = [false; 67];
-        for i in 0..202 {
+        let mut used = [false; POSE_COUNT];
+        for i in 0..206 {
             used[drawing(i)] = true;
         }
         assert!(used.iter().all(|&u| u));
@@ -486,9 +504,10 @@ mod tests {
                 drawing(1),
                 drawing(6),
                 drawing(124),
-                drawing(201)
+                drawing(201),
+                drawing(205)
             ],
-            [0, 1, 3, 42, 66]
+            [0, 1, 3, 42, 66, 70]
         );
     }
     #[test]

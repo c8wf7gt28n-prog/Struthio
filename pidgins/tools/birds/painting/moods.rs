@@ -337,8 +337,8 @@ fn no_pose_covers_the_face() {
     // face would end up under it. The sleeve shows that the measure can
     // see a wing: the near one lies over it in every pose.
     const SLEEVE: [f64; 4] = [340., 330., 440., 430.];
-    for frame in 0..67 {
-        let act = crate::rig::Bird::new(Pidgin, frame).pilot_action();
+    for frame in 0..crate::rig::DRAWINGS {
+        let act = crate::rig::action(frame);
         assert!(act.in_view(FACE) == 1., "pose {frame} covers the face");
         assert!(act.in_view(SLEEVE) < 0.8, "pose {frame} bares the sleeve");
     }

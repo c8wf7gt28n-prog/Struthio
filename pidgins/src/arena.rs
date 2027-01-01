@@ -37,7 +37,7 @@ fn diameter(role: usize) -> f32 {
     }
 }
 fn center_y(feet: f32, size: f32) -> f32 {
-    feet - size * (87. / 96. - 0.5)
+    feet - size * (crate::art::TOES - 0.5)
 }
 
 fn tint(opacity: f32) -> Color {

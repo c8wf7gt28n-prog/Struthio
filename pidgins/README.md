@@ -65,7 +65,7 @@ All 22 finished sheets are in `assets/art/birds`. To try a change, install FFmpe
 cargo xtask birds target/studio
 ```
 
-This generates 670 flight drawings and 140 portraits. Run `cargo xtask birds` without a destination only when you want to replace the in-game sheets.
+This generates 710 flight drawings and 140 portraits. Run `cargo xtask birds` without a destination only when you want to replace the in-game sheets.
 
 ## Project map
 

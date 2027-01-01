@@ -286,6 +286,7 @@ impl View<'_> {
                 frame,
                 flip,
                 lean: free.and_then(|track| track.lean(alpha, self.still)),
+                stretch: free.map_or(Vec2::ONE, |track| track.build(alpha, self.still).into()),
                 mood: free.map_or_else(Mood::default, |track| track.mood(self.still)),
             };
             if pilot.is_some() {

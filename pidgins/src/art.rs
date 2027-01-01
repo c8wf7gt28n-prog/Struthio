@@ -6,7 +6,7 @@ include!("frames.rs");
 mod birds;
 pub mod sky;
 use birds::Setting;
-pub use birds::{Bill, Lids, Mood, Pose};
+pub use birds::{Bill, Lids, Mood, Pose, TOES};
 
 type Plates = (Texture2D, Texture2D);
 
@@ -183,6 +183,24 @@ pub struct Art {
     pub flock: Texture2D,
     background: RefCell<(usize, Plates, Light)>,
     pub map: Vec<Texture2D>,
+}
+/// Draw with everything `by` times as wide and as tall as it would be, about
+/// a point of the glass.
+fn stretched(about: Vec2, by: Vec2, draw: impl FnOnce()) {
+    if by == Vec2::ONE {
+        return draw();
+    }
+    let about = about.extend(0.);
+    let model = Mat4::from_translation(about)
+        * Mat4::from_scale(by.extend(1.))
+        * Mat4::from_translation(-about);
+    // SAFETY: the renderer belongs to the thread that paints, which is this
+    // one, and neither borrow of it outlives its own statement.
+    unsafe { get_internal_gl() }
+        .quad_gl
+        .push_model_matrix(model);
+    draw();
+    unsafe { get_internal_gl() }.quad_gl.pop_model_matrix();
 }
 pub fn blit(tex: &Texture2D, src: Option<Rect>, rect: Rect, flip: bool, tint: Color) {
     draw_texture_ex(

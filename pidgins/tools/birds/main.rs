@@ -9,7 +9,7 @@ mod surface;
 mod vector;
 
 use painting::moods::Moods;
-use rig::Bird;
+use rig::DRAWINGS;
 use std::{env, fs, io, path::PathBuf, thread};
 use studio::Studio;
 use vector::{mix, rgb, sat, v3, V, X, Y, Z};
@@ -94,7 +94,7 @@ impl Bank {
     /// Every bird has every pose, and a portrait of every pose in the gallery.
     fn poses(self) -> Vec<(usize, i32)> {
         match self {
-            Self::Flight => (0..67).enumerate().collect(),
+            Self::Flight => (0..DRAWINGS).enumerate().collect(),
             Self::Face => GALLERY.into_iter().enumerate().collect(),
         }
     }
@@ -114,8 +114,8 @@ impl Bank {
                     let mut studio = Studio::new(samples);
                     for &(index, frame) in tasks {
                         studio.clear();
-                        let mut bird = Bird::new(role, frame);
-                        tx.send((index, bird.cell(&mut studio, scale))).unwrap();
+                        let cell = rig::cell(role, frame, &mut studio, scale);
+                        tx.send((index, cell)).unwrap();
                     }
                 });
             }
@@ -157,15 +157,15 @@ fn main() -> io::Result<()> {
     fs::write(output.join("carriage.json"), carriage())
 }
 
-/// How each of the 67 poses carries the body, for the game to hold a bird
+/// How each drawing carries the body, for the game to hold a bird
 /// steady by its chest and turn it in the air, and to find its face: a row
 /// of the body's turn in radians, the chest's resting place in a cell of
 /// 96, the painting's scale there, and how far the stroke has heaved the
 /// chest down from its rest.
 fn carriage() -> String {
-    let rows: Vec<String> = (0..67)
+    let rows: Vec<String> = (0..DRAWINGS)
         .map(|frame| {
-            let [turn, x, y, scale, heave] = Bird::new(Pidgin, frame).pilot_action().carriage();
+            let [turn, x, y, scale, heave] = rig::action(frame).carriage();
             format!("[{turn:.5},{x:.4},{y:.4},{scale:.4},{heave:.4}]")
         })
         .collect();
@@ -175,8 +175,8 @@ fn carriage() -> String {
 /// Where the pieces of a face lie, for the game to lay them over a drawing:
 /// the sheet's size and detail, the birds it has a row for and how far
 /// apart the rows are, each piece's box on the cover and its place in the
-/// first row, the point of the cover a pose carries, and how far each of
-/// the 67 poses has shut its own lids.
+/// first row, the point of the cover a pose carries, and how far each
+/// drawing has shut its own lids.
 fn moods(sheet: &Moods) -> String {
     let pieces: Vec<String> = painting::moods::PIECES
         .iter()
@@ -200,7 +200,7 @@ fn moods(sheet: &Moods) -> String {
         list(painting::moods::FACES.iter().map(|&role| (role as usize).to_string()).collect()),
         sheet.row,
         pieces.join(",\n"),
-        list((0..67).map(|frame| Bird::new(Pidgin, frame).pilot_action().blink.to_string()).collect()),
+        list((0..DRAWINGS).map(|frame| rig::action(frame).blink.to_string()).collect()),
     )
 }
 

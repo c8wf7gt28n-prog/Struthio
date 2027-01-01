@@ -1,4 +1,5 @@
-//! Bind the 67 authored poses to the ten birds and transform all local
+//! Bind the 67 authored poses to the ten birds, and the drawings between
+//! them that a gesture passes through, and transform all local
 //! surfaces into the same camera space before depth testing.
 use super::*;
 mod costume;
@@ -799,9 +800,9 @@ impl Bird {
             );
         }
     }
-    pub(super) fn pilot_action(&self) -> painting::Action {
+    fn pilot_action(&self) -> painting::Action {
         let pose = &self.pose;
-        let mut action = painting::Action {
+        painting::Action {
             frame: self.frame,
             grounded: pose.ground,
             flap: pose.flap,
@@ -815,22 +816,12 @@ impl Bird {
             tail: pose.tail,
             nod: self.nod,
             blink: if pose.blink { 1. } else { 0. },
-            wave: 0.,
-        };
-        if self.frame == 59 {
-            action.wave = 1.0;
+            wave: if self.frame == 59 { 1. } else { 0. },
+            bow: if self.frame == 66 { 0.15 } else { 0. },
         }
-        action
     }
-    pub(super) fn cell(&mut self, studio: &mut Studio, scale: usize) -> Vec<u8> {
-        if painting::painted(self.role) {
-            // Every bird flies Pidgin's strokes, each from its own plate.
-            return Bird::new(Pidgin, self.frame).pilot_action().draw(
-                self.role,
-                96 * scale,
-                studio.samples() / scale,
-            );
-        }
+    /// The bird as the toy rig models it.
+    fn modelled(&mut self, studio: &mut Studio, scale: usize) -> Vec<u8> {
         self.feet(studio);
         self.tail(studio);
         self.trunk = !self.boss;
@@ -843,4 +834,40 @@ impl Bird {
         self.face(studio);
         studio.paint(self.grounded(), scale)
     }
+}
+
+/// The poses that were authored one by one.
+const AUTHORED: i32 = 67;
+/// The drawings that lie between two authored poses, for a gesture to pass
+/// through on its way in and on its way out: the pose it sets out from, the
+/// one it arrives at, and how far along it is. On a sheet they follow the
+/// authored poses, in this order.
+pub(super) const PASSING: [(i32, i32, f64); 4] = [
+    // A wave of the near wing goes up in two steps,
+    (0, 59, 0.34),
+    (0, 59, 0.72),
+    // a peck and a crouch go down in one.
+    (0, 66, 0.5),
+    (0, 61, 0.5),
+];
+/// Every drawing a bird has in flight.
+pub(super) const DRAWINGS: i32 = AUTHORED + PASSING.len() as i32;
+
+/// What Pidgin does in a drawing, and every other bird after it.
+pub(super) fn action(drawing: i32) -> painting::Action {
+    let authored = |pose| Bird::new(Pidgin, pose).pilot_action();
+    if drawing < AUTHORED {
+        return authored(drawing);
+    }
+    let (from, to, along) = PASSING[(drawing - AUTHORED) as usize];
+    authored(from).toward(&authored(to), along)
+}
+
+/// One drawing of a bird, in a square `96 * scale` pixels on a side.
+pub(super) fn cell(role: Role, drawing: i32, studio: &mut Studio, scale: usize) -> Vec<u8> {
+    if painting::painted(role) {
+        // Every bird flies Pidgin's strokes, each from its own plate.
+        return action(drawing).draw(role, 96 * scale, studio.samples() / scale);
+    }
+    Bird::new(role, drawing).modelled(studio, scale)
 }
