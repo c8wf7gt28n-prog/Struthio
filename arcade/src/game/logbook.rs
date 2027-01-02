@@ -18,13 +18,14 @@ pub const TICKS_IN_HASTE: usize = 5000;
 /// A tick of a run is work for two of a flight: its ghost flies too.
 const WORK_OF_A_RUN: usize = 2;
 
-/// What of an earlier visit a player may have to wait for.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// What a player may have to wait for, until all that an earlier visit left has
+/// been flown again.
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Awaited {
-    /// The ghost of the best flight, for a new run.
-    Ghost,
+    /// A new run up this tower.
+    New(Tower),
     /// The run that was left.
-    Run,
+    Left,
 }
 
 #[derive(Default)]
@@ -61,13 +62,10 @@ impl Logbook {
         }
     }
 
-    /// How much is still to be flown again before that is there.
-    pub fn work_left(&self, awaited: Awaited) -> usize {
+    /// How much is still to be flown again.
+    pub fn work_left(&self) -> usize {
         let proof = self.unproven.as_ref().map_or(0, Verification::ticks_left);
-        let way = match (awaited, &self.comeback) {
-            (Awaited::Run, Some(comeback)) => comeback.ticks_left(),
-            _ => 0,
-        };
+        let way = self.comeback.as_ref().map_or(0, Comeback::ticks_left);
         proof + way * WORK_OF_A_RUN
     }
 
@@ -165,21 +163,16 @@ mod tests {
         let (left, best) =
             (flown(9, Tower::Fresh, 2300), flown(5, Tower::Fresh, 4100));
         let mut logbook = Logbook::open(&cabinet_after(&left, &best));
-        assert_eq!(
-            [Awaited::Ghost, Awaited::Run]
-                .map(|awaited| logbook.work_left(awaited)),
-            [4100, 4100 + 2 * 2300]
-        );
+        assert_eq!(logbook.work_left(), 4100 + 2 * 2300);
         assert!(
             logbook.best(&Tower::Fresh).is_none(),
             "nothing is trusted yet"
         );
-        while logbook.work_left(Awaited::Ghost) > 0 {
+        while logbook.work_left() > 2 * 2300 {
             logbook.read_on(TICKS_AT_LEISURE);
         }
-        assert_eq!(logbook.work_left(Awaited::Run), 2 * 2300);
         assert_eq!(logbook.best(&Tower::Fresh), best.flight().as_ref());
-        while logbook.work_left(Awaited::Run) > 0 {
+        while logbook.work_left() > 0 {
             logbook.read_on(TICKS_IN_HASTE);
         }
         let back = logbook.take_up().expect("the run that was left");

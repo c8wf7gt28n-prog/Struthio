@@ -1,6 +1,8 @@
 //! The game from the outside, as a player meets it: fingers, keys and time go
 //! in, and out come the words of each screen and what the host is asked to
 //! remember.
+use std::collections::BTreeMap;
+
 use struthio::flight::Recorder;
 use struthio::game::Struthio;
 use struthio::gfx::{Rect, Surface};
@@ -21,6 +23,7 @@ const PAUSE: (f32, f32) = (720.0, 52.0);
 /// There too: what the title offers beside a run that was left, and the last
 /// choice of a paused one.
 const NEW_RUN: (f32, f32) = (118.0, 1531.0);
+const DAILY: (f32, f32) = (295.0, 1531.0);
 const END_RUN: (f32, f32) = (384.0, 859.0);
 /// The keys that lead from the title to the settings.
 const TO_THE_SETTINGS: [&str; 3] = ["ArrowDown", "ArrowRight", "Enter"];
@@ -43,6 +46,8 @@ struct Visit {
     drawn: usize,
     said: Vec<String>,
     stored: Vec<String>,
+    /// What the host holds by now of what it was asked to remember.
+    remembered: BTreeMap<String, String>,
     /// Sounds played.
     heard: usize,
     /// Pictures made ready to be kept, by name and size, and how often the
@@ -80,6 +85,7 @@ impl Visit {
             drawn: 0,
             said: Vec::new(),
             stored: Vec::new(),
+            remembered: BTreeMap::new(),
             heard: 0,
             pictures: Vec::new(),
             kept: 0,
@@ -115,7 +121,10 @@ impl Visit {
         for request in self.game.requests() {
             match request {
                 Request::Announce(words) => self.said.push(words),
-                Request::Store { key, .. } => self.stored.push(key),
+                Request::Store { key, value } => {
+                    self.stored.push(key.clone());
+                    self.remembered.insert(key, value);
+                }
                 Request::Play { .. } => self.heard += 1,
                 Request::Picture { name, picture } => self
                     .pictures
@@ -371,6 +380,28 @@ fn behind_the_end_of_a_run_is_that_run_however_long_it_was_watched_again() {
         assert_eq!(moved, None, "something else is there in row {y}");
     }
     assert!(visit.screens().iter().all(|screen| screen != "FLIGHT PHOTO"));
+}
+
+/// It counts as much as if it had been taken up and ended: its score, and its
+/// flight.
+#[test]
+fn a_run_that_was_left_goes_on_record_when_another_takes_its_place() {
+    let on_record = |leaves_it: &dyn Fn(&mut Visit)| {
+        let mut visit = Visit::with(a_run_flown_for(3000));
+        leaves_it(&mut visit);
+        visit.wait(30);
+        ["table", "records", "flight"].map(|name| {
+            visit.remembered.remove(&format!("struthio.arcade.v1.{name}"))
+        })
+    };
+    let ended = on_record(&|visit| {
+        visit.press("Enter");
+        visit.tap(END_RUN);
+    });
+    assert!(ended.iter().all(Option::is_some), "{ended:?}");
+    for another in [NEW_RUN, DAILY] {
+        assert_eq!(on_record(&|visit| visit.tap(another)), ended);
+    }
 }
 
 /// An old save has no flight beside it, and neither has one whose flight was

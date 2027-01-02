@@ -198,10 +198,10 @@ impl Arcade {
 
     /// How far the logbook has got with what the player waits for.
     fn draw_wait(&self, frame: &mut Surface, cabinet: &Cabinet) {
-        let (awaited, work) = self.waited_for;
+        let (awaited, work) = &self.waited_for;
         let words = match awaited {
-            Awaited::Ghost => "WAKING THE GHOST".to_string(),
-            Awaited::Run => {
+            Awaited::New(_) => "WAKING THE GHOST".to_string(),
+            Awaited::Left => {
                 let round = cabinet
                     .memory
                     .run_to_continue()
@@ -210,7 +210,7 @@ impl Arcade {
             }
         };
         let progress =
-            1.0 - self.logbook.work_left(awaited) as f32 / work.max(1) as f32;
+            1.0 - self.logbook.work_left() as f32 / (*work).max(1) as f32;
         self.title.draw_wait(frame, &words, progress);
     }
 

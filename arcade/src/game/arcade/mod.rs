@@ -104,7 +104,7 @@ impl Arcade {
             demo: None,
             ending: Ending::Plain,
             logbook: Logbook::open(cabinet),
-            waited_for: (Awaited::Ghost, 0),
+            waited_for: (Awaited::Left, 0),
             age: 0,
             opened: 0,
             touched: 0,
