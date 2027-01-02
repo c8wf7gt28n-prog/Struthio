@@ -100,9 +100,9 @@ published practice:
   drift) always wins a contact with a rival, whatever the heights. The bird
   stands upright in the air only while that holds.
 - **Two thumbs, one flap:** nobody's thumbs land together to the tick. If the
-  second comes up to a tenth of a second late, the flap is straightened in the
-  air at once, and up to 0.16 s late it still lifts you straight up. When they
-  lift unevenly, the slower thumb does not steer for a tenth of a second.
+  second comes up to 0.16 s late, it straightens the flap in the air at once, and
+  the two cost one breath. When they lift unevenly, the slower thumb does not
+  steer for a tenth of a second.
 - **Joust grace:** a rival up to 2.5 px higher only bounces you.
 - **Corner correction:** clipping an island's underside by up to 4 px slides
   you round the edge instead of bonking.
