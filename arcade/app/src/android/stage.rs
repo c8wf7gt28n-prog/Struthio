@@ -90,13 +90,18 @@ impl Stage {
                 self.play.give_way(self.handset.hears_music());
                 self.play.look_back();
             }
-            MainEvent::LostFocus | MainEvent::Pause => self.play.look_away(),
+            // `Pause` is no sign of it: an app that is opened once more while it
+            // is open is paused for a moment, and nobody has looked away.
+            MainEvent::LostFocus | MainEvent::Stop => self.play.look_away(),
             MainEvent::Destroy => self.open = false,
             _ => {}
         }
     }
 
     fn look_at_the_window(&mut self) {
+        // A window that has grown has new edges, and a thumb that comes in from
+        // those would still leave the game.
+        self.handset.fill_the_screen();
         let native = self.app.native_window();
         let measures = self.handset.window();
         self.window = native

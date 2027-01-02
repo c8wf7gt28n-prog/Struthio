@@ -200,6 +200,25 @@ fn every_app_has_the_licences_for_the_player_to_keep() {
 }
 
 #[test]
+fn a_full_phone_still_has_what_was_kept_on_it() {
+    let folder = folder("full");
+    let mut app = App::open(&folder);
+    app.run(OPENING);
+    app.tap(FIRST_CHOICE);
+    app.run(30);
+    app.host.look_away();
+    drop(app);
+
+    // Nothing more goes on a full phone. Here a folder is in the way.
+    fs::create_dir(folder.join("probe.unfinished")).unwrap();
+    let mut app = App::open(&folder);
+    app.run(OPENING);
+    assert!(app.said("SAVES ARE OFF"), "the player is told");
+    assert!(app.said("CONTINUE"), "and the run waits all the same");
+    fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
 fn a_phone_with_no_room_plays_all_the_same() {
     let file = folder("no-room");
     fs::write(&file, "").unwrap();

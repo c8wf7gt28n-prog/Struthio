@@ -11,12 +11,13 @@
         android:extractNativeLibs="false"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="false">
+        <!-- Whatever changes about the phone, the flight goes on: the activity need not be made anew. -->
         <activity
             android:name="android.app.NativeActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
-            android:configChanges="colorMode|density|fontScale|fontWeightAdjustment|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode">
+            android:configChanges="allKnown">
             <meta-data android:name="android.app.lib_name" android:value="struthio" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
