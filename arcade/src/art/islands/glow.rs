@@ -2,8 +2,8 @@
 //!
 //! Most of an island is dark rock, so its light is kept as short runs of pixels
 //! and not as a second picture.
-use crate::gfx::colour::{CLEAR, lit, pack, unpack};
-use crate::gfx::{Pixel, Surface};
+use crate::gfx::colour::{CLEAR, lit, pack, scaled, unpack};
+use crate::gfx::{Pixel, Rect, Surface};
 
 /// A row of burning pixels, placed on its island's picture: `light[0]` lies
 /// over the picture's pixel (`x`, `y`) and the rest follow to its right.
@@ -33,6 +33,32 @@ pub fn runs(light: &Surface) -> Vec<GlowRun> {
         }
     }
     runs
+}
+
+/// Adds the light of a picture whose corner is at a place on the frame: of each
+/// of its columns the `share` that it is to have, of 255.
+pub fn add_light(
+    frame: &mut Surface,
+    glow: &[GlowRun],
+    (left, top): (i32, i32),
+    share: impl Fn(usize) -> u32,
+) {
+    for run in glow {
+        let (x, y) = (left + run.x as i32, top + run.y as i32);
+        let area = Rect::new(x, y, run.light.len() as i32, 1);
+        let seen = area.intersection(frame.bounds());
+        if seen.is_empty() {
+            continue;
+        }
+        // What is beyond the left edge is passed over; at the right edge the
+        // row comes to its end.
+        let hidden = (seen.x - x) as usize;
+        let row = &mut frame.row_mut(y as usize)[seen.x as usize..];
+        let lights = row.iter_mut().zip(&run.light[hidden..]);
+        for ((under, light), column) in lights.zip(run.x + hidden..) {
+            *under = lit(*under, scaled(*light, share(column)));
+        }
+    }
 }
 
 /// Lava lights what is around it, as far as this in pixels of the frame.
@@ -80,6 +106,7 @@ fn spread(light: &Surface) -> Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::colour::BLACK;
 
     #[test]
     fn light_is_kept_as_runs_of_neighbouring_pixels() {
@@ -94,5 +121,22 @@ mod tests {
                 GlowRun { x: 4, y: 1, light: vec![ember] }
             ]
         );
+    }
+
+    #[test]
+    fn light_falls_on_as_much_of_an_island_as_is_on_the_frame() {
+        let [ember, third] = [90, 30].map(|red| pack(red, 0, 0, 0));
+        let glow = [GlowRun { x: 1, y: 0, light: vec![ember; 4] }];
+        let lit_up = |corner| {
+            let mut frame = Surface::filled(3, 1, BLACK);
+            let share = |x| if x == 2 { 85 } else { 255 };
+            add_light(&mut frame, &glow, corner, share);
+            frame.row(0).to_vec()
+        };
+        let [full, dim] = [ember, third].map(|light| lit(BLACK, light));
+        assert_eq!(lit_up((0, 0)), [BLACK, full, dim]);
+        assert_eq!(lit_up((-2, 0)), [dim, full, full]);
+        assert_eq!(lit_up((-5, 0)), [BLACK; 3]);
+        assert_eq!(lit_up((0, 1)), [BLACK; 3]);
     }
 }

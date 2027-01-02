@@ -99,9 +99,6 @@ impl Rings {
 pub const RING_INTRO_TICKS: i64 = 22;
 /// A ring that is taken bursts for this many ticks.
 pub const RING_BURST_TICKS: i64 = 22;
-/// The six rings of a round do not turn in step: each is drawn with its tick
-/// this many ticks ahead of the ring before it.
-pub const RING_STAGGER_TICKS: i64 = 9;
 
 /// The band holds each step of its turn for this many ticks.
 const BAND_HELD: i64 = 3;
@@ -150,12 +147,12 @@ impl Ring {
 
     /// A ring that is there to be taken, first picture to last.
     ///
-    /// `centre` is its centre in frame pixels. `tick` is the clock it turns,
-    /// breathes and twinkles to (see `RING_STAGGER_TICKS`). `age` is how many
-    /// ticks ago its arrival began: through the first `RING_INTRO_TICKS` it
-    /// springs open inside a closing shockwave, and at any other age,
-    /// before or after, it is at rest. The six rings of a round arrive
-    /// together when the round begins, the gold ring when it opens.
+    /// Its centre is given in frame pixels. `tick` is the clock that it turns,
+    /// breathes and twinkles to. `age` is how many ticks ago its arrival began:
+    /// through the first `RING_INTRO_TICKS` it springs open inside a closing
+    /// shockwave, and at any other age, before or after, it is at rest. The six
+    /// rings of a round arrive together when the round begins, the gold ring
+    /// when it opens.
     pub fn live(
         &self,
         (x, y): (i32, i32),

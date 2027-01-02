@@ -52,7 +52,7 @@ mod glow;
 mod sheet;
 
 pub use flow::{glow_gain, heat};
-pub use glow::GlowRun;
+pub use glow::{GlowRun, add_light};
 
 use crate::art::decode;
 use crate::gfx::Cutout;
