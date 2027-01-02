@@ -5,6 +5,7 @@ use super::stopwatch::Stopwatch;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{SyncSender, sync_channel};
+use std::time::Instant;
 use struthio::audio::SAMPLE_RATE;
 use struthio::host::Music;
 
@@ -25,9 +26,9 @@ struct Learnt {
     samples: Arc<[f32]>,
 }
 
-/// Commands that can wait for the loudspeaker. Were there ever more, the latest
-/// would go unheard.
-const MOST_COMMANDS: usize = 64;
+/// Commands that can wait for the loudspeaker: as many as two minutes of play
+/// give. Were there ever more, the latest would go unheard.
+const MOST_COMMANDS: usize = 1024;
 
 impl Jukebox {
     /// Both ends.
@@ -58,7 +59,7 @@ impl Jukebox {
         let speed =
             f64::from(pitch) * f64::from(*rate) / f64::from(SAMPLE_RATE);
         let playing = Playing::new(samples.clone(), speed, gain, pan);
-        self.send(Command::Play(playing));
+        self.send(Command::Play(playing, Instant::now()));
     }
 
     /// How the music is to sound from now on.
