@@ -22,6 +22,29 @@ impl Tick<'_> {
         }
     }
 
+    /// Makes the changes that were asked for while everybody was moving.
+    pub(super) fn make_changes(&mut self) {
+        for (id, change) in std::mem::take(&mut self.changes) {
+            let found = self.state.actors.iter().position(|a| a.id == id);
+            let Some(i) = found else { continue };
+            let a = &mut self.state.actors[i];
+            match change {
+                Change::Unseated => {
+                    (a.life, a.kind) = (Life::Dismounted, Kind::Rider);
+                    a.timer = DISMOUNT_MINIMUM;
+                }
+                Change::BecomesEgg => {
+                    (a.life, a.kind) = (Life::Egg, Kind::Egg);
+                    a.timer = self.rules.egg_ticks;
+                    a.body.vx = 0;
+                }
+                Change::Gone => {
+                    self.state.actors.remove(i);
+                }
+            }
+        }
+    }
+
     /// Whoever has reached the end of one life begins the next.
     pub(super) fn grow_up(&mut self) {
         for a in &mut self.state.actors {
@@ -50,29 +73,6 @@ impl Tick<'_> {
                     (a.body.vx, a.body.vy) = (0, 0);
                     a.plan = Plan::default();
                     self.events.push(Event::Remount { actor });
-                }
-            }
-        }
-    }
-
-    /// Makes the changes that were asked for while everybody was moving.
-    pub(super) fn make_changes(&mut self) {
-        for (id, change) in std::mem::take(&mut self.changes) {
-            let found = self.state.actors.iter().position(|a| a.id == id);
-            let Some(i) = found else { continue };
-            let a = &mut self.state.actors[i];
-            match change {
-                Change::Unseated => {
-                    (a.life, a.kind) = (Life::Dismounted, Kind::Rider);
-                    a.timer = DISMOUNT_MINIMUM;
-                }
-                Change::BecomesEgg => {
-                    (a.life, a.kind) = (Life::Egg, Kind::Egg);
-                    a.timer = self.rules.egg_ticks;
-                    a.body.vx = 0;
-                }
-                Change::Gone => {
-                    self.state.actors.remove(i);
                 }
             }
         }

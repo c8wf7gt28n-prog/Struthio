@@ -87,8 +87,8 @@ impl<'a> Tick<'a> {
         }
         self.jousts();
         self.take_eggs();
-        self.grow_up();
         self.make_changes();
+        self.grow_up();
         self.departures();
         self.arrivals();
         self.rings();

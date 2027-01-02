@@ -4,7 +4,7 @@ use struthio::sim::physics::standing;
 use struthio::sim::rivals::Plan;
 use struthio::sim::rules::{EGG, PIXEL, RIDER, WORLD_WIDTH};
 use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
-use struthio::sim::tower::{GROUND_Y, ISLANDS};
+use struthio::sim::tower::{GROUND, GROUND_Y, ISLANDS};
 use struthio::sim::{Event, Input, State, step};
 
 /// A fallen rider on its way down.
@@ -77,4 +77,15 @@ fn an_egg_hatches_on_the_island_it_was_laid_on() {
             );
         }
     }
+}
+
+#[test]
+fn an_egg_taken_in_its_last_tick_does_not_hatch() {
+    let mut state = State::new(1);
+    let mut egg = egg_on(ISLANDS[GROUND].rect, 1);
+    egg.body.x = state.player.body.x;
+    state.actors = vec![egg];
+    let events = step(&mut state, &Input::default());
+    assert!(events.contains(&Event::EggTaken { actor: egg.id, chain: 1 }));
+    assert!(!events.contains(&Event::Hatch { actor: egg.id }));
 }
