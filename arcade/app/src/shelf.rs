@@ -13,14 +13,9 @@ pub struct Shelf {
 }
 
 impl Shelf {
-    /// The shelf in this folder, made if it is not there yet. An error if
-    /// nothing can be kept in it.
-    pub fn open(folder: &Path) -> io::Result<Shelf> {
-        fs::create_dir_all(folder)?;
-        let shelf = Shelf { folder: folder.to_path_buf() };
-        shelf.store("probe", "")?;
-        shelf.forget("probe")?;
-        Ok(shelf)
+    /// The shelf in this folder.
+    pub fn at(folder: &Path) -> Shelf {
+        Shelf { folder: folder.to_path_buf() }
     }
 
     /// All there is on it: keys, and what each holds.
@@ -30,6 +25,15 @@ impl Shelf {
             files.filter_map(|file| contents(&file.ok()?.path())).collect();
         kept.sort();
         kept
+    }
+
+    /// Makes the folder if it is not there yet, and tries whether anything more
+    /// can be kept in it. On a full phone that is an error, though what is on
+    /// the shelf already can still be read.
+    pub fn make_ready(&self) -> io::Result<()> {
+        fs::create_dir_all(&self.folder)?;
+        self.store("probe", "")?;
+        self.forget("probe")
     }
 
     /// Keeps `value` under `key`. Wherever the app is stopped on the way, there
@@ -88,6 +92,12 @@ mod tests {
         folder
     }
 
+    fn ready_shelf(folder: &Path) -> Shelf {
+        let shelf = Shelf::at(folder);
+        shelf.make_ready().unwrap();
+        shelf
+    }
+
     fn pairs(all: &[(&str, &str)]) -> Vec<(String, String)> {
         all.iter()
             .map(|(key, value)| (key.to_string(), value.to_string()))
@@ -97,12 +107,12 @@ mod tests {
     #[test]
     fn what_is_stored_is_there_the_next_time() {
         let folder = folder("next-time");
-        let shelf = Shelf::open(&folder).unwrap();
+        let shelf = ready_shelf(&folder);
         assert_eq!(shelf.everything(), []);
         shelf.store("struthio.arcade.v1.records", "12250").unwrap();
         shelf.store("struthio.arcade.v1.run.A", "über den Wolken").unwrap();
         shelf.store("struthio.arcade.v1.records", "20000").unwrap();
-        let again = Shelf::open(&folder).unwrap();
+        let again = Shelf::at(&folder);
         let both = [
             ("struthio.arcade.v1.records", "20000"),
             ("struthio.arcade.v1.run.A", "über den Wolken"),
@@ -117,7 +127,7 @@ mod tests {
     #[test]
     fn a_file_that_was_never_finished_is_not_read() {
         let folder = folder("unfinished");
-        let shelf = Shelf::open(&folder).unwrap();
+        let shelf = ready_shelf(&folder);
         shelf.store("run", "whole").unwrap();
         fs::write(folder.join("run.unfinished"), "ha").unwrap();
         fs::write(folder.join("flight"), [0xFF, 0xFE]).unwrap();
@@ -134,7 +144,7 @@ mod tests {
     #[test]
     fn a_key_never_leads_out_of_the_folder() {
         let folder = folder("keys");
-        let shelf = Shelf::open(&folder).unwrap();
+        let shelf = ready_shelf(&folder);
         for key in [
             "",
             "..",
@@ -157,7 +167,7 @@ mod tests {
     fn a_folder_that_cannot_be_made_is_no_shelf() {
         let file = folder("a-file");
         fs::write(&file, "").unwrap();
-        assert!(Shelf::open(&file.join("inside")).is_err());
+        assert!(Shelf::at(&file.join("inside")).make_ready().is_err());
         fs::remove_file(file).unwrap();
     }
 }

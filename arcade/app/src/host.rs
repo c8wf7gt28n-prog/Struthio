@@ -73,8 +73,7 @@ impl Shake {
 
 pub struct Host<P> {
     game: Struthio,
-    /// None if the phone gives the app no room to remember anything.
-    shelf: Option<Shelf>,
+    shelf: Shelf,
     sound: Jukebox,
     phone: P,
     /// The last picture the game made for the player, and its name.
@@ -86,11 +85,7 @@ impl<P: Phone> Host<P> {
     /// `folder`, and the mixer for the loudspeaker. `calm` is for a player who
     /// asked the phone for less motion.
     pub fn open(folder: &Path, calm: bool, phone: P) -> (Host<P>, Mixer) {
-        let shelf = Shelf::open(folder)
-            .inspect_err(|error| {
-                eprintln!("nothing can be remembered: {error}")
-            })
-            .ok();
+        let shelf = Shelf::at(folder);
         let (sound, mixer) = Jukebox::new();
         let game = Struthio::new();
         let mut host = Host { game, shelf, sound, phone, picture: None };
@@ -124,11 +119,12 @@ impl<P: Phone> Host<P> {
     }
 
     fn tell_what_is_stored(&mut self) {
-        let Some(shelf) = &self.shelf else {
-            return self.tell(Signal::Forgetful);
-        };
-        for (key, value) in shelf.everything() {
+        for (key, value) in self.shelf.everything() {
             self.tell(Signal::Stored { key, value });
+        }
+        if let Err(error) = self.shelf.make_ready() {
+            eprintln!("nothing more can be remembered: {error}");
+            self.tell(Signal::Forgetful);
         }
     }
 
@@ -195,16 +191,14 @@ impl<P: Phone> Host<P> {
 
     /// The game is told when there was no room, so that it can tell the player.
     fn store(&mut self, key: String, value: &str) {
-        let Some(shelf) = &self.shelf else { return };
-        if let Err(error) = shelf.store(&key, value) {
+        if let Err(error) = self.shelf.store(&key, value) {
             eprintln!("{key} could not be kept: {error}");
             self.tell(Signal::NotStored { key });
         }
     }
 
     fn forget(&self, key: &str) {
-        let Some(shelf) = &self.shelf else { return };
-        if let Err(error) = shelf.forget(key) {
+        if let Err(error) = self.shelf.forget(key) {
             eprintln!("{key} is still there: {error}");
         }
     }
