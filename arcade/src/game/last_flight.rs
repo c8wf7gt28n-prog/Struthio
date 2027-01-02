@@ -7,7 +7,7 @@ use crate::view::places::{Moving, Places};
 
 pub struct LastFlight {
     pub replay: Replay,
-    camera: Camera,
+    pub camera: Camera,
     /// Where everything was a tick of the run ago, and where it is now.
     flown: Moving,
     /// The same by the cabinet's clock: in slow motion several of its ticks
@@ -46,6 +46,10 @@ impl LastFlight {
 mod tests {
     use super::*;
     use crate::flight::{LONGEST_REPLAY_TICKS, Recorder};
+    use crate::game::run::Run;
+    use crate::game::seeds::Tower;
+    use crate::pilot::{Pilot, Skill};
+    use crate::sim::rules::PIXEL;
     use crate::sim::state::{Flap, Shell};
     use crate::sim::{Input, State};
 
@@ -82,5 +86,31 @@ mod tests {
             still, 0,
             "a falling bird is lower in every frame, however slow the replay"
         );
+    }
+
+    #[test]
+    fn whoever_takes_the_wings_sees_the_tower_from_where_it_was_seen() {
+        let mut run = Run::new(4, Tower::Fresh, None);
+        let mut pilot = Pilot::new(Skill::Expert, 4);
+        for _ in 0..1800 {
+            let input = pilot.fly(&run.state);
+            run.fly(&input);
+        }
+        let replay = run.last_flight().expect("there is a flight to watch");
+        let mut last = LastFlight::of(replay);
+        while !last.replay.finished() {
+            last.tick();
+            let chance = Run::second_chance(
+                last.replay.clone().take_over(),
+                last.camera.clone(),
+                Tower::Fresh,
+            );
+            let [seen, taken] = [&last.places(1.0), &chance.places(0.0)]
+                .map(|places| places.view.top);
+            assert!(
+                (taken - seen).abs() <= 20 * PIXEL,
+                "no further than a camera goes in a tick: {seen} and {taken}"
+            );
+        }
     }
 }
