@@ -1,42 +1,61 @@
-//! The moon: a globe of bright wire and gold land that turns, high over the
-//! city.
+//! The moon: a globe that turns, high over the city.
 //!
 //! One is painted on the rear plate, but it is taken off and another is hung
 //! there by itself, for it is the furthest thing there is: while the city sinks
 //! out of sight below a climbing bird the moon hardly sinks at all, and is in
 //! sight all the way up.
 //!
-//! It has a map of its own, which goes right round it: continents, mountains,
-//! bays and islands, in a sea ruled with wire. However far it has turned there
-//! is land in sight, and it is seen to turn.
+//! It has a map of its own, a painted one of lands and seas that goes right
+//! round it. However far it has turned there is land in sight, and it is seen to
+//! turn.
 use super::WIDTH;
 use crate::art::decode;
 use crate::gfx::colour::{CLEAR, of_255, rgba};
 use crate::gfx::{Cutout, Globe, Stamp, Surface};
+use crate::sim::rules::TICKS_PER_SECOND;
 use std::f32::consts::SQRT_2;
 
-/// The middle of the moon on the playfield: how far across, and how far down
-/// with the camera at the floor and at the summit, where the plate shows its
-/// first rows and the moon hangs where it is painted.
-const ACROSS: usize = 608;
-const DOWN: [usize; 2] = [190, 254];
-/// The radius of the globe.
+/// The middle of the moon on the playfield: its column, and its row with the
+/// camera at the floor and at the summit, where the plate shows its first rows
+/// and the moon hangs where it is painted.
+const COLUMN: usize = 608;
+const ROWS: [usize; 2] = [190, 254];
 const RADIUS: f32 = 124.0;
+/// The map of the whole moon: its longitudes from left to right, and its
+/// latitudes from pole to pole.
+const MAP: &[u8] = include_bytes!("../../../art/moon.webp");
 /// The moon lights the air this far from its middle, by so much of 1 on its
 /// dark side and on its bright one.
 const HALO: usize = 172;
 const HALO_LIGHT: [f32; 2] = [0.18, 0.48];
 const HALO_COLOUR: u32 = 0x3C9BE0;
 
-/// The paint of the moon on the plate shines into the sky this far from its
+/// The moon that is painted on the plate lights its sky this far from its
 /// middle, and there is nothing but sky so many rows further down.
-const SHINES: usize = 152;
-const SKY: usize = 610;
+const GLARE: usize = 152;
+const SKY_BELOW: usize = 610;
 
 /// How long the moon takes to turn once with no music, in ticks.
-pub(super) const TURN_TICKS: f32 = 50.0 * 60.0;
+const TURN_TICKS: f32 = 50.0 * TICKS_PER_SECOND as f32;
 /// How many times faster again it turns as a beat lands.
-pub(super) const BEAT_SURGE: f32 = 5.0;
+const BEAT_SURGE: f32 = 5.0;
+
+/// The moon's turn one tick on. It turns once in fifty seconds when the music
+/// is quiet and up to six times as fast as a beat lands (`beat` is 0 to 1); for
+/// a calm player, pass no beat.
+///
+/// ```
+/// use struthio::view::backdrop::moon_turn_after_tick;
+///
+/// let mut moon_turn = 0.0;
+/// for _tick in 0..3000 {
+///     moon_turn = moon_turn_after_tick(moon_turn, 0.0);
+/// }
+/// assert!(moon_turn < 0.001 || moon_turn > 0.999, "fifty quiet seconds bring it right round");
+/// ```
+pub fn moon_turn_after_tick(moon_turn: f32, beat: f32) -> f32 {
+    (moon_turn + (1.0 + BEAT_SURGE * beat) / TURN_TICKS).rem_euclid(1.0)
+}
 
 /// The moon, ready to turn, and the light in the air around it.
 pub(super) struct Moon {
@@ -49,17 +68,17 @@ impl Moon {
     /// has the real one ready to hang there.
     pub fn lift(plate: &mut Surface) -> Moon {
         uncover_the_sky(plate);
-        Moon { globe: Globe::new(map(), RADIUS), halo: halo() }
+        Moon { globe: Globe::new(decode(MAP), RADIUS), halo: halo() }
     }
 
     /// Draws it over the night of a frame whose playfield begins on row `top`,
     /// with the camera so far up the `climb`, from 0 to 1. `turn` counts turns
     /// of the moon; only the part of a turn matters.
     pub fn draw(&self, frame: &mut Surface, top: usize, climb: f64, turn: f32) {
-        let [at_the_floor, at_the_summit] = DOWN.map(|down| down as f64);
-        let down = (at_the_floor + (at_the_summit - at_the_floor) * climb)
+        let [at_the_floor, at_the_summit] = ROWS.map(|row| row as f64);
+        let row = (at_the_floor + (at_the_summit - at_the_floor) * climb)
             .round() as usize;
-        let middle = (ACROSS as i32, (top + down) as i32);
+        let middle = (COLUMN as i32, (top + row) as i32);
         frame.lay_centred(&self.halo, middle, Stamp::OVER);
         self.globe.draw(frame, middle, turn);
     }
@@ -93,20 +112,14 @@ fn halo() -> Cutout {
 /// Puts sky from further down the plate where the moon is painted, and wherever
 /// its paint shines.
 fn uncover_the_sky(plate: &mut Surface) {
-    for row in DOWN[1] - SHINES..DOWN[1] + SHINES {
-        let half = (SHINES.pow(2) - row.abs_diff(DOWN[1]).pow(2)).isqrt();
-        let (left, right) = (ACROSS - half, (ACROSS + half).min(WIDTH));
-        let sky = (row + SKY) * WIDTH;
+    for row in ROWS[1] - GLARE..ROWS[1] + GLARE {
+        let half = (GLARE.pow(2) - row.abs_diff(ROWS[1]).pow(2)).isqrt();
+        let (left, right) = (COLUMN - half, (COLUMN + half).min(WIDTH));
+        let sky = (row + SKY_BELOW) * WIDTH;
         plate
             .pixels_mut()
             .copy_within(sky + left..sky + right, row * WIDTH + left);
     }
-}
-
-/// The map of the whole moon: its longitudes from left to right, and its
-/// latitudes from pole to pole.
-fn map() -> Surface {
-    decode(include_bytes!("../../../art/moon.webp"))
 }
 
 #[cfg(test)]
@@ -115,9 +128,7 @@ mod tests {
     use crate::gfx::Pixel;
     use crate::gfx::colour::{BLACK, unpack};
 
-    use crate::view::backdrop::{
-        PAINTED_ROWS, PLAYFIELD_ROWS, painted as plate_of,
-    };
+    use crate::view::backdrop::PLAYFIELD_ROWS;
 
     use std::f32::consts::PI;
 
@@ -125,10 +136,7 @@ mod tests {
     const REACH: usize = 128;
 
     fn plate() -> Surface {
-        plate_of(
-            include_bytes!("../../../art/background-rear.webp"),
-            PAINTED_ROWS,
-        )
+        decode(include_bytes!("../../../art/background-rear.webp"))
     }
 
     /// Whether a pixel is gold land, and not sea or wire.
@@ -176,7 +184,7 @@ mod tests {
             let around = night
                 .rows()
                 .skip(down - half)
-                .flat_map(|row| &row[ACROSS - half..][..2 * half]);
+                .flat_map(|row| &row[COLUMN - half..][..2 * half]);
             let solid = disc
                 .pixels()
                 .iter()
@@ -197,9 +205,9 @@ mod tests {
         let bright = |plate: &Surface| {
             let square = plate
                 .rows()
-                .skip(DOWN[1] - REACH)
+                .skip(ROWS[1] - REACH)
                 .take(2 * REACH)
-                .flat_map(|row| &row[ACROSS - REACH..][..2 * REACH]);
+                .flat_map(|row| &row[COLUMN - REACH..][..2 * REACH]);
             square
                 .filter(|pixel| {
                     unpack(**pixel)[..3].iter().any(|channel| *channel > 60)
@@ -219,10 +227,10 @@ mod tests {
             .enumerate()
             .filter(|(_, (was, is))| was != is)
         {
-            let away = (index % WIDTH).abs_diff(ACROSS).pow(2)
-                + (index / WIDTH).abs_diff(DOWN[1]).pow(2);
+            let away = (index % WIDTH).abs_diff(COLUMN).pow(2)
+                + (index / WIDTH).abs_diff(ROWS[1]).pow(2);
             assert!(
-                away <= SHINES.pow(2),
+                away <= GLARE.pow(2),
                 "row {}, column {}",
                 index / WIDTH,
                 index % WIDTH
@@ -232,7 +240,7 @@ mod tests {
 
     #[test]
     fn the_map_goes_round_without_a_seam() {
-        let map = map();
+        let map = decode(MAP);
         let last = map.width() - 1;
         let apart = |a: Pixel, b: Pixel| {
             unpack(a)

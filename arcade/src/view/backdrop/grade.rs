@@ -5,62 +5,59 @@
 //! and greyed and hazed over, and chose by the colours that left which stars
 //! twinkle and which vines glint: those colours are still worked out, and
 //! nobody sees them. What is seen is the painting nearly as bright as it was
-//! painted, taken on a colour journey: it is dark beneath the tower, deep blue
-//! at its foot, teal over the city, blue above it and violet under the moon.
+//! painted, in the mood of its height on the tower.
+use super::journey::mood_at;
+use super::{MOST_ROWS_BELOW, WIDTH};
 use crate::art::look;
-use crate::gfx::colour::{CLEAR, straight};
-use crate::gfx::{Surface, ease};
+use crate::gfx::colour::{opaque, premultiply, straight};
+use crate::gfx::{Cutout, Pixel, Surface};
+use std::array::from_fn;
+use std::iter::repeat_n;
 
 /// Red, green and blue light, each 0 to 1.
 pub(super) type Light = [f32; 3];
 
-/// How far back a plate hangs.
-pub(super) struct Depth {
-    /// What is left of the plate's light as the game shows it.
-    light: f32,
-    old: OldDepth,
+/// A light a `share`, 0 to 1, of the way from one to another.
+pub(super) fn between(from: Light, to: Light, share: f32) -> Light {
+    from_fn(|channel| from[channel] + (to[channel] - from[channel]) * share)
 }
 
-/// How far back the old game hung a plate, in its own numbers.
-struct OldDepth {
+/// How far back a plate hangs.
+pub(super) struct Depth {
     /// What is left of the plate's light.
-    gain: f32,
-    /// How far its colours fall towards grey, 0 to 1.
-    grey: f32,
-    /// The colour of the air in front of it, in linear light.
+    light: f32,
+    /// What was left of it in the old game, how far its colours fell towards
+    /// grey there, and how much was mixed in of the air in front of it.
+    old_light: f32,
+    old_grey: f32,
+    old_haze: f32,
+    /// The colour of that air, in linear light.
     haze: Light,
-    /// How much of that air is mixed in, 0 to 1.
-    haze_share: f32,
 }
 
 /// The rear plate: the sky, the moon, the city and the grid floor.
 pub(super) const REAR: Depth = Depth {
     light: 0.6,
-    old: OldDepth {
-        gain: 0.52,
-        grey: 0.36,
-        haze: [0.010, 0.016, 0.034],
-        haze_share: 0.10,
-    },
+    old_light: 0.52,
+    old_grey: 0.36,
+    old_haze: 0.10,
+    haze: [0.010, 0.016, 0.034],
 };
 
 /// The near plate: the pillars either side of the tower.
 pub(super) const NEAR: Depth = Depth {
     light: 0.7,
-    old: OldDepth {
-        gain: 0.80,
-        grey: 0.18,
-        haze: [0.006, 0.010, 0.022],
-        haze_share: 0.05,
-    },
+    old_light: 0.80,
+    old_grey: 0.18,
+    old_haze: 0.05,
+    haze: [0.006, 0.010, 0.022],
 };
 
-/// The weight of red, green and blue in how bright a colour looks.
-const LUMA: Light = [0.2126, 0.7152, 0.0722];
+/// Paint this solid, of 255, is stone: the night does not show through it.
+const STONE: u8 = 240;
 
-/// One point of a plate, graded. Where nothing is painted there is no colour
-/// either.
-#[derive(Clone, Copy, Default)]
+/// One point of a plate, graded.
+#[derive(Clone, Copy)]
 pub(super) struct Graded {
     /// The colour the old game showed, by which what moves is chosen.
     pub old: [u8; 3],
@@ -73,160 +70,87 @@ pub(super) struct Graded {
 impl Graded {
     /// The brightest channel of the old colour, 0 to 1.
     pub fn peak(&self) -> f32 {
-        f32::from(self.old.into_iter().max().unwrap_or(0)) / 255.0
+        let [red, green, blue] = self.old;
+        f32::from(red.max(green).max(blue)) / 255.0
     }
 
     /// The old colour, each channel 0 to 1.
     pub fn old_unit(&self) -> Light {
         self.old.map(|channel| f32::from(channel) / 255.0)
     }
-}
 
-/// The mood of one height of the tower.
-pub(super) struct Mood {
-    /// 0 at the grid floor, 1 at the summit.
-    height: f32,
-    /// What each channel of the painted light is multiplied by.
-    tint: Light,
-    /// Light the air itself gives off, in linear light: what colours the black
-    /// of the sky.
-    air: Light,
-    /// The light of a cloud at its thickest, as it is seen.
-    pub cloud: Light,
-}
-
-/// The colour journey: out of the dark beneath the tower, past the city and up
-/// to the moon.
-const JOURNEY: [Mood; 6] = [
-    Mood {
-        height: -0.012,
-        tint: [0.00, 0.00, 0.00],
-        air: [0.001, 0.002, 0.006],
-        cloud: [0.01, 0.04, 0.10],
-    },
-    Mood {
-        height: 0.045,
-        tint: [0.94, 0.99, 1.08],
-        air: [0.001, 0.004, 0.012],
-        cloud: [0.02, 0.08, 0.17],
-    },
-    Mood {
-        height: 0.24,
-        tint: [1.04, 1.00, 0.98],
-        air: [0.003, 0.008, 0.015],
-        cloud: [0.02, 0.14, 0.20],
-    },
-    Mood {
-        height: 0.52,
-        tint: [0.90, 0.99, 1.14],
-        air: [0.001, 0.006, 0.018],
-        cloud: [0.06, 0.14, 0.30],
-    },
-    Mood {
-        height: 0.80,
-        tint: [1.06, 0.92, 1.18],
-        air: [0.007, 0.002, 0.019],
-        cloud: [0.26, 0.08, 0.34],
-    },
-    Mood {
-        height: 1.00,
-        tint: [1.04, 1.01, 1.06],
-        air: [0.004, 0.004, 0.014],
-        cloud: [0.14, 0.16, 0.32],
-    },
-];
-
-/// The mood at a height, eased between the two it lies between.
-pub(super) fn mood_at(height: f32) -> Mood {
-    let above = JOURNEY
-        .iter()
-        .position(|mood| mood.height >= height)
-        .unwrap_or(JOURNEY.len() - 1)
-        .max(1);
-    let (low, high) = (&JOURNEY[above - 1], &JOURNEY[above]);
-    let along = ease(low.height, high.height, height);
-    Mood {
-        height,
-        tint: mix(low.tint, high.tint, along),
-        air: mix(low.air, high.air, along),
-        cloud: mix(low.cloud, high.cloud, along),
+    /// What is drawn here.
+    pub fn paint(&self) -> Pixel {
+        let [red, green, blue] = self.colour;
+        if self.alpha >= STONE {
+            opaque(red, green, blue)
+        } else {
+            premultiply(red, green, blue, self.alpha)
+        }
     }
 }
 
-/// A light a `share`, 0 to 1, of the way from one to another.
-pub(super) fn mix(from: Light, to: Light, share: f32) -> Light {
-    std::array::from_fn(|channel| {
-        from[channel] + (to[channel] - from[channel]) * share
-    })
+/// A picture of what `paint` says of every row and point of a plate, cut out
+/// along its outline.
+pub(super) fn cut_out(
+    plate: &[Graded],
+    paint: impl Fn(usize, &Graded) -> Pixel,
+) -> Cutout {
+    let mut picture = Surface::new(WIDTH, plate.len() / WIDTH);
+    for (row, (pixels, points)) in
+        picture.rows_mut().zip(plate.chunks(WIDTH)).enumerate()
+    {
+        let painted = pixels.iter_mut().zip(points);
+        for (pixel, point) in painted.filter(|(_, point)| point.alpha > 0) {
+            *pixel = paint(row, point);
+        }
+    }
+    Cutout::of(&picture)
 }
 
-/// Grades a whole plate, row after row. Its rows are heights of the tower: the
-/// first is the summit, and the last of the `painted` ones the grid floor.
-pub(super) fn grade(
-    plate: &Surface,
-    painted: usize,
-    depth: &Depth,
-) -> Vec<Graded> {
-    let rows = painted.max(2) as f32 - 1.0;
+/// Grades a whole plate, row after row. The rows of the painting are heights of
+/// the tower: the first is the summit, and the last the grid floor. Beneath
+/// that the plate goes on with the same row over and over, for as far as a
+/// frame may show, and sinks into the dark.
+pub(super) fn grade(painting: &Surface, depth: &Depth) -> Vec<Graded> {
     let curve = Curve::new();
-    let mut graded = Vec::with_capacity(plate.width() * plate.height());
-    for (y, row) in plate.rows().enumerate() {
-        let mood = mood_at(1.0 - y as f32 / rows);
-        let grade = |[red, green, blue, alpha]: [u8; 4]| {
-            let painted = [red, green, blue]
-                .map(|channel| curve.to_linear[channel as usize]);
-            let old =
-                depth.old.recede(painted).map(|light| curve.to_srgb(light));
+    let last = painting.height() - 1;
+    let beneath = repeat_n(painting.row(last), MOST_ROWS_BELOW);
+    let points = (painting.height() + MOST_ROWS_BELOW) * painting.width();
+    let mut plate = Vec::with_capacity(points);
+    for (y, row) in painting.rows().chain(beneath).enumerate() {
+        let mood = mood_at(1.0 - y as f32 / last as f32);
+        // Most points are painted like the one beside them, or not at all.
+        for alike in row.chunk_by(|a, b| a == b) {
+            let [red, green, blue, alpha] = straight(alike[0]);
+            let painted = [red, green, blue].map(|byte| curve.light_of(byte));
+            let old = depth.of_old(painted);
             // Air shows where the plate does, so a pillar's edge keeps its own
             // colour.
             let shown = mood.colour(painted.map(|light| light * depth.light));
-            Graded {
-                old,
+            let point = Graded {
+                old: old.map(|light| curve.byte_of(light)),
                 colour: look::shown_bytes(
-                    shown.map(|light| curve.to_srgb(light)),
+                    shown.map(|light| curve.byte_of(light)),
                 ),
                 alpha,
-            }
-        };
-        // Most points are painted like the one beside them, or not at all.
-        let mut last = (CLEAR, Graded::default());
-        graded.extend(row.iter().map(|&pixel| {
-            if pixel != last.0 {
-                last = (
-                    pixel,
-                    if pixel == CLEAR {
-                        Graded::default()
-                    } else {
-                        grade(straight(pixel))
-                    },
-                );
-            }
-            last.1
-        }));
+            };
+            plate.extend(repeat_n(point, alike.len()));
+        }
     }
-    graded
+    plate
 }
 
-impl OldDepth {
-    /// Linear light as it looks from this far away.
-    fn recede(&self, light: Light) -> Light {
-        let dimmed = light.map(|channel| channel * self.gain);
-        let grey = [luma(dimmed); 3];
-        mix(mix(dimmed, grey, self.grey), self.haze, self.haze_share)
+impl Depth {
+    /// Painted light as the old game showed it.
+    fn of_old(&self, light: Light) -> Light {
+        let dimmed = light.map(|channel| channel * self.old_light);
+        let [red, green, blue] = dimmed;
+        // How bright a colour looks, which is mostly how green it is.
+        let grey = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        let greyed = between(dimmed, [grey; 3], self.old_grey);
+        between(greyed, self.haze, self.old_haze)
     }
-}
-
-impl Mood {
-    /// Linear light as this height of the tower colours it.
-    fn colour(&self, light: Light) -> Light {
-        std::array::from_fn(|channel| {
-            light[channel] * self.tint[channel] + self.air[channel]
-        })
-    }
-}
-
-fn luma(light: Light) -> f32 {
-    LUMA[0] * light[0] + LUMA[1] * light[1] + LUMA[2] * light[2]
 }
 
 /// The sRGB curve both ways, as tables: the old game's own, step for step.
@@ -240,7 +164,7 @@ const LINEAR_STEPS: usize = 16384;
 
 impl Curve {
     fn new() -> Curve {
-        let to_linear = std::array::from_fn(|byte| {
+        let to_linear = from_fn(|byte| {
             let srgb = byte as f64 / 255.0;
             (if srgb <= 0.04045 {
                 srgb / 12.92
@@ -256,16 +180,21 @@ impl Curve {
                 } else {
                     1.055 * light.powf(1.0 / 2.4) - 0.055
                 };
-                (srgb * 255.0).round().clamp(0.0, 255.0) as u8
+                (srgb * 255.0).round() as u8
             })
             .collect();
         Curve { to_linear, from_linear }
     }
 
-    fn to_srgb(&self, light: f32) -> u8 {
-        // A float that is not a number becomes step 0, as the cast promises.
-        self.from_linear
-            [((light * LINEAR_STEPS as f32 + 0.5) as usize).min(LINEAR_STEPS)]
+    /// How much light a channel of a picture file stands for.
+    fn light_of(&self, byte: u8) -> f32 {
+        self.to_linear[usize::from(byte)]
+    }
+
+    /// The channel that stands for the nearest light to this.
+    fn byte_of(&self, light: f32) -> u8 {
+        let step = (light * LINEAR_STEPS as f32 + 0.5) as usize;
+        self.from_linear[step.min(LINEAR_STEPS)]
     }
 }
 
@@ -278,13 +207,13 @@ mod tests {
     fn the_curve_round_trips_every_byte() {
         let curve = Curve::new();
         for byte in 0..=255u8 {
-            assert_eq!(curve.to_srgb(curve.to_linear[byte as usize]), byte);
+            assert_eq!(curve.byte_of(curve.light_of(byte)), byte);
         }
     }
 
     fn graded(colour: [u8; 3], depth: &Depth) -> Graded {
         let [red, green, blue] = colour;
-        grade(&Surface::filled(1, 2, opaque(red, green, blue)), 2, depth)[0]
+        grade(&Surface::filled(1, 2, opaque(red, green, blue)), depth)[0]
     }
 
     #[test]
@@ -308,37 +237,5 @@ mod tests {
                 "{old:?} was {colour:?}"
             );
         }
-    }
-
-    #[test]
-    fn the_journey_runs_out_of_the_dark_through_blue_to_violet() {
-        let air = |height: f32| mood_at(height).air;
-        for height in [-0.17, 0.0, 0.05, 0.12, 0.24, 0.5] {
-            let [red, green, blue] = air(height);
-            assert!(
-                blue > green && green > red,
-                "it is a blue night at {height}"
-            );
-        }
-        let [red, green, blue] = air(0.8);
-        assert!(
-            blue > red && red > 2.0 * green,
-            "and the sky under the moon is violet"
-        );
-        assert_eq!(
-            mood_at(-0.02).tint,
-            [0.0; 3],
-            "no paint is seen beneath the tower"
-        );
-        assert!(
-            mood_at(0.05).tint.iter().all(|light| *light > 0.9),
-            "and at its foot all of it"
-        );
-    }
-
-    #[test]
-    fn a_mood_between_two_heights_lies_between_them() {
-        let (mood, [low, high]) = (mood_at(0.4), [&JOURNEY[2], &JOURNEY[3]]);
-        assert!(mood.tint[0] < low.tint[0] && mood.tint[0] > high.tint[0]);
     }
 }

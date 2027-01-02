@@ -3,7 +3,7 @@
 //!
 //! `World::draw` is the list of its layers, and the files beside this one say
 //! how each of them is drawn.
-use super::backdrop::{Backdrop, Moment, Motion, moon_turn_after_tick};
+use super::backdrop::{Backdrop, Glimpse, moon_turn_after_tick};
 use super::shot::Shot;
 use super::steady::{self, Position};
 use crate::art::islands::Islands;
@@ -137,15 +137,15 @@ impl World {
     }
 
     fn draw_backdrop(&mut self, frame: &mut Surface, shot: &Shot) {
-        let moment = Moment {
+        let glimpse = Glimpse {
             climb: shot.places.view.altitude(),
             seconds: (self.age - self.pace * (1.0 - shot.share))
                 / TICKS_PER_SECOND as f64,
             moon_turn: self.moon_turn,
             beat: shot.beat,
-            motion: if shot.lively { Motion::Full } else { Motion::Reduced },
+            calm: !shot.lively,
         };
-        self.backdrop.draw(frame, shot.playfield.y as usize, &moment);
+        self.backdrop.draw(frame, shot.playfield.y as usize, &glimpse);
     }
 
     /// Whole ticks of this world's clock since `born`.

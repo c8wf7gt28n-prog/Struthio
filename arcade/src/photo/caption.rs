@@ -1,6 +1,6 @@
 //! What is printed on the box: the score, what it was scored with, and in the
 //! corner of the picture the date.
-use super::glass::Glass;
+use super::glass::{Glass, enlarged};
 use crate::gfx::colour::rgb;
 use crate::gfx::{Pixel, Rect, Surface, Typeface, grouped};
 use crate::ui::palette::{CREAM, GOLD};
@@ -30,15 +30,10 @@ impl Caption {
     /// Prints the caption on a box `scale` times as wide as the frame.
     pub fn print_on(&self, cover: &mut Surface, scale: f32) {
         let sized = |size: i32| (size as f32 * scale).round() as i32;
-        let words = Rect::new(
-            sized(WORDS.x),
-            sized(WORDS.y),
-            sized(WORDS.w),
-            sized(WORDS.h),
-        );
+        let words = enlarged(WORDS, scale);
         cover.fill(words, cover.at(words.x as usize, words.y as usize));
 
-        let middle = words.x + words.w / 2;
+        let (middle, _) = words.middle();
         let (large, small) =
             (Typeface::heavy(sized(SCORE)), Typeface::light(sized(SMALL)));
         cover.write(
@@ -48,7 +43,7 @@ impl Caption {
         );
         let level = words.y + sized(82);
         cover.write(&self.facts, (middle, level), small.centred(CREAM));
-        let thick = sized(2).max(1);
+        let thick = sized(2);
         let column = Rect::new(
             words.x,
             level + (small.height() - thick) / 2,
@@ -71,8 +66,8 @@ impl Caption {
 
     /// The date as it is burnt into the lower right corner of the window, and
     /// where on the box that is.
-    pub fn date_on(&self, glass: &Glass) -> (Surface, [i32; 2]) {
-        let sized = |size: f32| (size * glass.scale()).round() as i32;
+    pub fn date_on(&self, glass: &Glass) -> (Surface, (i32, i32)) {
+        let sized = |size: f32| (size * glass.scale).round() as i32;
         let figures = Typeface::light(sized(17.0));
         let margin = figures.height() / 2;
         let (width, height) = (
@@ -81,10 +76,10 @@ impl Caption {
         );
         let mut date = Surface::new(width as usize, height as usize);
         date.write(&self.date, (margin, margin), figures.left(AMBER));
-        let corner = [
-            glass.area().right() - width - sized(18.0),
-            glass.area().bottom() - height - sized(16.0),
-        ];
+        let corner = (
+            glass.area.right() - width - sized(18.0),
+            glass.area.bottom() - height - sized(16.0),
+        );
         (date, corner)
     }
 }
@@ -152,11 +147,11 @@ mod tests {
     fn the_date_lies_inside_the_window() {
         for width in [650, 768, 1080] {
             let glass = Glass::of(width);
-            let (date, [x, y]) = caption("").date_on(&glass);
-            assert!(glass.area().contains(x, y));
+            let (date, (x, y)) = caption("").date_on(&glass);
+            assert!(glass.area.contains(x, y));
             assert!(
-                x + (date.width() as i32) < glass.area().right()
-                    && y + (date.height() as i32) < glass.area().bottom()
+                x + (date.width() as i32) < glass.area.right()
+                    && y + (date.height() as i32) < glass.area.bottom()
             );
         }
     }

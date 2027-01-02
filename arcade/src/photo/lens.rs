@@ -1,62 +1,52 @@
 //! What a lens makes of the bright things of a night: the rings that were
-//! taken, and the places where the bird fell.
+//! taken, the places where the bird fell, and the lamp.
 use crate::flight::Mark;
 use crate::gfx::colour::{WHITE, lit, mix, of_255, scaled};
-use crate::gfx::{Pixel, Stamp, Surface};
+use crate::gfx::{Pixel, Point, Stamp, Surface};
 use crate::ui::palette::{CYAN, GOLD, LAVA};
 use crate::ui::theme::Theme;
 use std::ops::Range;
+
+/// A light and how it is seen. Sizes are in pixels of a print as wide as the
+/// frame.
+struct Flare {
+    /// How far its four spikes reach.
+    reach: f32,
+    /// How far the soft light around it reaches.
+    body: f32,
+    /// The hoop it is, if it is one: half its width and half its height.
+    hoop: Option<[f32; 2]>,
+    /// How bright the spikes are, 0 to 1.
+    spikes: f32,
+}
+
+const RING_FLARE: Flare =
+    Flare { reach: 20.0, body: 14.0, hoop: Some([5.5, 8.0]), spikes: 0.45 };
+const GOLD_FLARE: Flare =
+    Flare { reach: 44.0, body: 30.0, hoop: Some([8.0, 11.5]), spikes: 0.95 };
+const FALL_FLARE: Flare =
+    Flare { reach: 15.0, body: 13.0, hoop: None, spikes: 0.55 };
+const LAMP_FLARE: Flare =
+    Flare { reach: 46.0, body: 40.0, hoop: None, spikes: 1.0 };
 
 pub struct Lens {
     ring: Surface,
     gold: Surface,
     fall: Surface,
-    lamp: Surface,
+    /// The light of the lamp itself.
+    pub lamp: Surface,
 }
 
 impl Lens {
     /// A lens for a print `scale` times as wide as the frame, and for a lamp in
     /// the colours of `theme`.
     pub fn new(scale: f32, theme: &Theme) -> Lens {
-        let ring = Flare {
-            reach: 20.0,
-            body: 14.0,
-            hoop: Some([5.5, 8.0]),
-            spikes: 0.45,
-            colour: CYAN,
-        };
-        let gold = Flare {
-            reach: 44.0,
-            body: 30.0,
-            hoop: Some([8.0, 11.5]),
-            spikes: 0.95,
-            colour: GOLD,
-        };
-        let fall = Flare {
-            reach: 15.0,
-            body: 13.0,
-            hoop: None,
-            spikes: 0.55,
-            colour: LAVA,
-        };
-        let lamp = Flare {
-            reach: 46.0,
-            body: 40.0,
-            hoop: None,
-            spikes: 1.0,
-            colour: theme.lamp[1],
-        };
         Lens {
-            ring: ring.seen(scale),
-            gold: gold.seen(scale),
-            fall: fall.seen(scale),
-            lamp: lamp.seen(scale),
+            ring: RING_FLARE.seen(CYAN, scale),
+            gold: GOLD_FLARE.seen(GOLD, scale),
+            fall: FALL_FLARE.seen(LAVA, scale),
+            lamp: LAMP_FLARE.seen(theme.lamp[1], scale),
         }
-    }
-
-    /// The light of the lamp itself.
-    pub fn lamp(&self) -> &Surface {
-        &self.lamp
     }
 
     /// Adds the flare of a mark at a place on a pane, and answers which rows it
@@ -64,7 +54,7 @@ impl Lens {
     pub fn flare(
         &self,
         pane: &mut Surface,
-        at: [f32; 2],
+        at: Point,
         mark: Mark,
     ) -> Range<usize> {
         let flare = match mark {
@@ -72,53 +62,37 @@ impl Lens {
             Mark::Gold => &self.gold,
             Mark::Fall => &self.fall,
         };
-        let [left, top] = at.map(|side| side as i32 - flare.width() as i32 / 2);
-        pane.stamp(flare, (left, top), Stamp::LIGHT);
-        top.max(0) as usize
-            ..((top + flare.height() as i32).max(0) as usize).min(pane.height())
+        let [x, y] = at.map(|side| side as i32);
+        pane.stamp_centred(flare, (x, y), Stamp::LIGHT);
+        let reach = flare.height() / 2;
+        let row = y as usize;
+        row.saturating_sub(reach)..(row + reach + 1).min(pane.height())
     }
 }
 
-/// A light and how it is seen. Sizes are in pixels of a print as wide as the
-/// frame.
-struct Flare {
-    /// How far its four spikes reach.
-    reach: f32,
-    /// The soft light around it.
-    body: f32,
-    /// The hoop it is, if it is one: half its width and half its height.
-    hoop: Option<[f32; 2]>,
-    /// How bright the spikes are, 0 to 1.
-    spikes: f32,
-    colour: Pixel,
-}
-
 impl Flare {
-    fn seen(&self, scale: f32) -> Surface {
+    fn seen(&self, colour: Pixel, scale: f32) -> Surface {
         let side = 2 * (self.reach * scale).round() as usize + 1;
         Surface::painted_from_the_middle(side, |from_the_middle| {
-            self.at(from_the_middle.map(|far| far / scale))
+            self.at(from_the_middle.map(|far| far / scale), colour)
         })
     }
 
     /// The light this far from its middle.
-    fn at(&self, [dx, dy]: [f32; 2]) -> Pixel {
+    fn at(&self, [dx, dy]: Point, colour: Pixel) -> Pixel {
         let body = 0.55 * (1.0 - dx.hypot(dy) / self.body).max(0.0).powi(2);
         let hoop = self.hoop.map_or(0.0, |[across, down]| {
             let off =
                 ((dx / across).hypot(dy / down) - 1.0).abs() * across.min(down);
             (1.0 - off / 1.5).max(0.0)
         });
-        let spike = |along: f32, off: f32| {
+        let spike = |along: f32, aside: f32| {
             let left = (1.0 - along.abs() / self.reach).max(0.0).powi(2);
-            left * (1.0 - off.abs() / (0.35 + 1.1 * left)).max(0.0)
+            left * (1.0 - aside.abs() / (0.35 + 1.1 * left)).max(0.0)
         };
         let hot = hoop.max(self.spikes * spike(dx, dy).max(spike(dy, dx)));
         let [body, hot] = [body, hot].map(of_255);
-        lit(
-            scaled(self.colour, body),
-            scaled(mix(self.colour, WHITE, hot * 3 / 4), hot),
-        )
+        lit(scaled(colour, body), scaled(mix(colour, WHITE, hot * 3 / 4), hot))
     }
 }
 

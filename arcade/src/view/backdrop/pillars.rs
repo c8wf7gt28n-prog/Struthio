@@ -1,19 +1,16 @@
 //! The pillars: the near plate. Two walls of arches and vines either side of
 //! the tower, with the night showing between and through them. Gold glints
 //! run up the vines, and a shimmer climbs the pillars' cyan edges.
-use super::grade::Graded;
-use super::light::{FULL_GAIN, glow_of, lift};
+use super::grade::{Graded, cut_out};
+use super::shine::{FULL_GAIN, Shine};
 use super::tide::Lit;
 use super::waves::{hump, phase};
-use super::{PLAYFIELD_ROWS, WIDTH};
-use crate::gfx::colour::premultiply;
-use crate::gfx::{Cutout, Pixel, Surface};
+use super::{MOST_ROWS_BELOW, Now, PILLAR_ROWS};
+use crate::gfx::Surface;
+use std::array::from_fn;
 
-/// Paint this solid, of 255, is stone: the night does not show through it.
-const STONE: u8 = 240;
-
-/// How many rows of the near plate were painted.
-pub(super) const PAINTED_ROWS: usize = 3 * PLAYFIELD_ROWS;
+/// How many rows the plate has: those that were painted, and the dark beneath.
+const PLATE_ROWS: usize = PILLAR_ROWS + MOST_ROWS_BELOW;
 
 /// A glint takes this many ticks to run its course up the vines.
 const GLINT_TICKS: f32 = 300.0;
@@ -34,117 +31,69 @@ const SHIMMER_LIGHT: f32 = 0.22;
 /// 256ths.
 const GLINT_ON_THE_BEAT: f32 = 100.0;
 
-/// One whole cycle, as the glints count along a row: the sum wraps by itself.
-const CYCLE: f64 = 4_294_967_296.0;
+/// A glint counts a whole cycle in as many parts as a `u32` has values, so that
+/// a sum past the end of the cycle wraps round to its beginning by itself.
+const CYCLE: f64 = (1_u64 << u32::BITS) as f64;
 /// The glint's brightness is kept for two to this power points of its cycle.
 const GLINT_STEP_BITS: u32 = 10;
 const GLINT_STEPS: usize = 1 << GLINT_STEP_BITS;
 
-/// The near plate, where it is painted, and what on it catches the light.
+/// The near plate, and what on it catches the light.
 pub(super) struct Pillars {
     plate: Lit,
-    gold: Sparks,
-    cyan: Sparks,
-    /// How bright a glint is at each point of its cycle, in 256ths.
-    glint: Vec<u16>,
-}
-
-/// The points of a plate that catch one kind of light, row by row.
-struct Sparks {
-    /// Where each row's sparks start, and one more for the end.
-    starts: Vec<u32>,
-    sparks: Vec<Spark>,
-}
-
-struct Spark {
-    x: u16,
-    /// The light this point adds when its kind is at its brightest.
-    glow: Pixel,
+    gold: Shine,
+    cyan: Shine,
+    /// The gain of a glint at each point of its cycle.
+    glint: [i32; GLINT_STEPS],
 }
 
 impl Pillars {
-    pub fn new(graded: &[Graded]) -> Pillars {
-        let mut plate = Surface::new(WIDTH, graded.len() / WIDTH);
-        for (pixel, point) in plate.pixels_mut().iter_mut().zip(graded) {
-            let [red, green, blue] = point.colour;
-            *pixel = premultiply(
-                red,
-                green,
-                blue,
-                if point.alpha >= STONE { 255 } else { point.alpha },
-            );
-        }
-        let glint = (0..GLINT_STEPS)
-            .map(|step| {
-                (hump((step as f32 + 0.5) / GLINT_STEPS as f32).powi(12)
-                    * FULL_GAIN as f32)
-                    .round() as u16
-            })
-            .collect();
+    pub fn new(plate: &[Graded]) -> Pillars {
         Pillars {
-            plate: Lit::new(Cutout::of(&plate)),
-            gold: Sparks::find(graded, |point| GLINT_LIGHT * goldness(point)),
-            cyan: Sparks::find(graded, |point| SHIMMER_LIGHT * cyanness(point)),
-            glint,
+            plate: Lit::new(cut_out(plate, |_, point| point.paint())),
+            gold: Shine::of(plate, |_, point| GLINT_LIGHT * goldness(point)),
+            cyan: Shine::of(plate, |_, point| SHIMMER_LIGHT * cyanness(point)),
+            glint: from_fn(|step| {
+                let along = (step as f32 + 0.5) / GLINT_STEPS as f32;
+                (hump(along).powi(12) * FULL_GAIN as f32).round() as i32
+            }),
         }
     }
 
-    /// Lays the pillars over `rows`, which already hold the night, showing
-    /// the plate from row `top` down. With `alive` false nothing glints.
-    pub fn draw(
-        &mut self,
-        rows: &mut [Pixel],
-        top: usize,
-        ticks: f64,
-        beat: f32,
-        alive: bool,
-    ) {
-        for (out, row) in rows.as_chunks_mut::<WIDTH>().0.iter_mut().zip(top..)
-        {
-            if alive {
-                self.plate.at(row, ticks).lay_row(row, out);
-                self.glint(out, row, ticks, beat);
-                self.shimmer(out, row, ticks);
-            } else {
-                self.plate.still().lay_row(row, out);
+    /// Lays the pillars over a frame that already holds the night, showing the
+    /// plate from row `top` down, alive at a moment, or for a calm player as it
+    /// is painted.
+    pub fn draw(&mut self, frame: &mut Surface, top: usize, now: Option<Now>) {
+        for (row, out) in (top..PLATE_ROWS).zip(frame.rows_mut()) {
+            self.plate.lay_row(row, now.map(|now| now.ticks), out);
+            if let Some(now) = now {
+                self.gold.add(row, out, self.glint(row, now));
+                let gain = shimmer(row, now.ticks);
+                self.cyan.add(row, out, |_| gain);
             }
         }
     }
 
-    /// Adds the gold glints to one drawn row.
-    fn glint(&self, out: &mut [Pixel], row: usize, ticks: f64, beat: f32) {
+    /// The gain of the gold at every column of a row.
+    fn glint(&self, row: usize, now: Now) -> impl Fn(usize) -> i32 {
         let cycles_in = (row as f32 + 0.5) * GLINT_CYCLES_PER_ROW
             + GLINT_FIRST_COLUMN * GLINT_CYCLES_PER_COLUMN as f32;
-        let at_left =
-            (f64::from(phase(ticks, GLINT_TICKS, cycles_in)) * CYCLE) as u32;
+        let at_left = (f64::from(phase(now.ticks, GLINT_TICKS, cycles_in))
+            * CYCLE) as u32;
         let per_column = (GLINT_CYCLES_PER_COLUMN * CYCLE) as u32;
-        let on_the_beat = (GLINT_ON_THE_BEAT * beat.clamp(0.0, 1.0)) as u32;
-        for spark in self.gold.of(row) {
-            let along = at_left.wrapping_add(u32::from(spark.x) * per_column);
-            let gain = on_the_beat
-                + u32::from(
-                    self.glint
-                        [(along >> (u32::BITS - GLINT_STEP_BITS)) as usize],
-                );
-            if gain > 0 {
-                let pixel = &mut out[spark.x as usize];
-                *pixel = lift(*pixel, spark.glow, gain);
-            }
+        let on_the_beat = (GLINT_ON_THE_BEAT * now.beat) as i32;
+        move |column| {
+            let along = at_left.wrapping_add(column as u32 * per_column);
+            let step = along >> (u32::BITS - GLINT_STEP_BITS);
+            on_the_beat + self.glint[step as usize]
         }
     }
+}
 
-    /// Adds the cyan shimmer to one drawn row.
-    fn shimmer(&self, out: &mut [Pixel], row: usize, ticks: f64) {
-        let along =
-            phase(ticks, SHIMMER_TICKS, (row as f32 + 0.5) / SHIMMER_ROWS);
-        let gain = (hump(along).powi(10) * FULL_GAIN as f32).round() as u32;
-        if gain > 0 {
-            for spark in self.cyan.of(row) {
-                let pixel = &mut out[spark.x as usize];
-                *pixel = lift(*pixel, spark.glow, gain);
-            }
-        }
-    }
+/// The gain of the cyan edges on a row.
+fn shimmer(row: usize, ticks: f64) -> i32 {
+    let along = phase(ticks, SHIMMER_TICKS, (row as f32 + 0.5) / SHIMMER_ROWS);
+    (hump(along).powi(10) * FULL_GAIN as f32).round() as i32
 }
 
 /// How much a point is the gold of a vine, 0 to 1.
@@ -163,36 +112,11 @@ fn cyanness(point: &Graded) -> f32 {
     ((green.min(blue) - red - 0.12) * 3.333).clamp(0.0, 1.0)
 }
 
-impl Sparks {
-    /// Finds the points of a plate that catch a light, from how much of the
-    /// plate's own colour each adds at the light's brightest.
-    fn find(graded: &[Graded], share: impl Fn(&Graded) -> f32) -> Sparks {
-        let mut found = Sparks { starts: vec![0], sparks: Vec::new() };
-        for row in graded.as_chunks::<WIDTH>().0 {
-            for (x, point) in
-                row.iter().enumerate().filter(|(_, point)| point.alpha > 0)
-            {
-                let glow = glow_of(
-                    point.colour,
-                    share(point) * f32::from(point.alpha) / 255.0,
-                );
-                if glow != 0 {
-                    found.sparks.push(Spark { x: x as u16, glow });
-                }
-            }
-            found.starts.push(found.sparks.len() as u32);
-        }
-        found
-    }
-
-    fn of(&self, row: usize) -> &[Spark] {
-        &self.sparks[self.starts[row] as usize..self.starts[row + 1] as usize]
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::WIDTH;
     use super::*;
+    use crate::gfx::Pixel;
 
     #[test]
     fn gold_is_warm_and_bright_and_cyan_is_cold() {
@@ -210,7 +134,7 @@ mod tests {
             Graded { old: [230, 180, 60], colour: [200, 160, 50], alpha: 255 };
         let stone =
             Graded { old: [40, 40, 44], colour: [40, 40, 44], alpha: 255 };
-        let columns = (0..WIDTH * PAINTED_ROWS).map(|index| index % WIDTH);
+        let columns = (0..WIDTH * PLATE_ROWS).map(|index| index % WIDTH);
         Pillars::new(
             &columns
                 .map(|column| if column < 100 { gold } else { stone })
@@ -226,8 +150,9 @@ mod tests {
         beat: f32,
     ) -> [Vec<Pixel>; 2] {
         const TOP: usize = 900;
-        let mut drawn = vec![0xff00_0000; WIDTH * 300];
-        pillars.draw(&mut drawn, TOP, ticks, beat, true);
+        let mut frame = Surface::filled(WIDTH, 300, 0xff00_0000);
+        pillars.draw(&mut frame, TOP, Some(Now { ticks, beat }));
+        let drawn = frame.pixels().to_vec();
         let mut lit = drawn.clone();
         for (out, row) in lit.as_chunks_mut::<WIDTH>().0.iter_mut().zip(TOP..) {
             out.copy_from_slice(&pillars.plate.row(row, ticks));
@@ -269,10 +194,11 @@ mod tests {
     #[test]
     fn with_nothing_alive_the_pillars_are_their_paint() {
         let mut pillars = gilded();
-        let mut rows = vec![0; WIDTH * 300];
-        pillars.draw(&mut rows, 900, 40.0, 1.0, false);
+        let mut frame = Surface::new(WIDTH, 300);
+        pillars.draw(&mut frame, 900, None);
         assert!(
-            rows.chunks(WIDTH)
+            frame
+                .rows()
                 .all(|row| row[0] == 0xff32_a0c8 && row[100] == 0xff2c_2828)
         );
     }

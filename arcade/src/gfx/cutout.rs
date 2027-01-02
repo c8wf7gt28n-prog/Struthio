@@ -188,6 +188,17 @@ impl Cutout {
         }
     }
 
+    /// The stretches of one of its rows that have paint on them: the column
+    /// each begins in, and its paint.
+    pub fn stretches(
+        &self,
+        row: usize,
+    ) -> impl Iterator<Item = (usize, &[Pixel])> {
+        self.stretches_of(row).iter().map(|stretch| {
+            (stretch.columns().start, &self.paint[stretch.paint()])
+        })
+    }
+
     /// Lays one of its rows over another, as far as that goes.
     pub fn lay_row(&self, row: usize, onto: &mut [Pixel]) {
         self.lay_row_at(row, 0, Stamp::OVER, onto);

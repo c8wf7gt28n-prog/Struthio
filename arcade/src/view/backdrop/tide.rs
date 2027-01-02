@@ -1,21 +1,20 @@
-//! The tide: the light that travels over the whole night.
+//! The tides: the light that travels over the whole night.
 //!
 //! Two long waves cross the backdrop without end, one through its cold colours
 //! and one through its warm ones. The wires of the city, the clouds, the gold
 //! on the pillars: each brightens and sinks as they pass, in its own time.
 //!
-//! A wave runs along a diagonal, so its height on one row of a plate is its
+//! A tide runs along a diagonal, so its height on one row of a plate is its
 //! height on the row above, one point further along. It is written down once,
 //! and every row reads its own stretch of it.
 //!
-//! The waves are slow: from one tick to the next they move by about a point. So
+//! The tides are slow: from one tick to the next they move by about a point. So
 //! the rows take turns. Each is lit once in `TURN` ticks and shows that light
 //! until its next turn comes, and a frame pays for one row in eight.
 use super::WIDTH;
-#[cfg(test)]
-use crate::gfx::colour::CLEAR;
-use crate::gfx::colour::pack;
+use crate::gfx::colour::{alpha, pack};
 use crate::gfx::{Cutout, Pixel};
+use std::array::from_fn;
 use std::f32::consts::TAU;
 
 /// How many ticks a row keeps the light it was given.
@@ -27,33 +26,56 @@ const TURN: i64 = 8;
 const EVEN: u8 = 128;
 
 /// A wave of light that runs along a diagonal.
-struct Wave {
+struct Tide {
     /// How many points lie between two crests, and how many ticks between one
     /// crest and the next.
     length: i64,
     ticks: i64,
-    /// How many points further along the wave each row is than the row above
+    /// How many points further along the tide each row is than the row above
     /// it.
     slant: i64,
     /// How far red, green and blue swell and sink, as gains.
     swing: [f32; 3],
 }
 
-const COLD: Wave =
-    Wave { length: 640, ticks: 560, slant: 1, swing: [6.0, 20.0, 26.0] };
-
-const WARM: Wave =
-    Wave { length: 416, ticks: 700, slant: -1, swing: [24.0, 12.0, 4.0] };
-/// After this many ticks both waves are where they began.
+const COLD: Tide =
+    Tide { length: 640, ticks: 560, slant: 1, swing: [6.0, 20.0, 26.0] };
+const WARM: Tide =
+    Tide { length: 416, ticks: 700, slant: -1, swing: [24.0, 12.0, 4.0] };
+/// After this many ticks both tides are where they began.
 const ROUND: i64 = 2800;
 
-/// A painted plate, in the light of the tide.
+impl Tide {
+    /// The gains of the tide, point after point: once round, and as much again
+    /// as a row is wide. They swing about half an even gain, so that two tides
+    /// together swing about a whole one.
+    fn written(&self) -> Vec<Pixel> {
+        (0..self.length as usize + WIDTH)
+            .map(|point| {
+                let height = (point as f32 / self.length as f32 * TAU).sin();
+                let [red, green, blue] = self.swing.map(|swing| {
+                    (f32::from(EVEN / 2) + swing * height).round() as u8
+                });
+                pack(red, green, blue, 0)
+            })
+            .collect()
+    }
+
+    /// How far along the tide a row begins at a tick.
+    fn along(&self, row: usize, tick: i64) -> usize {
+        (tick * self.length / self.ticks + self.slant * row as i64)
+            .rem_euclid(self.length) as usize
+    }
+}
+
+/// A painted plate, in the light of the tides.
 pub(super) struct Lit {
     paint: Cutout,
     lit: Cutout,
     /// The tick of the round that each row is lit for.
     lit_for: Vec<Option<i64>>,
-    waves: [(Wave, Vec<Pixel>); 2],
+    cold: Vec<Pixel>,
+    warm: Vec<Pixel>,
 }
 
 impl Lit {
@@ -62,74 +84,36 @@ impl Lit {
             lit: paint.clone(),
             lit_for: vec![None; paint.height()],
             paint,
-            // Each wave swings about half an even gain, so that the two of them
-            // together swing about a whole one.
-            waves: [COLD, WARM].map(|wave| {
-                let gains = wave.written(EVEN / 2);
-                (wave, gains)
-            }),
+            cold: COLD.written(),
+            warm: WARM.written(),
         }
     }
 
-    /// The plate as it is painted, with no light travelling over it.
-    pub fn still(&self) -> &Cutout {
-        &self.paint
-    }
-
-    /// The plate with one row of it, `row`, in the light of a moment. It
-    /// depends on nothing but the two, however long ago the row was last seen.
-    pub fn at(&mut self, row: usize, ticks: f64) -> &Cutout {
+    /// Lays one row of the plate over another: in the light of the tides after
+    /// so many ticks, whenever the row was last seen; or, with no ticks, as it
+    /// is painted.
+    pub fn lay_row(
+        &mut self,
+        row: usize,
+        ticks: Option<f64>,
+        onto: &mut [Pixel],
+    ) {
+        let Some(ticks) = ticks else {
+            return self.paint.lay_row(row, onto);
+        };
         let tick = ticks.rem_euclid(ROUND as f64) as i64;
         let turn = tick - (tick + row as i64) % TURN;
         if self.lit_for[row].replace(turn) != Some(turn) {
-            let gains = self.gains(row, turn);
-            self.lit.repaint(row, &self.paint, |from, paint, lit| {
-                light(lit, paint, &gains[from..])
-            });
-        }
-        &self.lit
-    }
-
-    /// One row in the light of a moment, on a clear ground.
-    #[cfg(test)]
-    pub fn row(&mut self, row: usize, ticks: f64) -> Vec<Pixel> {
-        let mut lit = vec![CLEAR; WIDTH];
-        self.at(row, ticks).lay_row(row, &mut lit);
-        lit
-    }
-
-    /// How much every point of a row gains at a tick.
-    fn gains(&self, row: usize, tick: i64) -> [Pixel; WIDTH] {
-        let mut gains = [0; WIDTH];
-        for (wave, written) in &self.waves {
-            let along = &written[wave.along(row, tick)..];
+            let cold = &self.cold[COLD.along(row, turn)..][..WIDTH];
+            let warm = &self.warm[WARM.along(row, turn)..][..WIDTH];
             // No channel of the sum outgrows its byte, so one addition serves
             // all four.
-            gains.iter_mut().zip(along).for_each(|(gain, more)| *gain += more);
+            let gains: [Pixel; WIDTH] = from_fn(|x| cold[x] + warm[x]);
+            self.lit.repaint(row, &self.paint, |from, paint, lit| {
+                light(lit, paint, &gains[from..]);
+            });
         }
-        gains
-    }
-}
-
-impl Wave {
-    /// The gains of the wave about a middle one, point after point: once round,
-    /// and as much again as a row is wide.
-    fn written(&self, middle: u8) -> Vec<Pixel> {
-        (0..self.length as usize + WIDTH)
-            .map(|point| {
-                let height = (point as f32 / self.length as f32 * TAU).sin();
-                let [red, green, blue] = self.swing.map(|swing| {
-                    (f32::from(middle) + swing * height).round() as u8
-                });
-                pack(red, green, blue, 0)
-            })
-            .collect()
-    }
-
-    /// How far along the wave a row begins at a tick.
-    fn along(&self, row: usize, tick: i64) -> usize {
-        (tick * self.length / self.ticks + self.slant * row as i64)
-            .rem_euclid(self.length) as usize
+        self.lit.lay_row(row, onto);
     }
 }
 
@@ -137,13 +121,12 @@ impl Wave {
 /// brighter than the paint is solid.
 fn light(lit: &mut [Pixel], paint: &[Pixel], gains: &[Pixel]) {
     for ((lit, &paint), &gains) in lit.iter_mut().zip(paint).zip(gains) {
-        let alpha = paint >> 24;
         let channel = |at: u32| {
             (((paint >> at & 0xff) * (gains >> at & 0xff)) / u32::from(EVEN))
-                .min(alpha)
+                .min(alpha(paint))
                 << at
         };
-        *lit = channel(0) | channel(8) | channel(16) | alpha << 24;
+        *lit = channel(0) | channel(8) | channel(16) | alpha(paint) << 24;
     }
 }
 
@@ -151,9 +134,18 @@ fn light(lit: &mut [Pixel], paint: &[Pixel], gains: &[Pixel]) {
 mod tests {
     use super::*;
     use crate::gfx::Surface;
-    use crate::gfx::colour::{opaque, premultiply, unpack};
+    use crate::gfx::colour::{CLEAR, opaque, premultiply, unpack};
 
     const ROWS: usize = 24;
+
+    impl Lit {
+        /// One row after so many ticks, on a clear ground.
+        pub fn row(&mut self, row: usize, ticks: f64) -> Vec<Pixel> {
+            let mut lit = vec![CLEAR; WIDTH];
+            self.lay_row(row, Some(ticks), &mut lit);
+            lit
+        }
+    }
 
     fn plate(pixel: Pixel) -> Lit {
         Lit::new(Cutout::of(&Surface::filled(WIDTH, ROWS, pixel)))
@@ -169,7 +161,7 @@ mod tests {
         let mut watched = plate(opaque(90, 130, 170));
         for tick in 0..100 {
             for at in 0..ROWS {
-                watched.at(at, f64::from(tick));
+                watched.row(at, f64::from(tick));
             }
         }
         let mut fresh = plate(opaque(90, 130, 170));
@@ -267,7 +259,7 @@ mod tests {
             assert_eq!(plate.row(7, ticks).len(), WIDTH);
         }
         assert!(
-            [COLD, WARM].iter().all(|wave| ROUND % wave.ticks == 0)
+            [COLD, WARM].iter().all(|tide| ROUND % tide.ticks == 0)
                 && ROUND % TURN == 0
         );
     }
@@ -275,14 +267,11 @@ mod tests {
     #[test]
     fn the_paint_itself_is_left_as_it_was() {
         let mut plate = plate(opaque(90, 130, 170));
-        plate.at(2, 77.0);
-        assert!(
-            plate
-                .still()
-                .picture()
-                .pixels()
-                .iter()
-                .all(|&pixel| pixel == opaque(90, 130, 170))
-        );
+        plate.row(2, 77.0);
+        let mut still = [CLEAR; WIDTH];
+        for row in 0..ROWS {
+            plate.lay_row(row, None, &mut still);
+            assert_eq!(still, [opaque(90, 130, 170); WIDTH]);
+        }
     }
 }

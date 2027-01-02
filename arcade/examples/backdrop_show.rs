@@ -5,9 +5,7 @@
 use std::path::{Path, PathBuf};
 use struthio::gfx::{Surface, png};
 
-use struthio::view::backdrop::{
-    Backdrop, Moment, Motion, PLAYFIELD_ROWS, WIDTH,
-};
+use struthio::view::backdrop::{Backdrop, Glimpse, PLAYFIELD_ROWS, WIDTH};
 
 fn main() {
     let folder =
@@ -15,15 +13,15 @@ fn main() {
     let mut backdrop = Backdrop::load();
 
     for percent in [0, 25, 50, 75, 100] {
-        let moment = Moment {
+        let glimpse = Glimpse {
             climb: f64::from(percent) / 100.0,
             seconds: 2.4,
             moon_turn: 0.0,
             beat: 0.0,
-            motion: Motion::Full,
+            calm: false,
         };
         let mut frame = Surface::new(WIDTH, PLAYFIELD_ROWS);
-        backdrop.draw(&mut frame, 0, &moment);
+        backdrop.draw(&mut frame, 0, &glimpse);
         write(&folder.join(format!("backdrop_{percent:03}.png")), &frame);
     }
     write(&folder.join("backdrop_moving.png"), &moving(&mut backdrop));
@@ -56,14 +54,14 @@ fn moving(backdrop: &mut Backdrop) -> Surface {
     for (down, subject) in SUBJECTS.iter().enumerate() {
         for (across, seconds) in subject.seconds.into_iter().enumerate() {
             let beat = 1.0 - across as f32 / 3.0;
-            let moment = Moment {
+            let glimpse = Glimpse {
                 climb: subject.climb,
                 seconds,
                 moon_turn: seconds as f32 / 50.0,
                 beat,
-                motion: Motion::Full,
+                calm: false,
             };
-            backdrop.draw(&mut frame, 0, &moment);
+            backdrop.draw(&mut frame, 0, &glimpse);
             for y in 0..STRIP_ROWS {
                 let strip = &frame.row(subject.strip_top + y)[..WIDTH];
                 sheet.row_mut(down * STRIP_ROWS + y)[across * WIDTH..][..WIDTH]
