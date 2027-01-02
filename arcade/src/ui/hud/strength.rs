@@ -3,9 +3,8 @@
 //! They are lit from the middle outwards as far as the strength goes, and dark
 //! beyond.
 //!
-//! They are never quite still. They brighten as a beat lands, a flap sends a
-//! light along them on the side of the wing that beat, and strength that was
-//! just spent glows for a tick before it is gone.
+//! They are never quite still. They brighten as a beat lands, and a flap sends a
+//! light along them on the side of the wing that beat.
 use super::Since;
 use crate::gfx::colour::{mix, of_255, rgb, scaled};
 use crate::gfx::{Pixel, Stamp, Surface, ease};
@@ -27,9 +26,6 @@ const FOLD: i32 = 38;
 /// With less than this share of its strength a wing is tired, and these stripes
 /// and the gauges on the deck are the colour of lava.
 pub const TIRED: f32 = 0.25;
-/// Spent strength glows on for a moment: what it loses each tick, in parts of a
-/// whole wing.
-const SPENT_FADE: f32 = 0.012;
 
 /// The light goes out softly at its end, over so many columns.
 const SOFT: f32 = 22.0;
@@ -37,10 +33,9 @@ const SOFT: f32 = 22.0;
 /// more than this, of 255.
 const DARK: Pixel = rgb(0x1B3350);
 const COVERS: u32 = 170;
-/// How much whiter than its colour a stripe is, of 1, as the beat lands, where
-/// strength was just spent, and where the light of a flap is.
+/// How much whiter than its colour a stripe is, of 1, as the beat lands, and
+/// where the light of a flap is.
 const BEAT_WHITE: f32 = 0.22;
-const SPENT_WHITE: f32 = 0.55;
 const FLAP_WHITE: f32 = 0.85;
 /// The light of a flap runs so many columns in a tick, and is so long.
 const FLAP_SPEED: f32 = 20.0;
@@ -48,10 +43,8 @@ const FLAP_COLUMNS: f32 = 56.0;
 
 pub struct Strength {
     stripes: [Pixel; 4],
-    /// What is left of it, 0 to 1, and what of it was spent a moment ago and
-    /// still glows.
+    /// What is left of it, 0 to 1.
     left: f32,
-    spent: f32,
     /// Since the left wing beat, and the right.
     beats: [Since; 2],
 }
@@ -61,7 +54,6 @@ impl Strength {
         Strength {
             stripes: theme.stripes,
             left: 1.0,
-            spent: 0.0,
             beats: [Since::LONG_AGO; 2],
         }
     }
@@ -71,7 +63,7 @@ impl Strength {
     }
 
     pub fn begin(&mut self, wing: i64) {
-        (self.left, self.spent) = (of_a_whole_wing(wing), 0.0);
+        self.left = of_a_whole_wing(wing);
         self.beats = [Since::LONG_AGO; 2];
     }
 
@@ -85,10 +77,7 @@ impl Strength {
                 _ => false,
             }));
         }
-        let left = of_a_whole_wing(wing);
-        let spent = (self.left - left).max(0.0);
-        self.spent = (self.spent + spent - SPENT_FADE).clamp(0.0, 1.0 - left);
-        self.left = left;
+        self.left = of_a_whole_wing(wing);
     }
 
     /// Draws the stripes to either side of a place on the frame.
@@ -126,17 +115,13 @@ impl Strength {
     /// What a stripe of this `colour` is painted with so far `along` a wing,
     /// `since` that beat.
     fn ink(&self, colour: Pixel, along: f32, beat: f32, since: Since) -> Pixel {
-        let lit_to =
-            |strength: f32| 1.0 - ease(0.0, SOFT, along - reach(strength));
-        let left = lit_to(self.left);
-        let glowing = lit_to(self.left + self.spent);
+        let lit = 1.0 - ease(0.0, SOFT, along - reach(self.left));
         let head = since.0 as f32 * FLAP_SPEED;
         let flap =
             (1.0 - (along - head).abs() / FLAP_COLUMNS).max(0.0) * FLAP_WHITE;
-        let white = (beat * BEAT_WHITE + flap).min(1.0) * left
-            + (glowing - left) * SPENT_WHITE;
-        let lit = of_255(glowing);
+        let white = (beat * BEAT_WHITE + flap).min(1.0) * lit;
         let light = mix(colour, STARLIGHT, of_255(white));
+        let lit = of_255(lit);
         scaled(mix(DARK, light, lit), COVERS + (255 - COVERS) * lit / 255)
     }
 }
@@ -221,17 +206,6 @@ mod tests {
     }
 
     #[test]
-    fn strength_just_spent_glows_where_it_was() {
-        let half = Strength { left: 0.5, ..fresh() };
-        let spent = Strength { spent: 0.2, ..half };
-        let glowing = changed(&drawn(&half), &drawn(&spent), 1);
-        assert!(
-            glowing[0] as f32 >= reach(0.5)
-                && glowing[glowing.len() - 1] as f32 <= reach(0.7) + SOFT
-        );
-    }
-
-    #[test]
     fn a_flap_sends_a_light_outwards_on_its_own_side() {
         let still = drawn(&fresh());
         let lit = |since| {
@@ -269,14 +243,5 @@ mod tests {
         };
         assert_eq!(first_stripe(0.99 * TIRED), LAVA);
         assert_eq!(first_stripe(TIRED), fresh().stripes[0]);
-    }
-
-    #[test]
-    fn spent_strength_glows_and_goes_out() {
-        let mut strength = fresh();
-        strength.tick(WING_MAX / 2, &[]);
-        assert!(strength.spent > 0.4);
-        (0..60).for_each(|_| strength.tick(WING_MAX / 2, &[]));
-        assert_eq!((strength.spent, strength.left), (0.0, 0.5));
     }
 }
