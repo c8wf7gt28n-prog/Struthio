@@ -4146,7 +4146,7 @@ tick 1 R
 at 19000
 pad 1 0 0 -0.6,0.9
 tick 1 R
-= 0d L- -
+= 4d L- -
 at 19016
 pad 1 0 0 -0.6,0.9
 tick 1 R
@@ -4388,7 +4388,7 @@ tick 1 R
 = 00 -- -
 pad 1 0 0 0.6,0.9
 tick 1 R
-= 16 -R -
+= d6 -R -
 tick 1 R
 = 02 -R -
 pad 0 1 0 0.5,-0.5
@@ -5175,7 +5175,7 @@ mode fly
 at 63000
 pad 2 1 2000 0,0
 tick 1 R
-= 00 -- -
+= c0 -- -
 tick 1 R
 = 00 -- -
 pad 2 1 0 0,0
@@ -5195,7 +5195,7 @@ mode fly
 at 63000
 pad 2 0 2000 0,0
 tick 1 R
-= 00 -- -
+= c0 -- -
 tick 1 R
 = 00 -- -
 pad 2 0 0 0,0
@@ -5694,10 +5694,10 @@ tick 1 R
 pad 0 1 0 3,0.71429,1
 ptr 3 move 679.5 1204
 tick 1 R
-= 40 LR -
+= c0 LR -
 key Escape repeat
 tick 1 R
-= 00 LR -
+= 40 LR -
 ptr 1 down 195.5 494
 at 1799
 key MetaLeft up
@@ -5892,7 +5892,7 @@ tick 0 R
 pad 1 0 0 -0.5,0.71429,1
 ptr 2 down 403 1358.5
 tick 1 R
-= 3c LR -
+= fc LR -
 tick 1 R
 = 3c LR -
 ptr 2 move 460 1421.5
@@ -5922,7 +5922,7 @@ at 2922.5
 ptr 4 move 404.5 1592.5
 key KeyA up
 tick 1 R
-= 3c LR -
+= fc LR -
 ptr 4 move 359 1629.5
 blur
 ptr 4 move 411 1672
@@ -6029,7 +6029,7 @@ tick 1 L
 ptr 4 down 211 1737
 ptr 4 move 270 1745
 tick 1 L
-= 3c LR -
+= 7c LR -
 key ArrowUp up
 tick 1 L
 = 14 LR -
@@ -6718,7 +6718,7 @@ tick 0 R
 = 00 -- -
 pad 0 1 8 -0.6,0,0
 tick 1 R
-= 0d L- -
+= 4d L- -
 tick 0 R
 = 01 L- -
 tick 1 R
@@ -6823,7 +6823,7 @@ ptr 1 up 119.5 1483
 key KeyD up
 ptr 2 move -57 1371.5
 tick 1 R
-= 14 LR -
+= d4 LR -
 ptr 4 move 391 1454
 at 8380.5
 tick 1 R
@@ -7258,7 +7258,7 @@ tick 0 L
 ptr 4 up 360.5 1322
 pad 0 1 200 -0.3,0.71429,0
 tick 1 R
-= 3c LR P
+= fc LR P
 tick 1 R
 = 00 LR -
 key KeyD down
@@ -7308,7 +7308,7 @@ ptr 4 move 635 1205
 tick 1 R
 = d6 -R -
 tick 0 R
-= 02 -R -
+= c2 -R -
 key Space down
 tick 1 R
 = 3c LR -
@@ -7534,7 +7534,7 @@ key Space up
 ptr 3 move 403.5 1400
 ptr 4 up 354.5 1474.5
 tick 1 L
-= 3c LR -
+= 7c LR -
 at 11892.5
 ptr 2 down 107.5 1359
 tick 1 L
@@ -7589,7 +7589,7 @@ key KeyW down
 at 12200
 ptr 2 down 213 1180
 tick 1 L
-= 3c LR -
+= 7c LR -
 tick 1 L
 = 0c LR -
 ptr 2 up 213 1180
@@ -7685,7 +7685,7 @@ pad 1 0 0 -1,0.51,1.28571
 key MetaLeft down
 pad 1 0 600 -1,-1,0.71429
 tick 0 L
-= 01 L- P
+= 41 L- P
 ptr 2 cancel 80.5 1347.5
 tick 1 L
 = 0d L- -
@@ -7750,7 +7750,7 @@ pad 1 0 0 0.71429,-1,0.71429
 key MetaLeft up
 at 13107
 tick 1 L
-= 3d L- -
+= 7d L- -
 tick 0 L
 = 01 L- -
 ptr 4 up 103 1341
@@ -7770,7 +7770,7 @@ tick 1 L
 = 01 L- -
 pad 0 1 0 1,0,3
 tick 1 L
-= 01 L- -
+= 41 L- -
 key MetaLeft down
 key Escape up
 tick 1 L
@@ -7795,7 +7795,7 @@ pad 0 1 1 -1,-1,-1
 ptr 2 down 356.5 1170
 pad 0 1 8 3,3,0.51
 tick 0 L
-= 00 LR -
+= 40 LR -
 ptr 2 move 410.5 1207.5
 key ArrowRight down
 ptr 1 down 430 1298
@@ -7940,7 +7940,7 @@ tick 1 L
 pad 0 1 1000 0.2,-0.5,0.2
 ptr 3 up 619 1396.5
 tick 1 L
-= 3c LR -
+= 7c LR -
 pad 0 1 0 -1,1,1
 tick 1 L
 = 14 LR -
@@ -8173,7 +8173,7 @@ at 14853
 ptr 4 move 545 1584
 ptr 4 up 545 1584
 tick 1 R
-= 00 -- -
+= c0 -- -
 ptr 3 move 824.5 1552
 tick 1 R
 = 00 -- -
@@ -8252,7 +8252,7 @@ tick 1 R
 ptr 2 up 624.5 1330.5
 ptr 1 move 779.5 1467.5
 tick 0 R
-= 00 -- -
+= c0 -- -
 ptr 3 move 308.5 1448.5
 tick 1 R
 = 00 -- -
@@ -8266,7 +8266,7 @@ key KeyQ up
 pad 0 1 0 0.71429,0,0.2
 at 15303
 tick 1 R
-= 3c LR -
+= fc LR -
 ptr 1 move 400.5 1356
 pad 1 0 0 0.51,-0.5,-0.5
 tick 1 R
@@ -8829,7 +8829,7 @@ ptr 3 move 466 1260
 pad 0 1 800 0.71429,0,0.6
 at 18789
 tick 1 R
-= 01 L- -
+= 41 L- -
 at 18805.5
 at 18905
 ptr 3 move 501.5 1285.5
@@ -8910,7 +8910,7 @@ tick 1 L
 = 7c LR -
 pad 0 1 0 0.71429,0.2,-0.42857
 tick 1 L
-= 0c LR -
+= 4c LR -
 key Enter down
 tick 0 L
 = 00 LR -
@@ -8952,7 +8952,7 @@ key ArrowRight down
 at 19338
 at 19354.5
 tick 1 R
-= 3c LR -
+= fc LR -
 at 19604.5
 ptr 4 down 353 1341.5
 ptr 4 up 353 1341.5
@@ -9087,10 +9087,10 @@ key MetaLeft repeat
 key Enter up
 ptr 1 move 643 1467.5
 tick 0 L
-= c2 -R -
+= 42 -R -
 ptr 1 up 643 1498
 tick 1 L
-= 3e -R -
+= fe -R -
 key KeyS up
 tick 1 L
 = 3e -R -
@@ -9107,7 +9107,7 @@ tick 1 L
 ptr 2 cancel 616 1358.5
 pad 1 0 800 0.6,0.71429,1
 tick 1 L
-= 3c LR -
+= 7c LR -
 ptr 3 down 386.5 1208.5
 ptr 3 move 379 1265
 at 20626.5
@@ -9264,7 +9264,7 @@ ptr 3 move 135.5 1173
 pad 1 0 2002 3,0,1.28571
 pad 0 1 4080 -0.6,0.71429,-0.6
 tick 1 L
-= 0d L- -
+= 4d L- -
 key KeyA down
 ptr 3 move 117 1166
 tick 1 L
@@ -9369,7 +9369,7 @@ key KeyS up
 at 21765
 pad 0 1 8010 -1,1,-1
 tick 1 L
-= 0d L- -
+= 4d L- -
 tick 0 L
 = 01 L- -
 key ArrowDown down
@@ -9389,7 +9389,7 @@ tick 0 L
 = 00 LR -
 pad 0 1 20 -1,1,3
 tick 1 L
-= 0c LR -
+= 4c LR -
 ptr 4 move 364 1493
 pads -4096 1156 4480 4420 384 1156 4480 4420 290 1269 188 4307
 ptr 3 move 117 1557.5
@@ -9446,7 +9446,7 @@ tick 0 L
 key Space up
 pad 0 1 0 0.71429,0,-0.3
 tick 0 L
-= 00 LR -
+= 40 LR -
 at 22124
 tick 1 L
 = 0c LR -
@@ -9498,7 +9498,7 @@ key KeyQ up
 tick 1 L
 = 4d L- -
 tick 1 L
-= 0d L- -
+= 4d L- -
 at 22173.5
 pad 0 1 800 -1,0.51,-0.3
 ptr 4 down 67.5 1217.5
@@ -9597,14 +9597,14 @@ tick 1 R
 ptr 4 move 258 1356
 pad 0 1 10 3,-0.6,-0.3
 tick 1 R
-= cd L- -
+= 4d L- -
 pad 0 1 0 -0.3,0,-0.6
 tick 1 R
-= 01 L- -
+= c1 L- -
 key Space down
 at 22306.5
 tick 1 L
-= 3c LR -
+= 7c LR -
 ptr 4 move 260.5 1415
 at 22314.5
 key KeyW down
@@ -9698,7 +9698,7 @@ key Escape down
 ptr 4 down 372.5 1289
 pad 0 1 0 0.2,0.71429,-0.3
 tick 0 L
-= 00 LR P
+= 40 LR P
 ptr 4 move 418.5 1260.5
 key MetaLeft repeat
 ptr 1 down 69 1179.5
@@ -9820,7 +9820,7 @@ ptr 3 down 401 1183.5
 key KeyQ down
 pad 0 1 0 0,-0.5,-1
 tick 1 R
-= 3c LR -
+= fc LR -
 pad 0 1 400 1.28571,-0.5,0
 ptr 3 up 401 1183.5
 at 23120.5
@@ -10001,7 +10001,7 @@ at 24285
 pad 0 1 10 0.51,0.2,-0.6
 key KeyQ up
 tick 1 L
-= 3c LR -
+= 7c LR -
 ptr 1 move 267.5 1608
 key ArrowUp down
 ptr 1 move 290 1618.5
@@ -10313,7 +10313,7 @@ ptr 2 move 738 1199.5
 mode fly
 pad 1 0 20 0.2,0.51,-0.3
 tick 0 R
-= 00 -- -
+= c0 -- -
 pad 0 1 0 -0.42857,0,1.28571
 ptr 3 down 604 1443
 tick 1 R
@@ -10511,7 +10511,7 @@ tick 0 L
 key ArrowUp up
 pad 0 1 0 0.51,0.71429,0
 tick 0 L
-= 00 LR -
+= 40 LR -
 pad 1 0 1100 1,-0.3,0.71429
 ptr 1 down 604.5 1436
 letgo
@@ -10617,7 +10617,7 @@ ptr 3 down 104 1173
 pad 0 1 0 1.28571,0,-1
 at 28114.5
 tick 1 L
-= 0c LR -
+= 4c LR -
 ptr 3 up 104 1173
 at 28147.5
 at 28180.5
@@ -11515,7 +11515,7 @@ ptr 3 move 439.5 739
 tick 1 L
 = 40 LR -
 tick 1 L
-= 00 LR -
+= 40 LR -
 at 34153
 key KeyQ down
 ptr 3 up 459.5 739
@@ -11550,7 +11550,7 @@ pad 1 0 2000 0,0.71429,0.51
 key MetaLeft repeat
 key MetaLeft up
 tick 1 L
-= 3c L- -
+= 7c L- -
 tick 0 L
 = 00 L- -
 tick 1 L
@@ -12009,7 +12009,7 @@ pad 0 1 0 0.2,0,3
 pad 0 1 0 -0.5,0.71429,0.51
 ptr 2 move 71 1216
 tick 1 L
-= 3c LR -
+= 7c LR -
 at 2452.5
 at 2552
 at 2651.5
@@ -12296,7 +12296,7 @@ tick 1 L
 = 00 -- -
 pad 0 1 2000 1,-0.42857,0
 tick 1 L
-= 0d L- -
+= 4d L- -
 tick 1 L
 = 01 L- -
 tick 0 L
@@ -12337,14 +12337,14 @@ ptr 2 move 837.5 1299.5
 tick 1 L
 = d4 LR -
 tick 1 L
-= d4 LR -
+= 54 LR -
 pad 0 1 40 -0.42857,0.6,0.51
 pad 0 1 8800 -0.42857,1,3
 ptr 2 move 815 1290.5
 pad 0 1 0 3,-0.5,-1
 at 4230
 tick 1 L
-= 3c LR -
+= fc LR -
 tick 1 L
 = 00 LR -
 tick 1 L
@@ -12376,7 +12376,7 @@ tick 0 R
 = 02 -R -
 pad 0 1 4 -0.3,0.2,0
 tick 1 R
-= 16 -R -
+= d6 -R -
 key Space up
 ptr 2 up 776 1365
 tick 1 R
@@ -12414,7 +12414,7 @@ key ArrowLeft down
 key ArrowLeft up
 pad 1 0 4000 1.28571,-0.6,-1
 tick 1 R
-= 0d L- P
+= 4d L- P
 tick 1 R
 = 01 L- -
 pad 0 1 0 3,-0.3,0
@@ -12691,7 +12691,7 @@ ptr 3 up 372.5 1388
 key ArrowRight down
 pad 1 0 0 -0.42857,-1,1.28571
 tick 1 R
-= 3c LR -
+= fc LR -
 pads -4096 112 4480 5248 384 112 4480 5248 290 1052 188 4308
 ptr 2 down 360 1283
 pad 0 1 80 0.2,-0.6,3
@@ -12708,7 +12708,7 @@ at 6023.5
 tick 1 R
 = fc LR -
 tick 1 R
-= 3c LR -
+= fc LR -
 tick 0 R
 = 00 LR -
 tick 1 R
@@ -12717,7 +12717,7 @@ tick 1 R
 = 00 LR -
 pad 1 0 1008 -0.6,0,0
 tick 1 R
-= 3c LR -
+= fc LR -
 tick 1 R
 = 00 LR -
 key KeyS up
@@ -13008,12 +13008,12 @@ ptr 4 up 382 1358.5
 pad 1 0 0 0.2,1.28571,-0.42857
 ptr 4 down 707 1210
 tick 1 R
-= 3c LR -
+= fc LR -
 key ArrowUp up
 at 7720
 pad 0 1 8 -0.42857,-0.5,1
 tick 1 R
-= 16 -R -
+= d6 -R -
 tick 0 R
 = 02 -R -
 tick 1 R
@@ -13332,7 +13332,7 @@ pad 0 1 0 0.51,1.28571,1
 key Enter down
 pad 0 1 20 0.2,0,1
 tick 1 L
-= 3c LR -
+= 7c LR -
 key Enter up
 tick 1 L
 = 3c -- -
@@ -13615,7 +13615,7 @@ tick 0 L
 ptr 2 move 674 1462.5
 pad 1 0 0 -0.3,0.6,1.28571
 tick 0 L
-= 00 LR -
+= 40 LR -
 tick 1 L
 = 00 LR -
 tick 1 L
@@ -13954,7 +13954,7 @@ tick 1 R
 = c0 LR -
 ptr 4 move 104 1486
 tick 1 R
-= 00 LR -
+= c0 LR -
 at 12922.5
 at 12930.5
 key ArrowDown up
@@ -14424,7 +14424,7 @@ pad 1 0 0 0.6,0,-0.6
 key Enter up
 ptr 3 move 71 1450
 tick 1 R
-= 01 L- -
+= c1 L- -
 tick 1 R
 = 01 L- -
 pad 0 1 0 0.71429,0,3
@@ -14736,7 +14736,7 @@ ptr 2 down 448.5 1287.5
 gone 1
 pad 0 1 0 0,0,0.51
 tick 1 R
-= 14 LR -
+= d4 LR -
 tick 0 R
 = 00 LR -
 key Escape down
@@ -14893,10 +14893,10 @@ pad 0 1 0 -0.5,3,1.28571
 ptr 2 move 285 1334.5
 ptr 2 up 285 1365
 tick 1 L
-= 3c -R -
+= 7c -R -
 pad 0 1 1000 0.2,0.6,-0.6
 tick 1 L
-= 3c LR -
+= 7c LR -
 tick 1 L
 = 3c LR -
 key ArrowUp down
@@ -15624,7 +15624,7 @@ key ArrowDown up
 ptr 2 down 70.5 636.5
 ptr 2 cancel 70.5 636.5
 tick 1 R
-= 3c LR -
+= fc LR -
 ptr 4 down 205.5 1341
 pad 0 1 2200 -0.6,3,0.2
 tick 1 R
@@ -16270,7 +16270,7 @@ key Space down
 ptr 4 down 615 1220
 pad 0 1 202 0.51,0.71429,-0.6
 tick 1 R
-= 3c LR P
+= fc LR P
 tick 1 R
 = 3c LR -
 ptr 4 up 615 1220
@@ -16326,7 +16326,7 @@ key Space down
 key ArrowUp down
 pad 0 1 410 0.2,0.51,-0.3
 tick 1 R
-= 3c LR -
+= fc LR -
 ptr 1 move 772.5 1246.5
 key Space up
 ptr 4 up 427 1425.5
@@ -16352,7 +16352,7 @@ tick 1 R
 pad 1 0 0 -0.5,0.51,0.6
 ptr 4 down 680.5 1385.5
 tick 0 R
-= 02 -R -
+= c2 -R -
 at 26367
 tick 0 R
 = 02 -R -
@@ -16383,7 +16383,7 @@ pad 0 1 0 1.28571,-0.3,0.51
 ptr 4 cancel 700.5 1385.5
 ptr 2 move 703 1238.5
 tick 1 R
-= 3c LR -
+= fc LR -
 tick 1 R
 = 00 LR -
 ptr 3 move 353 1227
@@ -16445,7 +16445,7 @@ tick 1 R
 pad 1 0 0 0,0.6,0
 key Enter up
 tick 1 R
-= 02 -R -
+= c2 -R -
 tick 0 R
 = 02 -R -
 ptr 1 down 329.5 1082.5
@@ -17503,7 +17503,7 @@ pad 0 1 0 -0.6,0.6,0.51
 tick 1 L
 = 4d L- -
 tick 1 L
-= 01 L- -
+= 41 L- -
 ptr 4 up 361 1268
 ptr 2 move 371 1469
 key ArrowDown up
@@ -17588,7 +17588,7 @@ key ArrowUp down
 pad 0 1 400 0,-0.5,-0.6
 pad 0 1 0 0,-1,-0.3
 tick 1 L
-= fc LR P,P
+= 7c LR P,P
 key Escape up
 ptr 4 move 475 1508.5
 tick 0 L
@@ -17853,14 +17853,14 @@ tick 0 L
 key Space up
 ptr 4 up 83.5 1304.5
 tick 1 L
-= 3c -- -
+= 7c -- -
 pad 0 1 0 -0.3,0.71429,1.28571
 key ArrowDown down
 pad 0 1 4000 0.6,0.51,-1
 tick 1 L
 = 4d L- -
 tick 1 L
-= 01 L- -
+= 41 L- -
 at 2046.5
 key ArrowRight down
 key KeyD down
@@ -17940,7 +17940,7 @@ key Enter down
 ptr 1 move 154 1446
 pad 0 1 0 0.51,-1,1.28571
 tick 1 L
-= 3c LR -
+= 7c LR -
 key KeyD down
 tick 1 L
 = 14 LR -
@@ -18170,7 +18170,7 @@ tick 1 L
 = 00 -- -
 pad 0 1 8000 0.71429,0.51,0.6
 tick 1 L
-= 00 -- -
+= 40 -- -
 tick 1 L
 = 00 -- -
 tick 1 L
@@ -18488,7 +18488,7 @@ at 5201
 key ArrowUp down
 pad 0 1 8000 0.2,0,0
 tick 1 L
-= 14 LR -
+= 54 LR -
 ptr 2 move 729.5 1234.5
 pad 0 1 0 1.28571,-0.42857,1.28571
 tick 0 L
@@ -18865,7 +18865,7 @@ pad 1 0 1020 0.51,0.71429,0
 ptr 1 move 392.5 1262.5
 ptr 1 move 443.5 1322
 tick 1 R
-= 16 -R P
+= d6 -R P
 ptr 2 down 601 1417
 pad 0 1 0 3,-0.3,-1
 ptr 1 cancel 443.5 1322
@@ -19292,7 +19292,7 @@ tick 1 R
 pad 0 1 0 0.51,0.2,0.51
 pad 0 1 1000 0,-0.42857,0
 tick 0 R
-= 00 -- -
+= c0 -- -
 key KeyD down
 tick 1 R
 = 16 -R -
@@ -19350,7 +19350,7 @@ key Enter up
 at 10285
 ptr 1 move 589.5 1365
 tick 0 L
-= 00 LR P
+= 40 LR P
 at 10301.5
 pad 0 1 800 -0.6,-0.5,3
 ptr 1 move 559 1436
@@ -19367,7 +19367,7 @@ tick 1 L
 pad 0 1 0 -0.6,0.51,0
 pad 0 1 40 0.2,0,-1
 tick 1 L
-= 3c LR -
+= 7c LR -
 tick 1 L
 = 3c LR -
 tick 1 L
@@ -19411,14 +19411,14 @@ ptr 1 up 357.5 1402
 ptr 3 move 394.5 1503.5
 at 10751
 tick 1 R
-= 4c LR -
+= cc LR -
 ptr 3 up 414.5 1503.5
 pad 0 1 100 0.6,0.6,0.6
 tick 1 R
-= 3d L- P
+= 7d L- P
 at 10767.5
 tick 1 R
-= 3d L- -
+= 7d L- -
 at 11017.5
 tick 0 R
 = 01 L- -
@@ -19812,7 +19812,7 @@ pad 1 0 100 0.71429,-1,0.2
 tick 0 L
 = 40 -- P
 tick 1 L
-= 00 -- -
+= 40 -- -
 tick 0 L
 = 00 -- -
 key ArrowUp down
@@ -19981,7 +19981,7 @@ ptr 3 down 508.5 1053.5
 tick 1 L
 = fc LR -
 tick 1 L
-= 14 LR -
+= 54 LR -
 pad 0 1 4 -1,-1,-0.42857
 key KeyD repeat
 ptr 4 down 445 1406.5
@@ -20693,7 +20693,7 @@ tick 1 R
 key KeyQ down
 ptr 3 move 423.5 1336
 tick 1 R
-= 3c LR -
+= fc LR -
 tick 1 R
 = 3c LR -
 tick 1 R
@@ -20779,7 +20779,7 @@ tick 1 R
 pad 1 0 20 -0.42857,0,-0.5
 at 19863
 tick 1 R
-= 3c LR -
+= 7c LR -
 pad 1 0 0 0.51,-0.3,0
 tick 1 R
 = 14 LR -
@@ -21754,7 +21754,7 @@ ptr 4 cancel 397.5 1418.5
 key KeyD up
 ptr 1 down 633 1577.5
 tick 0 L
-= 00 LR -
+= 40 LR -
 tick 1 L
 = 3c LR -
 ptr 1 move 575.5 1628
@@ -22034,7 +22034,7 @@ key KeyS down
 tick 1 L
 = d6 -R -
 tick 1 L
-= 16 -R -
+= d6 -R -
 tick 1 L
 = 02 -R -
 ptr 3 up 698.5 1330.5
@@ -22597,7 +22597,7 @@ tick 1 L
 = 3c -- -
 pad 0 1 0 0,0.51,-0.6
 tick 1 L
-= 00 -- -
+= 40 -- -
 tick 1 L
 = 00 -- -
 tick 1 L
@@ -22618,7 +22618,7 @@ tick 1 R
 key ArrowLeft up
 pad 0 1 1002 0.6,0.51,0
 tick 1 R
-= 0c -- -
+= cc -- -
 ptr 3 up 386 1276.5
 ptr 1 move 401.5 1213
 at 29808
@@ -22836,7 +22836,7 @@ ptr 4 up 139 1553.5
 pad 0 1 0 0.6,0.6,0
 pad 0 1 0 1.28571,1.28571,0
 tick 1 L
-= 0c -- -
+= 4c -- -
 key KeyQ down
 tick 1 L
 = 00 -- -
@@ -22943,9 +22943,9 @@ tick 1 R
 = fd L- P
 ptr 2 move 353 1379.5
 tick 1 R
-= 0d L- -
+= cd L- -
 tick 1 R
-= 3d L- -
+= 7d L- -
 key KeyQ up
 ptr 1 up 629 1286
 pad 0 1 80 0,0.71429,-0.5
@@ -23044,7 +23044,7 @@ tick 1 R
 = 16 -R P
 pad 0 1 0 1.28571,0.51,0.2
 tick 0 R
-= 3c LR -
+= fc LR -
 mode menu
 tick 1 R
 = 00 -- -
@@ -23190,7 +23190,7 @@ key KeyA up
 at 33386.5
 pad 0 1 3 -0.5,1.28571,0
 tick 1 R
-= 00 -R -
+= c0 -R -
 key KeyD down
 tick 1 R
 = 16 -R -
@@ -23244,7 +23244,7 @@ ptr 1 down 390.5 1446.5
 at 33652.5
 at 33753
 tick 0 R
-= 00 LR -
+= c0 LR -
 key KeyW down
 tick 1 R
 = 0c LR -
@@ -23305,7 +23305,7 @@ ptr 1 cancel 215.5 1389.5
 key KeyS down
 ptr 4 move 601 1383.5
 tick 1 R
-= 7c LR -
+= fc LR -
 ptr 3 down 135.5 288
 key KeyA up
 ptr 4 move 610 1435
@@ -23313,11 +23313,11 @@ ptr 3 up 135.5 318.5
 key KeyS up
 pad 0 1 0 0.71429,-0.5,-0.3
 tick 0 R
-= c0 LR -
+= 40 LR -
 key Space up
 ptr 2 up 19.5 384
 tick 1 R
-= 3c LR -
+= fc LR -
 tick 1 R
 = 3c LR -
 at 33835.5
@@ -23361,7 +23361,7 @@ tick 1 R
 pad 0 1 4000 0.51,0.6,0
 ptr 4 down 848.5 835.5
 tick 1 R
-= 3c LR -
+= fc LR -
 tick 1 R
 = 0c LR -
 key Space up
@@ -23422,7 +23422,7 @@ ptr 1 down 375 1355
 pad 0 1 0 1,3,-0.5
 pad 0 1 0 0.51,-1,0
 tick 1 L
-= 3c LR -
+= 7c LR -
 tick 1 L
 = 00 LR -
 ptr 3 move 664 1245
@@ -23434,7 +23434,7 @@ tick 1 L
 = 00 LR -
 pad 0 1 0 -0.42857,0.2,-0.3
 tick 1 L
-= 00 LR -
+= 40 LR -
 key Enter down
 at 34168
 tick 1 L
@@ -23695,7 +23695,7 @@ pad 0 1 400 3,0,0
 ptr 1 move 593.5 998.5
 at 1033
 tick 1 R
-= 00 -- -
+= c0 -- -
 gone 0
 tick 1 R
 = 00 -- -
@@ -23710,7 +23710,7 @@ ptr 1 up 613.5 998.5
 pad 1 0 200 0.71429,1,-0.42857
 at 1033
 tick 1 R
-= 02 -R -
+= c2 -R -
 tick 1 L
 = 02 -R -
 key ArrowDown down
@@ -24151,7 +24151,7 @@ tick 1 R
 = 4c LR -
 key KeyD down
 tick 0 R
-= 00 LR -
+= c0 LR -
 tick 1 R
 = 0c LR -
 at 3618
@@ -24203,7 +24203,7 @@ tick 1 R
 key KeyW up
 pad 0 1 0 0,0,-0.5
 tick 1 R
-= 00 -- -
+= c0 -- -
 tick 0 R
 = 00 -- -
 ptr 2 up 414.5 1502
@@ -24221,7 +24221,7 @@ ptr 1 move 330.5 1367.5
 ptr 1 move 351 1453.5
 key Enter down
 tick 1 R
-= 0c LR -
+= 4c LR -
 pad 0 1 0 -1,-0.6,-0.42857
 tick 0 R
 = 00 LR -
@@ -24324,13 +24324,13 @@ key KeyD repeat
 tick 1 L
 = 7c LR -
 tick 1 L
-= cc LR -
+= 4c LR -
 pad 0 1 800 -1,0.71429,0.2
 at 4257
 ptr 4 up 176.5 1563.5
 ptr 2 move 339.5 1568
 tick 1 L
-= 00 LR -
+= c0 LR -
 ptr 2 move 350.5 1615.5
 ptr 2 move 376 1651.5
 key ArrowDown down
@@ -24364,7 +24364,7 @@ tick 1 R
 at 4265
 pad 1 0 110 -0.42857,-0.6,0
 tick 0 R
-= 00 LR P
+= c0 LR P
 ptr 2 move 722.5 1239.5
 ptr 2 move 776.5 1318
 pad 0 1 0 0.6,1.28571,0.6
@@ -24580,7 +24580,7 @@ pad 1 0 0 0.51,3,0.51
 pads -4096 112 4480 5248 384 112 4480 5248 290 1052 188 4308
 pad 0 1 12 0,1,0
 tick 1 R
-= 3c LR -
+= fc LR -
 tick 0 R
 = 00 LR -
 key KeyD down
@@ -24967,7 +24967,7 @@ tick 0 L
 = 40 LR -
 ptr 3 move 364 1505
 tick 1 L
-= 00 LR -
+= 40 LR -
 tick 1 L
 = 00 LR -
 tick 0 L
@@ -27356,7 +27356,7 @@ tick 0 R
 key ArrowRight down
 ptr 2 move 849 1407
 tick 1 R
-= 3c LR -
+= fc LR -
 tick 1 R
 = 3c LR -
 at 20125
@@ -27705,7 +27705,7 @@ tick 0 L
 = 40 L- -
 ptr 1 down 220 1210.5
 tick 0 L
-= 01 L- -
+= 41 L- -
 pad 0 1 2 -0.3,0.71429,0.71429
 tick 1 L
 = 3c LR -
@@ -27769,7 +27769,7 @@ pad 0 1 0 -0.5,-1,-0.6
 pad 1 0 0 -0.42857,0.51,0
 ptr 1 up 358.5 1201
 tick 1 R
-= 00 -- P
+= c0 -- P
 tick 1 R
 = 00 -- -
 pad 0 1 0 0,0.71429,3
@@ -28753,7 +28753,7 @@ tick 1 L
 pad 1 0 208 -0.42857,0,0
 at 27485.5
 tick 1 L
-= 00 -- P
+= 40 -- P
 ptr 4 move 167 1432.5
 key Escape repeat
 ptr 1 down 373 1434.5
@@ -29130,7 +29130,7 @@ tick 1 L
 = 01 L- -
 pad 1 0 2000 0.51,-1,0.71429
 tick 1 L
-= 01 L- -
+= 41 L- -
 tick 0 L
 = 01 L- -
 key MetaLeft up

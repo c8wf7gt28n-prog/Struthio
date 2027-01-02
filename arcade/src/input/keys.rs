@@ -2,7 +2,6 @@
 //! menu. Keys are known by their `KeyboardEvent.code`, the place on the board
 //! and not the letter printed there, so WASD is the same cluster on every
 //! layout.
-use super::beats::Dart;
 use super::wings::{Holder, Wings};
 use super::{Controls, Device, Mode, Move};
 use crate::sim::state::Side;
@@ -64,12 +63,7 @@ impl Controls {
         }
         match in_flight {
             InFlight::Beat(wings) => self.hold(Holder::Key(code.into()), wings),
-            InFlight::Dart => {
-                self.beats.dart(match self.held() {
-                    Some(Wings::One(side)) => Dart::Towards(side),
-                    _ => Dart::Ahead,
-                });
-            }
+            InFlight::Dart => self.dart(),
             InFlight::Pause => self.say(Move::Pause),
         }
     }

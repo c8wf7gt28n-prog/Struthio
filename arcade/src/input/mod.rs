@@ -11,8 +11,8 @@
 //! under the thumbs, and a controller's stick or d-pad. Two wings pressed
 //! together are one hard, straight-up flap; so is the spot between them, Up, W,
 //! Space, Enter, or a controller's face buttons, bumpers and triggers. When two
-//! presses are one beat is told in `thumbs.rs`. A downward flick on a wing pad,
-//! or Down or S, is a dart.
+//! presses are one beat is told in `thumbs.rs`. A downward flick on a wing pad
+//! is a dart, and so is Down, S, or a stick or d-pad pushed down.
 //!
 //! What the arcade does with it:
 //!
@@ -69,7 +69,7 @@ use std::collections::BTreeMap;
 use crate::host::Signal;
 use crate::sim::state::{Shell, Side};
 use crate::sim::{Input, State};
-use beats::Beats;
+use beats::{Beats, Dart};
 use fingers::Finger;
 use pads::{Pads, Reading};
 use thumbs::Thumbs;
@@ -306,6 +306,15 @@ impl Controls {
         } else {
             self.beats.flap(wings);
         }
+    }
+
+    /// Down was pressed: that is a dart to the side of the wing that is held,
+    /// or else ahead.
+    fn dart(&mut self) {
+        self.beats.dart(match self.held() {
+            Some(Wings::One(side)) => Dart::Towards(side),
+            _ => Dart::Ahead,
+        });
     }
 
     /// The wings that are held, by everything together.

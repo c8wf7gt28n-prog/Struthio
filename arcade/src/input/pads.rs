@@ -214,8 +214,13 @@ impl Controls {
         // still finds the right wing held.
         self.stick_holds(Side::Left, now.left, pressed.left);
         self.stick_holds(Side::Right, now.right, pressed.right);
-        if pressed.flap && self.mode == Mode::Flying {
-            self.press(Wings::Both);
+        if self.mode == Mode::Flying {
+            if pressed.flap {
+                self.press(Wings::Both);
+            }
+            if pressed.down {
+                self.dart();
+            }
         }
     }
 
@@ -234,8 +239,13 @@ impl Controls {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::input::Bird;
 
     const RESTING: [f32; 2] = [0.0, 0.0];
+
+    fn resting() -> Reading {
+        Reading::default()
+    }
 
     #[test]
     fn a_stick_points_once_it_is_past_half_way() {
@@ -378,6 +388,31 @@ mod tests {
         }
         pads.unplug(0);
         assert!(pads.read(0, true, 0, &[1.0, 0.0]).right);
+    }
+
+    const BIRD: Bird = Bird { can_flap: true, facing: Side::Right };
+
+    fn flying() -> Controls {
+        let mut controls = Controls::new(Device::Pad);
+        controls.set_mode(Mode::Flying);
+        controls
+    }
+
+    #[test]
+    fn down_is_a_dart_to_the_side_that_is_held_or_else_ahead() {
+        for (left, right, dart) in [
+            (false, false, BIRD.facing),
+            (true, false, Side::Left),
+            (false, true, Side::Right),
+            (true, true, BIRD.facing),
+        ] {
+            let mut controls = flying();
+            let down = Reading { left, right, down: true, ..resting() };
+            controls.pads_say(down);
+            assert_eq!(controls.tick(BIRD).dart, Some(dart), "{down:?}");
+            controls.pads_say(down);
+            assert_eq!(controls.tick(BIRD).dart, None, "once for each press");
+        }
     }
 
     #[test]
