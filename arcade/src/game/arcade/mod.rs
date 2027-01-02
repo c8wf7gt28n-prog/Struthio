@@ -72,6 +72,8 @@ pub struct Arcade {
     /// The next picture is wanted at once: the player did something, or the
     /// frame changed.
     stirred: bool,
+    /// The clock when the last picture was drawn.
+    drawn: u64,
 }
 
 impl Arcade {
@@ -109,6 +111,7 @@ impl Arcade {
             settled: 0,
             curtain: 0,
             stirred: true,
+            drawn: 0,
         };
         arcade.obey(settings);
         if cabinet.at_desk() {

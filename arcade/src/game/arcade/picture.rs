@@ -57,6 +57,7 @@ impl Arcade {
         {
             return self.draw_at_rest(frame, &cabinet.layout, card);
         }
+        self.drawn = self.age;
         self.draw_behind(frame, cabinet, card, share);
         self.draw_deck(frame, cabinet, card.is_some());
         if let Some(card) = card {
@@ -86,14 +87,15 @@ impl Arcade {
     /// Draws what still moves while nobody touches a card: the glow of its lit
     /// choice, if it has one.
     fn draw_at_rest(
-        &self,
+        &mut self,
         frame: &mut Surface,
         layout: &Layout,
         card: &Card,
     ) -> Option<usize> {
-        if card.choices.is_empty() || !self.age.is_multiple_of(RESTFUL_TICKS) {
+        if card.choices.is_empty() || self.age < self.drawn + RESTFUL_TICKS {
             return None;
         }
+        self.drawn = self.age;
         let area = self.card_area(layout);
         card.draw_lit(frame, area, self.chosen, self.pulse());
         Some(area.bottom() as usize)

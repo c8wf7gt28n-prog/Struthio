@@ -31,6 +31,8 @@ const NEVER_STILL: [Rect; 3] = [
 struct Visit {
     game: Struthio,
     now_ms: f64,
+    /// Frames that had a new picture.
+    drawn: usize,
     said: Vec<String>,
     stored: Vec<String>,
     /// Sounds played.
@@ -59,6 +61,7 @@ impl Visit {
         let mut visit = Visit {
             game,
             now_ms: 0.0,
+            drawn: 0,
             said: Vec::new(),
             stored: Vec::new(),
             heard: 0,
@@ -82,7 +85,7 @@ impl Visit {
 
     fn next_frame(&mut self, after_ms: f64) {
         self.now_ms += after_ms;
-        self.game.frame(self.now_ms);
+        self.drawn += usize::from(self.game.frame(self.now_ms).is_some());
         self.note();
     }
 
@@ -367,6 +370,20 @@ fn a_second_chance_that_is_paused_says_that_it_is_not_saved() {
         visit.said
     );
     assert_eq!(visit.screens(), ["PAUSED"]);
+}
+
+#[test]
+fn a_card_left_alone_is_drawn_twenty_times_a_second_on_every_screen() {
+    let mut visit = Visit::with(Vec::new());
+    ["Enter", "Escape"].iter().for_each(|key| visit.press(key));
+    visit.wait(30);
+    for hertz in [60, 90, 120, 144, 240] {
+        visit.drawn = 0;
+        for _ in 0..10 * hertz {
+            visit.next_frame(1000.0 / f64::from(hertz));
+        }
+        assert!(visit.drawn.abs_diff(200) <= 1, "{hertz} Hz: {}", visit.drawn);
+    }
 }
 
 #[test]
