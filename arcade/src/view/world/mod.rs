@@ -14,7 +14,7 @@ use crate::gfx::colour::{rgba, scaled};
 use crate::gfx::{Pixel, Rect, Stamp, Surface};
 use crate::sim::State;
 use crate::sim::event::Event;
-use crate::sim::rules::{PIXEL, TICKS_PER_SECOND};
+use crate::sim::rules::PIXEL;
 use crate::sim::state::{PLAYER, Side};
 use crate::sim::tower::GOLD_RING;
 
@@ -139,8 +139,7 @@ impl World {
     fn draw_backdrop(&mut self, frame: &mut Surface, shot: &Shot) {
         let vantage = Vantage {
             climb: shot.places.view.altitude(),
-            seconds: (self.age - self.pace * (1.0 - shot.share))
-                / TICKS_PER_SECOND as f64,
+            ticks: self.age - self.pace * (1.0 - shot.share),
             moon_turn: self.moon_turn,
             beat: shot.beat,
             calm: !shot.lively,

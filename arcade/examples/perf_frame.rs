@@ -390,12 +390,12 @@ impl Clock {
     /// The next vantage, a tick after the last, seen from `view`.
     fn vantage(&self, view: View, calm: bool) -> Vantage {
         self.ticks.set(self.ticks.get() + 1);
-        let seconds = f64::from(self.ticks.get()) / 60.0;
-        let beat = 1.0 - (seconds * 2.0).fract() as f32;
+        let ticks = f64::from(self.ticks.get());
+        let beat = 1.0 - (ticks / 30.0).fract() as f32;
         Vantage {
             climb: view.altitude(),
-            seconds,
-            moon_turn: (seconds / 40.0).fract() as f32,
+            ticks,
+            moon_turn: (ticks / 2400.0).fract() as f32,
             beat,
             calm,
         }
