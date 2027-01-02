@@ -68,7 +68,7 @@ mod wings;
 use std::collections::BTreeMap;
 
 use crate::host::Signal;
-use crate::sim::state::{Shell, Side};
+use crate::sim::state::{Flap, Shell, Side};
 use crate::sim::{Input, State};
 use beats::{Beats, Dart};
 use fingers::Finger;
@@ -230,8 +230,8 @@ impl Controls {
     /// Lets go of every wing and forgets every beat that waits: for when the
     /// bird dies. Keys and buttons still down stay unheard until released.
     pub fn let_go(&mut self) {
-        self.thumbs.let_go();
-        self.beats.clear();
+        self.thumbs = Thumbs::default();
+        self.beats = Beats::default();
         self.holders.clear();
     }
 
@@ -250,14 +250,13 @@ impl Controls {
         if self.mode == Mode::Menu {
             return Input::default();
         }
-        let beat = self.beats.next_flap(bird.can_flap);
-        let late_wing = beat.is_some_and(|beat| beat.late);
-        let towards = self.thumbs.steer(self.held(), bird.facing, late_wing);
+        let flap = self.beats.next_flap(bird.can_flap);
+        let towards = self.thumbs.steer(self.held(), bird.facing);
         Input {
             left: towards == Some(Side::Left),
             right: towards == Some(Side::Right),
-            flap: beat.map(|beat| beat.wings.flap()),
-            chord: beat.is_some_and(|beat| beat.wings == Wings::Both),
+            flap,
+            chord: flap == Some(Flap::Straight),
             dart: self.beats.next_dart(bird.facing),
         }
     }
@@ -336,7 +335,6 @@ impl Controls {
 mod tests {
     use super::*;
     use crate::host::{Phase, Tool};
-    use crate::sim::state::Flap;
 
     /// Each wing has a half of the frame, from row 900 down.
     const PADS: WingPads = WingPads {

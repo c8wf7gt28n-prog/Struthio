@@ -199,8 +199,9 @@ fn storm(seed: u64, signals: usize) {
                 (false, false, false),
                 "stuck after {count} signals of storm {seed}"
             );
-            let input =
-                controls.tick(Bird { can_flap: false, facing: Side::Left });
+            // The first tick may still turn the bird back from a beat of two.
+            let bird = Bird { can_flap: false, facing: Side::Left };
+            let [_, input] = [(); 2].map(|()| controls.tick(bird));
             assert!(
                 !input.left && !input.right,
                 "steering after {count} signals of storm {seed}"

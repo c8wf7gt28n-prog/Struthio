@@ -101,6 +101,50 @@ fn two_thumbs_out_of_time_fly_as_straight_as_two_in_time() {
     }
 }
 
+/// Taps and presses, on wings that are rested or still coming down: for so many
+/// ticks the first thumb is down, and so many after it the second lands, for
+/// four.
+#[test]
+fn two_thumbs_that_are_one_beat_leave_the_bird_looking_as_it_did() {
+    let one_beat = |down: u32, lag: u32| {
+        let second_finds_it_down = down > lag;
+        lag <= if second_finds_it_down { 9 } else { 5 }
+    };
+    for (first, looks) in
+        [(Side::Left, 1), (Side::Left, -1), (Side::Right, 1), (Side::Right, -1)]
+    {
+        for rest in 0..=7 {
+            for (down, lag) in (1..=14).flat_map(|down| {
+                (0..=9).map(move |lag| (down, lag)).filter(|&(down, lag)| {
+                    one_beat(down, lag) && down < lag + 4 + 6
+                })
+            }) {
+                let mut flight = Flight::new();
+                flight.state.player.facing = looks;
+                flight.state.player.flap_cooldown = rest;
+                flight.thumb(first, Phase::Down);
+                for tick in 0..lag + 20 {
+                    if tick == down {
+                        flight.thumb(first, Phase::Up);
+                    }
+                    if tick == lag {
+                        flight.thumb(first.other(), Phase::Down);
+                    }
+                    if tick == lag + 4 {
+                        flight.thumb(first.other(), Phase::Up);
+                    }
+                    flight.tick();
+                    assert!(
+                        tick < lag || flight.state.player.facing == looks,
+                        "{first:?} for {down} ticks, the other after {lag}; \
+                         wings that rest for {rest}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn thumbs_further_apart_still_lift_it_straight_up() {
     for (first, lag) in [(Side::Left, 7), (Side::Right, 8), (Side::Left, 9)] {
