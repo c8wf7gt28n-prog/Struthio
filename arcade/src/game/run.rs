@@ -50,8 +50,10 @@ impl Run {
     /// A new run on the tower of `seed`, with the ghost of `best` beside it.
     pub fn new(seed: u32, tower: Tower, best: Option<&Flight>) -> Run {
         let seed = seed.max(1);
+        let state = State::new(seed);
         Run::of(
-            State::new(seed),
+            Camera::on(&state),
+            state,
             tower,
             Standing::Ranked,
             Recorder::new(seed),
@@ -65,6 +67,7 @@ impl Run {
             state.shell = Shell::Play;
         }
         Run::of(
+            Camera::on(&state),
             state,
             Tower::Fresh,
             Standing::Continued,
@@ -78,19 +81,25 @@ impl Run {
         Run { standing: Standing::Demo, ..Run::new(seed, Tower::Fresh, None) }
     }
 
-    /// A run taken over from a replay of this one.
-    pub fn second_chance(chance: SecondChance, tower: Tower) -> Run {
-        Run::of(chance.state, tower, Standing::Practice, chance.recorder, None)
+    /// A run taken over from a replay of this one, under the camera that has
+    /// followed it so far.
+    pub fn second_chance(
+        chance: SecondChance,
+        camera: Camera,
+        tower: Tower,
+    ) -> Run {
+        let SecondChance { state, recorder } = chance;
+        Run::of(camera, state, tower, Standing::Practice, recorder, None)
     }
 
     fn of(
+        camera: Camera,
         state: State,
         tower: Tower,
         standing: Standing,
         recorder: Recorder,
         ghost: Option<Ghost>,
     ) -> Run {
-        let camera = Camera::on(&state);
         let beside = ghost.as_ref().and_then(Ghost::in_sight);
         let places = Places::of(&state, beside, camera.view());
         Run {
@@ -244,11 +253,9 @@ mod tests {
         let christmas = Tower::Daily("2026-12-25".into());
         let mut run = Run::new(5, christmas.clone(), None);
         flown(&mut run, 400);
-        let mut replay = run.last_flight().expect("there is a flight to watch");
-        while !replay.open_to_take_over() {
-            replay.step();
-        }
-        let chance = Run::second_chance(replay.take_over(), run.tower);
+        let replay = run.last_flight().expect("there is a flight to watch");
+        let camera = Camera::on(replay.state());
+        let chance = Run::second_chance(replay.take_over(), camera, run.tower);
         assert_eq!(
             (chance.standing, &chance.tower),
             (Standing::Practice, &christmas)
