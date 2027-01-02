@@ -460,6 +460,12 @@ function learn(id, rate, samples) {
   sound.learnt.set(id, buffer);
 }
 
+/**
+ * A sound that still cannot be heard after this is called off. The phone was
+ * ringing, say, and what it tells of is over.
+ */
+const TOO_LATE_MS = 250;
+
 function play(id, gain, pan, pitch) {
   const { learnt, context, out } = sound;
   if (!context) return; // the player has not done anything yet
@@ -472,6 +478,12 @@ function play(id, gain, pan, pitch) {
     .connect(new StereoPannerNode(context, { pan }))
     .connect(out);
   source.start();
+  // While the sound stands still, so does its clock: all that is asked for
+  // would be heard at once in the end.
+  const callOff = () => {
+    if (context.state !== 'running') source.stop();
+  };
+  setTimeout(callOff, TOO_LATE_MS);
 }
 
 // ---- music ----------------------------------------------------------------
