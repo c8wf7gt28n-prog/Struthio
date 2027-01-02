@@ -30,6 +30,12 @@ pub fn decode(webp: &[u8]) -> Surface {
     }
 }
 
+/// The map of the moon, its lands and its seas: the longitudes from left to
+/// right, and the latitudes from pole to pole.
+pub fn moon_map() -> Surface {
+    decode(include_bytes!("../../art/moon.webp"))
+}
+
 /// A picture, and where it goes on the frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Placed<'a> {

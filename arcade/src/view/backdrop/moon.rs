@@ -9,7 +9,7 @@
 //! round it. However far it has turned there is land in sight, and it is seen to
 //! turn.
 use super::WIDTH;
-use crate::art::decode;
+use crate::art::moon_map;
 use crate::gfx::colour::{CLEAR, of_255, rgba};
 use crate::gfx::{Cutout, Globe, Stamp, Surface};
 use crate::sim::rules::TICKS_PER_SECOND;
@@ -21,9 +21,6 @@ use std::f32::consts::SQRT_2;
 const COLUMN: usize = 608;
 const ROWS: [usize; 2] = [190, 254];
 const RADIUS: f32 = 124.0;
-/// The map of the whole moon: its longitudes from left to right, and its
-/// latitudes from pole to pole.
-const MAP: &[u8] = include_bytes!("../../../art/moon.webp");
 /// The moon lights the air this far from its middle, by so much of 1 on its
 /// dark side and on its bright one.
 const HALO: usize = 172;
@@ -68,7 +65,7 @@ impl Moon {
     /// has the real one ready to hang there.
     pub fn lift(plate: &mut Surface) -> Moon {
         uncover_the_sky(plate);
-        Moon { globe: Globe::new(decode(MAP), RADIUS), halo: halo() }
+        Moon { globe: Globe::new(moon_map(), RADIUS), halo: halo() }
     }
 
     /// Draws it over the night of a frame whose playfield begins on row `top`,
@@ -125,6 +122,7 @@ fn uncover_the_sky(plate: &mut Surface) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::art::decode;
     use crate::gfx::Pixel;
     use crate::gfx::colour::{BLACK, unpack};
 
@@ -240,7 +238,7 @@ mod tests {
 
     #[test]
     fn the_map_goes_round_without_a_seam() {
-        let map = decode(MAP);
+        let map = moon_map();
         let last = map.width() - 1;
         let apart = |a: Pixel, b: Pixel| {
             unpack(a)

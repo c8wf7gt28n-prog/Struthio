@@ -16,7 +16,6 @@
 //! over.
 mod altimeter;
 mod lives;
-mod moon;
 mod round;
 mod score;
 mod strength;
