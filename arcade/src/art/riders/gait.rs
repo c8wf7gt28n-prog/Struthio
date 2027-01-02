@@ -43,8 +43,9 @@ impl Gait {
     /// however many ticks went by since the last, then ask for the poses.
     ///
     /// `hurt` is the one thing the state does not say: the player's lance has
-    /// just clashed with a rival's. The player reels from the moment it turns
-    /// true, so it must turn false between two clashes for the second to show.
+    /// clashed with a rival's since the last look. The player reels from the
+    /// moment it turns true, so that lances which touch for some ticks running
+    /// clash once.
     pub fn watch(&mut self, state: &State, hurt: bool) {
         let seen = glimpses(state, hurt).map(|now| {
             let known = self.riders.get(&now.id).copied();

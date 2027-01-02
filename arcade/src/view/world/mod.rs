@@ -60,7 +60,7 @@ struct Past {
     /// of its own.
     gait: Gait,
     ghost_gait: Gait,
-    /// Whether the player's lance met another in the last tick.
+    /// Whether the player's lance has met another since the last picture.
     clashed: bool,
     /// When the six rings of the round appeared, and the gold ring if it has.
     rings_born: f64,
@@ -99,7 +99,6 @@ impl World {
         self.pace = pace;
         self.age += pace;
         self.moon_turn = moon_turn_after_tick(self.moon_turn, beat);
-        self.past.clashed = false;
         for event in events {
             match *event {
                 Event::RoundStart { .. } => self.begin(),
@@ -123,7 +122,8 @@ impl World {
     /// Draws the world of `state` over the whole frame, from the back to the
     /// front.
     pub fn draw(&mut self, frame: &mut Surface, state: &State, shot: &Shot) {
-        self.past.gait.watch(state, self.past.clashed);
+        let clashed = std::mem::take(&mut self.past.clashed);
+        self.past.gait.watch(state, clashed);
         self.draw_backdrop(frame, shot);
         self.draw_islands(frame, state, shot);
         self.draw_rings(frame, state, shot);
@@ -181,5 +181,52 @@ fn draw_scanlines(frame: &mut Surface) {
     let whole = frame.bounds();
     for y in (SCANLINE_ROWS - 1..whole.h).step_by(SCANLINE_ROWS as usize) {
         frame.fill(Rect { y, h: 1, ..whole }, SCANLINE);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::art::riders::Action;
+    use crate::view::camera::View;
+    use crate::view::places::Places;
+
+    /// Draws the world of `state` on a frame that nobody looks at.
+    fn draw(world: &mut World, state: &State) {
+        let mut frame = Surface::new(768, 1264);
+        let places = Places::of(state, None, View::centred_on(state));
+        let playfield = Rect { y: 112, h: 1152, ..frame.bounds() };
+        let shot = Shot {
+            places: &places,
+            share: 1.0,
+            ghost: None,
+            playfield,
+            beat: 0.0,
+            lively: true,
+            scanlines: false,
+        };
+        world.draw(&mut frame, state, &shot);
+    }
+
+    #[test]
+    fn a_clash_is_seen_however_seldom_a_picture_is_drawn() {
+        let mut world = World::load();
+        let clash = Event::JoustClash { a: PLAYER, b: 2 };
+        for ticks_to_a_picture in 1..=5 {
+            world.begin();
+            let mut state = State::new(7);
+            draw(&mut world, &state);
+            for tick in 0..ticks_to_a_picture {
+                state.tick += 1;
+                let events = if tick == 0 { vec![clash] } else { vec![] };
+                world.tick(&state, &events, 0.0, 1.0);
+            }
+            draw(&mut world, &state);
+            assert_eq!(
+                world.past.gait.pose(PLAYER),
+                Some(Action::Reel.at(0.0)),
+                "the first of {ticks_to_a_picture} ticks was its clash"
+            );
+        }
     }
 }
