@@ -28,8 +28,8 @@ is_blank() { [ "$(stat -c %s "$pictures/$1.png")" -lt 100000 ]; }
 seen() { if is_blank "$1"; then echo "$1 shows nothing" && blank=yes; fi; }
 blank=
 
-# Changes how the phone looks, as a new wallpaper or theme does: Android then makes the activity anew. It is the camera
-# that an emulator can be given that comes and goes.
+# Changes how the phone looks, as a new wallpaper or theme does. It is the camera that an emulator can be given that
+# comes and goes.
 change_looks() {
     adb shell cmd overlay "$looks" com.android.internal.display.cutout.emulation.tall || true
     if [ "$looks" = disable ]; then looks=enable; else looks=disable; fi
@@ -84,6 +84,8 @@ seen 12-other-looks
 change_looks
 look 13-the-old-looks 4
 seen 13-the-old-looks
+# An activity that does not say it can bear such a change is closed and made anew, and a flight is over.
+if adb logcat -d -b events | grep "wm_relaunch.*$app"; then echo "other looks close the game" && exit 1; fi
 
 # The looks may change while the app is only just opening, too.
 for moment in 0.5 1 2 3; do
