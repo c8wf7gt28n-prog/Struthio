@@ -3,7 +3,7 @@
 //! There are two halves. The `Instrument` makes every `Sound` of the game
 //! once, at start-up, in the manner of the old game's synthesiser, and teaches
 //! them to the host. The `Director` then decides what is heard: it listens to
-//! each tick of the rules and to the `Moment`s the session tells it about, and
+//! each tick of the rules and to the `Moment`s the arcade tells it about, and
 //! leaves `Request::Play` and `Request::Music` for the host. It pans a sound
 //! from where it happened, raises each egg of a chain and each ring of a
 //! round, holds the fanfares for the music's next beat, dips the music under
@@ -21,7 +21,7 @@
 //! | `music`    | how loud and how open the music should be                   |
 //! | `director` | what is heard of all that, and when                         |
 //!
-//! A session uses it like this:
+//! The arcade uses it like this:
 //!
 //! ```
 //! use struthio::audio::{Director, Instrument, Moment};

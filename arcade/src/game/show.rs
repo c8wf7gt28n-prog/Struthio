@@ -1,9 +1,8 @@
-//! The show: what turns a tick of the rules into something seen, heard and
-//! felt. The same show plays for a run being flown and for one being watched
-//! again.
+//! The show: what turns a tick of the rules into something seen, and felt in
+//! the hand. The same show plays for a run being flown and for one being
+//! watched again. What is heard is the director's business.
 use super::words;
 use crate::art::riders::Feathers;
-use crate::audio::Director;
 use crate::gfx::{Rect, Surface};
 use crate::host::Request;
 use crate::save::Settings;
@@ -22,20 +21,8 @@ const ARRIVAL_TICKS: usize = 60;
 /// milliseconds.
 const LANDING_BUZZ_MS: u16 = 6;
 
-/// Who a tick of the show is for.
-pub enum Audience<'a> {
-    /// The player flies. What their hand should feel is left here, if they want
-    /// to feel it.
-    Player(Option<&'a mut Vec<Request>>),
-    /// The player watches.
-    Onlooker,
-    /// Nobody is there: it is played without a sound.
-    EmptyRoom,
-}
-
 pub struct Show {
     pub world: World,
-    pub director: Director,
     pub hud: Hud,
     effects: Effects,
     banner: Option<Banner>,
@@ -47,10 +34,9 @@ pub struct Show {
 }
 
 impl Show {
-    pub fn new(world: World, director: Director, hud: Hud) -> Show {
+    pub fn new(world: World, hud: Hud) -> Show {
         Show {
             world,
-            director,
             hud,
             effects: Effects::load(),
             banner: None,
@@ -75,8 +61,9 @@ impl Show {
     /// a new one is there.
     pub fn take_up(&mut self, state: &State) {
         self.begin(state);
-        (0..ARRIVAL_TICKS)
-            .for_each(|_| self.tick(state, &[], 0.0, 1.0, Audience::EmptyRoom));
+        for _ in 0..ARRIVAL_TICKS {
+            self.tick(state, &[], 0.0, 1.0);
+        }
     }
 
     /// Dresses the player's bird in feathers of these colours: those it wears,
@@ -86,23 +73,30 @@ impl Show {
         self.effects.dress_player(feathers);
     }
 
-    pub fn announce(&mut self, banner: Banner) {
-        self.banner = Some(banner);
-    }
-
     /// A tick has passed, or in slow motion the `pace` of one, leaving `state`.
+    /// Answers how it feels in the hand, if it is felt at all.
     pub fn tick(
         &mut self,
         state: &State,
         events: &[Event],
         beat: f32,
         pace: f64,
-        audience: Audience,
-    ) {
+    ) -> Option<Request> {
         self.world.tick(state, events, beat, pace);
         self.hud.tick(state, events);
         self.effects.tick(pace as f32);
         self.effects.take_in(events, state);
+        let landed = self.comes_and_goes(state);
+        self.tell_the_news(events);
+
+        let landing = landed.then_some(LANDING_BUZZ_MS);
+        let longest = events.iter().filter_map(buzz_ms).chain(landing).max();
+        longest.map(|ms| Request::Buzz { ms })
+    }
+
+    /// The player's bird arrives in a flurry and lands in a puff of dust. True
+    /// if it landed.
+    fn comes_and_goes(&mut self, state: &State) -> bool {
         let (present, standing) =
             (state.player.active(), state.player.grounded.is_some());
         if present && !self.present {
@@ -113,9 +107,12 @@ impl Show {
             self.effects.land(state);
         }
         (self.present, self.aloft) = (present, present && !standing);
-        if !matches!(audience, Audience::EmptyRoom) {
-            self.director.hear(events, state);
-        }
+        landed
+    }
+
+    /// The news of this tick takes the place of older news. Of news that came
+    /// at once the first is told first, and the last when that has gone.
+    fn tell_the_news(&mut self, events: &[Event]) {
         if self.banner.as_mut().is_some_and(|banner| !banner.tick()) {
             self.banner = self.to_follow.take();
         }
@@ -124,16 +121,10 @@ impl Show {
             self.banner = Some(first);
             self.to_follow = news.next_back().or(self.to_follow.take());
         }
-        if let Audience::Player(Some(buzzes)) = audience {
-            let longest = events
-                .iter()
-                .map(buzz_ms)
-                .max()
-                .unwrap_or(0)
-                .max(if landed { LANDING_BUZZ_MS } else { 0 });
-            buzzes
-                .extend((longest > 0).then_some(Request::Buzz { ms: longest }));
-        }
+    }
+
+    pub fn announce(&mut self, banner: Banner) {
+        self.banner = Some(banner);
     }
 
     /// Draws the world of `state` and everything in the air over it, jolted and
@@ -146,11 +137,8 @@ impl Show {
         settings: &Settings,
     ) {
         self.world.draw(frame, state, shot);
-        self.effects.draw(
-            frame,
-            shot,
-            shot.lively && !settings.reduced_flashing,
-        );
+        let flashing = shot.lively && !settings.reduced_flashing;
+        self.effects.draw(frame, shot, flashing);
         if settings.shake && shot.lively {
             let [across, down] = self.effects.jolt();
             if (across, down) != (0, 0) {
@@ -168,21 +156,20 @@ impl Show {
 }
 
 /// How long the cabinet buzzes in the hand for an event, in milliseconds.
-fn buzz_ms(event: &Event) -> u16 {
+fn buzz_ms(event: &Event) -> Option<u16> {
     match event {
-        Event::Ring { .. } => 8,
-        Event::JoustClash { a: PLAYER, .. } => 12,
-        Event::JoustWin { .. } => 25,
-        Event::RoundClear { .. } => 60,
-        Event::PlayerDeath(_) => 70,
-        _ => 0,
+        Event::Ring { .. } => Some(8),
+        Event::JoustClash { a: PLAYER, .. } => Some(12),
+        Event::JoustWin { .. } => Some(25),
+        Event::RoundClear { .. } => Some(60),
+        Event::PlayerDeath(_) => Some(70),
+        _ => None,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::Instrument;
     use crate::gfx::colour::{BLACK, WHITE};
     use crate::pilot::{Pilot, Skill};
     use crate::save::Plumage;
@@ -199,14 +186,14 @@ mod tests {
             Event::Ring { order: 1, count: 6 },
             Event::GoldRingOpen { round: 1 },
         ];
-        show.tick(&state, &last, 0.0, 1.0, Audience::Player(None));
+        show.tick(&state, &last, 0.0, 1.0);
         let words = |show: &Show| {
             show.banner.as_ref().map(|banner| banner.words().to_string())
         };
         assert_eq!(words(&show).as_deref(), Some("JOHN NEWCOMER"));
         let mut told = vec![words(&show)];
         for _ in 0..400 {
-            show.tick(&state, &[], 0.0, 1.0, Audience::Player(None));
+            show.tick(&state, &[], 0.0, 1.0);
             told.push(words(&show));
         }
         told.dedup();
@@ -220,7 +207,7 @@ mod tests {
     fn show() -> Show {
         let world = World::load();
         let hud = Hud::new(Plumage::Azure, world.rings());
-        Show::new(world, Director::new(&Instrument::build()), hud)
+        Show::new(world, hud)
     }
 
     fn shot_of(places: &Places, lively: bool) -> Shot<'_> {
@@ -276,9 +263,9 @@ mod tests {
         };
         show.take_up(&state);
         let taken_up = picture(&mut show);
-        (0..ARRIVAL_TICKS).for_each(|_| {
-            show.tick(&state, &[], 0.0, 1.0, Audience::EmptyRoom)
-        });
+        for _ in 0..ARRIVAL_TICKS {
+            show.tick(&state, &[], 0.0, 1.0);
+        }
         let later = picture(&mut show);
         assert!(
             only_the_moon_moved(&show, &taken_up, &later),
@@ -297,7 +284,7 @@ mod tests {
         for _ in 0..2400 {
             let input = pilot.fly(&state);
             let events = step(&mut state, &input);
-            show.tick(&state, &events, 0.5, 1.0, Audience::EmptyRoom);
+            show.tick(&state, &events, 0.5, 1.0);
             let view = camera.follow(&state);
             // Drawing is most of the work.
             if state.tick % 23 != 0 {

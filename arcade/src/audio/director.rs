@@ -1,5 +1,5 @@
 //! The director: what is heard, and when. It listens to each tick of the
-//! rules and to the moments the session tells it about, and leaves `Play` and
+//! rules and to the moments the arcade tells it about, and leaves `Play` and
 //! `Music` requests for the host. A host cannot stop a sound it has started,
 //! so the old mixer's caps on how much may ring at once are held at the door.
 use super::call::{Call, call, calls_for, chime};
@@ -15,7 +15,7 @@ use crate::sim::rng;
 use crate::sim::state::State;
 use std::cmp::Reverse;
 
-/// Something outside the rules that the session tells the director about.
+/// Something outside the rules that the arcade tells the director about.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Moment {
     /// The choice in a menu moved.
@@ -26,7 +26,7 @@ pub enum Moment {
     Resume,
     /// A run begins, or a second chance at one: the music starts.
     RunStart,
-    /// The run has ended. The rules say so too, but only the session knows
+    /// The run has ended. The rules say so too, but only the arcade knows
     /// whether a run or a replay of one is on the screen, so it tells.
     GameOver,
     /// The run just ended is the best yet.
@@ -83,7 +83,7 @@ const MOST_SUSTAINED: usize = 10;
 /// same.
 const JITTER_SEED: u32 = 0x5712_0717;
 
-/// Decides what is heard. See the module's example for a session's use of it.
+/// Decides what is heard. The module's example shows it at work.
 pub struct Director {
     now_ms: f64,
     /// How loud the sounds are; the music has a volume of its own.
@@ -94,7 +94,7 @@ pub struct Director {
     known: [Known; Sound::ALL.len()],
     ringing: Vec<Ringing>,
     waiting: Vec<Waiting>,
-    /// The jitter's own dice, so that the same session always sounds the same.
+    /// The jitter's own dice, so that the same flight always sounds the same.
     dice: u32,
     requests: Vec<Request>,
 }
@@ -156,7 +156,7 @@ impl Director {
         self.retune(VOLUME_GLIDE_MS);
     }
 
-    /// Tells the time, on the session's steady millisecond clock. Call it
+    /// Tells the time, on the host's steady millisecond clock. Call it
     /// once a frame, before its ticks: dips in the music end and sounds held
     /// for the beat are let go by this clock, on every screen.
     pub fn clock(&mut self, now_ms: f64) {

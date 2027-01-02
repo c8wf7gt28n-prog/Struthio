@@ -18,7 +18,7 @@ pub(super) struct MusicLoop {
     asked: Music,
 }
 
-/// What the session is showing, as far as the music cares.
+/// What the arcade is showing, as far as the music cares.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Occasion {
     Title,

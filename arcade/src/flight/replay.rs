@@ -6,9 +6,9 @@ use crate::sim::{Event, State, step};
 
 /// The last seconds of a recorded run, flying again.
 ///
-/// Call `step` once for each tick of the clock (wherever the session would
-/// have flown a tick of the live run), then draw `state`: or, for motion that
-/// stays smooth as it slows, the moment `share` of the way to it.
+/// Call `step` once for each tick of the clock, as a run itself is flown, then
+/// draw `state`: or, for motion that stays smooth as it slows, the moment
+/// `share` of the way to it.
 #[derive(Clone, Debug)]
 pub struct Replay {
     /// The run's own record: taking over winds it back to the tick shown.

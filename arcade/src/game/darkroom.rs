@@ -1,11 +1,12 @@
 //! The darkroom: the photograph of a run is exposed in it before the player's
 //! eyes, and then enlarged for them to keep.
-use super::run::{Run, Standing, Tower};
-use super::screen::Ending;
+use super::cards::Ending;
+use super::run::{Run, Standing};
+use super::seeds::Tower;
 use crate::flight::{Mark, Profile};
 use crate::gfx::colour::BLACK;
-use crate::gfx::{Rect, Stamp, Surface};
-use crate::host::FRAME_WIDTH;
+use crate::gfx::{Rect, Stamp, Surface, ease};
+use crate::host::{FRAME_WIDTH, Request};
 use crate::photo::{Caption, Photograph, Scene, mount};
 use crate::sim::rules::TICKS_PER_SECOND;
 use crate::ui::climb::{clock_time, plural};
@@ -36,13 +37,8 @@ pub fn print_area(rows: i32) -> Rect {
     )
 }
 
-/// What a photograph is taken of.
-pub struct Subject<'a> {
-    pub flight: &'a Profile,
-    pub world: &'a World,
-}
-
 pub struct Darkroom {
+    flight: Profile,
     caption: Caption,
     /// What the picture is called when it is kept.
     name: String,
@@ -67,6 +63,7 @@ impl Darkroom {
         theme: Theme,
     ) -> Darkroom {
         Darkroom {
+            flight: run.profile.clone(),
             caption: caption(run, ending, today),
             name: format!("struthio-{today}-{}.png", run.state.score),
             theme,
@@ -84,91 +81,87 @@ impl Darkroom {
     }
 
     /// The whole flight is on the film.
-    pub fn exposed(&self, flight: &Profile) -> bool {
-        self.ready() && self.lit >= flight.ticks()
+    pub fn exposed(&self) -> bool {
+        self.ready() && self.lit >= self.flight.ticks()
     }
 
     /// There is nothing left to do: the flight is on the film, and a print to
     /// keep is made if one is wanted.
-    pub fn developed(&self, flight: &Profile, to_keep: bool) -> bool {
-        self.exposed(flight) && (self.enlarged || !to_keep)
+    pub fn developed(&self, to_keep: bool) -> bool {
+        self.exposed() && (self.enlarged || !to_keep)
     }
 
     /// Sets up the camera for a print that fits a frame of `rows`, unless there
     /// is one, with as much on its film as there was.
-    pub fn set_up(&mut self, subject: &Subject, rows: i32) {
+    pub fn set_up(&mut self, world: &World, rows: i32) {
         let area = print_area(rows);
         let fits = |photograph: &Photograph| {
             photograph.print().width() == area.w as usize
         };
         if self.dark && !self.photograph.as_ref().is_some_and(fits) {
             let cover = mount(area.w as usize, area.h as usize);
-            self.photograph = Some(self.photographed(subject, cover, self.lit));
+            self.photograph = Some(self.photographed(world, cover, self.lit));
         }
     }
 
     /// A tick passes with the shutter open, or if the player will not wait all
     /// of them do. Answers where the rings are that came into the picture: how
     /// far across it, and how high in the tower, 0 to 1.
-    pub fn expose(&mut self, flight: &Profile, hurried: bool) -> Vec<[f32; 2]> {
+    pub fn expose(&mut self, hurried: bool) -> Vec<[f32; 2]> {
         let Some(photograph) = &mut self.photograph else { return Vec::new() };
-        let climb = (SHORTEST_CLIMB_TICKS
-            + flight.ticks() / TICKS_PER_SECOND as usize)
+        let ticks = self.flight.ticks();
+        let climb = (SHORTEST_CLIMB_TICKS + ticks / TICKS_PER_SECOND as usize)
             .min(LONGEST_CLIMB_TICKS);
         self.open = if hurried { climb } else { self.open + 1 };
-        let share = (self.open as f32 / climb as f32).min(1.0);
-        self.lit = (share * share * (3.0 - 2.0 * share) * flight.ticks() as f32)
-            as usize;
-        photograph.expose(flight, self.lit)
+        let share = ease(0.0, climb as f32, self.open as f32);
+        self.lit = (share * ticks as f32) as usize;
+        photograph.expose(&self.flight, self.lit)
     }
 
-    /// Makes a print to keep, large enough for a phone or a wall. Answers what
-    /// it is called, and the print.
-    pub fn enlarge(&mut self, subject: &Subject) -> (String, Surface) {
+    /// Makes a print for the host to keep, large enough for a phone or a wall.
+    pub fn enlarge(&mut self, world: &World) -> Request {
         self.enlarged = true;
-        let cover = mount(
-            KEPT_WIDTH,
-            (KEPT_WIDTH * title::BOX_FOOT as usize).div_ceil(FRAME_WIDTH),
-        );
-        (
-            self.name.clone(),
-            self.photographed(subject, cover, subject.flight.ticks())
-                .into_print(),
-        )
+        let rows =
+            (KEPT_WIDTH * title::BOX_FOOT as usize).div_ceil(FRAME_WIDTH);
+        let cover = mount(KEPT_WIDTH, rows);
+        let whole = self.photographed(world, cover, self.flight.ticks());
+        Request::Picture {
+            name: self.name.clone(),
+            picture: whole.into_print(),
+        }
     }
 
+    /// A photograph in this `cover` with so many ticks of the flight on its
+    /// film.
     fn photographed(
         &self,
-        subject: &Subject,
+        world: &World,
         cover: Surface,
         lit: usize,
     ) -> Photograph {
         let scene = Scene {
-            islands: subject.world.islands(),
-            moon: &subject.world.moon(),
+            islands: world.islands(),
+            moon: &world.moon(),
             theme: &self.theme,
         };
-        let mut photograph = Photograph::of(
-            subject.flight.ticks(),
-            &scene,
-            cover,
-            &self.caption,
-        );
-        photograph.expose(subject.flight, lit);
+        let ticks = self.flight.ticks();
+        let mut photograph =
+            Photograph::of(ticks, &scene, cover, &self.caption);
+        photograph.expose(&self.flight, lit);
         photograph
     }
 
     /// Draws the print on a dark frame, and over it the lamp, if it is still
     /// drawing.
-    pub fn draw(&mut self, frame: &mut Surface, flight: &Profile) {
+    pub fn draw(&mut self, frame: &mut Surface) {
         self.dark = true;
         frame.fill(frame.bounds(), BLACK);
         let Some(photograph) = &self.photograph else { return };
         let left =
             (frame.width() as i32 - photograph.print().width() as i32) / 2;
         frame.stamp(photograph.print(), (left, 0), Stamp::REPLACE);
-        if let (Some((light, (x, y))), false) =
-            (photograph.lamp(), self.exposed(flight))
+        if let Some((light, (x, y))) = photograph.lamp()
+            && !self.exposed()
         {
             frame.stamp_centred(light, (left + x, y), Stamp::LIGHT);
         }
@@ -181,15 +174,11 @@ fn caption(run: &Run, ending: Ending, today: &str) -> Caption {
     let flight = &run.profile;
     let rings = flight.count(Mark::Ring) + flight.count(Mark::Gold);
     let honours = [
-        (ending == Ending::NewHighScore, "NEW HIGH SCORE"),
-        (run.standing == Standing::Practice, "SECOND CHANCE"),
-        (run.tower == Tower::Daily, "DAILY TOWER"),
+        (ending == Ending::NewHighScore).then_some("NEW HIGH SCORE"),
+        (run.standing == Standing::Practice).then_some("SECOND CHANCE"),
+        (run.tower == Tower::Daily).then_some("DAILY TOWER"),
     ];
-    let honours: Vec<&str> = honours
-        .into_iter()
-        .filter(|(due, _)| *due)
-        .map(|(_, honour)| honour)
-        .collect();
+    let honours: Vec<&str> = honours.into_iter().flatten().collect();
     Caption {
         score: run.state.score,
         facts: format!(

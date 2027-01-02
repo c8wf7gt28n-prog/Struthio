@@ -27,7 +27,7 @@ pub const TEAM_OF_1982: [&str; 6] = [
 ];
 
 /// Whom the gold ring is for, as the game is.
-const DOC: &str = "GEORGE A. SKELLY";
+pub const DOC: &str = "GEORGE A. SKELLY";
 
 /// How long those that a ring is named for stay.
 const RING_NEWS_TICKS: u32 = 110;
@@ -38,14 +38,17 @@ const LIFE_NEWS_TICKS: u32 = 100;
 const DUSK_ROWS: i32 = 150;
 /// How far into the playfield the two bars reach that frame LAST FLIGHT: the
 /// one at the foot no further than to the crystal under the tower's ground.
-const FILM_BAR_ROWS: i32 = 72;
-const FILM_FOOT_ROWS: i32 = 96;
-/// Rows of the line at the foot of the top bar that shows how far the film has
-/// run, and what it is before that.
-const FILM_LINE_ROWS: i32 = 4;
-const FILM_TO_COME: Pixel = mix(NIGHT, CREAM, 72);
-/// The red light that says it is a film: how far across, and its size.
-const FILM_LIGHT: [i32; 2] = [32, 20];
+const TOP_BAR_ROWS: i32 = 72;
+const FOOT_BAR_ROWS: i32 = 96;
+/// What stands in the bar at the top, from the left: a red light, as on
+/// anything that records, its size, and the words.
+const LIGHT_AT: i32 = 32;
+const LIGHT_SIZE: i32 = 20;
+const WORDS_AT: i32 = 68;
+/// The line at the foot of that bar that shows how much has been seen: its
+/// rows, and its colour for what is still to come.
+const PROGRESS_ROWS: i32 = 4;
+const TO_COME: Pixel = mix(NIGHT, CREAM, 72);
 /// Words that blink are shown for the first part of every such stretch of
 /// ticks.
 const BLINK_TICKS: u64 = 48;
@@ -83,7 +86,8 @@ pub fn second_chance() -> Banner {
 }
 
 /// Draws what the moment of a run calls for: how the round begins, or that the
-/// rider is on the way back.
+/// rider is on the way back. Each line has its row, from the middle of the
+/// playfield.
 pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
     let (centre, middle) = playfield.middle();
     if !state.climb.go {
@@ -105,8 +109,7 @@ pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
 }
 
 /// What the words around LAST FLIGHT depend on.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct FilmNotes {
+pub struct LastFlightNotes {
     /// How far through the replay is, 0 to 1.
     pub progress: f32,
     /// The wings can be taken back now.
@@ -117,51 +120,47 @@ pub struct FilmNotes {
     pub keys: bool,
 }
 
-/// Frames the world as a film of the run's end: two bars, how far it has run,
-/// and what a flap will do.
+/// Puts LAST FLIGHT between two bars, which say what it is, how much of it has
+/// been seen, and what a flap will do.
 pub fn draw_for_last_flight(
     frame: &mut Surface,
     layout: &Layout,
-    film: &FilmNotes,
+    notes: &LastFlightNotes,
 ) {
     let (whole, playfield) = (frame.bounds(), layout.playfield);
-    let top = Rect { h: playfield.y + FILM_BAR_ROWS, ..whole };
-    let sill = playfield.bottom() - FILM_FOOT_ROWS + layout.room_below();
-    let foot = Rect { y: sill, h: whole.h - sill, ..whole };
+    let top = Rect { h: playfield.y + TOP_BAR_ROWS, ..whole };
+    let sill = playfield.bottom() - FOOT_BAR_ROWS + layout.room_below();
     frame.fill(top, BLACK);
-    frame.fill(foot, BLACK);
-    let level = playfield.y + (FILM_BAR_ROWS - FILM_LINE_ROWS) / 2;
-    let blinking = blinks(film.age);
+    frame.fill(Rect { y: sill, h: whole.h - sill, ..whole }, BLACK);
+
+    let level = playfield.y + (TOP_BAR_ROWS - PROGRESS_ROWS) / 2;
+    let blinking = blinks(notes.age);
     if blinking {
-        let [across, size] = FILM_LIGHT;
+        let radius = LIGHT_SIZE / 2;
         frame.fill_rounded(
-            Rect::new(top.x + across, level - size / 2, size, size),
-            size / 2,
+            Rect::new(LIGHT_AT, level - radius, LIGHT_SIZE, LIGHT_SIZE),
+            radius,
             LAVA,
             BLACK,
         );
     }
-    let from = top.x + 2 * FILM_LIGHT[0] + 4;
     frame.write(
         "LAST FLIGHT",
-        (from, level - NAME.height() / 2),
+        (WORDS_AT, level - NAME.height() / 2),
         NAME.left(CREAM),
     );
-    let run = (film.progress.clamp(0.0, 1.0) * top.w as f32) as i32;
-    let line =
-        Rect::new(top.x, top.bottom() - FILM_LINE_ROWS, top.w, FILM_LINE_ROWS);
-    frame.fill(line, FILM_TO_COME);
-    frame.fill(Rect { w: run, ..line }, GOLD);
-    let centre = foot.x + foot.w / 2;
-    if film.open && blinking {
-        frame.write(
-            "FLAP TO TAKE OVER",
-            (centre, foot.y + 14),
-            NAME.centred(CREAM),
-        );
+    let all = Rect { y: top.h - PROGRESS_ROWS, h: PROGRESS_ROWS, ..whole };
+    let seen = (notes.progress * whole.w as f32) as i32;
+    frame.fill(all, TO_COME);
+    frame.fill(Rect { w: seen, ..all }, GOLD);
+
+    let (centre, _) = whole.middle();
+    if notes.open && blinking {
+        let call = "FLAP TO TAKE OVER";
+        frame.write(call, (centre, sill + 14), NAME.centred(CREAM));
     }
-    let skip = if film.keys { "ESC SKIPS" } else { "PAUSE SKIPS" };
-    frame.write(skip, (centre, foot.y + 62), LINE.centred(QUIET));
+    let skip = if notes.keys { "ESC SKIPS" } else { "PAUSE SKIPS" };
+    frame.write(skip, (centre, sill + 62), LINE.centred(QUIET));
 }
 
 /// Draws the words of the demonstration over the foot of the playfield: a
@@ -173,12 +172,12 @@ pub fn draw_for_demo(
     call: &str,
     age: u64,
 ) {
-    let (centre, level) =
-        (playfield.x + playfield.w / 2, playfield.bottom() - 240);
-    draw_dusk(frame, playfield, level + 30);
-    frame.write(tip, (centre, level - 14), LINE.centred(CREAM));
+    let (centre, _) = playfield.middle();
+    let foot = playfield.bottom();
+    draw_dusk(frame, playfield, foot - 210);
+    frame.write(tip, (centre, foot - 254), LINE.centred(CREAM));
     if blinks(age) {
-        frame.write(call, (centre, level + 32), CALL.centred(CREAM));
+        frame.write(call, (centre, foot - 208), CALL.centred(CREAM));
     }
 }
 
@@ -250,7 +249,8 @@ mod tests {
 
     #[test]
     fn the_words_fit_a_playfield_of_any_height() {
-        let film = FilmNotes { progress: 0.4, open: true, age: 3, keys: true };
+        let notes =
+            LastFlightNotes { progress: 0.4, open: true, age: 3, keys: true };
         for rows in [60, 400, 1152] {
             let mut frame = Surface::new(768, rows as usize);
             let playfield = Rect::new(0, 0, 768, rows);
@@ -268,18 +268,19 @@ mod tests {
             draw_for_last_flight(
                 &mut Surface::new(768, layout.height),
                 &layout,
-                &film,
+                &notes,
             );
         }
     }
 
     #[test]
     fn last_flight_shows_the_ground_and_clears_the_wings() {
-        let film = FilmNotes { progress: 0.4, open: true, age: 0, keys: false };
+        let notes =
+            LastFlightNotes { progress: 0.4, open: true, age: 0, keys: false };
         for (across, down) in [(390.0, 844.0), (390.0, 787.0), (393.0, 659.0)] {
             let layout = Layout::fit(across, down, true);
             let mut frame = Surface::new(768, layout.height);
-            draw_for_last_flight(&mut frame, &layout, &film);
+            draw_for_last_flight(&mut frame, &layout, &notes);
             let ground =
                 (layout.playfield.y + 1008 + layout.room_below()) as usize;
             assert!(

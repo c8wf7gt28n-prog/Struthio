@@ -4,7 +4,8 @@
 //! saved, the run goes on as if it had never been left: its climb and its
 //! photograph are whole, its ghost is beside it, and it may yet become the best
 //! flight there is.
-use super::run::{Run, Tower};
+use super::run::Run;
+use super::seeds::Tower;
 use crate::flight::{Flight, Verification};
 use crate::sim::{Input, State};
 
@@ -34,13 +35,10 @@ impl Comeback {
     ) -> Comeback {
         // The flight may be a little longer than the run: it is saved first.
         let ticks = usize::try_from(saved.tick).unwrap_or(0);
-        let inputs = |flight: &Verification| {
-            flight.inputs().take(ticks).collect::<Vec<_>>().into_iter()
-        };
         let way = flight.map(|flight| Way {
             seed: flight.seed(),
             tower,
-            inputs: inputs(flight),
+            inputs: flight.inputs().take(ticks).collect::<Vec<_>>().into_iter(),
         });
         Comeback { saved: saved.clone(), way, run: None }
     }

@@ -10,10 +10,8 @@ use crate::sim::rules::TICKS_PER_SECOND;
 
 const TICK_MS: f64 = 1000.0 / TICKS_PER_SECOND as f64;
 /// A late frame catches up by this many ticks at most; time beyond that is let
-/// go.
+/// go, for it was a hidden tab, or a host too slow to keep up.
 const MOST_TICKS_A_FRAME: u32 = 5;
-/// A gap longer than this was a hidden tab, not a slow frame.
-const LONGEST_GAP_MS: f64 = 250.0;
 /// Screens keep better time than the clocks that report on them, some of which
 /// know only whole milliseconds: a frame this close to a whole number of half
 /// ticks, in ticks, took exactly that.
@@ -32,26 +30,28 @@ pub struct Clock {
 }
 
 impl Clock {
-    /// The ticks that fell due by `now_ms`, on the host's steady clock.
+    /// When the last frame was made, on the host's steady clock.
+    pub fn now_ms(&self) -> f64 {
+        self.last_ms.unwrap_or(0.0)
+    }
+
+    /// The ticks that fell due by `now_ms`, when the next frame is made.
     pub fn ticks_due(&mut self, now_ms: f64) -> u32 {
-        let passed_ms = self
-            .last_ms
-            .map_or(0.0, |last| (now_ms - last).clamp(0.0, LONGEST_GAP_MS));
+        let passed_ms = now_ms - self.last_ms.unwrap_or(now_ms);
         self.last_ms = Some(now_ms);
-        let owed = self.owed
-            + if passed_ms.is_finite() {
-                steadied(passed_ms / TICK_MS)
-            } else {
-                0.0
-            };
-        let due = (owed - PATIENCE).max(0.0) as u32;
+        // A clock that ran backwards, or is not a number, owes nothing.
+        if passed_ms > 0.0 {
+            self.owed += steadied(passed_ms / TICK_MS);
+        }
+        let due = (self.owed - PATIENCE) as u32;
         // Whatever is owed beyond a frame's fill is let go, and the picture is
         // of the very last tick.
-        self.owed = (owed - f64::from(due)).min(1.0);
         if due > MOST_TICKS_A_FRAME {
             self.owed = 1.0;
+            return MOST_TICKS_A_FRAME;
         }
-        due.min(MOST_TICKS_A_FRAME)
+        self.owed = (self.owed - f64::from(due)).min(1.0);
+        due
     }
 
     /// How far the moment to draw is on the way from the tick before last to

@@ -1,34 +1,31 @@
 //! LAST FLIGHT on the screen: the end of a run flown again under a camera of
 //! its own, as smooth when it slows as at full speed.
-use crate::flight::{Replay, SecondChance};
-use crate::sim::State;
+use crate::flight::Replay;
 use crate::sim::event::Event;
 use crate::view::camera::Camera;
 use crate::view::places::{Moving, Places};
 
-pub struct Film {
-    replay: Replay,
+pub struct LastFlight {
+    pub replay: Replay,
     camera: Camera,
     /// Where everything was a tick of the run ago, and where it is now.
     flown: Moving,
     /// The same by the cabinet's clock: in slow motion several of its ticks
     /// pass within one of the run's.
     shown: Moving,
-    pace: f64,
 }
 
-impl Film {
-    pub fn of(replay: Replay) -> Film {
+impl LastFlight {
+    pub fn of(replay: Replay) -> LastFlight {
         let camera = Camera::on(replay.state());
         let still =
             Moving::from(Places::of(replay.state(), None, camera.view()));
-        Film { replay, camera, flown: still.clone(), shown: still, pace: 1.0 }
+        LastFlight { replay, camera, flown: still.clone(), shown: still }
     }
 
     /// A tick of the cabinet's clock passes. Says what happened in the run
     /// meanwhile.
-    pub fn roll(&mut self) -> Vec<Event> {
-        self.pace = self.replay.speed();
+    pub fn tick(&mut self) -> Vec<Event> {
         let events = self.replay.step();
         if events.is_some() {
             let view = self.camera.follow(self.replay.state());
@@ -38,39 +35,10 @@ impl Film {
         events.unwrap_or_default()
     }
 
-    /// How much of a tick of the run went by at the last tick of the cabinet's
-    /// clock: 1 at full speed.
-    pub fn pace(&self) -> f64 {
-        self.pace
-    }
-
-    pub fn state(&self) -> &State {
-        self.replay.state()
-    }
-
     /// Where everything is with a `share`, 0 to 1, of the cabinet's last tick
     /// gone.
     pub fn places(&self, share: f64) -> Places {
         self.shown.at(share)
-    }
-
-    /// How far through it is, 0 to 1.
-    pub fn progress(&self) -> f32 {
-        self.replay.progress()
-    }
-
-    pub fn finished(&self) -> bool {
-        self.replay.finished()
-    }
-
-    /// The player may take the wings back now.
-    pub fn open_to_take_over(&self) -> bool {
-        self.replay.open_to_take_over()
-    }
-
-    /// The player takes the wings back.
-    pub fn take_over(self) -> SecondChance {
-        self.replay.take_over()
     }
 }
 
@@ -78,11 +46,11 @@ impl Film {
 mod tests {
     use super::*;
     use crate::flight::{LONGEST_REPLAY_TICKS, Recorder};
-    use crate::sim::Input;
     use crate::sim::state::{Flap, Shell};
+    use crate::sim::{Input, State};
 
-    /// The film of a run that flapped straight up until its game was over.
-    fn film_of_a_fall() -> Film {
+    /// The last of a run that flapped straight up until its game was over.
+    fn last_of_a_fall() -> LastFlight {
         let (mut state, mut recorder) = (State::new(77), Recorder::new(77));
         for tick in 0.. {
             let flap = (tick % 16 == 0).then_some(Flap::Right);
@@ -91,7 +59,7 @@ mod tests {
                 break;
             }
         }
-        Film::of(
+        LastFlight::of(
             Replay::last(&recorder, LONGEST_REPLAY_TICKS)
                 .expect("ticks are on record"),
         )
@@ -99,20 +67,20 @@ mod tests {
 
     #[test]
     fn slow_motion_moves_on_a_little_in_every_frame() {
-        let mut film = film_of_a_fall();
+        let mut last = last_of_a_fall();
         let (mut slowest, mut still) = (1.0_f64, 0);
-        while !film.finished() {
-            film.roll();
-            slowest = slowest.min(film.pace());
-            let (before, after) = (film.places(0.0), film.places(1.0));
-            let falling = film.state().player.body.vy.abs() > 200
-                && film.state().player.active();
+        while !last.replay.finished() {
+            slowest = slowest.min(last.replay.speed());
+            last.tick();
+            let (before, after) = (last.places(0.0), last.places(1.0));
+            let player = &last.replay.state().player;
+            let falling = player.body.vy.abs() > 200 && player.active();
             still += usize::from(falling && before.player == after.player);
         }
-        assert!(slowest < 0.4, "the film slows into its big moments");
+        assert!(slowest < 0.4, "the replay slows into its big moments");
         assert_eq!(
             still, 0,
-            "a falling bird is lower in every frame, however slow the film"
+            "a falling bird is lower in every frame, however slow the replay"
         );
     }
 }

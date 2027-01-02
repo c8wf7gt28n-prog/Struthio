@@ -1,9 +1,12 @@
 //! The cabinet the game is played on: its controls, its memory, where the
 //! picture goes, and the slot its requests to the host leave by.
-use crate::host::{Request, Signal, Tool};
-use crate::input::{Controls, Device};
+use super::seeds::Seeds;
+use crate::gfx::{Rect, Surface};
+use crate::host::{FRAME_WIDTH, Request, Signal, Tool};
+use crate::input::{Controls, DART_TRAVEL, Device, Mode, WingPads};
 use crate::save::{Memory, Seat};
 use crate::ui::Layout;
+use crate::ui::palette::NIGHT;
 
 pub struct Cabinet {
     pub controls: Controls,
@@ -91,40 +94,38 @@ impl Cabinet {
         self.controls.device() == Device::Touch
     }
 
-    /// Lays out the frame for the room and for the hands that play in it:
-    /// thumbs get a deck.
-    pub fn fit(&mut self) {
+    /// Lays out the frame anew for the room and for the hands that play in it,
+    /// and puts the wings under them. True if the frame had to change for it.
+    pub fn lay_out(&mut self, frame: &mut Surface) -> bool {
+        self.fit();
+        self.place_wing_pads();
+        let another_size = frame.height() != self.layout.height;
+        if another_size {
+            *frame = Surface::filled(FRAME_WIDTH, self.layout.height, NIGHT);
+        }
+        another_size
+    }
+
+    /// Thumbs get a deck.
+    fn fit(&mut self) {
         let (width, height) = self.room;
         self.layout = Layout::fit(width, height, self.touched() && !self.mouse);
     }
-}
 
-/// Where the towers of new runs come from.
-pub struct Seeds {
-    /// Randomness from the host, stirred for every run.
-    pub entropy: u32,
-    /// A seed asked for by whoever launched the game.
-    pub asked: Option<u32>,
-    /// Today's date, as the host wrote it.
-    pub today: String,
-}
-
-impl Seeds {
-    /// A tower nobody has flown.
-    pub fn fresh(&mut self) -> u32 {
-        // One step of xorshift: every run of a visit gets a tower of its own.
-        self.entropy ^= self.entropy << 13;
-        self.entropy ^= self.entropy >> 17;
-        self.entropy ^= self.entropy << 5;
-        self.asked.unwrap_or(self.entropy)
-    }
-
-    /// Today's tower: the same for everyone, all day.
-    pub fn daily(&self) -> u32 {
-        // FNV-1a over the date.
-        self.today.bytes().fold(0x811C_9DC5_u32, |hash, byte| {
-            (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
-        })
+    /// The wing pads are under the thumbs in flight and out of reach on a menu.
+    fn place_wing_pads(&mut self) {
+        let place = |spot: Rect| {
+            [spot.x, spot.y, spot.w, spot.h].map(|side| side as f32)
+        };
+        self.controls.set_wing_pads(match self.controls.mode() {
+            Mode::Flying => WingPads {
+                left: place(self.layout.wings()[0]),
+                right: place(self.layout.wings()[1]),
+                both: place(self.layout.both()),
+                dart_travel: Some(DART_TRAVEL),
+            },
+            Mode::Menu => WingPads::OUT_OF_REACH,
+        });
     }
 }
 
@@ -158,24 +159,5 @@ mod tests {
             down: true,
             repeat: false
         }));
-    }
-
-    #[test]
-    fn every_fresh_tower_is_another_unless_one_was_asked_for() {
-        let mut seeds =
-            Seeds { entropy: 99, asked: None, today: String::new() };
-        let (first, second) = (seeds.fresh(), seeds.fresh());
-        assert_ne!(first, second);
-        seeds.asked = Some(11);
-        assert_eq!([seeds.fresh(), seeds.fresh()], [11, 11]);
-    }
-
-    #[test]
-    fn the_daily_tower_changes_with_the_date_and_only_with_it() {
-        let on = |date: &str| {
-            Seeds { entropy: 5, asked: Some(3), today: date.into() }.daily()
-        };
-        assert_eq!(on("2026-12-25"), on("2026-12-25"));
-        assert_ne!(on("2026-12-25"), on("2026-12-26"));
     }
 }

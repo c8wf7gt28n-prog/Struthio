@@ -3,38 +3,16 @@
 //! advice at a time says what there is to learn from watching.
 use crate::input::Device;
 use crate::pilot::{Pilot, Skill};
+use crate::sim::rules::TICKS_PER_SECOND;
 use crate::sim::state::{Flap, Side};
 use crate::sim::{Input, State};
 
 /// A demonstration ends with the first round, or after this long, and each
 /// piece of advice stays this long.
-const LONGEST_TICKS: usize = 80 * 60;
-const TIP_TICKS: usize = 6 * 60;
+const LONGEST_TICKS: usize = 80 * TICKS_PER_SECOND as usize;
+const TIP_TICKS: usize = 6 * TICKS_PER_SECOND as usize;
 /// A beat of the wings holds them down for this long, as a thumb does.
 const PRESS_TICKS: u32 = 7;
-
-const TIPS_FOR_THUMBS: [&str; 8] = [
-    "TAP A SIDE TO FLAP THAT WAY",
-    "BOTH WINGS LIFT YOU STRAIGHT UP",
-    "FIND THE SIX RINGS",
-    "THE HIGHER LANCE WINS THE JOUST",
-    "RISE UPRIGHT AND YOU ALWAYS WIN",
-    "FLICK A WING DOWN TO DART",
-    "CATCH THE EGGS BEFORE THEY HATCH",
-    "LAND TO REST YOUR WINGS",
-];
-
-const TIPS_FOR_KEYS: [&str; 8] = [
-    "LEFT AND RIGHT FLAP THAT WAY",
-    "UP LIFTS YOU STRAIGHT UP",
-    "FIND THE SIX RINGS",
-    "THE HIGHER LANCE WINS THE JOUST",
-    "RISE UPRIGHT AND YOU ALWAYS WIN",
-    "DOWN AND A SIDE DARTS THAT WAY",
-    "CATCH THE EGGS BEFORE THEY HATCH",
-    "LAND TO REST YOUR WINGS",
-];
-
 /// Once the gold ring is open nothing else is worth saying.
 const TIP_FOR_GOLD: &str = "THE GOLD RING ENDS THE ROUND";
 
@@ -87,16 +65,46 @@ impl Demo {
 
     /// The advice of this moment, for whoever would play with that device.
     pub fn tip(&self, state: &State, device: Device) -> &'static str {
-        let tips = if device == Device::Touch {
-            &TIPS_FOR_THUMBS
-        } else {
-            &TIPS_FOR_KEYS
-        };
         if state.climb.gold_open() {
-            TIP_FOR_GOLD
-        } else {
-            tips[self.ticks / TIP_TICKS % tips.len()]
+            return TIP_FOR_GOLD;
         }
+        let tips = tips(device);
+        tips[self.ticks / TIP_TICKS % tips.len()]
+    }
+}
+
+/// What there is to learn from watching, in the order it is told.
+fn tips(device: Device) -> [&'static str; 8] {
+    let [flap, rise, dart] = match device {
+        Device::Touch => [
+            "TAP A SIDE TO FLAP THAT WAY",
+            "BOTH WINGS LIFT YOU STRAIGHT UP",
+            "FLICK A WING DOWN TO DART",
+        ],
+        Device::Keys | Device::Pad => [
+            "LEFT AND RIGHT FLAP THAT WAY",
+            "UP LIFTS YOU STRAIGHT UP",
+            "DOWN AND A SIDE DARTS THAT WAY",
+        ],
+    };
+    [
+        flap,
+        rise,
+        "FIND THE SIX RINGS",
+        "THE HIGHER LANCE WINS THE JOUST",
+        "RISE UPRIGHT AND YOU ALWAYS WIN",
+        dart,
+        "CATCH THE EGGS BEFORE THEY HATCH",
+        "LAND TO REST YOUR WINGS",
+    ]
+}
+
+/// What whoever would play with that device is to do for it.
+pub fn call(device: Device) -> &'static str {
+    match device {
+        Device::Touch => "TAP TO PLAY",
+        Device::Keys => "PRESS ENTER",
+        Device::Pad => "PRESS START",
     }
 }
 
@@ -125,9 +133,8 @@ mod tests {
 
     #[test]
     fn every_tip_fits_across_the_playfield() {
-        for tip in
-            TIPS_FOR_THUMBS.iter().chain(&TIPS_FOR_KEYS).chain([&TIP_FOR_GOLD])
-        {
+        let tips = [Device::Touch, Device::Keys].into_iter().flat_map(tips);
+        for tip in tips.chain([TIP_FOR_GOLD]) {
             assert!(words::fit_a_line(tip), "{tip:?}");
         }
     }
@@ -135,12 +142,12 @@ mod tests {
     #[test]
     fn a_demonstration_shows_both_wings_at_work_and_a_whole_round() {
         let (mut state, mut demo) = (State::new(11), Demo::new(11));
-        let (mut wings, mut tips) = (Vec::new(), Vec::new());
+        let (mut wings, mut told) = (Vec::new(), Vec::new());
         while !demo.over(&state) {
             let input = demo.fly(&state);
             step(&mut state, &input);
             wings.push(demo.wings_held());
-            tips.push(demo.tip(&state, Device::Touch));
+            told.push(demo.tip(&state, Device::Touch));
         }
         assert_eq!(state.climb.round, 2, "it ends as the next round begins");
         for hands in
@@ -148,9 +155,9 @@ mod tests {
         {
             assert!(wings.contains(&hands), "never seen: {hands:?}");
         }
-        tips.dedup();
-        assert_eq!(tips[..4], TIPS_FOR_THUMBS[..4]);
-        assert!(tips.contains(&TIP_FOR_GOLD));
+        told.dedup();
+        assert_eq!(told[..4], tips(Device::Touch)[..4]);
+        assert!(told.contains(&TIP_FOR_GOLD));
     }
 
     #[test]

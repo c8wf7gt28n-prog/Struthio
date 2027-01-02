@@ -77,7 +77,7 @@ use wings::Wings;
 
 pub use keys::is_wing_key;
 pub use thumbs::Grace;
-pub use wing_pads::WingPads;
+pub use wing_pads::{DART_TRAVEL, WingPads};
 
 /// What the devices are being read for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

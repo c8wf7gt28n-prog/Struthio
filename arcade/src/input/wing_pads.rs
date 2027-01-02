@@ -25,6 +25,9 @@ const SLOP_PIXELS: f64 = 36.0;
 /// The old game's rule for a dart: a flick must go this share of the pad's
 /// smaller side down.
 const DART_SHARE: f64 = 0.10;
+/// How far down a thumb must flick to dart where the pads are larger than they
+/// were, in frame pixels: as far as in the old game.
+pub const DART_TRAVEL: f32 = 22.0;
 
 impl WingPads {
     /// Pads nobody can reach: for a menu, where a touch chooses instead.

@@ -1,23 +1,16 @@
 //! One climb of the tower: the rules' state, the camera on it, the record
 //! being kept of it, and the ghost of the best flight flying beside it.
+use super::seeds::Tower;
 use crate::flight::{Flight, Ghost, Profile, Recorder, Replay, SecondChance};
 use crate::sim::event::Event;
+use crate::sim::rules::TICKS_PER_SECOND;
 use crate::sim::state::Shell;
 use crate::sim::{Input, State};
 use crate::view::camera::Camera;
 use crate::view::places::{Moving, Places};
 
 /// How much of a run LAST FLIGHT shows: its last twelve seconds.
-const LAST_FLIGHT_TICKS: usize = 12 * 60;
-
-/// Which tower a run climbs.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Tower {
-    /// One nobody has seen.
-    Fresh,
-    /// Today's: the same for everyone, all day.
-    Daily,
-}
+const LAST_FLIGHT_TICKS: usize = 12 * TICKS_PER_SECOND as usize;
 
 /// How a run stands with the records.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -98,17 +91,14 @@ impl Run {
         ghost: Option<Ghost>,
     ) -> Run {
         let camera = Camera::on(&state);
-        let moving = Moving::from(Places::of(
-            &state,
-            ghost.as_ref().and_then(Ghost::in_sight),
-            camera.view(),
-        ));
+        let beside = ghost.as_ref().and_then(Ghost::in_sight);
+        let places = Places::of(&state, beside, camera.view());
         Run {
             state,
             tower,
             standing,
             camera,
-            moving,
+            moving: Moving::from(places),
             recorder,
             ghost,
             profile: Profile::default(),
@@ -122,7 +112,7 @@ impl Run {
         let under_way = self.state.climb.go;
         let events = self.recorder.step(&mut self.state, input);
         self.profile.note(&self.state, &events);
-        if let (Some(ghost), true) = (&mut self.ghost, under_way) {
+        if under_way && let Some(ghost) = &mut self.ghost {
             ghost.step();
         }
         self.rest();
@@ -132,11 +122,8 @@ impl Run {
     /// A tick passes for the camera, and for nobody else.
     pub fn rest(&mut self) {
         let view = self.camera.follow(&self.state);
-        self.moving.on_to(Places::of(
-            &self.state,
-            self.ghost.as_ref().and_then(Ghost::in_sight),
-            view,
-        ));
+        let places = Places::of(&self.state, self.ghost(), view);
+        self.moving.on_to(places);
     }
 
     /// Where everything is with a `share`, 0 to 1, of the last tick gone.
@@ -155,9 +142,10 @@ impl Run {
 
     /// The whole flight so far, if this run may stand as a best flight.
     pub fn flight(&self) -> Option<Flight> {
-        (self.standing == Standing::Ranked && self.recorder.ranked())
-            .then(|| self.recorder.flight())
-            .flatten()
+        if self.standing != Standing::Ranked {
+            return None;
+        }
+        self.recorder.flight()
     }
 
     /// The last of this run, to watch again.

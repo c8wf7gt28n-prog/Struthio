@@ -5,15 +5,16 @@
 //! The title leaves time enough for it.
 use super::cabinet::Cabinet;
 use super::comeback::Comeback;
-use super::run::{Run, Tower};
+use super::run::Run;
+use super::seeds::Tower;
 use crate::flight::{self, Flight, Proof, Verification};
 use crate::save::Memory;
 
 /// Ticks of a stored flight that are flown again in one while the title is up,
 /// which has to stay smooth.
-const TICKS_AT_LEISURE: usize = 600;
+pub const TICKS_AT_LEISURE: usize = 600;
 /// The same while the player waits for it, and has only that to look at.
-const TICKS_IN_HASTE: usize = 5000;
+pub const TICKS_IN_HASTE: usize = 5000;
 /// A tick of a run is work for two of a flight: its ghost flies too.
 const WORK_OF_A_RUN: usize = 2;
 
@@ -46,11 +47,8 @@ impl Logbook {
             let daily = flight
                 .as_ref()
                 .is_some_and(|flight| flight.seed() == cabinet.seeds.daily());
-            Comeback::to(
-                saved,
-                if daily { Tower::Daily } else { Tower::Fresh },
-                flight.as_ref(),
-            )
+            let tower = if daily { Tower::Daily } else { Tower::Fresh };
+            Comeback::to(saved, tower, flight.as_ref())
         });
         Logbook {
             unproven: read(memory.best_flight()),
@@ -62,18 +60,15 @@ impl Logbook {
     /// How much is still to be flown again before that is there.
     pub fn work_left(&self, awaited: Awaited) -> usize {
         let proof = self.unproven.as_ref().map_or(0, Verification::ticks_left);
-        let way = self
-            .comeback
-            .as_ref()
-            .filter(|_| awaited == Awaited::Run)
-            .map_or(0, Comeback::ticks_left);
+        let way = match (awaited, &self.comeback) {
+            (Awaited::Run, Some(comeback)) => comeback.ticks_left(),
+            _ => 0,
+        };
         proof + way * WORK_OF_A_RUN
     }
 
-    /// Flies a little more of what was stored, in `haste` if the player waits
-    /// for it.
-    pub fn read_on(&mut self, haste: bool) {
-        let ticks = if haste { TICKS_IN_HASTE } else { TICKS_AT_LEISURE };
+    /// Flies so many more `ticks` of what was stored.
+    pub fn read_on(&mut self, ticks: usize) {
         if let Some(unproven) = self.unproven.take() {
             match unproven.fly(ticks) {
                 Proof::Pending(rest) => self.unproven = Some(rest),
@@ -161,12 +156,12 @@ mod tests {
         );
         assert!(logbook.best(Tower::Fresh).is_none(), "nothing is trusted yet");
         while logbook.work_left(Awaited::Ghost) > 0 {
-            logbook.read_on(false);
+            logbook.read_on(TICKS_AT_LEISURE);
         }
         assert_eq!(logbook.work_left(Awaited::Run), 2 * 2300);
         assert_eq!(logbook.best(Tower::Fresh), best.flight().as_ref());
         while logbook.work_left(Awaited::Run) > 0 {
-            logbook.read_on(true);
+            logbook.read_on(TICKS_IN_HASTE);
         }
         let back = logbook.take_up().expect("the run that was left");
         assert_eq!(
