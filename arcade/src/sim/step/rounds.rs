@@ -80,7 +80,14 @@ impl Tick<'_> {
                 blasted += 1;
                 self.award(Award::Blast { class }, amount);
             }
-            self.events.push(Event::Blast { actor, x, y, armed, amount });
+            self.events.push(Event::Blast {
+                actor,
+                class,
+                x,
+                y,
+                armed,
+                amount,
+            });
         }
         let climb = &mut self.state.climb;
         climb.kills += blasted;

@@ -1,4 +1,5 @@
 //! What each moment of a run throws into the air.
+use super::cast::feet_at;
 use super::law::{Drift, Throw, way};
 use super::lights::Ripple;
 use super::points::{FIGURES, GREAT_FIGURES, Points};
@@ -10,7 +11,7 @@ use crate::gfx::colour::{dimmed, rgb};
 use crate::gfx::plane::moved;
 use crate::gfx::{Pixel, Point};
 use crate::sim::event::Death;
-use crate::sim::state::Side;
+use crate::sim::state::{Body, Side};
 use crate::sim::tower::GOLD_RING;
 
 /// The light of steel on steel, of gold, of the rings, of blood and lava, and
@@ -117,7 +118,8 @@ impl Effects {
     /// it was struck.
     pub(super) fn unseat(&mut self, player: Jouster, rival: Jouster) {
         let [across, down] = way(player.at, rival.at);
-        // Never nothing, though a rival that is gone counts as the player.
+        // Never nothing, though a bird that rises straight up can be where the
+        // rival is.
         let far = across.hypot(down).max(1.0);
         let push = [4.0 * across / far, 4.0 * down / far - 1.0];
         self.flare_up(rival.at, GOLD, 100.0);
@@ -177,7 +179,8 @@ impl Effects {
 
     /// The player's bird is there, out of nothing.
     pub fn arrive(&mut self, state: &State) {
-        let at = Cast::of(state, self.plumage).player.at;
+        let Body { x, y, .. } = state.player.body;
+        let at = middle_at(x, y);
         let light = self.plumage[1];
         self.flare_up(at, light, 84.0);
         self.sprinkle(at, light, 14, 60.0);
@@ -185,7 +188,8 @@ impl Effects {
 
     /// The player's bird came down on an island: dust, and a small jolt.
     pub fn land(&mut self, state: &State) {
-        let at = Cast::of(state, self.plumage).feet;
+        let Body { x, y, .. } = state.player.body;
+        let at = feet_at(x, y);
         let ripple = Ripple { at, reach: 52.0, squash: 0.2, light: DUST };
         self.air.ripples.add(ripple, 14.0);
         self.puff(at, 8, 5.0);

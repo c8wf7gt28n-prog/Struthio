@@ -45,13 +45,13 @@ pub(super) fn calls_for(event: &Event, state: &State) -> Vec<Call> {
             vec![here(Sound::Ring).raised(rung(&RING_SEMITONES, count))]
         }
         Event::GoldRing => vec![here(Sound::GoldRing)],
-        Event::Hatch { actor } => vec![there(Sound::Hatch, actor)],
+        Event::Hatch { x, .. } => vec![call(Sound::Hatch).at(body_pan(x))],
         Event::JoustClash { a, .. } => vec![there(Sound::Clash, a)],
         Event::JoustWin { class, .. } => vec![
             here(Sound::Win).raised(class_semitones(class)),
             here(Sound::Thud),
         ],
-        Event::PlayerDeath(_) => vec![call(Sound::Death)],
+        Event::PlayerDeath { .. } => vec![call(Sound::Death)],
         Event::GoldRingOpen { .. } | Event::RoundStart { .. } => {
             vec![call(Sound::Sting)]
         }

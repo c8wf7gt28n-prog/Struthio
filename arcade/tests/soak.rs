@@ -118,7 +118,7 @@ fn check_moves(
 ) {
     // Only the player is ever put down somewhere else.
     let put_down = events.iter().any(|event| {
-        matches!(event, Event::PlayerDeath(_) | Event::RoundStart { .. })
+        matches!(event, Event::PlayerDeath { .. } | Event::RoundStart { .. })
     });
     for (id, now) in everybody(state) {
         let Some(was) = before.get(&id) else { continue };
@@ -186,7 +186,7 @@ fn check_tick(
             }
             Event::Ring { .. } => log.rings += 1,
             Event::GoldRing => log.gold_rings += 1,
-            Event::PlayerDeath(_) => log.deaths += 1,
+            Event::PlayerDeath { .. } => log.deaths += 1,
             Event::RoundStart { round } => {
                 log.rounds += 1;
                 if round != log.rounds + 1 {

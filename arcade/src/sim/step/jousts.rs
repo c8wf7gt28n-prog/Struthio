@@ -81,9 +81,10 @@ impl Tick<'_> {
 
     fn unseat(&mut self, rival: usize) {
         let a = &mut self.state.actors[rival];
-        let Actor { id, class, tier, awarded, .. } = *a;
+        let Actor { id, class, tier, awarded, body: Body { x, y, .. }, .. } =
+            *a;
         a.awarded = Some(true);
-        self.events.push(Event::JoustWin { rival: id, class });
+        self.events.push(Event::JoustWin { rival: id, class, x, y });
         // One that hatched from its egg has been paid for before.
         if awarded != Some(true) {
             self.award(Award::Joust { class, tier }, joust_value(class, tier));

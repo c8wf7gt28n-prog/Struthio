@@ -87,5 +87,6 @@ fn an_egg_taken_in_its_last_tick_does_not_hatch() {
     state.actors = vec![egg];
     let events = step(&mut state, &Input::default());
     assert!(events.contains(&Event::EggTaken { actor: egg.id, chain: 1 }));
-    assert!(!events.contains(&Event::Hatch { actor: egg.id }));
+    let hatched = |event: &Event| matches!(event, Event::Hatch { .. });
+    assert!(!events.iter().any(hatched));
 }

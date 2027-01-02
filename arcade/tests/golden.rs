@@ -128,7 +128,7 @@ fn name_of(event: &Event) -> String {
     names.take(2).collect::<Vec<_>>().join(" ")
 }
 
-const EVENTS: [&str; 42] = [
+const EVENTS: [&str; 44] = [
     "Score Joust",
     "Score Egg",
     "Score Ring",
@@ -169,7 +169,9 @@ const EVENTS: [&str; 42] = [
     "Ring",
     "GoldRingOpen",
     "GoldRing",
-    "Blast",
+    "Blast Bounder",
+    "Blast Hunter",
+    "Blast Shadow",
     "RoundClear",
 ];
 

@@ -162,7 +162,7 @@ fn buzz_ms(event: &Event) -> Option<u16> {
         Event::JoustClash { a: PLAYER, .. } => Some(12),
         Event::JoustWin { .. } => Some(25),
         Event::RoundClear { .. } => Some(60),
-        Event::PlayerDeath(_) => Some(70),
+        Event::PlayerDeath { .. } => Some(70),
         _ => None,
     }
 }

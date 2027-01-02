@@ -214,8 +214,13 @@ mod tests {
         assert_eq!(news(false).as_deref(), Some("ROUND 3 CLEAR"));
         assert_eq!(news(true).as_deref(), Some("ROUND 3 CLEAR · NO LOSSES"));
         assert!(
-            banner_for(&Event::JoustWin { rival: 1, class: Class::Hunter })
-                .is_none()
+            banner_for(&Event::JoustWin {
+                rival: 1,
+                class: Class::Hunter,
+                x: 0,
+                y: 0
+            })
+            .is_none()
         );
     }
 

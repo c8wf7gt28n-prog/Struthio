@@ -427,7 +427,10 @@ mod tests {
             director.hear(&[Event::Ring { order: 1, count: 1 }], &state());
         }
         director.requests();
-        director.hear(&[Event::PlayerDeath(Death::Lava)], &state());
+        director.hear(
+            &[Event::PlayerDeath { cause: Death::Lava, x: 0, y: 0 }],
+            &state(),
+        );
         assert_eq!(played(&director.requests()), [Sound::Death]);
     }
 
@@ -437,7 +440,7 @@ mod tests {
         let events = [
             Event::Flap(Flap::Straight),
             Event::EggTaken { actor: 3, chain: 1 },
-            Event::PlayerDeath(Death::Joust),
+            Event::PlayerDeath { cause: Death::Joust, x: 0, y: 0 },
         ];
         director.hear(&events, &state());
         assert_eq!(
@@ -541,7 +544,10 @@ mod tests {
     fn the_end_of_a_run_is_marked_on_the_beat_too() {
         let mut director = directing_a_run();
         director.music_at(FIRST_BEAT_MS + 300.0);
-        director.hear(&[Event::PlayerDeath(Death::Lava)], &state());
+        director.hear(
+            &[Event::PlayerDeath { cause: Death::Lava, x: 0, y: 0 }],
+            &state(),
+        );
         director.moment(Moment::GameOver);
         assert_eq!(played(&director.requests()), [Sound::Death]);
         director.clock(5000.0 + 12.0 * FRAME_MS);
@@ -646,7 +652,10 @@ mod tests {
         let mut director = directing_a_run();
         let mut fallen = state();
         fallen.player.invulnerable = i64::MAX;
-        director.hear(&[Event::PlayerDeath(Death::Joust)], &fallen);
+        director.hear(
+            &[Event::PlayerDeath { cause: Death::Joust, x: 0, y: 0 }],
+            &fallen,
+        );
         assert!(last_mix(&mut director).brightness < 1.0);
 
         director.clock(6000.0);
@@ -667,7 +676,10 @@ mod tests {
         let mut director = directing_a_run();
         let mut fallen = state();
         fallen.player.invulnerable = i64::MAX;
-        director.hear(&[Event::PlayerDeath(Death::Joust)], &fallen);
+        director.hear(
+            &[Event::PlayerDeath { cause: Death::Joust, x: 0, y: 0 }],
+            &fallen,
+        );
         director.moment(Moment::Pause);
         director.moment(Moment::Resume);
         assert_eq!(last_mix(&mut director).brightness, 0.45);
@@ -707,7 +719,10 @@ mod tests {
         let mut director = directing_a_run();
         director.set_sound_volume(Volume::SILENT);
         director.hear(
-            &[Event::Flap(Flap::Straight), Event::PlayerDeath(Death::Lava)],
+            &[
+                Event::Flap(Flap::Straight),
+                Event::PlayerDeath { cause: Death::Lava, x: 0, y: 0 },
+            ],
             &state(),
         );
         director.moment(Moment::Pause);
@@ -795,7 +810,7 @@ mod tests {
             rng_draws: 0,
             awarded: Some(false),
         });
-        director.hear(&[Event::Hatch { actor: 9 }], &state);
+        director.hear(&[Event::Hatch { actor: 9, x: 230 * 256, y: 0 }], &state);
         assert!(pans(&director.requests())[0] > 0.4);
     }
 
@@ -849,7 +864,7 @@ mod tests {
     fn a_won_joust_has_a_thud_under_it_and_a_bigger_rival_rings_higher() {
         let mut director = directing_a_run();
         director.hear(
-            &[Event::JoustWin { rival: 2, class: Class::Bounder }],
+            &[Event::JoustWin { rival: 2, class: Class::Bounder, x: 0, y: 0 }],
             &state(),
         );
         let requests = director.requests();
@@ -858,7 +873,7 @@ mod tests {
 
         director.clock(6000.0);
         director.hear(
-            &[Event::JoustWin { rival: 3, class: Class::Shadow }],
+            &[Event::JoustWin { rival: 3, class: Class::Shadow, x: 0, y: 0 }],
             &state(),
         );
         let pitches = pitches(&director.requests());
@@ -928,7 +943,7 @@ mod tests {
                 if frame % 50 == 7 {
                     events.extend([
                         Event::JoustClash { a: 0, b: 2 },
-                        Event::Hatch { actor: 2 },
+                        Event::Hatch { actor: 2, x: 0, y: 0 },
                     ]);
                 }
                 if frame == 100 {

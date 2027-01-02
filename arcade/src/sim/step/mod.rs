@@ -141,7 +141,8 @@ impl<'a> Tick<'a> {
     }
 
     fn kill_player(&mut self, cause: Death) {
-        self.events.push(Event::PlayerDeath(cause));
+        let Body { x, y, .. } = self.state.player.body;
+        self.events.push(Event::PlayerDeath { cause, x, y });
         let s = &mut *self.state;
         s.deaths += 1;
         s.egg_chain = 0;

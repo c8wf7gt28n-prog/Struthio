@@ -119,20 +119,24 @@ fn script() -> Vec<(f64, Event, i64)> {
     script.push((17_000.0, Event::JoustClash { a: 0, b: 2 }, 30));
     script.push((
         17_600.0,
-        Event::JoustWin { rival: 2, class: Class::Bounder },
+        Event::JoustWin { rival: 2, class: Class::Bounder, x: 0, y: 0 },
         30,
     ));
     script.push((
         18_600.0,
-        Event::JoustWin { rival: 3, class: Class::Hunter },
+        Event::JoustWin { rival: 3, class: Class::Hunter, x: 0, y: 0 },
         114,
     ));
     script.push((
         19_600.0,
-        Event::JoustWin { rival: 4, class: Class::Shadow },
+        Event::JoustWin { rival: 4, class: Class::Shadow, x: 0, y: 0 },
         200,
     ));
-    script.push((21_000.0, Event::PlayerDeath(Death::Joust), 114));
+    script.push((
+        21_000.0,
+        Event::PlayerDeath { cause: Death::Joust, x: 0, y: 0 },
+        114,
+    ));
     script
 }
 
@@ -256,7 +260,7 @@ fn scene(instrument: &Instrument, music: &[f32]) -> Vec<f32> {
             state.player.body.x = x_px * 256;
             // The fallen rider stays down in this scene until the run is over.
             state.player.invulnerable =
-                if matches!(event, Event::PlayerDeath(_)) {
+                if matches!(event, Event::PlayerDeath { .. }) {
                     i64::MAX
                 } else {
                     0

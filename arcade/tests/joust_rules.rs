@@ -48,7 +48,7 @@ fn contact(vx: i64, vy: i64, rival_above_px: i64) -> Outcome {
     let saw = |wanted: fn(&Event) -> bool| events.iter().any(wanted);
     if saw(|event| matches!(event, Event::JoustWin { .. })) {
         Outcome::Win
-    } else if saw(|event| matches!(event, Event::PlayerDeath(_))) {
+    } else if saw(|event| matches!(event, Event::PlayerDeath { .. })) {
         Outcome::Lose
     } else if saw(|event| matches!(event, Event::JoustClash { .. })) {
         Outcome::Clash

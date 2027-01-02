@@ -54,7 +54,7 @@ impl Tick<'_> {
             if a.timer != 0 {
                 continue;
             }
-            let actor = a.id;
+            let (actor, Body { x, y, .. }) = (a.id, a.body);
             match a.life {
                 Life::Mounted | Life::Dismounted => {}
                 Life::Spawning => {
@@ -63,7 +63,7 @@ impl Tick<'_> {
                 }
                 Life::Egg => {
                     (a.life, a.timer) = (Life::Hatching, HATCHING);
-                    self.events.push(Event::Hatch { actor });
+                    self.events.push(Event::Hatch { actor, x, y });
                 }
                 Life::Hatching => {
                     (a.life, a.timer) = (Life::Remounting, REMOUNTING);

@@ -24,7 +24,7 @@ use struthio::gfx::{Rect, Stamp, Surface, soft_light};
 use struthio::host::{FRAME_WIDTH, Game, Signal};
 use struthio::save::Plumage;
 use struthio::sim::event::{Award, Death, Event};
-use struthio::sim::state::{Class, Side};
+use struthio::sim::state::{Body, Class, Side};
 use struthio::sim::tower::GOLD_RING;
 use struthio::sim::{State, step};
 use struthio::ui::card::{Accent, Card, Choice};
@@ -103,7 +103,7 @@ fn main() {
     let [at_the_floor, up_halfway, at_the_moon] =
         [floor, halfway, summit].map(|view| Places::of(&state, None, view));
     let light = soft_light(48);
-    let fallen = two_ticks_after(&the_player_struck_down(), &state);
+    let fallen = two_ticks_after(&the_player_struck_down(&state), &state);
     let golden = two_ticks_after(&the_gold_ring_taken(), &state);
     let card = paused_card();
     let playfield = layout.playfield;
@@ -502,14 +502,15 @@ fn draw_lights(light: &Surface, frame: &mut Surface, playfield: Rect) {
     }
 }
 
-fn the_player_struck_down() -> Vec<Event> {
+fn the_player_struck_down(state: &State) -> Vec<Event> {
+    let Body { x, y, .. } = state.player.body;
     vec![
         Event::Score {
             award: Award::Joust { class: Class::Bounder, tier: 1 },
             amount: 500,
         },
         Event::JoustClash { a: 0, b: 1 },
-        Event::PlayerDeath(Death::Joust),
+        Event::PlayerDeath { cause: Death::Joust, x, y },
     ]
 }
 
@@ -526,6 +527,7 @@ fn the_gold_ring_taken() -> Vec<Event> {
             },
             Event::Blast {
                 actor: n,
+                class: Class::Shadow,
                 x: at[0],
                 y: at[1],
                 armed: true,
