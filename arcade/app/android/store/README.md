@@ -32,7 +32,7 @@ No ads. No in-app purchases. No account. No internet needed. Your runs stay on y
 
 IN THE BOX
 Under Settings, two extras to save and keep:
-• STRUTHIO: The Source Code, a 330-page book with every line of the game
+• STRUTHIO: The Source Code, a book with every line of the game, and what each part of it is for
 • Make your own stencil: a template for a phone grip that shows your thumbs where the wings are. Type in the size of your phone on a free web page, and print it in 3D or cut it from card. A ready-made grip for an iPhone 13 mini is there too.
 
 **Category**: Game, Arcade · **Paid, US$2.99**, no ads, no in-app purchases

@@ -81,8 +81,9 @@ impl Collage<'_> {
             [[0.0, -most], [w, -most], [0.0, h + most], [w, h + most]];
         let area = Rect::around(&corners.map(|corner| place.of(corner)), 0.0)
             .intersection(self.picture.bounds());
-        // Every pixel of the picture is looked for on the piece.
-        let back = place.undone();
+        // Every pixel of the picture is looked for on the piece. A piece seen
+        // from its very edge has nothing to show.
+        let Some(back) = place.undone() else { return };
         let step = back.right.map(fixed);
         let looks = LOOKS.map(|look| {
             back.way(look.map(|at| f32::from(at) / 16.0)).map(fixed)

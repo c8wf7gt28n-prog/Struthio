@@ -21,3 +21,7 @@ THE STENCIL
     "Make your own stencil" holds a template for a grip with thumb scoops where the game's wings are, for any phone.
     You type in its size on a free web page. Begin with "Read me first.pdf". A ready-made grip for an iPhone 13 mini
     is there too.
+
+THE SMALL PRINT
+    What others wrote, and their licences, are in "licences.txt" in "Play in a browser". Joust is a trademark of its
+    owner, who has nothing to do with STRUTHIO.

@@ -67,21 +67,27 @@ impl Affine {
         [0, 1].map(|axis| x * self.right[axis] + y * self.down[axis])
     }
 
-    /// The move that undoes this one. A move that flattens the plane to a line
-    /// cannot be undone; what comes back then lies nowhere near anything.
-    pub fn undone(&self) -> Affine {
+    /// The move that undoes this one, unless it flattens the plane to a line,
+    /// or as good as.
+    pub fn undone(&self) -> Option<Affine> {
         let Affine { right: [a, b], down: [c, d], .. } = *self;
         // So many pixels become of one.
         let size = a * d - b * c;
+        if size.abs() < FLAT {
+            return None;
+        }
         let back = Affine {
             right: [d / size, -b / size],
             down: [-c / size, a / size],
             ..Affine::STILL
         };
         let [x, y] = back.way(self.corner);
-        Affine { corner: [-x, -y], ..back }
+        Some(Affine { corner: [-x, -y], ..back })
     }
 }
+
+/// A move that leaves less than this of a pixel leaves nothing to be seen.
+const FLAT: f32 = 1e-4;
 
 #[cfg(test)]
 mod tests {
@@ -118,8 +124,18 @@ mod tests {
             corner: [7.0, -3.0],
         };
         let there = stretch.then(Affine::turned([4.0, 4.0], 33.0));
+        let back = there.undone().unwrap();
         for point in [[0.0, 0.0], [12.0, -5.0], [-80.0, 41.0]] {
-            assert!(close(there.undone().of(there.of(point)), point));
+            assert!(close(back.of(there.of(point)), point));
+        }
+    }
+
+    #[test]
+    fn nothing_undoes_a_move_that_leaves_only_a_line() {
+        let line = Affine { down: [0.0, 0.0], ..Affine::STILL };
+        for degrees in 0..180 {
+            let turn = Affine::turned([4.0, 4.0], degrees as f32);
+            assert_eq!(line.then(turn).undone(), None);
         }
     }
 
