@@ -559,6 +559,20 @@ fn a_player_who_will_not_wait_sees_the_photograph_at_once() {
 }
 
 #[test]
+fn a_press_too_many_keeps_no_photograph_of_a_player_who_wants_less_motion() {
+    let calm = vec![Signal::KeepsPictures(true), flag("calm", "")];
+    let mut visit = Visit::with(calm);
+    photograph_a_run(&mut visit);
+    visit.press("Enter");
+    visit.wait(20);
+    assert_eq!(
+        (visit.pictures.len(), visit.kept),
+        (1, 0),
+        "it is developed at once as it is, and not yet to be seen"
+    );
+}
+
+#[test]
 fn where_no_picture_can_be_kept_none_is_made_for_it() {
     let mut visit = Visit::with(Vec::new());
     photograph_a_run(&mut visit);

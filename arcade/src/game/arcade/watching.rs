@@ -131,7 +131,9 @@ impl Arcade {
         if darkroom.developed(cabinet.keeps_pictures) {
             return self.listen(cabinet);
         }
-        let hurried = cabinet.calm || !cabinet.controls.moves().is_empty();
+        // What is pressed meanwhile must not count on the card that comes.
+        let pressed = !cabinet.controls.moves().is_empty();
+        let hurried = pressed || cabinet.calm;
         if !darkroom.ready() {
             // There is nothing to be seen yet.
             self.curtain = CURTAIN_SHUT;
