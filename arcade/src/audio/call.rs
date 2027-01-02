@@ -3,7 +3,7 @@
 use super::sound::Sound;
 use crate::sim::event::Event;
 use crate::sim::rules::{PIXEL, WORLD_WIDTH};
-use crate::sim::state::{Class, PLAYER, State};
+use crate::sim::state::{Class, Flap, PLAYER, State};
 
 /// A sound, placed and tuned for one playing.
 #[derive(Clone, Copy)]
@@ -35,6 +35,8 @@ pub(super) fn calls_for(event: &Event, state: &State) -> Vec<Call> {
     let there = |sound, rider| call(sound).at(rider_pan(state, rider));
     let here = |sound| there(sound, PLAYER);
     match *event {
+        // A beat is heard once, however late its second wing comes.
+        Event::Flap(Flap::Late) => vec![],
         Event::Flap(_) => vec![here(Sound::Flap)],
         Event::EggTaken { chain, .. } => {
             vec![here(Sound::Egg).raised(rung(&EGG_CHAIN_SEMITONES, chain))]

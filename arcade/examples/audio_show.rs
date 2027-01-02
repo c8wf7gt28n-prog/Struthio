@@ -91,7 +91,7 @@ fn script() -> Vec<(f64, Event, i64)> {
     for flap in 0..10 {
         script.push((
             1000.0 + 180.0 * flap as f64,
-            Event::Flap(Flap::Plain),
+            Event::Flap(Flap::Straight),
             10 + 24 * flap,
         ));
     }

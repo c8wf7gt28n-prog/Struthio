@@ -13,7 +13,7 @@ use super::fields::Fields;
 use super::json::{Json, LARGEST_NUMBER};
 use crate::sim::rivals::Plan;
 use crate::sim::rules::{
-    EXTRA_LIFE_EVERY, FLAP_COOLDOWN, HIGHEST_TIER, LAVA_Y_PX, MAX_LIVES,
+    EXTRA_LIFE_EVERY, HIGHEST_TIER, LATE_WING_WINDOW, LAVA_Y_PX, MAX_LIVES,
     MOST_MERCY, PIXEL, WING_MAX, next_life_at,
 };
 use crate::sim::state::{
@@ -114,18 +114,19 @@ fn extra_lives_are_settled(state: &State) -> bool {
 fn write_player(out: &mut String, player: &Player) -> fmt::Result {
     #[rustfmt::skip]
     let Player {
-        body: Body { x, y, vx, vy }, grounded, facing, wing, flap_cooldown,
+        body: Body { x, y, vx, vy }, grounded, facing, wing, since_beat,
         footing_ticks, lava, lava_ticks, invulnerable,
     } = player;
     let lava = lava.name();
-    write!(out, r#"{{"facing":{facing},"flapCooldown":{flap_cooldown},"#)?;
-    write!(out, r#""footingTicks":{footing_ticks},"groundedPlatformId":"#)?;
+    write!(out, r#"{{"facing":{facing},"footingTicks":{footing_ticks},"#)?;
+    write!(out, r#""groundedPlatformId":"#)?;
     match grounded {
         Some(island) => write!(out, r#""{}""#, ISLANDS[*island].id)?,
         None => write!(out, "null")?,
     }
     write!(out, r#","invulnerableTicks":{invulnerable},"#)?;
     write!(out, r#""lavaPhase":"{lava}","lavaTicks":{lava_ticks},"#)?;
+    write!(out, r#""sinceBeat":{since_beat},"#)?;
     write!(out, r#""vx":{vx},"vy":{vy},"wing":{wing},"x":{x},"y":{y}}}"#)
 }
 
@@ -143,7 +144,7 @@ fn read_player(json: &Json) -> Option<Player> {
         grounded,
         facing: read_facing(&mut fields)?,
         wing: fields.number("wing", 0..=WING_MAX)?,
-        flap_cooldown: fields.number("flapCooldown", 0..=FLAP_COOLDOWN)?,
+        since_beat: fields.number("sinceBeat", 0..=LATE_WING_WINDOW)?,
         footing_ticks: fields.number("footingTicks", COUNT)?,
         lava: fields.named("lavaPhase", Lava::from_name)?,
         lava_ticks: fields.number("lavaTicks", COUNT)?,

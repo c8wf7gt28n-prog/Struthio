@@ -452,7 +452,10 @@ mod tests {
     #[test]
     fn a_bird_that_only_turns_round_in_the_air_does_not_rear() {
         let mut state = standing_start();
-        flown(&mut state, &[(0, Flap::Right), (8, Flap::Plain)], 9);
+        // It climbs to the right, and is steered to the left.
+        let Body { x, y, .. } = state.player.body;
+        state.player.body = Body { x, y, vx: 200, vy: -500 };
+        state.player.grounded = None;
         let mut gait = Gait::default();
         gait.watch(&state, false);
         let turning = (0..60).map(|_| {

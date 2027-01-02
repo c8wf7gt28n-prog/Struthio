@@ -6,14 +6,8 @@ use super::*;
 #[derive(Default)]
 pub(super) struct Wish {
     accel: i64,
-    pub(super) flap: Option<PlayerFlap>,
+    pub(super) flap: Option<Flap>,
     dart: Option<Side>,
-}
-
-pub(super) struct PlayerFlap {
-    kind: Flap,
-    /// The second wing came just behind the first, and straightens that beat.
-    late: bool,
 }
 
 impl Tick<'_> {
@@ -28,7 +22,7 @@ impl Tick<'_> {
             p.facing = dir;
         }
         let grounded = p.grounded.is_some();
-        let straight = flap.as_ref().is_some_and(|f| f.kind == Flap::Straight);
+        let straight = matches!(flap, Some(Flap::Straight | Flap::Late));
         let skids = grounded && dir != 0 && p.body.vx.signum() == -dir;
         let accel = if straight {
             0
@@ -40,22 +34,24 @@ impl Tick<'_> {
         Wish { accel, flap, dart: input.dart }
     }
 
-    /// A beat, if the player asks for one and the wings are ready for it.
-    fn read_flap(&mut self, input: &Input) -> Option<PlayerFlap> {
-        let kind = input.flap?;
+    /// A beat, if the player asks for one and the wings are ready for it. A
+    /// late wing belongs to the beat before, and takes no breath of its own.
+    fn read_flap(&mut self, input: &Input) -> Option<Flap> {
         let p = &mut self.state.player;
-        if p.flap_cooldown == 0 && p.wing > 0 {
+        let flap = match input.flap? {
+            // That beat never flew, or is long over.
+            Flap::Late if p.since_beat >= LATE_WING_WINDOW => Flap::Straight,
+            flap => flap,
+        };
+        if flap != Flap::Late {
+            if !p.can_beat() {
+                return None;
+            }
             p.wing -= 1;
-            p.flap_cooldown = FLAP_COOLDOWN;
-            p.footing_ticks = 0;
-            self.events.push(Event::Flap(kind));
-            return Some(PlayerFlap { kind, late: false });
+            (p.since_beat, p.footing_ticks) = (0, 0);
         }
-        if p.flap_cooldown > 0 && input.chord && kind == Flap::Straight {
-            self.events.push(Event::FlapChord);
-            return Some(PlayerFlap { kind, late: true });
-        }
-        None
+        self.events.push(Event::Flap(flap));
+        Some(flap)
     }
 
     /// The islands move first. Each carries whoever stands on it, and pushes
@@ -75,7 +71,7 @@ impl Tick<'_> {
     }
 
     pub(super) fn move_player(&mut self, wish: &Wish) {
-        if let Some(flap) = &wish.flap {
+        if let Some(flap) = wish.flap {
             beat_wings(&mut self.state.player, flap);
         }
         if let Some(side) = wish.dart {
@@ -208,26 +204,23 @@ fn friction(vx: i64, most: i64) -> i64 {
     (-vx).clamp(-most, most)
 }
 
-fn beat_wings(p: &mut Player, flap: &PlayerFlap) {
-    let mut lift = FLAP_IMPULSE;
-    match flap.kind {
-        Flap::Plain => {}
-        Flap::Straight => {
-            p.body.vx = 0;
-            if flap.late {
-                lift = LATE_WING_LIFT;
-            }
-        }
+fn beat_wings(p: &mut Player, flap: Flap) {
+    let lift = match flap {
+        Flap::Left | Flap::Right => FLAP_IMPULSE * ONE_WING_PERCENT / 100,
+        Flap::Straight => FLAP_IMPULSE,
+        Flap::Late => LATE_WING_LIFT,
+    };
+    p.body.vy = (p.body.vy - lift).max(-MAX_RISE);
+    p.grounded = None;
+    match flap {
         Flap::Left | Flap::Right => {
-            let side = if flap.kind == Flap::Left { -1 } else { 1 };
+            let side = if flap == Flap::Left { -1 } else { 1 };
             let pushed = p.body.vx + side * ONE_WING_PUSH;
             p.body.vx = pushed.clamp(-MAX_AIR_SPEED, MAX_AIR_SPEED);
             p.facing = side;
-            lift = lift * ONE_WING_PERCENT / 100;
         }
+        Flap::Straight | Flap::Late => p.body.vx = 0,
     }
-    p.body.vy = (p.body.vy - lift).max(-MAX_RISE);
-    p.grounded = None;
 }
 
 /// Wings grow strong again while the bird stands.

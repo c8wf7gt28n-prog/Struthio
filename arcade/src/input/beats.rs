@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 
 use super::wings::Wings;
-use crate::sim::state::Side;
+use crate::sim::state::{Flap, Side};
 
 /// No more beats (or darts) than this wait at once; further presses are lost.
 const QUEUE_MAX: usize = 4;
@@ -14,14 +14,6 @@ const QUEUE_MAX: usize = 4;
 /// that cannot flap for longer is out of breath or out of sight, and is not to
 /// flap for a long forgotten press when it comes back.
 const FLAP_BUFFER_TICKS: u32 = 8;
-
-/// A wing beat for the rules.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Beat {
-    pub wings: Wings,
-    /// Its first wing has flown: this one straightens that beat in the air.
-    pub late: bool,
-}
 
 /// A dive waiting for the rules.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -81,14 +73,13 @@ impl Beats {
     /// The beat for this tick, if the bird can take one. A tick the bird
     /// cannot flap in counts against the beats that wait. A late wing is for
     /// this tick whatever the bird can do.
-    pub fn next_flap(&mut self, can_flap: bool) -> Option<Beat> {
+    pub fn next_flap(&mut self, can_flap: bool) -> Option<Flap> {
         if std::mem::take(&mut self.late_wing) {
-            return Some(Beat { wings: Wings::Both, late: true });
+            return Some(Flap::Late);
         }
         if can_flap {
             self.waited_ticks = 0;
-            let wings = self.flaps.pop_front()?;
-            return Some(Beat { wings, late: false });
+            return self.flaps.pop_front().map(Wings::flap);
         }
         self.waited_ticks += 1;
         if self.waited_ticks >= FLAP_BUFFER_TICKS {
@@ -113,10 +104,8 @@ mod tests {
     const LEFT: Wings = Wings::One(Side::Left);
     const RIGHT: Wings = Wings::One(Side::Right);
 
-    fn flown(beats: &mut Beats) -> Vec<Wings> {
-        std::iter::from_fn(|| beats.next_flap(true))
-            .map(|beat| beat.wings)
-            .collect()
+    fn flown(beats: &mut Beats) -> Vec<Flap> {
+        std::iter::from_fn(|| beats.next_flap(true)).collect()
     }
 
     #[test]
@@ -124,7 +113,7 @@ mod tests {
         let mut beats = Beats::default();
         beats.flap(LEFT);
         beats.straighten(Side::Left, true);
-        assert_eq!(flown(&mut beats), [Wings::Both]);
+        assert_eq!(flown(&mut beats), [Flap::Straight]);
     }
 
     #[test]
@@ -133,18 +122,18 @@ mod tests {
         beats.flap(LEFT);
         beats.flap(RIGHT);
         beats.flap(RIGHT);
-        assert_eq!(flown(&mut beats), [LEFT, RIGHT, RIGHT]);
+        assert_eq!(flown(&mut beats), [Flap::Left, Flap::Right, Flap::Right]);
     }
 
     #[test]
     fn a_second_wing_after_the_first_has_flown_does_not_wait() {
         let mut beats = Beats::default();
         beats.flap(RIGHT);
-        assert_eq!(flown(&mut beats), [RIGHT]);
+        assert_eq!(flown(&mut beats), [Flap::Right]);
         beats.straighten(Side::Right, true);
         assert_eq!(
             beats.next_flap(false),
-            Some(Beat { wings: Wings::Both, late: true }),
+            Some(Flap::Late),
             "though the wings are still coming down"
         );
         assert_eq!(beats.next_flap(false), None);
@@ -154,10 +143,10 @@ mod tests {
     fn without_grace_it_waits_until_the_bird_can_flap() {
         let mut beats = Beats::default();
         beats.flap(RIGHT);
-        assert_eq!(flown(&mut beats), [RIGHT]);
+        assert_eq!(flown(&mut beats), [Flap::Right]);
         beats.straighten(Side::Right, false);
         assert_eq!(beats.next_flap(false), None);
-        assert_eq!(flown(&mut beats), [Wings::Both]);
+        assert_eq!(flown(&mut beats), [Flap::Straight]);
     }
 
     #[test]
@@ -179,7 +168,7 @@ mod tests {
         }
         assert_eq!(
             beats.next_flap(true),
-            Some(Beat { wings: Wings::Both, late: false }),
+            Some(Flap::Straight),
             "seven ticks is not too long"
         );
         for _ in 0..8 {

@@ -81,7 +81,6 @@ impl Strength {
             // A wing beats with every flap but one of the other's alone.
             beat.tick(events.iter().any(|event| match event {
                 Event::Flap(flap) => *flap != other,
-                Event::FlapChord => true,
                 _ => false,
             }));
         }

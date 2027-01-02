@@ -13,8 +13,6 @@ pub enum Event {
 
     // The player.
     Flap(Flap),
-    /// The second wing came just behind the first, and straightened the beat.
-    FlapChord,
     Dart(Side),
     LavaContact,
     LavaRescue,

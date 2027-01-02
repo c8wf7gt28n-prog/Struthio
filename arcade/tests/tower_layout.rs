@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 use struthio::sim::physics::Area;
-use struthio::sim::rules::{BIRD, FLAP_COOLDOWN};
+use struthio::sim::rules::BIRD;
 use struthio::sim::state::{Flap, Platform, Player};
 
 use struthio::sim::tower::{
@@ -104,7 +104,7 @@ impl Survey {
                 },
             );
             let player = &state.player;
-            flaps += usize::from(player.flap_cooldown == FLAP_COOLDOWN);
+            flaps += usize::from(player.since_beat == 0);
             let bird = Area::of(player.body.x, player.body.y, &BIRD);
             for (name, centre) in rings {
                 if bird.centred_within(*centre, RING_RADIUS) {

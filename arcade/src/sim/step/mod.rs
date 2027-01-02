@@ -102,9 +102,8 @@ impl<'a> Tick<'a> {
 
     fn count_down(&mut self) {
         let p = &mut self.state.player;
-        for timer in [&mut p.flap_cooldown, &mut p.invulnerable] {
-            *timer = (*timer - 1).max(0);
-        }
+        p.since_beat = (p.since_beat + 1).min(LATE_WING_WINDOW);
+        p.invulnerable = (p.invulnerable - 1).max(0);
         if p.lava == Lava::Sink {
             p.lava_ticks = (p.lava_ticks - 1).max(0);
         }

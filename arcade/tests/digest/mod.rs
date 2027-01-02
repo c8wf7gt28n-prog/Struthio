@@ -81,7 +81,6 @@ pub fn spelled(event: &Event) -> Vec<Field> {
         }
         Event::GameOver => ("GAMEOVER", vec![]),
         Event::Flap(kind) => ("FLAP", vec![text("kind", kind.name())]),
-        Event::FlapChord => ("FLAP_CHORD", vec![]),
         Event::Dart(side) => ("DART", vec![text("side", side.name())]),
         Event::LavaContact => ("LAVA_CONTACT", vec![]),
         Event::LavaRescue => ("LAVA_RESCUE", vec![]),

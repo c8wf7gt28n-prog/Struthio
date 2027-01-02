@@ -158,7 +158,7 @@ fn moments(
     events: &[Event],
 ) -> impl Iterator<Item = &'static str> {
     let flapped = events.iter().any(|event| matches!(event, Event::Flap(_)));
-    let ready = before.player.flap_cooldown <= 1
+    let ready = before.player.since_beat >= 6
         && before.player.invulnerable == 0
         && before.climb.hold == 0;
     let brooding = |a: &struthio::sim::state::Actor| {

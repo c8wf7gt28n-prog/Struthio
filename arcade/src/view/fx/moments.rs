@@ -55,7 +55,7 @@ impl Effects {
         let aside = match flap {
             Flap::Left => -14.0,
             Flap::Right => 14.0,
-            Flap::Plain | Flap::Straight => 0.0,
+            Flap::Straight | Flap::Late => 0.0,
         };
         let at = [feet[0] + aside, feet[1] + 4.0];
         let ripple = Ripple { at, reach: 34.0, squash: 0.3, light: AIR };

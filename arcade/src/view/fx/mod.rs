@@ -83,7 +83,6 @@ impl Effects {
                     self.award(award, amount, above)
                 }
                 Event::Flap(flap) => self.wing_beat(flap, feet),
-                Event::FlapChord => self.wing_beat(Flap::Straight, feet),
                 Event::Dart(side) => self.dive(side, player.at),
                 Event::PlayerDeath(cause) => self.die(player, cause),
                 Event::Check { .. } => self.reach_refuge(feet),

@@ -390,7 +390,7 @@ mod tests {
     #[test]
     fn fifty_flaps_in_one_tick_are_one_flap() {
         let mut director = directing_a_run();
-        director.hear(&[Event::Flap(Flap::Plain); 50], &state());
+        director.hear(&[Event::Flap(Flap::Straight); 50], &state());
         assert_eq!(played(&director.requests()), [Sound::Flap]);
     }
 
@@ -400,7 +400,7 @@ mod tests {
         let mut flaps = 0;
         for frame in 0..60 {
             director.clock(5000.0 + f64::from(frame) * FRAME_MS);
-            director.hear(&[Event::Flap(Flap::Plain)], &state());
+            director.hear(&[Event::Flap(Flap::Straight)], &state());
             flaps += played(&director.requests()).len();
         }
         assert_eq!(flaps, 10, "one flap every sixth frame of a second");
@@ -435,7 +435,7 @@ mod tests {
     fn the_most_important_cue_of_a_tick_is_played_first() {
         let mut director = directing_a_run();
         let events = [
-            Event::Flap(Flap::Plain),
+            Event::Flap(Flap::Straight),
             Event::EggTaken { actor: 3, chain: 1 },
             Event::PlayerDeath(Death::Joust),
         ];
@@ -707,7 +707,7 @@ mod tests {
         let mut director = directing_a_run();
         director.set_sound_volume(Volume::SILENT);
         director.hear(
-            &[Event::Flap(Flap::Plain), Event::PlayerDeath(Death::Lava)],
+            &[Event::Flap(Flap::Straight), Event::PlayerDeath(Death::Lava)],
             &state(),
         );
         director.moment(Moment::Pause);
@@ -761,8 +761,10 @@ mod tests {
         let mut director = directing_a_run();
         let mut pan_of_a_flap_at = |x_px: i64, at_ms: f64| {
             director.clock(at_ms);
-            director
-                .hear(&[Event::Flap(Flap::Plain)], &state_with_player_at(x_px));
+            director.hear(
+                &[Event::Flap(Flap::Straight)],
+                &state_with_player_at(x_px),
+            );
             pans(&director.requests())[0]
         };
         let (left, middle, right) = (
@@ -922,7 +924,7 @@ mod tests {
             for frame in 0..240 {
                 director.clock(f64::from(frame) * FRAME_MS);
                 director.music_at(f64::from(frame) * FRAME_MS);
-                let mut events = vec![Event::Flap(Flap::Plain)];
+                let mut events = vec![Event::Flap(Flap::Straight)];
                 if frame % 50 == 7 {
                     events.extend([
                         Event::JoustClash { a: 0, b: 2 },

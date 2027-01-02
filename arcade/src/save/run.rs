@@ -237,7 +237,7 @@ mod tests {
             ("\"score\":0", "\"score\":9007199254740991"),
             ("\"lifeBands\":0", "\"lifeBands\":2"),
             ("\"lifeBands\":0", "\"lifeBands\":9007199254740991"),
-            ("\"version\":1", "\"version\":2"),
+            ("\"version\":2", "\"version\":1"),
             ("\"sim\":{", "\"sim\":{\"cheat\":true,"),
             ("\"actors\":[", "\"stranger\":0,\"actors\":["),
         ];
