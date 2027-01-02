@@ -181,6 +181,18 @@ try {
       await page.waitForFunction(() => window.sounds.size === 0);
     }),
 
+    visit('a player who has only a controller hears the game', DESKTOP, async (page) => {
+      await page.addInitScript(() => {
+        const start = { pressed: false };
+        const pad = { index: 0, connected: true, mapping: 'standard', axes: [], buttons: [start] };
+        navigator.getGamepads = () => [pad];
+        window.pressStart = () => { start.pressed = true; };
+      });
+      await open(page, '/');
+      await page.evaluate(() => window.pressStart());
+      await page.waitForFunction(() => window.sounds.size > 0);
+    }),
+
     visit('the music begins as bright as it was recorded', DESKTOP, async (page) => {
       await page.addInitScript(() => {
         window.BiquadFilterNode = class extends BiquadFilterNode {

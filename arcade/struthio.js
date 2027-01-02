@@ -225,9 +225,11 @@ const MOST_AXES = 16;
 function tellThePads() {
   for (const pad of gamepads()) {
     if (!pad?.connected) continue;
+    const buttons = held(pad.buttons);
+    if (buttons) wakeTheSound();
     const standard = pad.mapping === 'standard';
     const axes = pad.axes.slice(0, MOST_AXES);
-    tell.pad(pad.index, standard, held(pad.buttons), axes);
+    tell.pad(pad.index, standard, buttons, axes);
   }
 }
 
@@ -263,7 +265,8 @@ const UNWANTED = [
 ];
 /**
  * Browsers allow sound only once the player has done something. A key or a
- * button counts when it goes down, but a finger only when it is lifted.
+ * button counts when it goes down, but a finger only when it is lifted. Of a
+ * controller's buttons there is no event: see `tellThePads`.
  */
 const ALLOWS_SOUND = ['keydown', 'pointerdown', 'pointerup', 'touchend'];
 
