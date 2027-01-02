@@ -6,6 +6,9 @@ impl Tick<'_> {
         if !self.playing() {
             return;
         }
+        // Everybody meets the bird as it came, and not as the last joust threw
+        // it.
+        let me = self.state.player.body;
         for (a, b) in self.contacts() {
             // Whoever was beaten a moment ago is out of it.
             let beaten = self.changes.iter().any(|(id, _)| [a, b].contains(id));
@@ -13,7 +16,7 @@ impl Tick<'_> {
                 continue;
             }
             if a == PLAYER {
-                self.joust(b);
+                self.joust(&me, b);
             } else {
                 self.clash(a, b);
             }
@@ -39,9 +42,9 @@ impl Tick<'_> {
     }
 
     /// The player's lance against a rival's.
-    fn joust(&mut self, rival: i64) {
+    fn joust(&mut self, me: &Body, rival: i64) {
         let i = self.index_of(rival);
-        match self.verdict(i) {
+        match self.verdict(me, i) {
             Verdict::Lost => return self.kill_player(Death::Joust),
             Verdict::Won => self.unseat(i),
             Verdict::Level => {
@@ -64,12 +67,12 @@ impl Tick<'_> {
     }
 
     /// The higher lance wins, and so does rising straight up.
-    fn verdict(&self, rival: usize) -> Verdict {
-        let p = &self.state.player;
-        let below = p.body.y - self.state.actors[rival].body.y;
-        if p.body.rises_straight_up() || below < -LANCE_TIE_BAND {
+    fn verdict(&self, me: &Body, rival: usize) -> Verdict {
+        let below = me.y - self.state.actors[rival].body.y;
+        let mortal = self.state.player.invulnerable == 0;
+        if me.rises_straight_up() || below < -LANCE_TIE_BAND {
             Verdict::Won
-        } else if below > LANCE_TIE_BAND + PLAYER_GRACE && p.invulnerable == 0 {
+        } else if below > LANCE_TIE_BAND + PLAYER_GRACE && mortal {
             Verdict::Lost
         } else {
             Verdict::Level
