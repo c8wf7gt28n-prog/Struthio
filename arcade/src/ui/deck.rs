@@ -3,6 +3,7 @@
 //! edges. They float over the foot of the world.
 use super::Layout;
 use super::emblem::{self, Bead, WING_REACH};
+use super::hud::TIRED;
 use super::palette::{LAVA, NIGHT, STARLIGHT};
 use super::theme::Theme;
 use super::trim::Stripes;
@@ -41,9 +42,8 @@ const RESTING: u32 = 120;
 /// whiter along its line, of 255. It shortens in this many steps.
 const GAUGE_CORE: u32 = 80;
 const GAUGE_STEPS: f32 = 96.0;
-/// With less than this share of its strength a wing is tired: its gauge turns
-/// red and blinks.
-const TIRED: f32 = 0.2;
+/// The gauge of a tired wing blinks: it is dark and lit for so many ticks by
+/// turns.
 const BLINK_TICKS: u64 = 13;
 
 /// What the player's hands, and the wings under them, are doing.
@@ -345,10 +345,10 @@ mod tests {
             drawn_over(BLACK, &layout, &Hands { strength, ..RELAXED }, age)
         };
         let [dark, lit, dark_again] =
-            [0, BLINK_TICKS, 2 * BLINK_TICKS].map(|age| at(age, 0.1));
+            [0, BLINK_TICKS, 2 * BLINK_TICKS].map(|age| at(age, 0.99 * TIRED));
         assert!(changed(&dark, &lit) > 0 && changed(&dark, &dark_again) == 0);
         assert_eq!(
-            changed(&at(0, 0.5), &at(BLINK_TICKS, 0.5)),
+            changed(&at(0, TIRED), &at(BLINK_TICKS, TIRED)),
             0,
             "a rested one does not"
         );

@@ -34,6 +34,7 @@ use lives::Lives;
 use round::Round;
 use score::Score;
 use strength::Strength;
+pub use strength::TIRED;
 
 /// The middle of the moon, and the row through the middle of the stripes
 /// beneath it.

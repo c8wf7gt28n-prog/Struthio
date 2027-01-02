@@ -24,9 +24,9 @@ const TIP: i32 = 368;
 /// a column sooner than the last.
 const FOLD: i32 = 38;
 
-/// With less than this share of its strength a wing is tired, and the stripes
-/// are the colour of lava.
-const TIRED: f32 = 0.25;
+/// With less than this share of its strength a wing is tired, and these stripes
+/// and the gauges on the deck are the colour of lava.
+pub const TIRED: f32 = 0.25;
 /// Spent strength glows on for a moment: what it loses each tick, in parts of a
 /// whole wing.
 const SPENT_FADE: f32 = 0.012;
@@ -154,7 +154,7 @@ fn reach(strength: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, unpack};
+    use crate::gfx::colour::BLACK;
     use crate::save::Plumage;
 
     fn fresh() -> Strength {
@@ -263,11 +263,14 @@ mod tests {
 
     #[test]
     fn tired_wings_are_as_red_as_lava() {
-        let frame = drawn(&Strength { left: 0.2, ..fresh() });
-        let [red, green, blue, _] =
-            unpack(frame.at(384, 20 - STRIPES.height() as usize / 2));
-        assert!(red > 200 && red > 2 * green && red > 2 * blue);
+        let first_stripe = |left| {
+            let frame = drawn(&Strength { left, ..fresh() });
+            frame.at(384, 20 - STRIPES.height() as usize / 2)
+        };
+        assert_eq!(first_stripe(0.99 * TIRED), LAVA);
+        assert_eq!(first_stripe(TIRED), fresh().stripes[0]);
     }
+
     #[test]
     fn spent_strength_glows_and_goes_out() {
         let mut strength = fresh();
