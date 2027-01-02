@@ -10,15 +10,15 @@
 //! | `keys`      | the keys of the phone, and of a keyboard                                        |
 //! | `gamepads`  | game controllers                                                                |
 //! | `handset`   | what the phone says of itself and does for the game: a shake, a word, a file    |
-//! | `keepsake`  | a file for the player to keep                                                   |
+//! | `souvenir`  | a file for the player to keep                                                   |
 //! | `java`      | the part of Android that only speaks Java                                       |
 #![allow(unsafe_code)] // Android is spoken to in C and in Java.
 mod gamepads;
 mod handset;
 mod java;
-mod keepsake;
 mod keys;
 mod metronome;
+mod souvenir;
 mod stage;
 mod window;
 

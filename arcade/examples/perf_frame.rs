@@ -32,7 +32,7 @@ use struthio::ui::deck::Hands;
 use struthio::ui::hud::Notes;
 use struthio::ui::palette::INK;
 use struthio::ui::{Deck, Hud, Layout, dusk};
-use struthio::view::backdrop::{Backdrop, Glimpse};
+use struthio::view::backdrop::{Backdrop, Vantage};
 use struthio::view::camera::{FLOOR_TOP, SCREEN, View};
 use struthio::view::fx::Effects;
 use struthio::view::places::Places;
@@ -159,28 +159,28 @@ fn main() {
             backdrop.borrow_mut().draw(
                 frame,
                 first_row,
-                &clock.glimpse(floor, false),
+                &clock.vantage(floor, false),
             );
         }),
         layer("backdrop, halfway up", |frame| {
             backdrop.borrow_mut().draw(
                 frame,
                 first_row,
-                &clock.glimpse(halfway, false),
+                &clock.vantage(halfway, false),
             );
         }),
         layer("backdrop, at the moon", |frame| {
             backdrop.borrow_mut().draw(
                 frame,
                 first_row,
-                &clock.glimpse(summit, false),
+                &clock.vantage(summit, false),
             );
         }),
         layer("backdrop, at the moon, calm", |frame| {
             backdrop.borrow_mut().draw(
                 frame,
                 first_row,
-                &clock.glimpse(summit, true),
+                &clock.vantage(summit, true),
             );
         }),
         layer("islands, at the floor", |frame| {
@@ -395,12 +395,12 @@ struct Clock {
 }
 
 impl Clock {
-    /// The next glimpse, a tick after the last, seen from `view`.
-    fn glimpse(&self, view: View, calm: bool) -> Glimpse {
+    /// The next vantage, a tick after the last, seen from `view`.
+    fn vantage(&self, view: View, calm: bool) -> Vantage {
         self.ticks.set(self.ticks.get() + 1);
         let seconds = f64::from(self.ticks.get()) / 60.0;
         let beat = 1.0 - (seconds * 2.0).fract() as f32;
-        Glimpse {
+        Vantage {
             climb: view.altitude(),
             seconds,
             moon_turn: (seconds / 40.0).fract() as f32,

@@ -28,12 +28,12 @@
 //!
 //! ```
 //! use struthio::gfx::Surface;
-//! use struthio::view::backdrop::{Backdrop, Glimpse, PLAYFIELD_ROWS, WIDTH};
+//! use struthio::view::backdrop::{Backdrop, Vantage, PLAYFIELD_ROWS, WIDTH};
 //!
 //! let mut backdrop = Backdrop::load();
 //! // A tall phone: the playfield starts under a HUD 120 rows deep, and there is room for thumbs beneath it.
 //! let mut frame = Surface::new(WIDTH, 120 + PLAYFIELD_ROWS + 300);
-//! let halfway = Glimpse { climb: 0.5, seconds: 12.0, ..Glimpse::default() };
+//! let halfway = Vantage { climb: 0.5, seconds: 12.0, ..Vantage::default() };
 //! backdrop.draw(&mut frame, 120, &halfway);
 //! assert!(frame.pixels().iter().all(|pixel| pixel >> 24 == 255), "it is night from edge to edge");
 //! ```
@@ -75,9 +75,9 @@ pub const MOST_ROWS_BELOW: usize = 400;
 const NIGHT_ROWS: usize = 2 * PLAYFIELD_ROWS;
 const PILLAR_ROWS: usize = 3 * PLAYFIELD_ROWS;
 
-/// One glimpse of the backdrop: from where, and when.
+/// From where the backdrop is seen, and when.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Glimpse {
+pub struct Vantage {
     /// How far up the tower the camera is: 0 at the grid floor, 1 at the
     /// moon. It is `View::altitude()`.
     pub climb: f64,
@@ -156,15 +156,15 @@ impl Backdrop {
     /// `MOST_ROWS_BELOW` rows beneath the playfield.
     ///
     /// The frame must be `WIDTH` wide.
-    pub fn draw(&mut self, frame: &mut Surface, top: usize, glimpse: &Glimpse) {
-        let climb = if glimpse.climb.is_nan() {
+    pub fn draw(&mut self, frame: &mut Surface, top: usize, vantage: &Vantage) {
+        let climb = if vantage.climb.is_nan() {
             1.0
         } else {
-            glimpse.climb.clamp(0.0, 1.0)
+            vantage.climb.clamp(0.0, 1.0)
         };
-        let now = (!glimpse.calm).then(|| Now {
-            ticks: glimpse.seconds * TICKS_PER_SECOND as f64,
-            beat: glimpse.beat.clamp(0.0, 1.0),
+        let now = (!vantage.calm).then(|| Now {
+            ticks: vantage.seconds * TICKS_PER_SECOND as f64,
+            beat: vantage.beat.clamp(0.0, 1.0),
         });
 
         let night_top = plate_top(NIGHT_ROWS, climb, top);
@@ -173,7 +173,7 @@ impl Backdrop {
             self.rear.stars.draw(frame, night_top, now);
             falling::draw(frame, night_top, now.ticks);
         }
-        self.rear.moon.draw(frame, top, climb, glimpse.moon_turn);
+        self.rear.moon.draw(frame, top, climb, vantage.moon_turn);
         self.pillars.draw(frame, plate_top(PILLAR_ROWS, climb, top), now);
     }
 }
@@ -206,19 +206,19 @@ mod tests {
         BACKDROP.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn drawn(glimpse: &Glimpse) -> Surface {
+    fn drawn(vantage: &Vantage) -> Surface {
         let mut frame =
             Surface::filled(WIDTH, ABOVE + PLAYFIELD_ROWS + BELOW, UNTOUCHED);
-        backdrop().draw(&mut frame, ABOVE, glimpse);
+        backdrop().draw(&mut frame, ABOVE, vantage);
         frame
     }
 
-    fn glimpses() -> impl Iterator<Item = Glimpse> {
+    fn vantages() -> impl Iterator<Item = Vantage> {
         let climbs =
             [0.0, 0.0004, 0.13, 0.25, 0.5, 0.7, 0.75, 0.9, 0.9996, 1.0];
         let times = [0.0, 0.4, 3.1, 7.6, 61.0, 4000.5];
         climbs.into_iter().zip(times.into_iter().cycle()).map(
-            |(climb, seconds)| Glimpse {
+            |(climb, seconds)| Vantage {
                 climb,
                 seconds,
                 moon_turn: seconds as f32 / 50.0,
@@ -231,15 +231,15 @@ mod tests {
     #[test]
     fn every_pixel_of_the_frame_is_written_and_solid_all_the_way_up_the_tower()
     {
-        for glimpse in glimpses() {
-            let frame = drawn(&glimpse);
+        for vantage in vantages() {
+            let frame = drawn(&vantage);
             assert!(
                 frame.pixels().iter().all(|&pixel| pixel != UNTOUCHED),
-                "a pixel was missed at {glimpse:?}"
+                "a pixel was missed at {vantage:?}"
             );
             assert!(
                 frame.pixels().iter().all(|&pixel| unpack(pixel)[3] == 255),
-                "one is not solid at {glimpse:?}"
+                "one is not solid at {vantage:?}"
             );
         }
     }
@@ -248,7 +248,7 @@ mod tests {
     fn a_frame_taller_than_the_night_is_left_as_it_was_beneath_it() {
         let deepest = 5 + PLAYFIELD_ROWS + MOST_ROWS_BELOW;
         let mut frame = Surface::filled(WIDTH, deepest + 3, UNTOUCHED);
-        backdrop().draw(&mut frame, 5, &Glimpse::default());
+        backdrop().draw(&mut frame, 5, &Vantage::default());
         let (night, beneath) = frame.pixels().split_at(deepest * WIDTH);
         assert!(
             night.iter().all(|&pixel| pixel != UNTOUCHED)
@@ -258,32 +258,32 @@ mod tests {
 
     #[test]
     fn the_same_moment_always_gives_the_same_pixels() {
-        for glimpse in glimpses() {
-            assert_eq!(drawn(&glimpse), drawn(&glimpse), "{glimpse:?}");
+        for vantage in vantages() {
+            assert_eq!(drawn(&vantage), drawn(&vantage), "{vantage:?}");
         }
     }
 
     #[test]
     fn a_climb_or_a_clock_that_makes_no_sense_still_draws_the_tower() {
-        let floor = drawn(&Glimpse::default());
-        let summit = drawn(&Glimpse { climb: 1.0, ..Glimpse::default() });
+        let floor = drawn(&Vantage::default());
+        let summit = drawn(&Vantage { climb: 1.0, ..Vantage::default() });
         assert_eq!(
-            drawn(&Glimpse { climb: -3.0, ..Glimpse::default() }),
+            drawn(&Vantage { climb: -3.0, ..Vantage::default() }),
             floor,
             "below the floor is the floor"
         );
         assert_eq!(
-            drawn(&Glimpse { climb: 9.0, ..Glimpse::default() }),
+            drawn(&Vantage { climb: 9.0, ..Vantage::default() }),
             summit,
             "above the summit is the summit"
         );
         assert_eq!(
-            drawn(&Glimpse { climb: f64::NAN, ..Glimpse::default() }),
+            drawn(&Vantage { climb: f64::NAN, ..Vantage::default() }),
             summit
         );
         for seconds in [f64::NAN, f64::INFINITY, -1e300, 1e300, -5.0] {
             for beat in [f32::NAN, f32::INFINITY, -2.0, 7.0] {
-                let frame = drawn(&Glimpse {
+                let frame = drawn(&Vantage {
                     climb: 0.9,
                     seconds,
                     moon_turn: beat,
@@ -297,18 +297,18 @@ mod tests {
 
     #[test]
     fn a_frame_too_short_for_the_playfield_gets_the_rows_that_fit() {
-        let whole = drawn(&Glimpse { climb: 0.5, ..Glimpse::default() });
+        let whole = drawn(&Vantage { climb: 0.5, ..Vantage::default() });
         let mut short = Surface::filled(WIDTH, ABOVE + 300, UNTOUCHED);
         backdrop().draw(
             &mut short,
             ABOVE,
-            &Glimpse { climb: 0.5, ..Glimpse::default() },
+            &Vantage { climb: 0.5, ..Vantage::default() },
         );
         assert_eq!(short.pixels(), &whole.pixels()[..(ABOVE + 300) * WIDTH]);
         backdrop().draw(
             &mut Surface::filled(WIDTH, 3, UNTOUCHED),
             1200,
-            &Glimpse::default(),
+            &Vantage::default(),
         );
     }
 
@@ -338,22 +338,22 @@ mod tests {
 
     #[test]
     fn the_climb_moves_the_backdrop_and_the_clock_brings_it_to_life() {
-        let floor = drawn(&Glimpse::default());
-        assert_ne!(floor, drawn(&Glimpse { climb: 0.5, ..Glimpse::default() }));
+        let floor = drawn(&Vantage::default());
+        assert_ne!(floor, drawn(&Vantage { climb: 0.5, ..Vantage::default() }));
         assert_ne!(
             floor,
-            drawn(&Glimpse { seconds: 0.5, ..Glimpse::default() })
+            drawn(&Vantage { seconds: 0.5, ..Vantage::default() })
         );
     }
 
     #[test]
     fn with_motion_reduced_the_clock_changes_nothing_but_the_moon() {
         let still = |seconds: f64| {
-            drawn(&Glimpse {
+            drawn(&Vantage {
                 climb: 0.3,
                 seconds,
                 calm: true,
-                ..Glimpse::default()
+                ..Vantage::default()
             })
         };
         assert_eq!(still(0.0), still(33.3), "and that keeps its own time");

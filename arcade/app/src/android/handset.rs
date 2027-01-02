@@ -4,7 +4,7 @@ use super::java::{
     Activity, AudioManager, Collections, GlobalSettings, Rect, VibrationEffect,
     Vibrator, WindowInsetsType,
 };
-use super::keepsake::{Keepsake, png_of};
+use super::souvenir::{Souvenir, png_of};
 use crate::host::{Phone, Shake};
 use crate::room::Measures;
 use android_activity::AndroidApp;
@@ -109,7 +109,7 @@ impl Handset {
 
     /// Gives the player something to keep, with what `open` finds to be in it.
     /// It has a thread of its own: this takes a while, and the game goes on.
-    fn give<R, F>(&self, keepsake: Keepsake, open: F)
+    fn give<R, F>(&self, souvenir: Souvenir, open: F)
     where
         R: Read,
         F: FnOnce(&Handset) -> Result<R, Box<dyn Error>> + Send + 'static,
@@ -118,11 +118,11 @@ impl Handset {
         thread::spawn(move || {
             let kept = open(&handset).and_then(|mut contents| {
                 handset.with_activity(|env, activity| {
-                    keepsake.keep(env, activity, &mut contents)
+                    souvenir.keep(env, activity, &mut contents)
                 })
             });
             if let Err(error) = kept {
-                eprintln!("{} could not be kept: {error}", keepsake.name);
+                eprintln!("{} could not be kept: {error}", souvenir.name);
             }
         });
     }
@@ -201,7 +201,7 @@ impl Phone for Handset {
 
     fn offer(&self, name: &str, picture: &Surface) {
         let picture = picture.clone();
-        self.give(Keepsake::picture(name), move |_| {
+        self.give(Souvenir::picture(name), move |_| {
             Ok(Cursor::new(png_of(&picture)?))
         });
     }
@@ -213,7 +213,7 @@ impl Phone for Handset {
     }
 
     fn hand_over(&self, extra: Extra) {
-        self.give(Keepsake::extra(extra), move |handset| {
+        self.give(Souvenir::extra(extra), move |handset| {
             handset.packed(extra).ok_or_else(|| "it was not packed".into())
         });
     }

@@ -18,7 +18,7 @@ use struthio::host::Extra;
 /// `Intent.FLAG_GRANT_READ_URI_PERMISSION`.
 const MAY_BE_READ: jint = 1;
 
-pub struct Keepsake {
+pub struct Souvenir {
     pub name: String,
     /// What Android calls its kind.
     kind: &'static str,
@@ -31,23 +31,23 @@ enum Folder {
     Downloads,
 }
 
-impl Keepsake {
-    pub fn picture(name: &str) -> Keepsake {
-        Keepsake {
+impl Souvenir {
+    pub fn picture(name: &str) -> Souvenir {
+        Souvenir {
             name: name.to_string(),
             kind: "image/png",
             folder: Folder::Pictures,
         }
     }
 
-    pub fn extra(extra: Extra) -> Keepsake {
+    pub fn extra(extra: Extra) -> Souvenir {
         let (name, kind) = match extra {
             Extra::Book => ("STRUTHIO The Source Code.pdf", "application/pdf"),
             Extra::Stencil => {
                 ("STRUTHIO Make your own stencil.zip", "application/zip")
             }
         };
-        Keepsake { name: name.to_string(), kind, folder: Folder::Downloads }
+        Souvenir { name: name.to_string(), kind, folder: Folder::Downloads }
     }
 
     pub fn keep(
