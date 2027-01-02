@@ -90,7 +90,9 @@ impl Stage {
                 self.play.give_way(self.handset.hears_music());
                 self.play.look_back();
             }
-            MainEvent::LostFocus | MainEvent::Pause => self.play.look_away(),
+            // `Pause` is no sign of it: an app that is opened once more while it
+            // is open is paused for a moment, and nobody has looked away.
+            MainEvent::LostFocus | MainEvent::Stop => self.play.look_away(),
             MainEvent::Destroy => self.open = false,
             _ => {}
         }
