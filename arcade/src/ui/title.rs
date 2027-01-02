@@ -51,13 +51,13 @@ struct Lamp {
     bright: f32,
 }
 
-/// The two stars on the name, the one at the tip of the lance, and the golden
-/// glow in the nearest ring.
+/// The two stars on the name, the one at the tip of the lance, and the glow in
+/// the nearest ring: each has the colour of what is painted there.
 const LAMPS: [Lamp; 4] = [
-    lamp((383, 47), 57, 0xFFF7F4, 3.7, [0.05, 0.55]),
-    lamp((383, 174), 66, 0xFFF7F4, 2.9, [0.10, 0.60]),
+    lamp((383, 47), 57, 0xFFD9A0, 3.7, [0.05, 0.55]),
+    lamp((383, 174), 66, 0xFFD9A0, 2.9, [0.10, 0.60]),
     lamp((742, 339), 74, 0xFFD9A0, 1.3, [0.15, 0.80]),
-    lamp((213, 999), 127, 0xE8D640, 4.6, [0.10, 0.45]),
+    lamp((213, 999), 127, 0x4DC7FF, 4.6, [0.10, 0.45]),
 ];
 
 const fn lamp(
@@ -194,10 +194,29 @@ fn shine(pixel: Pixel) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gfx::colour::rgb;
     use crate::ui::card::Choice;
 
     fn glimmer(seconds: f64) -> Option<Glimmer> {
         Some(Glimmer { seconds, beat: 0.0 })
+    }
+
+    #[test]
+    fn a_lamp_is_as_warm_or_as_cold_as_what_is_painted_there() {
+        let front = Title::load().front;
+        for Lamp { at: (x, y), reach, colour, .. } in LAMPS {
+            let near = Rect::new(x - reach / 2, y - reach / 2, reach, reach)
+                .intersection(front.bounds());
+            let (from, to) = (near.x as usize, near.right() as usize);
+            let painted = (near.y..near.bottom())
+                .flat_map(|y| &front.row(y as usize)[from..to]);
+            let warmer = |pixel: Pixel| {
+                let [red, _, blue, _] = unpack(pixel).map(i32::from);
+                red - blue
+            };
+            let paint: i32 = painted.map(|pixel| warmer(*pixel)).sum();
+            assert_eq!(paint > 0, warmer(rgb(colour)) > 0, "at {x}, {y}");
+        }
     }
 
     #[test]
