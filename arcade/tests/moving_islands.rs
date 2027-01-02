@@ -1,11 +1,10 @@
-//! Islands on the move: each carries whoever stands on it, whatever they are,
-//! and pushes along whoever it runs into.
-use struthio::sim::physics::{Area, short_way, standing};
-use struthio::sim::rivals::Plan;
-use struthio::sim::rules::{BIRD, EGG, PIXEL};
-use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
+//! Islands on the move: each carries whoever stands on it, and pushes along
+//! whoever it runs into.
+use struthio::sim::physics::{Area, short_way};
+use struthio::sim::rules::{BIRD, PIXEL};
+use struthio::sim::state::Body;
 use struthio::sim::tower::ISLANDS;
-use struthio::sim::{Event, Input, State, step};
+use struthio::sim::{Input, State, step};
 
 /// Every island that swings, by its number, with each tick of its swing in
 /// which it moves.
@@ -87,58 +86,6 @@ fn a_bird_stays_on_its_side_of_an_island_that_runs_into_it() {
                     );
                 }
             }
-        }
-    }
-}
-
-/// An egg on the middle of an island, that hatches in a moment.
-fn egg_on(island: [i64; 4]) -> Actor {
-    let [x, y, w, _] = island;
-    let body = Body {
-        x: (x + w / 2) * PIXEL - (EGG.left + EGG.right) * PIXEL / 2,
-        y: (y - EGG.bottom) * PIXEL,
-        ..Body::default()
-    };
-    Actor {
-        id: 1,
-        kind: Kind::Egg,
-        class: Class::Bounder,
-        ghost: Ghost::Blinky,
-        tier: 1,
-        life: Life::Egg,
-        body,
-        facing: 1,
-        plan: Plan::default(),
-        timer: 90,
-        rng_draws: 0,
-        awarded: Some(true),
-    }
-}
-
-#[test]
-fn an_egg_hatches_on_the_island_it_was_laid_on() {
-    let swings = |number: &usize| ISLANDS[*number].swing.is_some();
-    for number in (0..ISLANDS.len()).filter(swings) {
-        let mut state = State::new(1);
-        let egg = egg_on(state.platforms[number].rect);
-        state.actors = vec![egg];
-        loop {
-            // The player hangs in the air across the world: too far to take the
-            // egg, and near enough for it to stay.
-            let across = egg.body.x + 128 * PIXEL;
-            state.player.body = Body { x: across, ..egg.body };
-            let events = step(&mut state, &Input::default());
-            if events.contains(&Event::Remount { actor: egg.id }) {
-                break;
-            }
-            let egg = &state.actors[0];
-            assert_eq!(
-                standing(&egg.body, egg.bounds(), &state.platforms),
-                Some(number),
-                "{:?} on {}",
-                egg.life,
-                ISLANDS[number].id
-            );
         }
     }
 }

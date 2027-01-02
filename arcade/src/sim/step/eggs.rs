@@ -104,22 +104,19 @@ pub(super) fn fall_steer(
 }
 
 /// A falling rider aims this far inside an island's edge.
-const EDGE_MARGIN_PX: i64 = 5;
+const EDGE_MARGIN: i64 = 5 * PIXEL;
 
 /// How far to go sideways from `middle` to be well over an island: not at all,
-/// if it is over it already.
+/// if it is over it already. The ground is as wide as the world, and so under
+/// everybody.
 fn way_over(middle: i64, island: &Platform) -> i64 {
     let [x, _, w, _] = island.rect;
-    let margin = EDGE_MARGIN_PX.min(w / 4) * PIXEL;
-    let to_left = short_way(middle, x * PIXEL + margin);
-    let to_right = short_way(middle, (x + w) * PIXEL - margin);
-    if to_left <= 0 && to_right >= 0 {
-        0
-    } else if to_left.abs() <= to_right.abs() {
-        to_left
-    } else {
-        to_right
+    if w == WORLD_WIDTH {
+        return 0;
     }
+    let to_middle = short_way(middle, x * PIXEL + w * PIXEL / 2);
+    let reach = w * PIXEL / 2 - EDGE_MARGIN;
+    to_middle - to_middle.clamp(-reach, reach)
 }
 
 /// No fall in the tower takes as many ticks as this.
