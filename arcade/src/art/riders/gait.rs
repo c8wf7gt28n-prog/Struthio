@@ -476,7 +476,7 @@ mod tests {
 
     #[test]
     fn a_bird_upright_wins_whomever_it_meets() {
-        let mut state = State::new(77);
+        let mut state = State::new(5);
         let mut gait = Gait::default();
         let mut upright = 0;
         for byte in include_bytes!("../../../tests/golden/wild_mortal.frames") {
