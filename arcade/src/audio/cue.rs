@@ -46,8 +46,9 @@ impl Cue {
             Sound::Sting => cue(8).protected().on_the_beat(),
             // On the beat, which also lets the fall of the last death be heard
             // first.
-            Sound::GameOver => cue(8).protected().on_the_beat().at_level(0.9),
-            Sound::Record => cue(8).protected().at_level(0.9),
+            Sound::GameOver | Sound::Record => {
+                cue(8).protected().on_the_beat().at_level(0.9)
+            }
             Sound::Shutter => cue(8).protected().at_level(0.8),
             Sound::RunStart => cue(8).at_level(0.8),
             Sound::Accept | Sound::Back => cue(6).at_level(0.7),

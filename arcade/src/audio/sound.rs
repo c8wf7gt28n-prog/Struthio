@@ -41,7 +41,8 @@ pub enum Sound {
     Resume,
     RunStart,
     GameOver,
-    /// The run just ended is the best yet.
+    /// The run just ended is the best yet. It begins with `GameOver`, is silent
+    /// while that falls and dies away, and then it rises.
     Record,
     /// The last run is about to be shown again.
     Replay,
@@ -107,11 +108,12 @@ impl Sound {
                 note(STING, 68, 300).starting(330).at_level(0.8),
                 note(STING, 65, 500).starting(660).at_level(0.8),
             ],
+            // Three beats after `GameOver`, which begins with it.
             Sound::Record => vec![
-                note(WIN, 77, 80).at_level(0.5),
-                note(WIN, 80, 80).starting(90).at_level(0.5),
-                note(WIN, 84, 80).starting(180).at_level(0.5),
-                note(WIN, 89, 300).starting(270).at_level(0.5),
+                note(WIN, 77, 80).starting(1500).at_level(0.5),
+                note(WIN, 80, 80).starting(1590).at_level(0.5),
+                note(WIN, 84, 80).starting(1680).at_level(0.5),
+                note(WIN, 89, 300).starting(1770).at_level(0.5),
             ],
             Sound::Replay => vec![
                 note(PLINK, 84, 40),
@@ -226,6 +228,14 @@ mod tests {
         (samples.iter().map(|&sample| f64::from(sample).powi(2)).sum::<f64>()
             / samples.len() as f64)
             .sqrt()
+    }
+
+    #[test]
+    fn a_record_rises_when_the_end_of_its_run_has_died_away() {
+        let [end, record] =
+            [Sound::GameOver, Sound::Record].map(Sound::synthesise);
+        let silent = record.iter().take_while(|at| **at == 0.0).count();
+        assert!(loudness(&end[silent..]) < loudness(&end) / 10.0);
     }
 
     #[test]

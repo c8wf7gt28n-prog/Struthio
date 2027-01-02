@@ -563,6 +563,18 @@ mod tests {
     }
 
     #[test]
+    fn a_record_is_told_with_the_end_of_its_run() {
+        let mut director = directing_a_run();
+        director.music_at(FIRST_BEAT_MS + 300.0);
+        director.moment(Moment::GameOver);
+        director.moment(Moment::Record);
+        director.clock(5000.0 + 12.0 * FRAME_MS);
+        director.music_at(FIRST_BEAT_MS + 500.0);
+        let endings = [Sound::GameOver, Sound::Record];
+        assert_eq!(played(&director.requests()), endings);
+    }
+
+    #[test]
     fn a_new_run_does_not_hear_the_end_of_the_last() {
         let mut director = directing_a_run();
         director.music_at(FIRST_BEAT_MS + 300.0);
