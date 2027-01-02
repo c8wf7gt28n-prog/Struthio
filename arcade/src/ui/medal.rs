@@ -127,21 +127,16 @@ impl Medal {
         };
         // The one face is a triangle, and the other its mirror image.
         let face = [[0.0, 0.0], [head.notch, 0.0], [head.barbs, head.half]];
-        let outside = |side: f32| {
-            move |at: Point| {
-                let [behind, aside] = seen(at);
-                outside_triangle([behind, aside * side], face)
-            }
+        let outside = |at: Point| {
+            let [behind, aside] = seen(at);
+            outside_triangle([behind, aside.abs()], face)
         };
-        for side in [-1.0, 1.0] {
-            self.paint(self.whole(), |at| outside(side)(at) - EDGE, |_| INK);
-        }
-        for (side, lit) in [(-1.0, bright), (1.0, shaded)] {
-            self.paint(self.whole(), outside(side), |at| {
-                let down_the_face = (seen(at)[0] / head.barbs).clamp(0.0, 1.0);
-                mix(lit, plain, (down_the_face * 200.0) as u32)
-            });
-        }
+        self.paint_edged(self.whole(), outside, |at| {
+            let [behind, aside] = seen(at);
+            let lit = if aside < 0.0 { bright } else { shaded };
+            let down_the_face = (behind / head.barbs).clamp(0.0, 1.0);
+            mix(lit, plain, (down_the_face * 200.0) as u32)
+        });
     }
 }
 
