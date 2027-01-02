@@ -14,6 +14,7 @@ const FILES = [
   `./struthio.js?v=${VERSION}`,
   `./struthio.wasm?v=${VERSION}`,
   './manifest.webmanifest',
+  './licences.txt',
   './assets/audio/tarmac-at-midnight-loop.mp3',
   './assets/icons/apple-touch-icon.png',
   './assets/icons/icon-192.png',
@@ -69,13 +70,14 @@ async function takeOver() {
 
 /**
  * The page comes from the network, so that everybody plays the newest version,
- * or else from the copy.
+ * or else from the copy. So do the licences, which are visited as a page is.
  */
 async function page(request) {
   const late = new Promise((done) => setTimeout(done, PATIENCE_MS));
   const reply = await Promise.race([fetch(request), late]).catch(() => null);
   // From 500 on, a status says that the trouble is the server's own.
-  return reply && reply.status < 500 ? reply : kept('./');
+  if (reply && reply.status < 500) return reply;
+  return (await kept(request)) ?? kept('./');
 }
 
 /** All else comes from the copy, where everything is of one version. */

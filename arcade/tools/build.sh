@@ -12,12 +12,12 @@ cargo build --lib --release --target wasm32-unknown-unknown
 cat target/wasm32-unknown-unknown/release/struthio.wasm > struthio.wasm
 
 # The version stands in the address of the code (see sw.js). It is a checksum
-# of every file the game is played from, but for the places it is written itself.
+# of every file that sw.js keeps, but for the places it is written itself.
 stamped() { sed -E "s/\?v=[0-9]*\"/?v=$1\"/; s/^const VERSION = '[0-9]*'/const VERSION = '$1'/" "$2"; }
 version=$({
   stamped '' index.html
   stamped '' sw.js
-  cat struthio.js struthio.wasm manifest.webmanifest assets/audio/* assets/icons/*
+  cat struthio.js struthio.wasm manifest.webmanifest licences.txt assets/audio/* assets/icons/*
 } | cksum | cut -d ' ' -f 1)
 for file in index.html sw.js; do
   stamped "$version" "$file" > "$file.new"
@@ -27,7 +27,7 @@ echo "version $version"
 ls -l struthio.wasm
 
 # What a web host needs.
-site="_headers index.html privacy.html manifest.webmanifest struthio.js struthio.wasm sw.js assets/audio assets/icons assets/share-card.jpg"
+site="_headers index.html privacy.html licences.txt manifest.webmanifest struthio.js struthio.wasm sw.js assets/audio assets/icons assets/share-card.jpg"
 
 rm -rf ../docs
 mkdir ../docs

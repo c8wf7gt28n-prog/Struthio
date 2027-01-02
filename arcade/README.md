@@ -119,6 +119,7 @@ You start with 11 Joust Marks (lives), the maximum.
     index.html struthio.js   the page: hands the game touches and time, shows its picture
     struthio.wasm            the game, built from src and committed
     sw.js                    keeps a copy for when there is no network
+    licences.txt             the pieces that others wrote, and their words; it goes with the page and the apps
     src                      the game; src/lib.rs says what each module is
     art                      the paintings, built into the game
     assets                   what the page itself loads: the music, the icons

@@ -110,7 +110,7 @@ async function theBoxComesIntoFocusWhereItIs(page, rooms) {
 
 /** docs holds the whole site once more, for GitHub Pages: tools/build.sh keeps the two alike. */
 async function theCopyIsTheSame() {
-  for (const name of ['index.html', 'manifest.webmanifest', 'struthio.js', 'struthio.wasm', 'sw.js']) {
+  for (const name of ['index.html', 'licences.txt', 'manifest.webmanifest', 'struthio.js', 'struthio.wasm', 'sw.js']) {
     const [here, there] = await Promise.all(['../', '../../docs/'].map((folder) => readFile(new URL(folder + name, import.meta.url))));
     assert.ok(here.equals(there), `docs/${name} is of another build: run tools/build.sh`);
   }
@@ -268,6 +268,14 @@ try {
       for (const path of ['/', '/?desk']) await open(page, path);
       const music = await page.evaluate(() => fetch('./assets/audio/tarmac-at-midnight-loop.mp3').then((reply) => reply.ok));
       assert.ok(music);
+    }),
+
+    visit('the licences go with the page, and are there without a network too', DESKTOP, async (page, context) => {
+      await open(page, '/');
+      await page.waitForFunction(() => navigator.serviceWorker.controller);
+      await context.setOffline(true);
+      await page.goto(await page.evaluate(() => document.querySelector('link[rel=license]').href));
+      assert.match(await page.textContent('body'), /^STRUTHIO: WHAT OTHERS WROTE/);
     }),
 
     visit('an update takes the place of the copy only when all of it is there', PHONE, async (page, context) => {

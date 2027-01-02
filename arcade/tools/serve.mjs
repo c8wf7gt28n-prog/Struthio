@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ARCADE = resolve(fileURLToPath(import.meta.url), '../..');
 const KINDS = {
   '.html': 'text/html',
+  '.txt': 'text/plain',
   '.js': 'text/javascript',
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
