@@ -2,7 +2,6 @@
 //! its choices does.
 use super::screen::{Act, Screen};
 use super::setting::Setting;
-use super::words::{DOC, TEAM_OF_1982};
 use crate::gfx::grouped;
 use crate::host::Extra;
 use crate::save::{Entry, Settings};
@@ -77,14 +76,12 @@ impl Screen {
     /// way.
     pub fn menu(self, facts: &Facts) -> Option<Menu> {
         Some(match self {
-            Screen::MadeFor => made_for(),
             Screen::Title => title(facts),
             Screen::Ready => ready(facts),
             Screen::Paused => paused(facts),
             Screen::Over => over(facts),
             Screen::Photo => photo(facts),
             Screen::Records => records(facts),
-            Screen::Thanks => thanks(),
             Screen::Settings => settings(facts),
             Screen::Extras => extras(),
             Screen::Waiting
@@ -113,16 +110,6 @@ const KEYS: &str = "← → FLAP · ↑ RISE · ↓ DART";
 /// A line that does not ask for attention.
 fn quiet(words: impl Into<String>) -> (String, Accent) {
     (words.into(), Accent::Quiet)
-}
-
-/// Whom the game is made for.
-fn made_for() -> Menu {
-    let card = Card {
-        heading: DOC.into(),
-        lines: vec![("GAS PROJECT".into(), Accent::Gold)],
-        ..Card::default()
-    };
-    Menu::of(card, [], None)
 }
 
 fn title(facts: &Facts) -> Menu {
@@ -268,11 +255,7 @@ fn records(facts: &Facts) -> Menu {
         table: facts.table.iter().map(row).collect(),
         ..Card::default()
     };
-    let choices = [
-        (Choice::new("THE 1982 TEAM"), Act::Visit(Screen::Thanks)),
-        (Choice::new("BACK"), Act::Back),
-    ];
-    Menu::of(card, choices, Some(Act::Back))
+    Menu::of(card, [(Choice::new("BACK"), Act::Back)], Some(Act::Back))
 }
 
 /// The day of a date such as `2026-12-25`, as it is said: `25 DEC`. None if it
@@ -286,22 +269,6 @@ fn day_of(date: &str) -> Option<String> {
     let (_, month, day) = (parts.next()??, parts.next()??, parts.next()??);
     let name = MONTHS.get(month.checked_sub(1)?)?;
     (1..=31).contains(&day).then(|| format!("{day} {name}"))
-}
-
-/// A rider on a great bird, and the higher lance wins: that was theirs first.
-fn thanks() -> Menu {
-    /// Room for a row of six rings.
-    const RING_ROWS: i32 = 44;
-    let mut lines = vec![("THE TEAM OF JOUST, 1982".into(), Accent::Gold)];
-    lines.extend(TEAM_OF_1982.map(|name| (name.into(), Accent::Plain)));
-    let card = Card {
-        heading: "WITH THANKS".into(),
-        lines,
-        exhibit_rows: RING_ROWS,
-        note: Some(quiet("NOT CONNECTED WITH JOUST'S OWNERS")),
-        ..Card::default()
-    };
-    Menu::of(card, [(Choice::new("BACK"), Act::Back)], Some(Act::Back))
 }
 
 fn settings(facts: &Facts) -> Menu {
@@ -353,10 +320,9 @@ mod tests {
     use super::*;
     use crate::ui::Layout;
 
-    const WITH_A_MENU: [Screen; 9] = [
+    const WITH_A_MENU: [Screen; 8] = [
         Screen::Title,
         Screen::Records,
-        Screen::Thanks,
         Screen::Settings,
         Screen::Extras,
         Screen::Ready,

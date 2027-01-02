@@ -35,8 +35,6 @@ Under Settings, two extras to save and keep:
 • STRUTHIO: The Source Code, a 330-page book with every line of the game
 • Make your own stencil: a template for a phone grip that shows your thumbs where the wings are. Type in the size of your phone on a free web page, and print it in 3D or cut it from card. A ready-made grip for an iPhone 13 mini is there too.
 
-George A. Skelly · GAS Project
-
 **Category**: Game, Arcade · **Paid, US$2.99**, no ads, no in-app purchases
 
 Set the price before the first release: Google Play never lets an app that was once free become a paid one. A paid app needs a payments profile in the Play Console.

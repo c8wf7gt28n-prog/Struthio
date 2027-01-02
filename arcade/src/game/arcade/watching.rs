@@ -1,5 +1,5 @@
-//! What the player only watches: whom the game is made for, the cabinet playing
-//! to an empty room, LAST FLIGHT, and a photograph as it develops.
+//! What the player only watches: the cabinet playing to an empty room, LAST
+//! FLIGHT, and a photograph as it develops.
 use super::{Arcade, CURTAIN_SHUT};
 use crate::audio::Moment;
 use crate::game::cabinet::Cabinet;
@@ -16,9 +16,6 @@ use crate::sim::rules::TICKS_PER_SECOND;
 use crate::sim::state::Flap;
 use crate::ui::theme::Theme;
 
-/// The name of whom the game is made for is shown for this many ticks, unless
-/// the player goes on before.
-const MADE_FOR_TICKS: u64 = 4 * TICKS_PER_SECOND as u64;
 /// When nobody has touched the title for this long, the cabinet plays to
 /// itself.
 const IDLE_TICKS: u64 = 20 * TICKS_PER_SECOND as u64;
@@ -26,16 +23,6 @@ const IDLE_TICKS: u64 = 20 * TICKS_PER_SECOND as u64;
 const CURTAIN_BLINK: u32 = 170;
 
 impl Arcade {
-    /// A quiet moment before the title.
-    pub(super) fn dedicate(&mut self, cabinet: &mut Cabinet) {
-        self.logbook.read_on(TICKS_AT_LEISURE);
-        let somebody_goes_on = !cabinet.controls.moves().is_empty();
-        if somebody_goes_on || self.age - self.opened > MADE_FOR_TICKS {
-            self.curtain = CURTAIN_SHUT;
-            self.open(Screen::Title, cabinet);
-        }
-    }
-
     /// The title waits for a player, and has something else to do meanwhile.
     pub(super) fn attract(&mut self, cabinet: &mut Cabinet) {
         self.logbook.read_on(TICKS_AT_LEISURE);

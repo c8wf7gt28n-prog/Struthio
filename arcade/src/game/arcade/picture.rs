@@ -6,7 +6,7 @@ use crate::game::logbook::Awaited;
 use crate::game::screen::Screen;
 use crate::game::words::{self, LastFlightNotes};
 use crate::game::{darkroom, demo};
-use crate::gfx::colour::{BLACK, mix, of_255, rgba};
+use crate::gfx::colour::rgba;
 use crate::gfx::{Rect, Surface};
 use crate::host::FRAME_WIDTH;
 use crate::sim::State;
@@ -15,7 +15,6 @@ use crate::sim::state::Side;
 use crate::ui::card::Card;
 use crate::ui::deck::Hands;
 use crate::ui::hud::Notes;
-use crate::ui::palette::{GOLD, NIGHT};
 use crate::ui::theme::Theme;
 use crate::ui::title::Glimmer;
 use crate::ui::{Layout, Title, dusk};
@@ -34,7 +33,6 @@ const RESTFUL_TICKS: u64 = 3;
 /// What lies behind a card.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Behind {
-    Night,
     Box,
     World,
     Photograph,
@@ -74,7 +72,7 @@ impl Arcade {
 
     /// Whether the picture of a card moves though nobody touches it.
     fn is_moving(&self) -> bool {
-        let unfolding = matches!(self.screen, Screen::Over | Screen::Thanks)
+        let unfolding = self.screen == Screen::Over
             && self.age - self.opened <= UNFOLDING_TICKS;
         unfolding || self.curtain > 0 || self.is_on_the_box()
     }
@@ -108,7 +106,6 @@ impl Arcade {
         let under =
             self.trail.first().map_or(self.screen, |(screen, _)| *screen);
         match (self.screen, under) {
-            (Screen::MadeFor | Screen::Thanks, _) => Behind::Night,
             (Screen::Photo, _) => Behind::Photograph,
             (_, Screen::Title | Screen::Waiting) => Behind::Box,
             _ => Behind::World,
@@ -125,7 +122,6 @@ impl Arcade {
         share: f64,
     ) {
         match self.behind_the_card() {
-            Behind::Night => darken(frame, 255),
             Behind::Box => self.draw_box(frame, cabinet, share),
             Behind::World => {
                 // Behind a card nothing moves: the world stands as its last
@@ -171,13 +167,10 @@ impl Arcade {
             return;
         }
         let open = (self.age - self.opened) as f32 / UNFOLDING_TICKS as f32;
-        let (exhibit, shown) = (card.exhibit(area), open.min(1.0));
-        if self.screen == Screen::Thanks {
-            return draw_six_rings(frame, exhibit, shown);
-        }
-        let theme = Theme::of(cabinet.memory.settings().plumage);
         // Quick at first and gentle at the end.
-        let shown = 1.0 - (1.0 - shown).powi(3);
+        let shown = 1.0 - (1.0 - open.min(1.0)).powi(3);
+        let exhibit = card.exhibit(area);
+        let theme = Theme::of(cabinet.memory.settings().plumage);
         self.climb.draw(frame, exhibit, &self.run.profile, &theme, shown);
     }
 
@@ -186,7 +179,6 @@ impl Arcade {
         let rows = layout.height as i32;
         let whole = Rect::new(0, 0, FRAME_WIDTH as i32, rows);
         match self.screen {
-            Screen::MadeFor => whole,
             Screen::Title => Title::panel(rows),
             Screen::Photo => {
                 let foot = darkroom::print_area(rows).bottom();
@@ -330,24 +322,4 @@ impl Arcade {
 /// Draws night over all of it, so much of 255.
 fn darken(frame: &mut Surface, by: u32) {
     frame.fill(frame.bounds(), rgba(0x000000, by));
-}
-
-/// Six rings in a row, one for each line of the thanks. They turn to gold one
-/// after another, each in a seventh of the time it takes.
-fn draw_six_rings(frame: &mut Surface, area: Rect, shown: f32) {
-    /// How thick a ring is.
-    const BAND: i32 = 5;
-    let (radius, apart) = (area.h / 2, area.h * 3 / 2);
-    let (centre, level) = area.middle();
-    for ring in 0..6 {
-        let x = centre + (2 * ring - 5) * apart / 2;
-        let colour = mix(NIGHT, GOLD, of_255(shown * 7.0 - ring as f32));
-        let mut fill = |radius, colour, around| {
-            let side = 2 * radius;
-            let disc = Rect::new(x - radius, level - radius, side, side);
-            frame.fill_rounded(disc, radius, colour, around);
-        };
-        fill(radius, colour, BLACK);
-        fill(radius - BAND, BLACK, colour);
-    }
 }

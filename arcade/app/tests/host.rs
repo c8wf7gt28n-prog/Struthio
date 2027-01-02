@@ -121,8 +121,9 @@ fn folder(name: &str) -> PathBuf {
     folder
 }
 
-/// So many frames bring the game past the name it opens on, to its title.
-const OPENING: u32 = 320;
+/// So many frames bring the game to its title, with whatever an earlier visit
+/// left.
+const OPENING: u32 = 30;
 
 /// The first choice on a card, a wing and the pause sign, in pixels of the
 /// frame.

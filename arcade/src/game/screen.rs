@@ -5,8 +5,6 @@ use crate::host::Extra;
 /// Where the player is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
-    /// Whom the game is made for. It comes before the title, once a visit.
-    MadeFor,
     Title,
     /// A choice of the title is on its way: something that an earlier visit
     /// left has yet to be flown again.
@@ -14,9 +12,6 @@ pub enum Screen {
     /// Nobody came to the title for a while, and the cabinet plays to itself.
     Demo,
     Records,
-    /// Those who made Joust, whom this game has to thank. It lies behind the
-    /// records.
-    Thanks,
     Settings,
     /// What comes with the game, to keep.
     Extras,

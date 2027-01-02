@@ -16,21 +16,6 @@ static TITLE: Typeface = Typeface::heavy(84);
 static CALL: Typeface = Typeface::heavy(52);
 static NAME: Typeface = Typeface::heavy(34);
 
-/// Those who made Joust in 1982, one line for each of the six rings.
-pub const TEAM_OF_1982: [&str; 6] = [
-    "JOHN NEWCOMER",
-    "BILL PFUTZENREUTER",
-    "JAN HENDRICKS · PYTHON ANGHELO",
-    "KEN LANTZ · CARY KOLKER",
-    "TIM MURPHY · JOHN KOTLARIK",
-    "GREG WEPNER · LEO LUDZIA",
-];
-
-/// Whom the gold ring is for, as the game is.
-pub const DOC: &str = "GEORGE A. SKELLY";
-
-/// How long those that a ring is named for stay.
-const RING_NEWS_TICKS: u32 = 110;
 /// How long the news of a round stays, and the news of one more life.
 const ROUND_NEWS_TICKS: u32 = 150;
 const LIFE_NEWS_TICKS: u32 = 100;
@@ -60,15 +45,10 @@ pub fn banner_for(event: &Event) -> Option<Banner> {
         Event::ExtraLife { .. } => {
             Some(Banner::new("EXTRA JOUST MARK", LIFE_NEWS_TICKS))
         }
-        Event::Ring { order, .. } => Some(Banner::credit(
-            TEAM_OF_1982[order as usize - 1],
-            RING_NEWS_TICKS,
-        )),
         Event::GoldRingOpen { .. } => Some(Banner::new(
-            "6/6 · DOC'S GOLD RING IS AT THE MOON",
+            "6/6 · THE GOLD RING IS AT THE MOON",
             ROUND_NEWS_TICKS,
         )),
-        Event::GoldRing => Some(Banner::gold(DOC, RING_NEWS_TICKS)),
         Event::RoundClear { round, clean, .. } => {
             let unbeaten = if clean { " · NO LOSSES" } else { "" };
             Some(Banner::new(
@@ -99,7 +79,7 @@ pub fn draw_for_run(frame: &mut Surface, playfield: Rect, state: &State) {
         );
         draw_ruled(frame, "FIND 6 RINGS", centre, middle - 32, CYAN);
         frame.write(
-            "THEN DOC'S GOLD RING AT THE MOON",
+            "THEN THE GOLD RING AT THE MOON",
             (centre, middle + 6),
             LINE.centred(GOLD),
         );
@@ -197,7 +177,7 @@ fn blinks(age: u64) -> bool {
 /// scenery.
 fn draw_dusk(frame: &mut Surface, playfield: Rect, level: i32) {
     let area = Rect { y: level - DUSK_ROWS, h: 2 * DUSK_ROWS, ..playfield };
-    dusk::draw_behind_words(frame, area, 255);
+    dusk::draw_behind_words(frame, area);
 }
 
 #[cfg(test)]
@@ -225,16 +205,10 @@ mod tests {
         let news = [
             Event::ExtraLife { lives: 4 },
             Event::GoldRingOpen { round: 88 },
-            Event::GoldRing,
             cleared,
         ];
-        let banners = news
-            .iter()
-            .filter_map(banner_for)
-            .chain((1..=6).filter_map(|order| {
-                banner_for(&Event::Ring { order, count: 6 })
-            }))
-            .chain([second_chance()]);
+        let banners =
+            news.iter().filter_map(banner_for).chain([second_chance()]);
         assert_eq!(
             banners
                 .inspect(|banner| assert!(
@@ -243,7 +217,7 @@ mod tests {
                     banner.words()
                 ))
                 .count(),
-            11
+            4
         );
     }
 

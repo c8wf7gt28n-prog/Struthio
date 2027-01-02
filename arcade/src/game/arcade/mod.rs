@@ -66,7 +66,8 @@ pub struct Arcade {
     touched: u64,
     /// Ticks since the last bird of this run fell.
     settled: u32,
-    /// How dark the curtain is.
+    /// How dark the curtain is: a screen opens from black. Not the first, whose
+    /// box has been on show while the game woke.
     curtain: u32,
     /// The next picture is wanted at once: the player did something, or the
     /// frame changed.
@@ -113,8 +114,7 @@ impl Arcade {
         if cabinet.at_desk() {
             arcade.perform(Act::Start, cabinet);
         } else {
-            arcade.curtain = CURTAIN_SHUT;
-            arcade.open(Screen::MadeFor, cabinet);
+            arcade.open(Screen::Title, cabinet);
         }
         arcade
     }
@@ -129,7 +129,6 @@ impl Arcade {
         self.age += 1;
         self.curtain = self.curtain.saturating_sub(CURTAIN_LIFT);
         match self.screen {
-            Screen::MadeFor => self.dedicate(cabinet),
             Screen::Title => self.attract(cabinet),
             Screen::Demo => self.demonstrate(cabinet),
             Screen::Waiting => self.wait(cabinet),

@@ -180,17 +180,15 @@ mod tests {
     const PLAYFIELD: Rect = Rect::new(0, 200, 768, 1152);
 
     #[test]
-    fn the_last_ring_names_its_makers_and_then_says_where_the_gold_one_is() {
+    fn the_last_ring_may_bring_a_life_and_then_says_where_the_gold_one_is() {
         let (mut show, state) = (show(), State::new(7));
-        let last = [
-            Event::Ring { order: 1, count: 6 },
-            Event::GoldRingOpen { round: 1 },
-        ];
+        let last =
+            [Event::ExtraLife { lives: 4 }, Event::GoldRingOpen { round: 1 }];
         show.tick(&state, &last, 0.0, 1.0);
         let words = |show: &Show| {
             show.banner.as_ref().map(|banner| banner.words().to_string())
         };
-        assert_eq!(words(&show).as_deref(), Some("JOHN NEWCOMER"));
+        assert_eq!(words(&show).as_deref(), Some("EXTRA JOUST MARK"));
         let mut told = vec![words(&show)];
         for _ in 0..400 {
             show.tick(&state, &[], 0.0, 1.0);
@@ -199,7 +197,7 @@ mod tests {
         told.dedup();
         assert_eq!(
             told[1].as_deref(),
-            Some("6/6 · DOC'S GOLD RING IS AT THE MOON")
+            Some("6/6 · THE GOLD RING IS AT THE MOON")
         );
         assert_eq!(told[2..], [None]);
     }

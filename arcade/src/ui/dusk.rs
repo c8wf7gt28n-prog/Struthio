@@ -37,9 +37,9 @@ pub fn draw(frame: &mut Surface, layout: &Layout) {
 }
 
 /// Draws it behind words in the middle of an area, where it is darkest: there
-/// is none at the top and the foot. `share` is how much of it there is, of 255.
-pub fn draw_behind_words(frame: &mut Surface, area: Rect, share: u32) {
-    let dark = rgba(0x000000, BEHIND_WORDS * share / 255);
+/// is none at the top and the foot.
+pub fn draw_behind_words(frame: &mut Surface, area: Rect) {
+    let dark = rgba(0x000000, BEHIND_WORDS);
     let above = Rect { h: area.h / 2, ..area };
     frame.shade(above, CLEAR, dark);
     frame.shade(above.moved(0, above.h), dark, CLEAR);
