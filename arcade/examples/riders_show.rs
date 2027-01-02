@@ -9,10 +9,10 @@
 //! hold.
 use std::path::Path;
 use std::time::Instant;
-use struthio::art::riders::{Gait, Livery, Picture, Pose, Riders};
+use struthio::art::riders::{Gait, Livery, Pose, Riders};
 use struthio::gfx::colour::opaque;
 use struthio::gfx::{Pixel, Rect, Stamp, Surface, png};
-use struthio::sim::state::Side;
+use struthio::sim::state::{PLAYER, Side};
 use struthio::sim::{Input, State, step};
 
 /// The night the riders are shown against.
@@ -47,10 +47,10 @@ fn main() {
         .into_iter()
         .flat_map(|livery| Pose::all().map(move |pose| (livery, pose)));
     let bytes: usize = pictures
-        .map(|(livery, pose)| riders.picture(livery, pose).cutout().bytes())
+        .map(|(livery, pose)| riders.picture(livery, pose).cutout.bytes())
         .sum();
     let each_ms = started.elapsed().as_secs_f64() * 1000.0
-        / (Livery::ALL.len() * Pose::COUNT) as f64;
+        / (Livery::ALL.len() * Pose::all().count()) as f64;
     println!(
         "loaded in {load_ms:.1} ms; {each_ms:.2} ms to a picture; {:.1} MB in all",
         bytes as f64 / 1048576.0
@@ -75,16 +75,12 @@ fn feet(number: usize) -> (i32, i32) {
     (corner.0 as i32 + STANDING.0, corner.1 as i32 + STANDING.1)
 }
 
-/// All the poses of one livery, in the order of their numbers.
+/// All the poses of one livery, action after action.
 fn every_pose(riders: &Riders, livery: Livery) -> Surface {
-    let mut page = page_of(Pose::COUNT);
-    for pose in Pose::all() {
-        lay(
-            &mut page,
-            riders.picture(livery, pose),
-            feet(pose.number()),
-            Side::Right,
-        );
+    let mut page = page_of(Pose::all().count());
+    for (number, pose) in Pose::all().enumerate() {
+        let picture = riders.picture(livery, pose);
+        picture.draw(&mut page, feet(number), Side::Right, Stamp::OVER);
     }
     page
 }
@@ -93,7 +89,7 @@ fn every_pose(riders: &Riders, livery: Livery) -> Surface {
 fn film_strip(riders: &Riders) -> Surface {
     let mut page = page_of(STRIP_PICTURES);
     let mut state = State::new(11);
-    let mut gait = Gait::new();
+    let mut gait = Gait::default();
     let frames = include_bytes!("../tests/golden/climb.frames");
     let last_tick = STRIP_FROM_TICK + STRIP_PICTURES * STRIP_EVERY_TICKS;
     for (tick, byte) in frames.iter().enumerate().take(last_tick) {
@@ -112,31 +108,13 @@ fn film_strip(riders: &Riders) -> Surface {
         if state.player.grounded.is_some() {
             page.fill(Rect::new(x - 48, y, 96, GROUND_ROWS), GROUND);
         }
-        if let Some(pose) = gait.player() {
-            lay(
-                &mut page,
-                riders.picture(Livery::Player, pose),
-                (x, y),
-                Side::of(state.player.facing),
-            );
+        if let Some(pose) = gait.pose(PLAYER) {
+            let picture = riders.picture(Livery::Player, pose);
+            let side = Side::of(state.player.facing);
+            picture.draw(&mut page, (x, y), side, Stamp::OVER);
         }
     }
     page
-}
-
-/// Draws a rider with the middle of its feet at a point of the page.
-fn lay(
-    page: &mut Surface,
-    picture: &Picture,
-    standing: (i32, i32),
-    facing: Side,
-) {
-    let (left, top) = picture.corner(standing, facing);
-    let how = match facing {
-        Side::Left => Stamp::OVER.mirrored(),
-        Side::Right => Stamp::OVER,
-    };
-    page.lay(picture.cutout(), (left, top), how);
 }
 
 fn write(path: &Path, picture: &Surface) {

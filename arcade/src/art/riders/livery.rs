@@ -6,13 +6,13 @@
 //! colours from shadow to light, so that every barb and fold he painted stays.
 //! Gold and steel belong to all of them, and the player's own rider wears what
 //! she was drawn in.
-use super::puppet::Part;
+use super::pieces::{PIECES, Part, Pieces, Sheet};
 use crate::gfx::Pixel;
-use crate::gfx::colour::{alpha, mix, rgb, scaled, straight, unpack};
+use crate::gfx::colour::{BLACK, alpha, mix, rgb, scaled, straight, unpack};
 use crate::sim::state::Class;
 
 /// Whose colours a rider wears.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Livery {
     /// The plumage the player chose, cream to begin with as on the box, and
     /// crimson silk: the one pale bird in the tower.
@@ -34,8 +34,10 @@ pub const PLAYERS_OWN: Feathers =
     [rgb(0xFFFFFF), rgb(0xF8EBD2), rgb(0xD9B98C), rgb(0x8A6242)];
 
 impl Livery {
-    pub const ALL: [Livery; 4] =
-        [Livery::Player, Livery::Bounder, Livery::Hunter, Livery::Shadow];
+    pub const ALL: [Livery; 4] = {
+        use Livery::*;
+        [Player, Bounder, Hunter, Shadow]
+    };
 
     /// The livery a class of rival wears.
     pub fn of(class: Class) -> Livery {
@@ -48,26 +50,24 @@ impl Livery {
 
     /// What the bird is feathered in.
     pub fn feathers(self) -> Feathers {
+        use Livery::*;
         match self {
-            Livery::Player => PLAYERS_OWN,
-            Livery::Bounder => {
-                [0xFFCE98, 0xD27C36, 0x964A1C, 0x4E200A].map(rgb)
-            }
-            Livery::Hunter => [0xFFDCCE, 0xFF7C52, 0xEC3A2C, 0xA8161E].map(rgb),
-            Livery::Shadow => [0xF4E6FF, 0xBE8CFF, 0x8E4CE6, 0x5C28AE].map(rgb),
+            Player => PLAYERS_OWN,
+            Bounder => [0xFFCE98, 0xD27C36, 0x964A1C, 0x4E200A].map(rgb),
+            Hunter => [0xFFDCCE, 0xFF7C52, 0xEC3A2C, 0xA8161E].map(rgb),
+            Shadow => [0xF4E6FF, 0xBE8CFF, 0x8E4CE6, 0x5C28AE].map(rgb),
         }
     }
 
     /// The silk of the cape, the ribbons and the crests, from its lights to its
     /// shadows.
     fn silk(self) -> [Pixel; 4] {
+        use Livery::*;
         match self {
-            Livery::Player => [0xFF9A8A, 0xF0303A, 0xB8101E, 0x4A060C].map(rgb),
-            Livery::Bounder => {
-                [0xE8D8B0, 0xA8843E, 0x74501C, 0x2C1A08].map(rgb)
-            }
-            Livery::Hunter => [0xFFE7A0, 0xF6B02A, 0xC87410, 0x542404].map(rgb),
-            Livery::Shadow => [0xFFDC9C, 0xFFA028, 0xDC6A10, 0x5A1E04].map(rgb),
+            Player => [0xFF9A8A, 0xF0303A, 0xB8101E, 0x4A060C].map(rgb),
+            Bounder => [0xE8D8B0, 0xA8843E, 0x74501C, 0x2C1A08].map(rgb),
+            Hunter => [0xFFE7A0, 0xF6B02A, 0xC87410, 0x542404].map(rgb),
+            Shadow => [0xFFDC9C, 0xFFA028, 0xDC6A10, 0x5A1E04].map(rgb),
         }
     }
 }
@@ -76,44 +76,89 @@ impl Livery {
 const HORN: [Pixel; 4] =
     [rgb(0xFFF2C8), rgb(0xF8C860), rgb(0xD08A28), rgb(0x6A3408)];
 
+/// The pieces of a rider in this livery, its bird in these feathers.
+pub fn dressed(sheet: &Sheet, livery: Livery, feathers: &Feathers) -> Pieces {
+    let dress = Dress::new(livery, feathers);
+    let mut pieces = sheet.jouster.clone();
+    for (piece, paint) in PIECES.iter().zip(&mut pieces) {
+        for pixel in paint.pixels_mut() {
+            *pixel = dress.dyed(piece.part, *pixel);
+        }
+    }
+    if livery == Livery::Player {
+        // She wears what she was drawn in, whatever her bird wears.
+        pieces[Part::Knight as usize] = sheet.rider.clone();
+        pieces[Part::Hands as usize] = sheet.gloves.clone();
+    }
+    pieces
+}
+
 /// What a rider wears: a dye for each thing that takes one.
-pub struct Dress {
-    livery: Livery,
+struct Dress {
     feathers: Dye,
     silk: Dye,
     horn: Dye,
 }
 
-/// The colour that every shade the painter used becomes.
+impl Dress {
+    fn new(livery: Livery, feathers: &Feathers) -> Dress {
+        Dress {
+            feathers: Dye::new(*feathers, [246, 186, 118, 70]),
+            silk: Dye::new(livery.silk(), [170, 96, 58, 22]),
+            horn: Dye::new(HORN, [232, 176, 116, 60]),
+        }
+    }
+
+    /// A pixel of a piece in these colours.
+    fn dyed(&self, part: Part, pixel: Pixel) -> Pixel {
+        use Part::*;
+        match part {
+            Wing | Body | Neck | Face | Tail | Thigh => self.feathers.on(pixel),
+            Cape | Ribbons => self.silk.on(pixel),
+            Shank | Foot => self.horn.on(pixel),
+            Knight | Head => mix(pixel, self.silk.on(pixel), redness(pixel)),
+            Collar | Lance | Hands => pixel,
+        }
+    }
+}
+
+/// How red a pixel is, of 255: the silk on the knight and on the bird's brow
+/// lies among gold and steel.
+fn redness(pixel: Pixel) -> u32 {
+    let [red, green, blue, _] = unpack(pixel).map(i32::from);
+    ((red - 2 * green.max(blue)) * 4).clamp(0, 255) as u32
+}
+
+/// The colour that every shade the painter used becomes, from the darkest to
+/// the brightest.
 struct Dye([Pixel; 256]);
 
-/// The shades of a dye lie this bright, in parts of 255, from its shadows to
-/// its lights; darker still it sinks into ink, and brighter it stays as it is.
-const FEATHER_SHADES: [u32; 4] = [70, 118, 186, 246];
-const SILK_SHADES: [u32; 4] = [22, 58, 96, 170];
-const HORN_SHADES: [u32; 4] = [60, 116, 176, 232];
-/// The ink that is in the darkest shade of all: this much of the shadow's own
-/// colour, of 255.
+/// What is darker than all the colours of a dye sinks into ink, which has this
+/// much of its shadow in it, of 255.
 const INKED: u32 = 46;
 
 impl Dye {
-    fn new(colours: &[Pixel; 4], shades: [u32; 4]) -> Dye {
-        let [light, bright, middle, shadow] = *colours;
-        let ink = 255 << 24 | scaled(shadow, INKED);
+    /// A dye of four colours, from its lights to its shadows, for what was
+    /// painted in these shades.
+    fn new(colours: [Pixel; 4], shades: [usize; 4]) -> Dye {
+        let [light, bright, middle, shadow] = colours;
+        let ink = mix(BLACK, shadow, INKED);
         let stops = [
             (0, ink),
-            (shades[0], shadow),
-            (shades[1], middle),
-            (shades[2], bright),
-            (shades[3], light),
+            (shades[3], shadow),
+            (shades[2], middle),
+            (shades[1], bright),
+            (shades[0], light),
         ];
-        Dye(std::array::from_fn(|shade| {
-            let shade = shade as u32;
-            let after = stops.iter().position(|(level, _)| *level > shade);
-            let Some(after) = after else { return light };
-            let ((from, dark), (to, bright)) = (stops[after - 1], stops[after]);
-            mix(dark, bright, (shade - from) * 255 / (to - from))
-        }))
+        // What is brighter than its light is no lighter.
+        let mut dye = [light; 256];
+        for pair in stops.windows(2) {
+            let ((from, dark), (to, bright)) = (pair[0], pair[1]);
+            for (along, dyed) in dye[from..to].iter_mut().enumerate() {
+                *dyed = mix(dark, bright, (along * 255 / (to - from)) as u32);
+            }
+        }
+        Dye(dye)
     }
 
     /// What a pixel becomes. It covers as much as it did.
@@ -126,48 +171,6 @@ impl Dye {
 fn shade(pixel: Pixel) -> usize {
     let [red, green, blue, _] = straight(pixel).map(usize::from);
     (red * 77 + green * 133 + blue * 46) >> 8
-}
-
-/// How red a pixel is, of 255: the silk on the knight and on the bird's brow
-/// lies among gold and steel.
-fn redness(pixel: Pixel) -> u32 {
-    let [red, green, blue, _] = unpack(pixel).map(i32::from);
-    ((red - 2 * green.max(blue)) * 4).clamp(0, 255) as u32
-}
-
-impl Dress {
-    /// A livery, with these feathers.
-    pub fn new(livery: Livery, feathers: &Feathers) -> Dress {
-        Dress {
-            livery,
-            feathers: Dye::new(feathers, FEATHER_SHADES),
-            silk: Dye::new(&livery.silk(), SILK_SHADES),
-            horn: Dye::new(&HORN, HORN_SHADES),
-        }
-    }
-
-    /// Whose colours these are.
-    pub(super) fn livery(&self) -> Livery {
-        self.livery
-    }
-
-    /// A pixel of a piece in these colours.
-    pub(super) fn dyed(&self, part: Part, pixel: Pixel) -> Pixel {
-        match part {
-            Part::Wing
-            | Part::Body
-            | Part::Neck
-            | Part::Face
-            | Part::Tail
-            | Part::Thigh => self.feathers.on(pixel),
-            Part::Cape | Part::Ribbons => self.silk.on(pixel),
-            Part::Shank | Part::Foot => self.horn.on(pixel),
-            Part::Knight | Part::Head => {
-                mix(pixel, self.silk.on(pixel), redness(pixel))
-            }
-            Part::Collar | Part::Lance | Part::Hands => pixel,
-        }
-    }
 }
 
 #[cfg(test)]
@@ -258,5 +261,36 @@ mod tests {
         for part in [Part::Collar, Part::Lance, Part::Hands] {
             assert_eq!(dress.dyed(part, red), red, "{part:?}");
         }
+    }
+
+    #[test]
+    fn the_player_carries_a_rider_of_its_own_and_the_rivals_the_knight_of_the_box()
+     {
+        let sheet = Sheet::read();
+        let [player, bounder, hunter] =
+            [Livery::Player, Livery::Bounder, Livery::Hunter].map(|livery| {
+                super::dressed(&sheet, livery, &livery.feathers())
+            });
+        for (part, drawn) in
+            [(Part::Knight, &sheet.rider), (Part::Hands, &sheet.gloves)]
+        {
+            let piece =
+                |pieces: &Pieces| pieces[part as usize].pixels().to_vec();
+            assert!(
+                piece(&player) == drawn.pixels(),
+                "{part:?}: she wears what she was drawn in"
+            );
+            assert!(
+                piece(&bounder) != piece(&player)
+                    && piece(&bounder).len() == piece(&player).len(),
+                "{part:?}"
+            );
+        }
+        let steel =
+            |pieces: &Pieces| pieces[Part::Hands as usize].pixels().to_vec();
+        assert!(
+            steel(&bounder) == steel(&hunter),
+            "a knight's gauntlets are no livery's"
+        );
     }
 }

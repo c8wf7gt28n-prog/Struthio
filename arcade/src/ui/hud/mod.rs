@@ -23,7 +23,7 @@ use super::layout::HUD_ROWS;
 use super::palette::{CREAM, GOLD, LAVA, LAVA_PALE, WHITE};
 use super::signs;
 use super::theme::Theme;
-use crate::art::riders::{Move, Pose, Rider};
+use crate::art::riders::{Action, Pose, Rider};
 use crate::art::rings::Rings;
 use crate::gfx::colour::{mix, of_255};
 use crate::gfx::{Rect, Stamp, Surface, Typeface, grouped};
@@ -292,9 +292,9 @@ impl Hud {
         let reeling = if self.life_lost { REELING_TICKS } else { 0 };
         let share = |ticks: u32, of: u32| f64::from(ticks) / f64::from(of);
         match self.since.life {
-            since if since < reeling => Move::Hit.at(share(since, reeling)),
+            since if since < reeling => Action::Reel.at(share(since, reeling)),
             since if since < LIFE_TICKS => {
-                Move::Touchdown.at(share(since - reeling, LIFE_TICKS - reeling))
+                Action::Land.at(share(since - reeling, LIFE_TICKS - reeling))
             }
             _ => Pose::IDLE,
         }
@@ -345,9 +345,8 @@ impl Hud {
         let left = right - figures.width(&lives) + shake;
         frame.write(&lives, (left, strip.y + FIGURES_AT), figures.left(ink));
         let jouster = self.jouster.picture(self.bearing());
-        let (x, y) = jouster
-            .corner((left - JOUSTER_AHEAD, strip.y + JOUSTER_AT), Side::Right);
-        frame.lay(jouster.cutout(), (x, y), Stamp::OVER);
+        let feet = (left - JOUSTER_AHEAD, strip.y + JOUSTER_AT);
+        jouster.draw(frame, feet, Side::Right, Stamp::OVER);
         if notes.touch {
             let light = if notes.pausable { 255 } else { 70 };
             let button = Stamp::OVER.faded(light);
@@ -621,7 +620,7 @@ mod tests {
         state.lives = 6;
         hud.begin(&state);
         assert_eq!(hud.bearing(), Pose::IDLE);
-        for (lives, at_first) in [(5, Move::Hit), (6, Move::Touchdown)] {
+        for (lives, at_first) in [(5, Action::Reel), (6, Action::Land)] {
             state.lives = lives;
             let poses: Vec<Pose> = std::iter::repeat_with(|| {
                 hud.tick(&state, &[]);
@@ -629,10 +628,10 @@ mod tests {
             })
             .take(LIFE_TICKS as usize + 1)
             .collect();
-            assert_eq!(Move::of(poses[0]), at_first);
+            assert_eq!(poses[0].action, at_first);
             assert_eq!(
                 poses[LIFE_TICKS as usize - 1],
-                Move::Touchdown.at(1.0),
+                Action::Land.at(1.0),
                 "on its feet"
             );
             assert_eq!(poses[LIFE_TICKS as usize], Pose::IDLE);

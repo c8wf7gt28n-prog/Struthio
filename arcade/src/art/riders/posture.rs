@@ -6,7 +6,8 @@
 //! tall.
 use crate::gfx::Point;
 
-/// How a jouster holds itself.
+/// How a jouster holds itself. Of its wings and of its legs the near one is the
+/// first.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Posture {
     /// How far the body is from where a standing bird carries it: ahead, and
@@ -22,10 +23,8 @@ pub struct Posture {
     /// How far it has turned its back to whoever watches: at 0 it is seen from
     /// its side, and at 1 it has a wing to either side of it.
     pub turned: f32,
-    pub near_wing: Wing,
-    pub far_wing: Wing,
-    pub near_leg: Leg,
-    pub far_leg: Leg,
+    pub wings: [Wing; 2],
+    pub legs: [Leg; 2],
     /// The rider in the saddle, and the lance in the rider's hands.
     pub lean: f32,
     pub lance: f32,
@@ -37,8 +36,8 @@ pub struct Posture {
     pub flutter: f32,
 }
 
-/// A wing: where its longest feather points from the shoulder, and where its
-/// shortest one does.
+/// A wing, held at two of its points: the end of its longest feather, and one
+/// beyond its hind edge, close to the body. Both are seen from the shoulder.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Wing {
     pub span: Reach,
@@ -76,18 +75,6 @@ impl Wing {
         Wing { span: swung(self.span), chord: swung(self.chord) }
     }
 
-    /// Part of the way to another wing.
-    pub fn towards(self, other: Wing, share: f32) -> Wing {
-        let between = |from: Reach, to: Reach| Reach {
-            far: along(from.far, to.far, share),
-            way: along(from.way, to.way, share),
-        };
-        Wing {
-            span: between(self.span, other.span),
-            chord: between(self.chord, other.chord),
-        }
-    }
-
     /// The same wing on the other side of a bird that is seen from behind.
     pub fn mirrored(self) -> Wing {
         let mirrored = |reach: Reach| Reach { way: 180.0 - reach.way, ..reach };
@@ -95,11 +82,11 @@ impl Wing {
     }
 
     /// Part of the way to a wing on the other side, as the bird turns round:
-    /// the ends of the feathers cross over in straight lines, and halfway there
-    /// the wing is seen from its edge.
+    /// its two points cross over in straight lines, and halfway there the wing
+    /// is seen from its edge.
     pub fn turned_over(self, other: Wing, share: f32) -> Wing {
         let across = |from: Reach, to: Reach| {
-            Reach::ending_at(between(from.end(), to.end(), share))
+            Reach::ending_at(from.end().towards(to.end(), share))
         };
         Wing {
             span: across(self.span, other.span),
@@ -125,47 +112,73 @@ impl Leg {
     pub const fn new(ahead: f32, up: f32, toes: f32) -> Leg {
         Leg { foot: [ahead, up], toes }
     }
+}
 
-    pub fn towards(self, other: Leg, share: f32) -> Leg {
+/// What can be partway between two of its kind.
+pub trait Partway: Copy {
+    /// So much of the way to another: 0 is this one, and 1 the other.
+    fn towards(self, other: Self, share: f32) -> Self;
+}
+
+impl Partway for f32 {
+    fn towards(self, other: f32, share: f32) -> f32 {
+        self + (other - self) * share
+    }
+}
+
+/// A point, and a pair of wings or of legs.
+impl<T: Partway> Partway for [T; 2] {
+    fn towards(self, other: [T; 2], share: f32) -> [T; 2] {
+        [0, 1].map(|nth| self[nth].towards(other[nth], share))
+    }
+}
+
+impl Partway for Reach {
+    fn towards(self, other: Reach, share: f32) -> Reach {
+        Reach {
+            far: self.far.towards(other.far, share),
+            way: self.way.towards(other.way, share),
+        }
+    }
+}
+
+impl Partway for Wing {
+    fn towards(self, other: Wing, share: f32) -> Wing {
+        Wing {
+            span: self.span.towards(other.span, share),
+            chord: self.chord.towards(other.chord, share),
+        }
+    }
+}
+
+impl Partway for Leg {
+    fn towards(self, other: Leg, share: f32) -> Leg {
         Leg {
-            foot: between(self.foot, other.foot, share),
-            toes: along(self.toes, other.toes, share),
+            foot: self.foot.towards(other.foot, share),
+            toes: self.toes.towards(other.toes, share),
         }
     }
 }
 
-impl Posture {
-    /// Part of the way to another posture: 0 is this one and 1 the other.
-    pub fn towards(self, other: Posture, share: f32) -> Posture {
-        let turn =
-            |of: fn(&Posture) -> f32| along(of(&self), of(&other), share);
+impl Partway for Posture {
+    fn towards(self, other: Posture, share: f32) -> Posture {
         Posture {
-            body: between(self.body, other.body, share),
-            tilt: turn(|posture| posture.tilt),
-            neck: turn(|posture| posture.neck),
-            head: turn(|posture| posture.head),
-            tail: turn(|posture| posture.tail),
-            turned: turn(|posture| posture.turned),
-            near_wing: self.near_wing.towards(other.near_wing, share),
-            far_wing: self.far_wing.towards(other.far_wing, share),
-            near_leg: self.near_leg.towards(other.near_leg, share),
-            far_leg: self.far_leg.towards(other.far_leg, share),
-            lean: turn(|posture| posture.lean),
-            lance: turn(|posture| posture.lance),
-            cape: turn(|posture| posture.cape),
-            ribbons: turn(|posture| posture.ribbons),
-            wind: turn(|posture| posture.wind),
-            flutter: turn(|posture| posture.flutter),
+            body: self.body.towards(other.body, share),
+            tilt: self.tilt.towards(other.tilt, share),
+            neck: self.neck.towards(other.neck, share),
+            head: self.head.towards(other.head, share),
+            tail: self.tail.towards(other.tail, share),
+            turned: self.turned.towards(other.turned, share),
+            wings: self.wings.towards(other.wings, share),
+            legs: self.legs.towards(other.legs, share),
+            lean: self.lean.towards(other.lean, share),
+            lance: self.lance.towards(other.lance, share),
+            cape: self.cape.towards(other.cape, share),
+            ribbons: self.ribbons.towards(other.ribbons, share),
+            wind: self.wind.towards(other.wind, share),
+            flutter: self.flutter.towards(other.flutter, share),
         }
     }
-}
-
-fn along(from: f32, to: f32, share: f32) -> f32 {
-    from + (to - from) * share
-}
-
-fn between(from: Point, to: Point, share: f32) -> Point {
-    [0, 1].map(|axis| along(from[axis], to[axis], share))
 }
 
 #[cfg(test)]
@@ -224,10 +237,8 @@ mod tests {
             head: 0.0,
             tail: 0.0,
             turned: 0.0,
-            near_wing: WING,
-            far_wing: WING,
-            near_leg: leg,
-            far_leg: leg,
+            wings: [WING; 2],
+            legs: [leg; 2],
             lean: 0.0,
             lance: 0.0,
             cape: 0.0,
@@ -242,10 +253,8 @@ mod tests {
             head: 20.0,
             tail: 6.0,
             turned: 1.0,
-            near_wing: WING.swung(20.0),
-            far_wing: WING.swung(40.0),
-            near_leg: Leg::new(30.0, 20.0, -10.0),
-            far_leg: Leg::new(-10.0, 0.0, 10.0),
+            wings: [WING.swung(20.0), WING.swung(40.0)],
+            legs: [Leg::new(30.0, 20.0, -10.0), Leg::new(-10.0, 0.0, 10.0)],
             lean: 8.0,
             lance: 10.0,
             cape: 12.0,
@@ -272,13 +281,10 @@ mod tests {
         assert_eq!(turns, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
         assert_eq!((half.body, half.flutter), ([4.0, 2.0], 9.0));
         assert_eq!((half.head, half.turned), (10.0, 0.5));
+        assert_eq!(half.wings, [WING.swung(10.0), WING.swung(20.0)]);
         assert_eq!(
-            (half.near_wing, half.far_wing),
-            (WING.swung(10.0), WING.swung(20.0))
-        );
-        assert_eq!(
-            (half.near_leg, half.far_leg),
-            (Leg::new(20.0, 10.0, -5.0), Leg::new(0.0, 0.0, 5.0))
+            half.legs,
+            [Leg::new(20.0, 10.0, -5.0), Leg::new(0.0, 0.0, 5.0)]
         );
     }
 }

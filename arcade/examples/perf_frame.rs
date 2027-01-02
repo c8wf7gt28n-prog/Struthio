@@ -482,21 +482,14 @@ fn draw_islands(
 fn draw_riders(riders: &Riders, frame: &mut Surface, playfield: Rect) {
     for rider in 0..9_i64 {
         let livery = Livery::ALL[rider as usize % Livery::ALL.len()];
-        let pose = Pose::new(rider as usize * 20).unwrap_or(Pose::IDLE);
+        let pose = Pose::all().nth(rider as usize * 20).unwrap_or(Pose::IDLE);
         let side = if rider % 2 == 0 { Side::Right } else { Side::Left };
         let spot = [(20 + rider * 26) * 256, (40 + rider * 16) * 256];
         let picture = riders.picture(livery, pose);
         for place in riders::places(spot, View { top: 0 }) {
-            let (left, top) = picture.corner(place.standing(), side);
-            let ink = match side {
-                Side::Left => Stamp::OVER.mirrored(),
-                Side::Right => Stamp::OVER,
-            };
-            frame.lay(
-                picture.cutout(),
-                (left + playfield.x, top + playfield.y),
-                ink,
-            );
+            let (x, y) = place.standing();
+            let feet = (x + playfield.x, y + playfield.y);
+            picture.draw(frame, feet, side, Stamp::OVER);
         }
     }
 }

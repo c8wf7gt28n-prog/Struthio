@@ -130,8 +130,8 @@ impl Loading {
             halo: soft_light(HALO_REACH),
             halo_ink: scaled(PLAYERS_OWN[2], HALO_LIGHT),
             feather_light: PLAYERS_OWN[1],
-            gait: Gait::new(),
-            ghost_gait: Gait::new(),
+            gait: Gait::default(),
+            ghost_gait: Gait::default(),
             age: 0.0,
             pace: 1.0,
             moon_turn: 0.0,
@@ -264,8 +264,8 @@ impl World {
         self.dived = None;
         self.trail.clear();
         self.hurt = 0;
-        self.gait = Gait::new();
-        self.ghost_gait = Gait::new();
+        self.gait = Gait::default();
+        self.ghost_gait = Gait::default();
     }
 
     /// A tick has passed, leaving `state`: what happened in it is taken in. In
@@ -355,7 +355,7 @@ impl World {
         }
         for actor in riding {
             if let Some((pose, at)) =
-                self.gait.rival(actor.id).zip(shot.places.actor(actor.id))
+                self.gait.pose(actor.id).zip(shot.places.actor(actor.id))
             {
                 let livery = Livery::of(actor.class);
                 self.draw_rider(
@@ -388,7 +388,7 @@ impl World {
     /// The player's bird in its light, and in its shield if it has one, with
     /// what a dart leaves behind it.
     fn draw_player(&self, frame: &mut Surface, state: &State, shot: &Shot) {
-        let Some(pose) = self.gait.player() else { return };
+        let Some(pose) = self.gait.pose(PLAYER) else { return };
         let (at, facing) = (shot.places.player, state.player.facing);
         let shield = shield_light(state.player.invulnerable);
         for place in riders::places(at, shot.places.view) {
@@ -538,10 +538,8 @@ impl World {
     ) {
         let Some(at) = shot.places.actor(actor.id) else { return };
         for cell in riders::places(at, shot.places.view) {
-            let corner = (
-                cell.left as i32 + shot.playfield.x,
-                cell.top as i32 + shot.playfield.y,
-            );
+            let corner =
+                (cell.left + shot.playfield.x, cell.top + shot.playfield.y);
             self.props
                 .shown_for(actor, corner, tick)
                 .iter()
@@ -554,7 +552,8 @@ impl World {
     /// by, so that the player knows which of them leads.
     fn draw_ghost(&mut self, frame: &mut Surface, ghost: &State, shot: &Shot) {
         self.ghost_gait.watch(ghost, false);
-        let Some((pose, at)) = self.ghost_gait.player().zip(shot.places.ghost)
+        let Some((pose, at)) =
+            self.ghost_gait.pose(PLAYER).zip(shot.places.ghost)
         else {
             return;
         };
@@ -570,7 +569,7 @@ impl World {
         for place in riders::places(at, shot.places.view) {
             let (centre, _) = place.middle();
             let (words, down) =
-                ghost_tag(place.top as i32, &(0..field.h), GHOST_TAG.height());
+                ghost_tag(place.top, &(0..field.h), GHOST_TAG.height());
             if (0..field.w).contains(&centre) {
                 let half = GHOST_TAG.width(words) / 2 + 4;
                 let (x, y) = (
@@ -589,17 +588,10 @@ impl World {
     fn draw_rider(&self, frame: &mut Surface, mount: &Mount, shot: &Shot) {
         let side = Side::of(mount.facing);
         let picture = self.riders.picture(mount.livery, mount.pose);
-        let ink = match side {
-            Side::Left => mount.ink.mirrored(),
-            Side::Right => mount.ink,
-        };
         for place in riders::places(mount.at, shot.places.view) {
-            let (left, top) = picture.corner(place.standing(), side);
-            frame.lay(
-                picture.cutout(),
-                (left + shot.playfield.x, top + shot.playfield.y),
-                ink,
-            );
+            let (x, y) = place.standing();
+            let feet = (x + shot.playfield.x, y + shot.playfield.y);
+            picture.draw(frame, feet, side, mount.ink);
         }
     }
 }
@@ -665,7 +657,7 @@ fn ring_centre(
 /// tag so many rows `tall` stands on: its name, or the way to it once it is out
 /// of `sight`.
 fn ghost_tag(top: i32, sight: &Range<i32>, tall: i32) -> (&'static str, i32) {
-    let words = if top + riders::CELL as i32 <= sight.start {
+    let words = if top + riders::CELL <= sight.start {
         "BEST ↑"
     } else if top >= sight.end {
         "BEST ↓"
@@ -699,7 +691,7 @@ mod tests {
 
     #[test]
     fn the_ghosts_tag_follows_it_and_stays_in_sight() {
-        let (cell, sight, tall) = (riders::CELL as i32, 48..1152, 14);
+        let (cell, sight, tall) = (riders::CELL, 48..1152, 14);
         assert_eq!(
             ghost_tag(500, &sight, tall),
             ("BEST", 500 + GHOST_TAG_DROP)

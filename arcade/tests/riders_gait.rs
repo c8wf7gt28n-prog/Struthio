@@ -9,9 +9,9 @@
 //! first the poses of every picture when one is drawn each tick, then when
 //! pictures come at a ragged cadence (doubled, skipped, and after long stalls).
 use std::fmt::Write;
-use struthio::art::riders::{Gait, Move, Pose};
+use struthio::art::riders::{Action, Gait, Pose};
 use struthio::fingerprint;
-use struthio::sim::state::{Body, Life};
+use struthio::sim::state::{Body, Life, PLAYER};
 use struthio::sim::{Event, Input, State, step};
 
 /// How long the old game's session held the jolt of a clash.
@@ -25,34 +25,33 @@ const WINDOW_TICKS: usize = 600;
 /// off an edge and for turning round, one for a dive and for a charge, and a
 /// quarter as many for running.
 fn drawing(pose: Pose) -> usize {
-    let one = Move::of(pose);
-    let (first, poses_to_a_drawing) = match one {
-        Move::Neutral => (0, 1),
-        Move::Flap => (8, 1),
-        Move::Impulse => (32, 1),
-        Move::Glide => (44, 1),
-        Move::Climb => (54, 1),
-        Move::Descent => (64, 1),
-        Move::BankLeft => (74, 1),
-        Move::BankRight => (84, 1),
-        Move::Run => (94, 4),
-        Move::Takeoff => (114, 1),
-        Move::Landing | Move::Touchdown => (124, 1),
-        Move::AirTransition => (134, 1),
-        Move::StepOff | Move::Turn => (150, 1),
-        Move::Dart | Move::Charge => (162, 1),
-        Move::Hit => (172, 1),
-        Move::Death => (178, 1),
-        Move::VerticalAscent => unreachable!("the old game had no such pose"),
+    let (first, poses_to_a_drawing) = match pose.action {
+        Action::Rest => (0, 1),
+        Action::Upstroke => (8, 1),
+        Action::Downstroke => (32, 1),
+        Action::Glide => (44, 1),
+        Action::Climb => (54, 1),
+        Action::Fall => (64, 1),
+        Action::BankLeft => (74, 1),
+        Action::BankRight => (84, 1),
+        Action::Run => (94, 4),
+        Action::Leap => (114, 1),
+        Action::Flare | Action::Land => (124, 1),
+        Action::Settle => (134, 1),
+        Action::StepOff | Action::Turn => (150, 1),
+        Action::Dive | Action::Charge => (162, 1),
+        Action::Reel => (172, 1),
+        Action::Sink => (178, 1),
+        Action::Rise => unreachable!("the old game had no such pose"),
     };
-    first + (pose.number() - usize::from(one.span().0)) / poses_to_a_drawing
+    first + usize::from(pose.step) / poses_to_a_drawing
 }
 
 /// How a bird is shown: by its drawing, unless it rises straight up or the old
 /// game thought that it did.
 fn shown(pose: Pose, body: &Body) -> String {
     let climbs_fast = body.vy < -360 && body.vx.abs() < 140;
-    if climbs_fast || Move::of(pose) == Move::VerticalAscent {
+    if climbs_fast || pose.action == Action::Rise {
         "^".to_string()
     } else {
         drawing(pose).to_string()
@@ -63,11 +62,11 @@ fn shown(pose: Pose, body: &Body) -> String {
 fn poses(gait: &mut Gait, state: &State, hurt: bool) -> String {
     gait.watch(state, hurt);
     let mut line = gait
-        .player()
+        .pose(PLAYER)
         .map_or("-".to_string(), |pose| shown(pose, &state.player.body));
     for rival in state.actors.iter().filter(|actor| actor.life == Life::Mounted)
     {
-        let pose = gait.rival(rival.id).expect("a mounted rival has a pose");
+        let pose = gait.pose(rival.id).expect("a mounted rival has a pose");
         write!(line, " {}:{}", rival.id, shown(pose, &rival.body)).unwrap();
     }
     line + "\n"
@@ -85,7 +84,7 @@ fn replay(
     recorded: &str,
 ) {
     let mut state = State::new(seed);
-    let (mut steady, mut ragged) = (Gait::new(), Gait::new());
+    let (mut steady, mut ragged) = (Gait::default(), Gait::default());
     let (mut by_the_tick, mut by_the_frame) = (String::new(), String::new());
     let (mut next_frame, mut cadence) = (0, RAGGED_CADENCE.iter().cycle());
     let mut hurt_until = -1;
