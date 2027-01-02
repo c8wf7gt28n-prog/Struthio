@@ -24,7 +24,6 @@ pub fn step(state: &mut State, input: &Input) -> Vec<Event> {
         tick.run(input);
         events = tick.events;
     }
-    state.event_serial += events.len() as i64;
     state.tick += 1;
     events
 }
@@ -87,8 +86,8 @@ impl<'a> Tick<'a> {
         }
         self.jousts();
         self.take_eggs();
-        self.grow_up();
         self.make_changes();
+        self.grow_up();
         self.departures();
         self.arrivals();
         self.rings();
@@ -102,9 +101,8 @@ impl<'a> Tick<'a> {
 
     fn count_down(&mut self) {
         let p = &mut self.state.player;
-        for timer in [&mut p.flap_cooldown, &mut p.invulnerable] {
-            *timer = (*timer - 1).max(0);
-        }
+        p.since_beat = (p.since_beat + 1).min(LATE_WING_WINDOW);
+        p.invulnerable = (p.invulnerable - 1).max(0);
         if p.lava == Lava::Sink {
             p.lava_ticks = (p.lava_ticks - 1).max(0);
         }
@@ -142,7 +140,8 @@ impl<'a> Tick<'a> {
     }
 
     fn kill_player(&mut self, cause: Death) {
-        self.events.push(Event::PlayerDeath(cause));
+        let Body { x, y, .. } = self.state.player.body;
+        self.events.push(Event::PlayerDeath { cause, x, y });
         let s = &mut *self.state;
         s.deaths += 1;
         s.egg_chain = 0;

@@ -181,10 +181,6 @@ fn storm(seed: u64, signals: usize) {
                     !(input.left && input.right),
                     "both wings cannot steer at once"
                 );
-                assert!(
-                    input.flap.is_some() || !input.chord,
-                    "a chord is a kind of flap"
-                );
             }
             13 => drop(controls.moves()),
             _ => controls.hear(&any_signal(&mut dice), now_ms),

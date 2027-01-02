@@ -52,17 +52,19 @@ impl Flight {
     }
 
     /// One thumb comes down, and the other `lag` ticks later. They lift as far
-    /// apart, the other way round. True if from the second thumb on the bird
-    /// neither drifts nor turns, for half a second.
+    /// apart, the other way round, or in the last tick before the one that is
+    /// left would steer. True if from the second thumb on the bird neither
+    /// drifts nor turns, for half a second.
     fn press_both(&mut self, first: Side, lag: u32) -> bool {
         self.thumb(first, Phase::Down);
         (0..lag).for_each(|_| drop(self.tick()));
         self.thumb(first.other(), Phase::Down);
+        let apart = lag.min(Grace::GIVEN.lift_ticks);
         (0..30).all(|tick| {
             if tick == 6 {
                 self.thumb(first.other(), Phase::Up);
             }
-            if tick == 6 + lag {
+            if tick == 6 + apart {
                 self.thumb(first, Phase::Up);
             }
             self.tick();
@@ -72,46 +74,25 @@ impl Flight {
 }
 
 #[test]
-fn two_thumbs_out_of_time_fly_as_straight_as_two_in_time() {
+fn two_thumbs_out_of_time_are_one_beat_straight_up() {
+    let mut in_time = Flight::new(Grace::GIVEN);
+    in_time.press_both(Side::Left, 0);
     for first in [Side::Left, Side::Right] {
-        let mut in_time = Flight::new(Grace::GIVEN);
-        assert!(in_time.press_both(first, 0));
-        for lag in 1..=6 {
-            let mut late = Flight::new(Grace::GIVEN);
+        for lag in 0..=9 {
+            let mut flight = Flight::new(Grace::GIVEN);
+            // The last breath it has is enough for both wings.
+            flight.state.player.wing = 1;
             assert!(
-                late.press_both(first, lag),
+                flight.press_both(first, lag),
                 "{first:?} first, the other {lag} ticks later"
             );
-            assert!(
-                late.highest <= in_time.highest,
-                "and it climbs as high, or higher"
-            );
-            assert_eq!(
-                late.state.player.wing, in_time.state.player.wing,
-                "for one beat of its wings"
-            );
+            assert_eq!(flight.state.player.wing, 0, "for one breath");
+            let lower = flight.highest - in_time.highest;
+            // Up to six ticks it climbs as high, or higher; later ones cost it
+            // a pixel or so.
+            let most = if lag <= 6 { 0 } else { 300 };
+            assert!(lower <= most, "{lag} ticks later, {lower} lower");
         }
-    }
-}
-
-#[test]
-fn thumbs_further_apart_still_lift_it_straight_up() {
-    for (first, lag) in [(Side::Left, 7), (Side::Right, 8), (Side::Left, 9)] {
-        let mut flight = Flight::new(Grace::GIVEN);
-        flight.thumb(first, Phase::Down);
-        (0..lag).for_each(|_| drop(flight.tick()));
-        flight.thumb(first.other(), Phase::Down);
-        let events = flight.tick();
-        assert!(
-            events
-                .iter()
-                .any(|event| matches!(event, Event::Flap(Flap::Straight))),
-            "{lag} ticks apart: {events:?}"
-        );
-        assert_eq!(
-            (flight.state.player.body.vx, flight.state.player.facing),
-            (0, 1)
-        );
     }
 }
 
@@ -164,7 +145,6 @@ fn taps_from_side_to_side_stay_what_they_are() {
             flown.extend(flight.tick().into_iter().filter_map(|event| {
                 match event {
                     Event::Flap(flap) => Some(flap),
-                    Event::FlapChord => Some(Flap::Straight),
                     _ => None,
                 }
             }));

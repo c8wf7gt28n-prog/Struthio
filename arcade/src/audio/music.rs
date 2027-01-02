@@ -79,7 +79,8 @@ impl MusicLoop {
             }
         }
 
-        if events.iter().any(|event| matches!(event, Event::PlayerDeath(_))) {
+        if events.iter().any(|event| matches!(event, Event::PlayerDeath { .. }))
+        {
             self.fallen = true;
         } else if self.fallen && state.player.active() {
             self.fallen = false;
@@ -158,7 +159,7 @@ fn dip_under(event: &Event, now_ms: f64) -> Option<Dip> {
         Event::Ring { .. } | Event::GoldRing => (0.82, 6, 12, 110),
         Event::JoustClash { a: PLAYER, .. } => (0.68, 4, 18, 140),
         Event::JoustWin { .. } => (0.42, 4, 35, 240),
-        Event::PlayerDeath(_) => (0.3, 6, 60, 380),
+        Event::PlayerDeath { .. } => (0.3, 6, 60, 380),
         Event::RoundClear { .. } => (0.35, 4, 80, 500),
         _ => return None,
     };

@@ -109,7 +109,8 @@ impl Arcade {
         if cabinet.memory.settings().vibration {
             cabinet.requests.extend(buzz);
         }
-        if events.iter().any(|event| matches!(event, Event::PlayerDeath(_))) {
+        if events.iter().any(|event| matches!(event, Event::PlayerDeath { .. }))
+        {
             cabinet.controls.let_go();
         }
         if events.iter().any(|event| matches!(event, Event::Checkpoint(_))) {

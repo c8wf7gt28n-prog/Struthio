@@ -1,6 +1,5 @@
 //! What is kept, and the key it is kept under. All of it lives in the old
-//! game's namespace, and what the old game kept is kept in exactly its form:
-//! its saves are read here, and it reads ours.
+//! game's namespace, where its best run is found.
 use super::slots::Slot;
 
 /// Every key the game stores under begins with this.

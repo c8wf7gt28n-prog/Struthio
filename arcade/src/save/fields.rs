@@ -15,10 +15,6 @@ impl<'a> Fields<'a> {
         Some(Fields { fields: json.object_fields()?, read: 0 })
     }
 
-    pub fn has(&self, key: &str) -> bool {
-        self.fields.iter().any(|(name, _)| name == key)
-    }
-
     /// The field with this key. The reader of JSON refuses repeated keys, so
     /// asking for each key once counts each field once.
     pub fn field(&mut self, key: &str) -> Option<&'a Json> {

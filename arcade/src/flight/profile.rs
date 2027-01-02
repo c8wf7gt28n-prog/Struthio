@@ -105,7 +105,7 @@ impl Mark {
         match event {
             Event::Ring { .. } => Some(Mark::Ring),
             Event::RoundClear { .. } => Some(Mark::Gold),
-            Event::PlayerDeath(_) => Some(Mark::Fall),
+            Event::PlayerDeath { .. } => Some(Mark::Fall),
             _ => None,
         }
     }

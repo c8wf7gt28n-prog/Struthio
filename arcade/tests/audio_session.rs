@@ -15,7 +15,7 @@ const MOST_RINGING: usize = 32;
 fn dice_input(dice: &mut u32, tick: u32) -> Input {
     *dice = dice.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
     let leaning_left = (tick / 97).is_multiple_of(2);
-    let flap = (*dice >> 24 < 70).then_some(Flap::Plain);
+    let flap = (*dice >> 24 < 70).then_some(Flap::Straight);
     Input { left: leaning_left, right: !leaning_left, flap, ..Input::default() }
 }
 

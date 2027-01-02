@@ -22,39 +22,6 @@ impl Tick<'_> {
         }
     }
 
-    /// Whoever has reached the end of one life begins the next.
-    pub(super) fn grow_up(&mut self) {
-        for a in &mut self.state.actors {
-            if a.awarded.is_none() && a.life.unseated() {
-                a.awarded = Some(true);
-            }
-            if a.timer != 0 {
-                continue;
-            }
-            let actor = a.id;
-            match a.life {
-                Life::Mounted | Life::Dismounted => {}
-                Life::Spawning => {
-                    (a.life, a.plan) = (Life::Mounted, Plan::default());
-                    self.events.push(Event::Mount { actor });
-                }
-                Life::Egg => {
-                    (a.life, a.timer) = (Life::Hatching, HATCHING);
-                    self.events.push(Event::Hatch { actor });
-                }
-                Life::Hatching => {
-                    (a.life, a.timer) = (Life::Remounting, REMOUNTING);
-                }
-                Life::Remounting => {
-                    (a.life, a.kind) = (Life::Mounted, Kind::Rival);
-                    (a.body.vx, a.body.vy) = (0, 0);
-                    a.plan = Plan::default();
-                    self.events.push(Event::Remount { actor });
-                }
-            }
-        }
-    }
-
     /// Makes the changes that were asked for while everybody was moving.
     pub(super) fn make_changes(&mut self) {
         for (id, change) in std::mem::take(&mut self.changes) {
@@ -73,6 +40,32 @@ impl Tick<'_> {
                 }
                 Change::Gone => {
                     self.state.actors.remove(i);
+                }
+            }
+        }
+    }
+
+    /// Whoever has reached the end of one life begins the next.
+    pub(super) fn grow_up(&mut self) {
+        for a in &mut self.state.actors {
+            if a.timer != 0 {
+                continue;
+            }
+            let (actor, Body { x, y, .. }) = (a.id, a.body);
+            match a.life {
+                Life::Mounted | Life::Dismounted => {}
+                Life::Egg => {
+                    (a.life, a.timer) = (Life::Hatching, HATCHING);
+                    self.events.push(Event::Hatch { actor, x, y });
+                }
+                Life::Hatching => {
+                    (a.life, a.timer) = (Life::Remounting, REMOUNTING);
+                }
+                Life::Remounting => {
+                    (a.life, a.kind) = (Life::Mounted, Kind::Rival);
+                    (a.body.vx, a.body.vy) = (0, 0);
+                    a.plan = Plan::default();
+                    self.events.push(Event::Remount { actor });
                 }
             }
         }
@@ -104,22 +97,19 @@ pub(super) fn fall_steer(
 }
 
 /// A falling rider aims this far inside an island's edge.
-const EDGE_MARGIN_PX: i64 = 5;
+const EDGE_MARGIN: i64 = 5 * PIXEL;
 
 /// How far to go sideways from `middle` to be well over an island: not at all,
-/// if it is over it already.
+/// if it is over it already. The ground is as wide as the world, and so under
+/// everybody.
 fn way_over(middle: i64, island: &Platform) -> i64 {
     let [x, _, w, _] = island.rect;
-    let margin = EDGE_MARGIN_PX.min(w / 4) * PIXEL;
-    let to_left = short_way(middle, x * PIXEL + margin);
-    let to_right = short_way(middle, (x + w) * PIXEL - margin);
-    if to_left <= 0 && to_right >= 0 {
-        0
-    } else if to_left.abs() <= to_right.abs() {
-        to_left
-    } else {
-        to_right
+    if w == WORLD_WIDTH {
+        return 0;
     }
+    let to_middle = short_way(middle, x * PIXEL + w * PIXEL / 2);
+    let reach = w * PIXEL / 2 - EDGE_MARGIN;
+    to_middle - to_middle.clamp(-reach, reach)
 }
 
 /// No fall in the tower takes as many ticks as this.

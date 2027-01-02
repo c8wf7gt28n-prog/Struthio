@@ -166,13 +166,7 @@ mod tests {
             let dart = (dice.below(1000) < 12).then(|| {
                 if dice.below(2) == 0 { Side::Left } else { Side::Right }
             });
-            Some(Input {
-                left: heading < 0,
-                right: heading > 0,
-                flap,
-                chord: false,
-                dart,
-            })
+            Some(Input { left: heading < 0, right: heading > 0, flap, dart })
         })
     }
 

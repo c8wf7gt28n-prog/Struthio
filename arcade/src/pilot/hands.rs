@@ -23,7 +23,6 @@ impl Pilot {
             left: self.stick == Some(Side::Left),
             right: self.stick == Some(Side::Right),
             flap: beats.then_some(flap),
-            chord: false,
             dart: self.course.dart.take(),
         }
     }
@@ -114,7 +113,7 @@ impl Pilot {
         if self.course.purpose == Purpose::Uppercut {
             // No rhythm to keep: the wings beat the moment they can, and only a
             // straight beat stops the drift that would spoil it.
-            self.beats_in = player.flap_cooldown;
+            self.beats_in = FLAP_COOLDOWN - player.since_beat;
             wanted |= !player.body.rises_straight_up();
         }
         self.beats_in -= 1;

@@ -1,7 +1,7 @@
 //! What the pilot sees: the tower read as a player reads the screen, in whole
 //! pixels, on a world that wraps every 256.
 use crate::sim::State;
-use crate::sim::rules::{BIRD, PIXEL, WORLD_WIDTH};
+use crate::sim::rules::{BIRD, BIRD_MIDDLE_Y, PIXEL, WORLD_WIDTH};
 use crate::sim::state::{Body, Platform, Side};
 use crate::sim::tower::{CEILING_Y, GOLD_RING, GROUND};
 
@@ -13,12 +13,11 @@ pub(super) struct Spot {
     pub y: i64,
 }
 
-/// The middle of a bird, from the corner its body is placed by; and from there,
-/// how far it is up to its head and down to its feet.
+/// The middle of a bird, across from the corner its body is placed by; and from
+/// its middle, how far it is up to its head and down to its feet.
 const MIDDLE_X: i64 = (BIRD.left + BIRD.right) / 2;
-const MIDDLE_Y: i64 = (BIRD.top + BIRD.bottom) / 2;
-const HEAD_PX: i64 = MIDDLE_Y - BIRD.top;
-const FEET_PX: i64 = BIRD.bottom - MIDDLE_Y;
+const HEAD_PX: i64 = BIRD_MIDDLE_Y - BIRD.top;
+const FEET_PX: i64 = BIRD.bottom - BIRD_MIDDLE_Y;
 /// What a pixel of flying costs: across is cheap, height is not.
 const ACROSS_COST: i64 = 2;
 const HEIGHT_COST: i64 = 3;
@@ -27,7 +26,7 @@ impl Spot {
     pub fn of(body: &Body) -> Spot {
         Spot {
             x: body.x.div_euclid(PIXEL) + MIDDLE_X,
-            y: body.y.div_euclid(PIXEL) + MIDDLE_Y,
+            y: body.y.div_euclid(PIXEL) + BIRD_MIDDLE_Y,
         }
     }
 
@@ -63,10 +62,9 @@ impl Spot {
 /// one that takes the least flying.
 pub(super) fn next_ring(state: &State, me: Spot) -> Spot {
     let spot = |[x, y]: [i64; 2]| Spot { x, y };
-    let taken = |ring: usize| state.climb.ring_mask & (1 << ring) != 0;
     let rings = state.rules().rings.iter().enumerate();
     rings
-        .filter(|(ring, _)| !taken(*ring))
+        .filter(|(ring, _)| !state.climb.has_ring(*ring))
         .map(|(_, centre)| spot(*centre))
         .min_by_key(|ring| me.effort(*ring))
         .unwrap_or(spot(GOLD_RING))

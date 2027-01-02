@@ -27,10 +27,8 @@ pub struct Grace {
     /// A second wing joins one that is still down if it comes within this many
     /// milliseconds of it.
     pub chord_ms: f64,
-    /// A beat that has flown by then is straightened in the air, at once. (Once
-    /// the bird's wings have rested, which takes seven ticks, the rules make
-    /// that a straight beat of its own.) Without this, the second wing waits
-    /// until the bird can flap again.
+    /// A beat that has flown by then is straightened in the air, at once.
+    /// Without this, the second wing waits until the bird can flap again.
     pub in_the_air: bool,
     /// Ticks in which a wing that is left down of two does not steer.
     pub lift_ticks: u32,

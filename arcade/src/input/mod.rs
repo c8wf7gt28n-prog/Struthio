@@ -53,7 +53,7 @@
 //! controls.hear(&key("ArrowLeft"), 1000.0);
 //! controls.hear(&key("ArrowRight"), 1040.0);
 //! let input = controls.tick(Bird { can_flap: true, facing: Side::Right });
-//! assert_eq!((input.flap, input.chord), (Some(Flap::Straight), true));
+//! assert_eq!(input.flap, Some(Flap::Straight));
 //! assert_eq!(controls.device(), Device::Keys);
 //! ```
 mod beats;
@@ -67,7 +67,7 @@ mod wings;
 use std::collections::BTreeMap;
 
 use crate::host::Signal;
-use crate::sim::state::{Shell, Side};
+use crate::sim::state::{Flap, Shell, Side};
 use crate::sim::{Input, State};
 use beats::Beats;
 use fingers::Finger;
@@ -133,8 +133,7 @@ impl Bird {
     /// would take a beat one tick sooner.
     pub fn of(state: &State) -> Bird {
         let player = &state.player;
-        let ready =
-            player.flap_cooldown == 0 && player.wing > 0 && player.active();
+        let ready = player.can_beat() && player.active();
         Bird {
             can_flap: state.shell != Shell::Play || ready,
             facing: Side::of(player.facing),
@@ -271,21 +270,18 @@ impl Controls {
     }
 
     /// The input for the next tick of the rules. Call it once for every tick
-    /// flown; on a menu there is none. The flap it carries is never
-    /// `Flap::Plain`: that kind belongs to recordings that say nothing of
-    /// wings.
+    /// flown; on a menu there is none.
     pub fn tick(&mut self, bird: Bird) -> Input {
         if self.mode == Mode::Menu {
             return Input::default();
         }
         let beat = self.beats.next_flap(bird.can_flap);
-        let late_wing = beat.is_some_and(|beat| beat.late);
+        let late_wing = beat == Some(Flap::Late);
         let towards = self.thumbs.steer(self.held(), bird.facing, late_wing);
         Input {
             left: towards == Some(Side::Left),
             right: towards == Some(Side::Right),
-            flap: beat.map(|beat| beat.wings.flap()),
-            chord: beat.is_some_and(|beat| beat.wings == Wings::Both),
+            flap: beat,
             dart: self.beats.next_dart(bird.facing),
         }
     }
@@ -352,7 +348,7 @@ impl Controls {
 mod tests {
     use super::*;
     use crate::host::{Phase, Tool};
-    use crate::sim::state::Flap;
+    use crate::sim::rules::{FLAP_COOLDOWN, SHIMMER};
 
     const ON_LEFT: [f32; 2] = [100.0, 1000.0];
     const ON_RIGHT: [f32; 2] = [600.0, 1000.0];
@@ -662,20 +658,10 @@ mod tests {
                 controls.hear(&key(code, true), at_ms);
                 controls.hear(&key(code, false), at_ms);
             }
-            [(); 3].map(|()| {
-                let input = controls.tick(BIRD);
-                (input.flap, input.chord)
-            })
+            [(); 3].map(|()| controls.tick(BIRD).flap)
         };
-        let nothing = (None, false);
-        assert_eq!(
-            flown(100.0),
-            [(Some(Flap::Straight), true), nothing, nothing]
-        );
-        assert_eq!(
-            flown(100.5),
-            [(Some(Flap::Left), false), (Some(Flap::Right), false), nothing]
-        );
+        assert_eq!(flown(100.0), [Some(Flap::Straight), None, None]);
+        assert_eq!(flown(100.5), [Some(Flap::Left), Some(Flap::Right), None]);
     }
 
     #[test]
@@ -696,22 +682,6 @@ mod tests {
     }
 
     #[test]
-    fn the_controls_never_send_a_plain_flap() {
-        let mut controls = flying();
-        let presses = [
-            key("KeyA", true),
-            key("Space", true),
-            finger(1, Phase::Down, ON_RIGHT),
-            pad(1),
-        ];
-        hear(&mut controls, &presses);
-        let flaps: Vec<Flap> =
-            (0..4).filter_map(|_| controls.tick(BIRD).flap).collect();
-        assert_eq!(flaps.len(), 4);
-        assert!(!flaps.contains(&Flap::Plain));
-    }
-
-    #[test]
     fn the_bird_can_flap_when_its_wings_are_rested_and_it_is_in_sight() {
         let mut state = State::new(7);
         state.shell = Shell::Play;
@@ -721,13 +691,13 @@ mod tests {
         );
         state.player.facing = -1;
         assert_eq!(Bird::of(&state).facing, Side::Left);
-        state.player.flap_cooldown = 1;
+        state.player.since_beat = FLAP_COOLDOWN - 1;
         assert!(!Bird::of(&state).can_flap, "its wings are still coming down");
-        state.player.flap_cooldown = 0;
+        state.player.since_beat = FLAP_COOLDOWN;
         state.player.wing = 0;
         assert!(!Bird::of(&state).can_flap, "it is out of breath");
         state.player.wing = 1;
-        state.player.invulnerable = crate::sim::rules::SHIMMER;
+        state.player.invulnerable = SHIMMER;
         assert!(
             Bird::of(&state).can_flap,
             "it has just shimmered back into sight"

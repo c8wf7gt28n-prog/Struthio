@@ -100,9 +100,9 @@ published practice:
   drift) always wins a contact with a rival, whatever the heights. The bird
   stands upright in the air only while that holds.
 - **Two thumbs, one flap:** nobody's thumbs land together to the tick. If the
-  second comes up to a tenth of a second late, the flap is straightened in the
-  air at once, and up to 0.16 s late it still lifts you straight up. When they
-  lift unevenly, the slower thumb does not steer for a tenth of a second.
+  second comes up to 0.16 s late, it straightens the flap in the air at once, and
+  the two cost one breath. When they lift unevenly, the slower thumb does not
+  steer for a tenth of a second.
 - **Joust grace:** a rival up to 2.5 px higher only bounces you.
 - **Corner correction:** clipping an island's underside by up to 4 px slides
   you round the edge instead of bonking.
@@ -124,7 +124,7 @@ You start with 11 Joust Marks (lives), the maximum.
     art                      the paintings, built into the game
     assets                   what the page itself loads: the music, the icons
     ../docs                  the page and all it needs once more, for GitHub Pages
-    tests                    tests/golden holds what version 1.9.0 did, and this game is held to it
+    tests                    tests/golden holds what the game did when it was put on record
     app                      the game as an app; app/src/lib.rs says what each module is
     examples                 pictures, sounds and timings of single parts
     tools                    build, serve, measure

@@ -57,7 +57,8 @@ fn of_the_player(state: &State, hurt: bool) -> Glimpse {
         body,
         facing,
         grounded: player.grounded.is_some(),
-        beat: begun(tick, player.flap_cooldown, FLAP_COOLDOWN),
+        beat: (player.since_beat < FLAP_COOLDOWN)
+            .then(|| tick - player.since_beat),
         landed: (stood > 0).then(|| tick - stood + 1),
         landing_gap: landing_gap(&body, &state.platforms),
         jousting: mounted(state)

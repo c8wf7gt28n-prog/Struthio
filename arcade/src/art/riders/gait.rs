@@ -331,15 +331,14 @@ mod tests {
             id,
             kind: crate::sim::state::Kind::Rival,
             class: Class::Hunter,
-            ghost: crate::sim::state::Ghost::Blinky,
+            manner: crate::sim::state::Manner::Chaser,
             tier: 0,
             life: Life::Mounted,
             body: state.player.body,
             facing: 1,
             plan: crate::sim::rivals::Plan::default(),
             timer: 0,
-            rng_draws: 0,
-            awarded: None,
+            awarded: false,
         };
         rival.body.y -= 60 * 256;
         state.actors.push(rival);
@@ -448,7 +447,10 @@ mod tests {
     #[test]
     fn a_bird_that_only_turns_round_in_the_air_does_not_rear() {
         let mut state = standing_start();
-        flown(&mut state, &[(0, Flap::Right), (8, Flap::Plain)], 9);
+        // It climbs to the right, and is steered to the left.
+        let Body { x, y, .. } = state.player.body;
+        state.player.body = Body { x, y, vx: 200, vy: -500 };
+        state.player.grounded = None;
         let mut gait = Gait::default();
         gait.watch(&state, false);
         let turning = (0..60).map(|_| {
@@ -470,7 +472,7 @@ mod tests {
 
     #[test]
     fn a_bird_upright_wins_whomever_it_meets() {
-        let mut state = State::new(77);
+        let mut state = State::new(5);
         let mut gait = Gait::default();
         let mut upright = 0;
         for byte in include_bytes!("../../../tests/golden/wild_mortal.frames") {

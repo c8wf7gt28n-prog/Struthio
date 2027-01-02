@@ -35,8 +35,10 @@ pub const WALL_BOUNCE_PERCENT: i64 = -45;
 pub const ONE_WING_PERCENT: i64 = 82;
 /// ...and throws the bird this much to its side.
 pub const ONE_WING_PUSH: i64 = 210;
-/// A second wing just behind the first adds this much lift, and takes the push
-/// away.
+/// The second wing belongs to the beat of the first until this many ticks have
+/// gone by. (The controls let it come 160 ms late: ten ticks at the most.)
+pub const LATE_WING_WINDOW: i64 = 11;
+/// It adds this much lift, and takes the push away.
 pub const LATE_WING_LIFT: i64 = 96;
 
 // The dart: a dive at the nearest rival below and ahead.
@@ -121,3 +123,6 @@ pub struct Bounds {
 pub const BIRD: Bounds = Bounds { left: 8, right: 21, top: 14, bottom: 25 };
 pub const RIDER: Bounds = Bounds { left: 11, right: 17, top: 15, bottom: 25 };
 pub const EGG: Bounds = Bounds { left: 11, right: 18, top: 17, bottom: 25 };
+
+/// How far below that corner the middle of a bird is, in whole pixels.
+pub const BIRD_MIDDLE_Y: i64 = (BIRD.top + BIRD.bottom) / 2;

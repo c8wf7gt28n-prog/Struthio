@@ -2,7 +2,7 @@
 //! to keep anywhere text is kept. This one takes a ring in three seconds:
 //!
 //! ```text
-//! FLIGHT1.1.200.500.1.R.o189Qxaa9.bebfd571fb6f736d
+//! FLIGHT2.1.200.500.1.R.k189mxaa9.e4c57dd01a661990
 //! ```
 //!
 //! Eight fields: the form's name and version, the seed, the ticks flown, the
@@ -12,11 +12,13 @@
 //! The inputs are written in letters. A letter stands for what the wings did in
 //! a tick, and a number after it says how many ticks in a row they did it. The
 //! letter is one of twenty, `a` to `t`: which sides were held (neither, left,
-//! right, both) and whether a wing beat (none, plain, left, right, straight).
-//! It is a capital when both wings beat together, and it follows an `x` for a
-//! dart to the left or a `y` for a dart to the right. The flight above holds
-//! and beats to the right for 189 ticks, beats both wings, darts to the left,
-//! and does nothing for nine.
+//! right, both) and how the wings beat (not at all, left, right, straight, or
+//! the second wing late). It follows an `x` for a dart to the left or a `y` for
+//! a dart to the right. The flight above holds and beats to the right for 189
+//! ticks, beats both wings, darts to the left, and does nothing for nine.
+//!
+//! A flight is no more than its inputs, and by other rules they lead somewhere
+//! else. So when the rules change, the version does.
 //!
 //! Every flight has exactly one text, and reading is strict: text that is not
 //! exactly what `Flight::to_text` writes is damaged.
@@ -29,7 +31,7 @@ use std::fmt;
 use std::str::{Chars, FromStr};
 
 /// The form's name and its version.
-const FORM: &str = "FLIGHT1";
+const FORM: &str = "FLIGHT2";
 /// What every version of the form begins with.
 const FORM_NAME: &str = "FLIGHT";
 const RANKED: &str = "R";
@@ -53,7 +55,7 @@ pub fn read(text: &str) -> Result<Verification, Damage> {
         return Err(Damage::NotAFlight);
     }
     if text.split('.').next() != Some(FORM) {
-        return Err(Damage::UnknownVersion);
+        return Err(Damage::OtherVersion);
     }
     let (text, check) = text.rsplit_once('.').ok_or(Damage::Check)?;
     if check != check_of(text) {
@@ -83,8 +85,8 @@ pub fn read(text: &str) -> Result<Verification, Damage> {
 pub enum Damage {
     /// It is not a flight's text at all.
     NotAFlight,
-    /// It is a flight written by a later version of the game.
-    UnknownVersion,
+    /// It is a flight written by another version of the game.
+    OtherVersion,
     /// It was cut short or changed since it was written.
     Check,
     /// Its seed, ticks, score, round or rank is not written as a flight's is.
@@ -98,8 +100,8 @@ impl fmt::Display for Damage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Damage::NotAFlight => "this is not a flight",
-            Damage::UnknownVersion => {
-                "this flight was written by a later version of the game"
+            Damage::OtherVersion => {
+                "this flight was written by another version of the game"
             }
             Damage::Check => "this flight was cut short or changed",
             Damage::Summary => "this flight's summary is not well formed",
@@ -190,10 +192,10 @@ const DART_RIGHT: char = 'y';
 const LETTERS: &str = "abcdefghijklmnopqrst";
 const BEATS: [Option<Flap>; 5] = [
     None,
-    Some(Flap::Plain),
     Some(Flap::Left),
     Some(Flap::Right),
     Some(Flap::Straight),
+    Some(Flap::Late),
 ];
 /// Neither side, left, right, both.
 const HOLDS: usize = 4;
@@ -205,19 +207,17 @@ fn letter_of(input: &Input) -> char {
         .position(|beat| *beat == input.flap)
         .expect("every kind of beat is in the table");
     let hold = usize::from(input.left) + 2 * usize::from(input.right);
-    let letter = char::from(LETTERS.as_bytes()[HOLDS * beat + hold]);
-    if input.chord { letter.to_ascii_uppercase() } else { letter }
+    char::from(LETTERS.as_bytes()[HOLDS * beat + hold])
 }
 
 /// The tick a letter stands for.
 fn input_of(letter: char, dart: Option<Side>) -> Option<Input> {
-    let place = LETTERS.find(letter.to_ascii_lowercase())?;
+    let place = LETTERS.find(letter)?;
     let (beat, hold) = (place / HOLDS, place % HOLDS);
     Some(Input {
         left: hold % 2 == 1,
         right: hold / 2 == 1,
         flap: BEATS[beat],
-        chord: letter.is_ascii_uppercase(),
         dart,
     })
 }
@@ -237,24 +237,20 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for input in all_inputs() {
             let letter = letter_of(&input);
-            assert!(
-                letter.is_ascii_alphabetic()
-                    && ![DART_LEFT, DART_RIGHT]
-                        .contains(&letter.to_ascii_lowercase())
-            );
+            assert!(![DART_LEFT, DART_RIGHT].contains(&letter));
             assert_eq!(input_of(letter, input.dart), Some(input));
             seen.insert((letter, input.dart.map(Side::sign)));
         }
         assert_eq!(
             seen.len(),
-            120,
-            "four holds, five beats, with or without a chord, three darts"
+            60,
+            "four holds, five ways to beat, three darts"
         );
     }
 
     #[test]
     fn the_text_in_this_module_s_notes_is_a_flight() {
-        let read = read("FLIGHT1.1.200.500.1.R.o189Qxaa9.bebfd571fb6f736d")
+        let read = read("FLIGHT2.1.200.500.1.R.k189mxaa9.e4c57dd01a661990")
             .expect("undamaged");
         assert_eq!(read.seed(), 1);
         assert_eq!(
@@ -262,11 +258,8 @@ mod tests {
             Summary { score: 500, round: 1, ranked: true }
         );
         assert_eq!(read.inputs().len(), 200);
-        let both_wings = Input {
-            flap: Some(Flap::Straight),
-            chord: true,
-            ..Input::default()
-        };
+        let both_wings =
+            Input { flap: Some(Flap::Straight), ..Input::default() };
         assert_eq!(read.inputs().nth(189), Some(both_wings));
         assert!(matches!(read.fly(200), Proof::Trusted(_)));
     }
@@ -274,7 +267,7 @@ mod tests {
     #[test]
     fn a_flight_is_written_in_letters_digits_and_dots() {
         let text = flown(5, 3000).1.flight().expect("whole").to_text();
-        assert!(text.starts_with("FLIGHT1.5.3000."));
+        assert!(text.starts_with("FLIGHT2.5.3000."));
         assert!(
             text.bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.')
@@ -297,7 +290,6 @@ mod tests {
         let mut inputs = vec![Input::default().to_byte(); 36_000];
         inputs[100] = Input {
             flap: Some(Flap::Straight),
-            chord: true,
             dart: Some(Side::Right),
             ..Input::default()
         }
@@ -306,7 +298,7 @@ mod tests {
         let flight = Flight { seed: 1, inputs, summary };
         let text = flight.to_text();
         assert!(
-            text.starts_with("FLIGHT1.1.36000.0.1.P.a100yQa35899."),
+            text.starts_with("FLIGHT2.1.36000.0.1.P.a100yma35899."),
             "{text}"
         );
         assert!(read(&text).expect("undamaged").inputs().eq(flight.inputs()));
@@ -321,25 +313,25 @@ mod tests {
 
     #[test]
     fn a_well_checked_text_must_still_be_written_the_one_way() {
-        assert!(read(&forged("FLIGHT1.7.5.0.1.R", "a5")).is_ok());
+        assert!(read(&forged("FLIGHT2.7.5.0.1.R", "a5")).is_ok());
         for inputs in [
             "a2a3", "a05", "a1b4", "a4", "a6", "a5b", "5a", "u5", "xa2xa3",
             "x", "a5x", "é5", "a+5", "",
         ] {
             assert_eq!(
-                read(&forged("FLIGHT1.7.5.0.1.R", inputs)).err(),
+                read(&forged("FLIGHT2.7.5.0.1.R", inputs)).err(),
                 Some(Damage::Inputs),
                 "{inputs}"
             );
         }
         for summary in [
-            "FLIGHT1.07.5.0.1.R",
-            "FLIGHT1.4294967296.5.0.1.R",
-            "FLIGHT1.7.5.-1.1.R",
-            "FLIGHT1.7.5.0.0.R",
-            "FLIGHT1.7.5.0.1.r",
-            "FLIGHT1.7.+5.0.1.R",
-            "FLIGHT1.7.5.0.1234567890123456789.R",
+            "FLIGHT2.07.5.0.1.R",
+            "FLIGHT2.4294967296.5.0.1.R",
+            "FLIGHT2.7.5.-1.1.R",
+            "FLIGHT2.7.5.0.0.R",
+            "FLIGHT2.7.5.0.1.r",
+            "FLIGHT2.7.+5.0.1.R",
+            "FLIGHT2.7.5.0.1234567890123456789.R",
         ] {
             assert_eq!(
                 read(&forged(summary, "a5")).err(),
@@ -354,14 +346,14 @@ mod tests {
         let ticks = LONGEST_FLIGHT_TICKS + 1;
         assert_eq!(
             read(&forged(
-                &format!("FLIGHT1.7.{ticks}.0.1.R"),
+                &format!("FLIGHT2.7.{ticks}.0.1.R"),
                 &format!("a{ticks}")
             ))
             .err(),
             Some(Damage::Summary)
         );
         assert_eq!(
-            read(&forged("FLIGHT1.7.5.0.1.R", "a999999999999999999")).err(),
+            read(&forged("FLIGHT2.7.5.0.1.R", "a999999999999999999")).err(),
             Some(Damage::Inputs)
         );
     }
@@ -371,15 +363,15 @@ mod tests {
         assert_eq!(read("").err(), Some(Damage::NotAFlight));
         assert_eq!(read("{\"score\":12}").err(), Some(Damage::NotAFlight));
         assert_eq!(
-            read(&forged("FLIGHT2.7.5.0.1.R", "a5")).err(),
-            Some(Damage::UnknownVersion)
+            read(&forged("FLIGHT1.7.5.0.1.R", "a5")).err(),
+            Some(Damage::OtherVersion)
         );
         assert_eq!(
-            read("FLIGHT1.7.5.0.1.R.a5.0000000000000000").err(),
+            read("FLIGHT2.7.5.0.1.R.a5.0000000000000000").err(),
             Some(Damage::Check)
         );
         assert_eq!(
-            read(&forged("FLIGHT1.7.5.0.1.R", "a5.")).err(),
+            read(&forged("FLIGHT2.7.5.0.1.R", "a5.")).err(),
             Some(Damage::Check),
             "a field too many"
         );

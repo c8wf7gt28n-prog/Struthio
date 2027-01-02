@@ -3,7 +3,7 @@
 //! the player. First a contact of each sort, then the same contact over a
 //! whole grid of speeds and heights, which must end as it did in the old game
 //! (`golden/joust.txt`).
-use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
+use struthio::sim::state::{Actor, Body, Class, Kind, Life, Manner};
 use struthio::sim::{Event, Input, State, step};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -15,9 +15,9 @@ enum Outcome {
     Nothing,
 }
 
-/// The player at (120, 100) px moving at `vx`, `vy` subpixels a tick meets a
-/// rival `rival_above_px` higher, climbing or falling as fast.
-fn contact(vx: i64, vy: i64, rival_above_px: i64) -> Outcome {
+/// The player at (120, 100) px moving at `vx`, `vy` subpixels a tick meets
+/// rivals so many pixels higher, climbing or falling as fast.
+fn meet(vx: i64, vy: i64, rivals_above_px: &[i64]) -> Vec<Event> {
     let mut state = State::new(9);
     for _ in 0..5 {
         step(&mut state, &Input::default());
@@ -25,25 +25,29 @@ fn contact(vx: i64, vy: i64, rival_above_px: i64) -> Outcome {
     state.player.body = Body { x: 120 * 256, y: 100 * 256, vx, vy };
     state.player.grounded = None;
     state.player.invulnerable = 0;
-    state.actors = vec![Actor {
-        id: 99,
+    let rival = |(number, above): (usize, &i64)| Actor {
+        id: 99 + number as i64,
         kind: Kind::Rival,
         class: Class::Hunter,
-        ghost: Ghost::Blinky,
+        manner: Manner::Chaser,
         tier: 1,
         life: Life::Mounted,
-        body: Body { x: 120 * 256, y: (100 - rival_above_px) * 256, vx: 0, vy },
+        body: Body { x: 120 * 256, y: (100 - above) * 256, vx: 0, vy },
         facing: -1,
         plan: struthio::sim::rivals::Plan::default(),
         timer: 0,
-        rng_draws: 0,
-        awarded: Some(false),
-    }];
-    let events = step(&mut state, &Input::default());
+        awarded: false,
+    };
+    state.actors = rivals_above_px.iter().enumerate().map(rival).collect();
+    step(&mut state, &Input::default())
+}
+
+fn contact(vx: i64, vy: i64, rival_above_px: i64) -> Outcome {
+    let events = meet(vx, vy, &[rival_above_px]);
     let saw = |wanted: fn(&Event) -> bool| events.iter().any(wanted);
     if saw(|event| matches!(event, Event::JoustWin { .. })) {
         Outcome::Win
-    } else if saw(|event| matches!(event, Event::PlayerDeath(_))) {
+    } else if saw(|event| matches!(event, Event::PlayerDeath { .. })) {
         Outcome::Lose
     } else if saw(|event| matches!(event, Event::JoustClash { .. })) {
         Outcome::Clash
@@ -61,6 +65,19 @@ fn rising_straight_up_beats_a_rival_six_pixels_higher() {
 fn rising_straight_up_beats_a_rival_nine_pixels_higher_with_the_boxes_just_touching()
  {
     assert_eq!(contact(0, -400, 9), Outcome::Win);
+}
+
+#[test]
+fn rising_straight_up_beats_everybody_it_meets_in_one_tick() {
+    for first in -9..=9 {
+        for second in -9..=9 {
+            let events = meet(0, -400, &[first, second]);
+            let wins = events
+                .iter()
+                .filter(|event| matches!(event, Event::JoustWin { .. }));
+            assert_eq!(wins.count(), 2, "{first} and {second} px higher");
+        }
+    }
 }
 
 #[test]

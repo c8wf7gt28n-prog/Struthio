@@ -2,18 +2,18 @@
 //! and every ring of every round, and the gold ring, can be flown through.
 //! From every island, from three places on it, a bank of 108 flap programs is
 //! flown through the real physics (`sim::fly_player`), with the islands where
-//! they are 0, 85, 170 and 255 ticks into a run. What is found must also be
-//! exactly what the old game's physics found (`golden/layout.txt`).
+//! they are 0, 85, 170 and 255 ticks into a run. What is found, and with how few
+//! flaps, is on record in `golden/layout.txt`.
+mod record;
+
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 use struthio::sim::physics::Area;
-use struthio::sim::rules::{BIRD, FLAP_COOLDOWN};
+use struthio::sim::rules::BIRD;
 use struthio::sim::state::{Flap, Platform, Player};
-
 use struthio::sim::tower::{
     GOLD_RING, GROUND, ISLAND_COUNT, ISLANDS, RING_RADIUS, RING_SETS,
 };
-
 use struthio::sim::{Input, State, fly_player};
 
 /// The islands move, so the tower is surveyed at several points of their
@@ -104,7 +104,7 @@ impl Survey {
                 },
             );
             let player = &state.player;
-            flaps += usize::from(player.flap_cooldown == FLAP_COOLDOWN);
+            flaps += usize::from(player.since_beat == 0);
             let bird = Area::of(player.body.x, player.body.y, &BIRD);
             for (name, centre) in rings {
                 if bird.centred_within(*centre, RING_RADIUS) {
@@ -143,24 +143,18 @@ impl Survey {
         reached
     }
 
-    /// The survey as the old game's physics made it.
-    fn of_the_old_game(tick: i64) -> Survey {
-        let all = include_str!("golden/layout.txt");
-        let lines = all
-            .lines()
-            .skip_while(|line| *line != format!("at {tick}"))
-            .skip(1);
-        let mut survey = Survey::default();
-        for line in lines.take_while(|line| !line.starts_with("at ")) {
-            let words: Vec<&str> = line.split(' ').collect();
-            let number =
-                |i: usize| words[i].parse::<usize>().expect("a whole number");
-            match words[0] {
-                "hop" => survey.hops.insert((number(1), number(2)), number(3)),
-                _ => survey.rings.insert(words[1].to_string(), number(2)),
-            };
-        }
-        survey
+    /// A line for each hop and each ring: from where to where, or which, and
+    /// the fewest flaps.
+    fn to_text(&self) -> String {
+        let hops = self
+            .hops
+            .iter()
+            .map(|((from, to), flaps)| format!("hop {from} {to} {flaps}\n"));
+        let rings = self
+            .rings
+            .iter()
+            .map(|(name, flaps)| format!("ring {name} {flaps}\n"));
+        hops.chain(rings).collect()
     }
 }
 
@@ -230,20 +224,9 @@ fn every_ring_and_the_gold_ring_can_be_flown_through() {
 }
 
 #[test]
-fn the_flights_are_the_flights_the_old_game_flew() {
-    for (tick, survey) in SURVEYS.iter() {
-        let old = Survey::of_the_old_game(*tick);
-        assert!(
-            !old.hops.is_empty() && !old.rings.is_empty(),
-            "the old survey at tick {tick} is on record"
-        );
-        assert_eq!(
-            survey.hops, old.hops,
-            "hops, with the islands where they are at tick {tick}"
-        );
-        assert_eq!(
-            survey.rings, old.rings,
-            "rings, with the islands where they are at tick {tick}"
-        );
-    }
+fn no_island_and_no_ring_is_farther_than_it_was() {
+    let surveys = SURVEYS
+        .iter()
+        .map(|(tick, survey)| format!("at {tick}\n{}", survey.to_text()));
+    record::hold("layout.txt", &surveys.collect::<String>());
 }

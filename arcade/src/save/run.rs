@@ -1,7 +1,6 @@
-//! The run in progress as stored text, in exactly the old game's form: a
-//! record of four fields, where `payload` is the whole state of the run and
-//! `checksum` is the SHA-256 of the record in canonical JSON with the
-//! checksum itself set to sixty-four zeros.
+//! The run in progress as stored text: a record of four fields, where `payload`
+//! is the whole state of the run and `checksum` is the SHA-256 of the record in
+//! canonical JSON with the checksum itself set to sixty-four zeros.
 //!
 //! `read` takes nothing on trust. Text that is not a record, a record of
 //! another format, a state the rules could not have reached and a record whose
@@ -30,15 +29,16 @@ pub const FORMAT_VERSION: i64 = 1;
 /// A SHA-256 in hexadecimal.
 const CHECKSUM_DIGITS: usize = 64;
 
-/// Why stored text was not taken for a run. The old game gave the same
-/// reasons, and looked for them in the same order.
+/// Why stored text was not taken for a run, in the order in which it is looked
+/// at.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Rejected {
     /// Not JSON, or not a record at all: a write cut short looks like this.
     Parse,
     /// Somebody else's record, or one from a version not yet written.
     UnknownFormat,
-    /// Not a state the rules could have left behind.
+    /// Not a state the rules could have left behind, or one that other rules
+    /// left.
     Schema,
     /// Changed since it was written.
     Checksum,
@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn a_save_is_the_old_games_record() {
+    fn a_save_is_a_record_of_four_fields() {
         let text = write(&State::new(1));
         assert!(text.starts_with(r#"{"format":"struthio-arcade-save","version":1,"payload":{"actors":[],"player":{"#));
         let record = Json::read(&text).unwrap();
@@ -155,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn each_refusal_gives_the_old_games_reason() {
+    fn each_refusal_gives_its_reason() {
         let state = flown(5, 700);
         let text = write(&state);
         assert_eq!(read("not json"), Err(Rejected::Parse));
@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(
             read("[1]"),
             Err(Rejected::UnknownFormat),
-            "to the old game a list was an object of no format"
+            "a list is an object of no format"
         );
         assert_eq!(read(&text[..text.len() / 2]), Err(Rejected::Parse));
         assert_eq!(
@@ -237,7 +237,7 @@ mod tests {
             ("\"score\":0", "\"score\":9007199254740991"),
             ("\"lifeBands\":0", "\"lifeBands\":2"),
             ("\"lifeBands\":0", "\"lifeBands\":9007199254740991"),
-            ("\"version\":1", "\"version\":2"),
+            ("\"version\":2", "\"version\":1"),
             ("\"sim\":{", "\"sim\":{\"cheat\":true,"),
             ("\"actors\":[", "\"stranger\":0,\"actors\":["),
         ];
@@ -265,20 +265,5 @@ mod tests {
             state.actors = crowd(&state, ids);
             assert_eq!(read(&write(&state)), Err(Rejected::Schema));
         }
-    }
-
-    #[test]
-    fn a_save_from_before_the_newer_fields_is_read_with_their_defaults() {
-        let state = flown(5, 700);
-        assert_eq!(
-            read(&forged(&state, "\"mercy\":0,", "")),
-            Ok(state.clone())
-        );
-        let mut unawarded = state.clone();
-        unawarded.actors[0].awarded = None;
-        assert_eq!(
-            read(&forged(&state, "\"joustAwarded\":false,", "")),
-            Ok(unawarded)
-        );
     }
 }

@@ -314,7 +314,7 @@ mod tests {
     use super::*;
     use crate::host::Music;
     use crate::sim::event::Death;
-    use crate::sim::state::{Actor, Body, Class, Flap, Ghost, Kind, Life};
+    use crate::sim::state::{Actor, Body, Class, Flap, Kind, Life, Manner};
 
     /// One frame of a sixty-a-second clock.
     const FRAME_MS: f64 = 1000.0 / 60.0;
@@ -390,7 +390,7 @@ mod tests {
     #[test]
     fn fifty_flaps_in_one_tick_are_one_flap() {
         let mut director = directing_a_run();
-        director.hear(&[Event::Flap(Flap::Plain); 50], &state());
+        director.hear(&[Event::Flap(Flap::Straight); 50], &state());
         assert_eq!(played(&director.requests()), [Sound::Flap]);
     }
 
@@ -400,7 +400,7 @@ mod tests {
         let mut flaps = 0;
         for frame in 0..60 {
             director.clock(5000.0 + f64::from(frame) * FRAME_MS);
-            director.hear(&[Event::Flap(Flap::Plain)], &state());
+            director.hear(&[Event::Flap(Flap::Straight)], &state());
             flaps += played(&director.requests()).len();
         }
         assert_eq!(flaps, 10, "one flap every sixth frame of a second");
@@ -427,7 +427,10 @@ mod tests {
             director.hear(&[Event::Ring { order: 1, count: 1 }], &state());
         }
         director.requests();
-        director.hear(&[Event::PlayerDeath(Death::Lava)], &state());
+        director.hear(
+            &[Event::PlayerDeath { cause: Death::Lava, x: 0, y: 0 }],
+            &state(),
+        );
         assert_eq!(played(&director.requests()), [Sound::Death]);
     }
 
@@ -435,9 +438,9 @@ mod tests {
     fn the_most_important_cue_of_a_tick_is_played_first() {
         let mut director = directing_a_run();
         let events = [
-            Event::Flap(Flap::Plain),
+            Event::Flap(Flap::Straight),
             Event::EggTaken { actor: 3, chain: 1 },
-            Event::PlayerDeath(Death::Joust),
+            Event::PlayerDeath { cause: Death::Joust, x: 0, y: 0 },
         ];
         director.hear(&events, &state());
         assert_eq!(
@@ -557,7 +560,10 @@ mod tests {
     fn the_end_of_a_run_is_marked_on_the_beat_too() {
         let mut director = directing_a_run();
         director.music_at(FIRST_BEAT_MS + 300.0);
-        director.hear(&[Event::PlayerDeath(Death::Lava)], &state());
+        director.hear(
+            &[Event::PlayerDeath { cause: Death::Lava, x: 0, y: 0 }],
+            &state(),
+        );
         director.moment(Moment::GameOver);
         assert_eq!(played(&director.requests()), [Sound::Death]);
         director.clock(5000.0 + 12.0 * FRAME_MS);
@@ -687,7 +693,10 @@ mod tests {
         let mut director = directing_a_run();
         let mut fallen = state();
         fallen.player.invulnerable = i64::MAX;
-        director.hear(&[Event::PlayerDeath(Death::Joust)], &fallen);
+        director.hear(
+            &[Event::PlayerDeath { cause: Death::Joust, x: 0, y: 0 }],
+            &fallen,
+        );
         assert!(last_mix(&mut director).brightness < 1.0);
 
         director.clock(6000.0);
@@ -708,7 +717,10 @@ mod tests {
         let mut director = directing_a_run();
         let mut fallen = state();
         fallen.player.invulnerable = i64::MAX;
-        director.hear(&[Event::PlayerDeath(Death::Joust)], &fallen);
+        director.hear(
+            &[Event::PlayerDeath { cause: Death::Joust, x: 0, y: 0 }],
+            &fallen,
+        );
         director.moment(Moment::Pause);
         director.moment(Moment::Resume);
         assert_eq!(last_mix(&mut director).brightness, 0.45);
@@ -748,7 +760,10 @@ mod tests {
         let mut director = directing_a_run();
         director.set_sound_volume(Volume::SILENT);
         director.hear(
-            &[Event::Flap(Flap::Plain), Event::PlayerDeath(Death::Lava)],
+            &[
+                Event::Flap(Flap::Straight),
+                Event::PlayerDeath { cause: Death::Lava, x: 0, y: 0 },
+            ],
             &state(),
         );
         director.moment(Moment::Pause);
@@ -802,8 +817,10 @@ mod tests {
         let mut director = directing_a_run();
         let mut pan_of_a_flap_at = |x_px: i64, at_ms: f64| {
             director.clock(at_ms);
-            director
-                .hear(&[Event::Flap(Flap::Plain)], &state_with_player_at(x_px));
+            director.hear(
+                &[Event::Flap(Flap::Straight)],
+                &state_with_player_at(x_px),
+            );
             pans(&director.requests())[0]
         };
         let (left, middle, right) = (
@@ -824,17 +841,16 @@ mod tests {
             id: 9,
             kind: Kind::Egg,
             class: Class::Hunter,
-            ghost: Ghost::Inky,
+            manner: Manner::Mirror,
             tier: 1,
             life: Life::Hatching,
             body: Body { x: 230 * 256, y: 0, vx: 0, vy: 0 },
             facing: 1,
             plan: crate::sim::rivals::Plan::default(),
             timer: 0,
-            rng_draws: 0,
-            awarded: Some(false),
+            awarded: false,
         });
-        director.hear(&[Event::Hatch { actor: 9 }], &state);
+        director.hear(&[Event::Hatch { actor: 9, x: 230 * 256, y: 0 }], &state);
         assert!(pans(&director.requests())[0] > 0.4);
     }
 
@@ -888,7 +904,7 @@ mod tests {
     fn a_won_joust_has_a_thud_under_it_and_a_bigger_rival_rings_higher() {
         let mut director = directing_a_run();
         director.hear(
-            &[Event::JoustWin { rival: 2, class: Class::Bounder }],
+            &[Event::JoustWin { rival: 2, class: Class::Bounder, x: 0, y: 0 }],
             &state(),
         );
         let requests = director.requests();
@@ -897,7 +913,7 @@ mod tests {
 
         director.clock(6000.0);
         director.hear(
-            &[Event::JoustWin { rival: 3, class: Class::Shadow }],
+            &[Event::JoustWin { rival: 3, class: Class::Shadow, x: 0, y: 0 }],
             &state(),
         );
         let pitches = pitches(&director.requests());
@@ -963,11 +979,11 @@ mod tests {
             for frame in 0..240 {
                 director.clock(f64::from(frame) * FRAME_MS);
                 director.music_at(f64::from(frame) * FRAME_MS);
-                let mut events = vec![Event::Flap(Flap::Plain)];
+                let mut events = vec![Event::Flap(Flap::Straight)];
                 if frame % 50 == 7 {
                     events.extend([
                         Event::JoustClash { a: 0, b: 2 },
-                        Event::Hatch { actor: 2 },
+                        Event::Hatch { actor: 2, x: 0, y: 0 },
                     ]);
                 }
                 if frame == 100 {

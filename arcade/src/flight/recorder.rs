@@ -93,7 +93,7 @@ impl Recorder {
 fn is_big(event: &Event) -> bool {
     matches!(
         event,
-        Event::JoustWin { .. } | Event::PlayerDeath(_) | Event::GoldRing
+        Event::JoustWin { .. } | Event::PlayerDeath { .. } | Event::GoldRing
     )
 }
 

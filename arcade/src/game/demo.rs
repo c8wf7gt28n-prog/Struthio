@@ -117,10 +117,10 @@ fn press(held: &mut u32, pressed: bool) {
 fn uses(input: &Input, side: Side) -> bool {
     let steers = if side == Side::Left { input.left } else { input.right };
     let beats = match input.flap {
-        Some(Flap::Straight) => true,
+        Some(Flap::Straight | Flap::Late) => true,
         Some(Flap::Left) => side == Side::Left,
         Some(Flap::Right) => side == Side::Right,
-        Some(Flap::Plain) | None => false,
+        None => false,
     };
     steers || beats || input.dart == Some(side)
 }

@@ -5,14 +5,14 @@ use super::rivals::Plan;
 use super::rules::*;
 use super::tower::*;
 
-pub const VERSION: i64 = 1;
+/// Of the state as it is saved. A run saved by other rules is not taken up.
+pub const VERSION: i64 = 2;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct State {
     pub tick: i64,
     pub shell: Shell,
     pub next_actor_id: i64,
-    pub event_serial: i64,
     pub score: i64,
     pub lives: i64,
     pub rng: u32,
@@ -33,7 +33,6 @@ impl State {
             tick: 0,
             shell: Shell::Play,
             next_actor_id: 1,
-            event_serial: 0,
             score: 0,
             lives: START_LIVES,
             rng: super::rng::seed(seed),
@@ -86,6 +85,11 @@ impl Climb {
         }
     }
 
+    /// Whether this ring of the round is taken. The first is 0.
+    pub fn has_ring(&self, ring: usize) -> bool {
+        self.ring_mask >> ring & 1 == 1
+    }
+
     pub fn rings_taken(&self) -> i64 {
         i64::from((self.ring_mask & ALL_RINGS).count_ones())
     }
@@ -109,7 +113,8 @@ pub struct Player {
     pub grounded: Option<usize>,
     pub facing: i64,
     pub wing: i64,
-    pub flap_cooldown: i64,
+    /// Ticks since its last beat, counted as far as `LATE_WING_WINDOW`.
+    pub since_beat: i64,
     pub footing_ticks: i64,
     pub lava: Lava,
     pub lava_ticks: i64,
@@ -125,7 +130,7 @@ impl Player {
             grounded: None,
             facing: 1,
             wing: WING_MAX,
-            flap_cooldown: 0,
+            since_beat: LATE_WING_WINDOW,
             footing_ticks: 0,
             lava: Lava::Safe,
             lava_ticks: 0,
@@ -141,6 +146,11 @@ impl Player {
     pub fn active(&self) -> bool {
         self.invulnerable <= SHIMMER
     }
+
+    /// Its wings have rested from the last beat, and it has breath for another.
+    pub fn can_beat(&self) -> bool {
+        self.since_beat >= FLAP_COOLDOWN && self.wing > 0
+    }
 }
 
 /// The player's number among the riders. The rivals' begin at 1, so the player
@@ -153,7 +163,7 @@ pub struct Actor {
     pub id: i64,
     pub kind: Kind,
     pub class: Class,
-    pub ghost: Ghost,
+    pub manner: Manner,
     pub tier: i64,
     pub life: Life,
     pub body: Body,
@@ -163,18 +173,14 @@ pub struct Actor {
     /// Mounted, the ticks it has been in the saddle, as far as the stall.
     /// Otherwise the ticks left of this life.
     pub timer: i64,
-    pub rng_draws: i64,
-    /// It was already scored once. `None`: saved before this was kept.
-    pub awarded: Option<bool>,
+    /// It has been unseated before, and paid for.
+    pub awarded: bool,
 }
 
 impl Actor {
     /// A rival, or about to be one again: not a fallen rider or a resting egg.
     pub fn armed(&self) -> bool {
-        matches!(
-            self.life,
-            Life::Spawning | Life::Mounted | Life::Remounting | Life::Hatching
-        )
+        matches!(self.life, Life::Mounted | Life::Remounting | Life::Hatching)
     }
 
     pub fn area(&self) -> Area {
@@ -213,14 +219,12 @@ pub struct Input {
     pub left: bool,
     pub right: bool,
     pub flap: Option<Flap>,
-    /// The flap came from both wings together.
-    pub chord: bool,
     pub dart: Option<Side>,
 }
 
 impl Input {
     const FLAPS: [Flap; 4] =
-        [Flap::Plain, Flap::Left, Flap::Right, Flap::Straight];
+        [Flap::Left, Flap::Right, Flap::Straight, Flap::Late];
 
     /// Whether the player does anything at all.
     pub fn acts(&self) -> bool {
@@ -228,27 +232,26 @@ impl Input {
     }
 
     /// One tick in one byte, which is how flights are recorded: bit 0 left,
-    /// bit 1 right, bit 2 a wing beat and bits 3 to 4 its kind, bit 5 both
-    /// wings together, bit 6 a dart and bit 7 its side (set: right).
+    /// bit 1 right, bit 2 a wing beat and bits 3 to 4 its kind, bit 5 a dart
+    /// and bit 6 its side (set: right).
     pub fn to_byte(self) -> u8 {
         let held = u8::from(self.left) | u8::from(self.right) << 1;
         let flap = self.flap.map_or(0, |kind| 1 << 2 | (kind as u8) << 3);
         let to_right = |side| u8::from(side == Side::Right);
-        let dart = self.dart.map_or(0, |side| 1 << 6 | to_right(side) << 7);
-        held | flap | u8::from(self.chord) << 5 | dart
+        let dart = self.dart.map_or(0, |side| 1 << 5 | to_right(side) << 6);
+        held | flap | dart
     }
 
     /// The tick a recorded byte holds.
     pub fn from_byte(byte: u8) -> Input {
         let bit = |n: u8| byte >> n & 1 == 1;
         let kind = Input::FLAPS[usize::from(byte >> 3 & 3)];
-        let side = if bit(7) { Side::Right } else { Side::Left };
+        let side = if bit(6) { Side::Right } else { Side::Left };
         Input {
             left: bit(0),
             right: bit(1),
             flap: bit(2).then_some(kind),
-            chord: bit(5),
-            dart: bit(6).then_some(side),
+            dart: bit(5).then_some(side),
         }
     }
 }
@@ -277,23 +280,38 @@ macro_rules! named {
 
 named! {
     Shell {
-        Attract = "ATTRACT", Play = "PLAY", Pause = "PAUSE",
-        GameOver = "GAMEOVER",
+        Play = "PLAY", Pause = "PAUSE", GameOver = "GAMEOVER",
     }
     Lava { Safe = "SAFE", Sink = "SINK", Rescued = "RESCUED" }
     Kind { Rival = "RIVAL", Rider = "RIDER", Egg = "EGG" }
     Class { Bounder = "BOUNDER", Hunter = "HUNTER", Shadow = "SHADOW" }
-    /// How a rival chooses where to fly, after four famous ghosts.
-    Ghost { Blinky = "BLINKY", Pinky = "PINKY", Inky = "INKY", Clyde = "CLYDE" }
+    /// How a rival chooses where to fly. A chaser makes for the player, an
+    /// ambusher for where the player will be, and a mirror flies as the image of
+    /// the player; a shy one chases until it comes near.
+    Manner {
+        Chaser = "CHASER", Ambusher = "AMBUSHER", Mirror = "MIRROR",
+        Shy = "SHY",
+    }
     Life {
-        Spawning = "SPAWNING", Mounted = "MOUNTED", Dismounted = "DISMOUNTED",
-        Egg = "EGG", Hatching = "HATCHING", Remounting = "REMOUNTING",
+        Mounted = "MOUNTED", Dismounted = "DISMOUNTED", Egg = "EGG",
+        Hatching = "HATCHING", Remounting = "REMOUNTING",
     }
-    Side { Left = "LEFT", Right = "RIGHT" }
-    Flap {
-        Plain = "LEGACY", Left = "LEFT", Right = "RIGHT",
-        Straight = "STRAIGHT",
-    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+/// The wings of a beat: one of them, or both for straight up. A `Late` wing is
+/// the second of a beat that the first has begun.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Flap {
+    Left,
+    Right,
+    Straight,
+    Late,
 }
 
 impl Class {
@@ -307,20 +325,16 @@ impl Class {
     }
 }
 
-impl Ghost {
-    pub const ALL: [Ghost; 4] =
-        [Ghost::Blinky, Ghost::Pinky, Ghost::Inky, Ghost::Clyde];
+impl Manner {
+    pub const ALL: [Manner; 4] =
+        [Manner::Chaser, Manner::Ambusher, Manner::Mirror, Manner::Shy];
 }
 
 impl Life {
-    /// Whether the physics moves it. What is hatching stays where it lies.
+    /// Whether it flies, walks or falls. What is hatching lies still, and goes
+    /// only where its island takes it.
     pub fn moves(self) -> bool {
         matches!(self, Life::Mounted | Life::Dismounted | Life::Egg)
-    }
-
-    /// Whether it has lost its bird and not yet found another.
-    pub fn unseated(self) -> bool {
-        !matches!(self, Life::Spawning | Life::Mounted)
     }
 }
 
@@ -350,19 +364,13 @@ mod tests {
 
     #[test]
     fn every_input_survives_its_byte() {
-        let flaps = [
-            None,
-            Some(Flap::Plain),
-            Some(Flap::Left),
-            Some(Flap::Right),
-            Some(Flap::Straight),
-        ];
+        let flaps = Input::FLAPS.map(Some).into_iter().chain([None]);
         let darts = [None, Some(Side::Left), Some(Side::Right)];
-        for bits in 0..8u8 {
-            let [left, right, chord] = [0, 1, 2].map(|n| bits >> n & 1 == 1);
-            for flap in flaps {
+        for held in 0..4 {
+            let (left, right) = (held & 1 == 1, held & 2 == 2);
+            for flap in flaps.clone() {
                 for dart in darts {
-                    let input = Input { left, right, flap, chord, dart };
+                    let input = Input { left, right, flap, dart };
                     assert_eq!(Input::from_byte(input.to_byte()), input);
                 }
             }

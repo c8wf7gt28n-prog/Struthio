@@ -19,7 +19,7 @@ mod sparks;
 mod throwing;
 
 use super::shot::Shot;
-use crate::art::riders::{Feathers, Livery, PLAYERS_OWN};
+use crate::art::riders::{Feathers, PLAYERS_OWN};
 use crate::gfx::Surface;
 use crate::sim::State;
 use crate::sim::event::{Award, Event};
@@ -69,34 +69,33 @@ impl Effects {
 
     /// Takes in what happened in a tick of the run, which left it as `state`.
     pub fn take_in(&mut self, events: &[Event], state: &State) {
-        let cast = Cast::of(state, self.plumage);
+        let cast = Cast::of(state, events, self.plumage);
         let Cast { player, feet, .. } = cast;
         let above = cast.overhead(events);
-        // The points for a rival that is blasted come just before the blast.
-        let mut blasted = player.feathers;
         for event in events {
             match *event {
-                Event::Score { award: Award::Blast { class }, .. } => {
-                    blasted = Livery::of(class).feathers()
-                }
+                // These points rise where the rival was: they are told with the
+                // blast.
+                Event::Score { award: Award::Blast { .. }, .. } => {}
                 Event::Score { award, amount } => {
                     self.award(award, amount, above)
                 }
                 Event::Flap(flap) => self.wing_beat(flap, feet),
-                Event::FlapChord => self.wing_beat(Flap::Straight, feet),
                 Event::Dart(side) => self.dive(side, player.at),
-                Event::PlayerDeath(cause) => self.die(player, cause),
+                Event::PlayerDeath { cause, .. } => self.die(player, cause),
                 Event::Check { .. } => self.reach_refuge(feet),
                 Event::JoustClash { a, b } => {
-                    self.clash(cast.rider(a), cast.rider(b))
+                    if let (Some(a), Some(b)) = (cast.rider(a), cast.rider(b)) {
+                        self.clash(a, b);
+                    }
                 }
-                Event::JoustWin { rival, .. } => {
-                    self.unseat(player, cast.rider(rival))
+                Event::JoustWin { class, x, y, .. } => {
+                    self.unseat(player, Jouster::rival(class, x, y))
                 }
-                Event::EggTaken { actor, chain } => {
-                    self.take_egg(cast.rider(actor).at, chain)
+                Event::EggTaken { chain, .. } => {
+                    self.take_egg(player.at, chain)
                 }
-                Event::Hatch { actor } => self.hatch(cast.rider(actor).at),
+                Event::Hatch { x, y, .. } => self.hatch(middle_at(x, y)),
                 Event::Ring { order, .. } => {
                     if let Some(ring) = state.rules().ring(order) {
                         self.take_ring(ring_at(ring));
@@ -104,10 +103,8 @@ impl Effects {
                 }
                 Event::GoldRingOpen { .. } => self.open_gold_ring(),
                 Event::GoldRing => self.take_gold_ring(),
-                Event::Blast { x, y, armed, amount, .. } => {
-                    let victim =
-                        Jouster { at: middle_at(x, y), feathers: blasted };
-                    self.blast(victim, armed, amount);
+                Event::Blast { class, x, y, armed, amount, .. } => {
+                    self.blast(Jouster::rival(class, x, y), armed, amount)
                 }
                 _ => {}
             }
@@ -148,10 +145,14 @@ mod tests {
     use super::law::way;
     use super::scraps::Scrap;
     use super::*;
+    use crate::art::riders::Livery;
     use crate::gfx::colour::BLACK;
     use crate::gfx::{Point, Rect};
     use crate::sim::event::Death;
-    use crate::sim::state::{self, Actor, Body, Class, Ghost, Life, Side};
+    use crate::sim::rules::PIXEL;
+    use crate::sim::state::{self, Actor, Body, Class, Life, Manner, Side};
+    use crate::sim::tower::GOLD_RING;
+    use crate::sim::{Input, step};
     use crate::view::camera::View;
     use crate::view::places::Places;
 
@@ -163,15 +164,14 @@ mod tests {
             id,
             kind: state::Kind::Rival,
             class,
-            ghost: Ghost::Blinky,
+            manner: Manner::Chaser,
             tier: 1,
             life: Life::Mounted,
             body,
             facing: 1,
             plan: crate::sim::rivals::Plan::default(),
             timer: 0,
-            rng_draws: 0,
-            awarded: None,
+            awarded: false,
         };
         state.actors = vec![
             rival(2, Class::Bounder),
@@ -179,6 +179,18 @@ mod tests {
             rival(4, Class::Shadow),
         ];
         state
+    }
+
+    /// The player has unseated this rival.
+    fn win(rival: &Actor) -> Event {
+        let Actor { id, class, body: Body { x, y, .. }, .. } = *rival;
+        Event::JoustWin { rival: id, class, x, y }
+    }
+
+    /// The player's bird is struck down where it is in `joust`.
+    fn death(cause: Death) -> Event {
+        let Body { x, y, .. } = joust().player.body;
+        Event::PlayerDeath { cause, x, y }
     }
 
     fn after(events: &[Event], state: &State) -> Effects {
@@ -236,10 +248,7 @@ mod tests {
 
     #[test]
     fn a_win_jolts_hard_at_first_then_softly_then_not_at_all() {
-        let mut effects = after(
-            &[Event::JoustWin { rival: 3, class: Class::Hunter }],
-            &joust(),
-        );
+        let mut effects = after(&[win(&joust().actors[1])], &joust());
         assert_eq!(effects.jolt(), [6, 0]);
         let jolts: Vec<[i32; 2]> = (0..9)
             .map(|_| {
@@ -258,7 +267,7 @@ mod tests {
 
     #[test]
     fn a_soft_hit_does_not_cut_a_hard_one_short() {
-        let mut effects = after(&[Event::PlayerDeath(Death::Joust)], &joust());
+        let mut effects = after(&[death(Death::Joust)], &joust());
         effects.tick(1.0);
         effects.take_in(&[Event::JoustClash { a: 0, b: 2 }], &joust());
         assert_eq!(effects.jolt(), [-6, 6], "it is at its second step");
@@ -269,10 +278,7 @@ mod tests {
         let mut state = joust();
         let me = state.player.body;
         state.actors[2].body = Body { x: me.x + 20 * 256, ..me };
-        let effects = after(
-            &[Event::JoustWin { rival: 4, class: Class::Shadow }],
-            &state,
-        );
+        let effects = after(&[win(&state.actors[2])], &state);
         let feathers = Livery::of(Class::Shadow).feathers();
         let scraps: Vec<&Scrap> =
             effects.air.scraps.iter().map(|(scrap, _)| scrap).collect();
@@ -282,6 +288,52 @@ mod tests {
         );
         let drift: f32 = scraps.iter().map(|scrap| scrap.speed()[0]).sum();
         assert!(drift > 0.0, "the rival was to the right of the player");
+    }
+
+    #[test]
+    fn a_bird_struck_down_loses_its_feathers_there_and_not_where_it_comes_back()
+    {
+        let mut state = joust();
+        let high = Body { x: 72 * PIXEL, y: -240 * PIXEL, vx: 0, vy: 0 };
+        state.player.body = high;
+        state.actors[1].body = Body { y: high.y - 10 * PIXEL, ..high };
+        let events = step(&mut state, &Input::default());
+        let effects = after(&events, &state);
+        let (gleam, _) = effects.air.gleams.iter().next().expect("a blow");
+        let [across, down] = way(middle_at(high.x, high.y), gleam.at);
+        assert!(across.hypot(down) < 6.0, "{across} and {down} beside it");
+    }
+
+    #[test]
+    fn a_rival_unseated_as_the_gold_ring_is_taken_loses_its_own_feathers() {
+        let mut state = joust();
+        state.climb.ring_mask = 0b11_1111;
+        let [x, y] = GOLD_RING;
+        let (x, y) = ((x - 14) * PIXEL, (y - 19) * PIXEL);
+        state.player.body = Body { x, y, vx: 0, vy: 0 };
+        state.actors.truncate(1);
+        state.actors[0].body = Body { x, y: y + 10 * PIXEL, vx: 0, vy: 0 };
+        let events = step(&mut state, &Input::default());
+        assert!(events.contains(&Event::GoldRing) && state.actors.is_empty());
+        let feathers = Livery::of(Class::Bounder).feathers();
+        let effects = after(&events, &state);
+        assert!(effects.air.scraps.iter().count() > 0);
+        assert!(
+            effects.air.scraps.iter().all(|(scrap, _)| scrap.is_of(&feathers))
+        );
+    }
+
+    #[test]
+    fn the_points_cover_none_of_the_rivals_that_were_unseated() {
+        let mut state = joust();
+        let me = state.player.body;
+        state.actors[0].body = Body { y: me.y + 4 * PIXEL, ..me };
+        state.actors[1].body = Body { y: me.y - 6 * PIXEL, ..me };
+        let events = [win(&state.actors[0]), win(&state.actors[1])];
+        let cast = Cast::of(&state, &events, PLAYERS_OWN);
+        let higher = cast.rider(state.actors[1].id).expect("it is there");
+        let above = |at: Point, events| at[1] - cast.overhead(events)[1];
+        assert_eq!(above(higher.at, &events), above(cast.player.at, &[]));
     }
 
     #[test]
@@ -321,6 +373,7 @@ mod tests {
         let state = joust();
         let blast = |armed| Event::Blast {
             actor: 3,
+            class: Class::Bounder,
             x: 9000,
             y: 9000,
             armed,
@@ -346,8 +399,8 @@ mod tests {
 
     #[test]
     fn slow_motion_slows_what_is_in_the_air() {
-        let (won, state) =
-            ([Event::JoustWin { rival: 3, class: Class::Hunter }], joust());
+        let state = joust();
+        let won = [win(&state.actors[1])];
         let (mut full, mut slow) = (after(&won, &state), after(&won, &state));
         full.tick(1.0);
         (0..4).for_each(|_| slow.tick(0.25));
@@ -361,7 +414,7 @@ mod tests {
     #[test]
     fn the_wide_light_of_a_blow_is_for_those_who_do_not_mind_it() {
         let state = joust();
-        let mut effects = after(&[Event::PlayerDeath(Death::Joust)], &state);
+        let mut effects = after(&[death(Death::Joust)], &state);
         (0..2).for_each(|_| effects.tick(1.0));
         let lit = |flashing| {
             seen(&effects, &state, flashing)
@@ -379,12 +432,13 @@ mod tests {
         let mut effects = after(
             &[
                 Event::GoldRing,
-                Event::PlayerDeath(Death::Lava),
+                death(Death::Lava),
                 Event::Dart(Side::Left),
-                Event::Hatch { actor: 2 },
+                Event::Hatch { actor: 2, x: 0, y: 0 },
                 Event::Score { award: Award::Ring { order: 1 }, amount: 250 },
                 Event::Blast {
                     actor: 4,
+                    class: Class::Shadow,
                     x: -90_000,
                     y: 900_000,
                     armed: true,

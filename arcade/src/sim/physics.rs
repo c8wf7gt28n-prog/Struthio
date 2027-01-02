@@ -46,6 +46,21 @@ impl Area {
         self.shift_over(other).is_some()
     }
 
+    /// The shorter way sideways out of the columns of an island, if it is in
+    /// them.
+    fn way_out(&self, island: &Area) -> Option<i64> {
+        let shift = self.shift_over(island)?;
+        [island.left - self.right, island.right - self.left]
+            .into_iter()
+            .map(|way| way - shift)
+            .min_by_key(|way| way.abs())
+    }
+
+    /// Its feet are exactly on that island.
+    pub fn stands_on(&self, island: &Area) -> bool {
+        self.bottom == island.top && self.shares_column(island)
+    }
+
     pub fn overlaps(&self, other: &Area) -> bool {
         self.bottom > other.top
             && self.top < other.bottom
@@ -82,9 +97,7 @@ pub fn standing(
     if me.bottom % PIXEL != 0 {
         return None;
     }
-    world.iter().position(|p| {
-        p.rect[1] == me.bottom / PIXEL && me.shares_column(&Area::rect(p.rect))
-    })
+    world.iter().position(|p| me.stands_on(&Area::rect(p.rect)))
 }
 
 /// The islands that share a row with the stretch from `top` to `bottom` or
@@ -192,24 +205,19 @@ fn bump_head(body: &mut Body, from: &Body, mover: &Mover, world: &[Platform]) {
         if before.top < island.bottom || now.top >= island.bottom {
             continue;
         }
-        let Some(shift) = now.shift_over(&island) else { continue };
-        let nudge = corner_nudge(
-            now.right + shift - island.left,
-            island.right - now.left - shift,
-            mover.corner_px * PIXEL,
-        );
-        if nudge == 0 {
+        let Some(way) = now.way_out(&island) else { continue };
+        if way.abs() > mover.corner_px * PIXEL {
             (body.y, body.vy) =
                 (island.bottom - bounds.top * PIXEL, HEAD_BUMP_VY);
             return;
         }
-        body.x = wrapped(body.x + nudge);
+        body.x = wrapped(body.x + way);
         now = Area::of(body.x, body.y, bounds);
     }
 }
 
-/// Sideways: a body bounces off whatever is still in its way, but for the
-/// island it `landed` on.
+/// Sideways: a body that is still inside an island, but for the one it
+/// `landed` on, is put out on the nearer side and bounces off it.
 fn rebound(
     body: &mut Body,
     landed: Option<usize>,
@@ -224,25 +232,10 @@ fn rebound(
         {
             continue;
         }
-        let Some(shift) = now.shift_over(&island) else { continue };
-        if body.vx > 0 {
-            body.x = wrapped(island.left - bounds.right * PIXEL - shift);
-        } else if body.vx < 0 {
-            body.x = wrapped(island.right - bounds.left * PIXEL - shift);
-        }
+        let Some(way) = now.way_out(&island) else { continue };
+        body.x = wrapped(body.x + way);
         body.vx = body.vx * WALL_BOUNCE_PERCENT / 100;
         now = Area::of(body.x, body.y, bounds);
-    }
-}
-
-/// How far to slide sideways to clear a corner, when it is close enough.
-fn corner_nudge(into_left: i64, into_right: i64, reach: i64) -> i64 {
-    if into_left <= reach && into_left <= into_right {
-        -into_left
-    } else if into_right <= reach {
-        into_right
-    } else {
-        0
     }
 }
 
