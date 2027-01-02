@@ -279,7 +279,7 @@ impl Arcade {
             keeps_pictures: keeps,
             has_extras: cabinet.has_extras,
             forgetful: memory.is_forgetful(),
-            at_risk: memory.run_at_risk(),
+            at_risk: !self.run.standing.counts() || memory.run_at_risk(),
             settings: memory.settings(),
             table: memory.records().table(),
         })

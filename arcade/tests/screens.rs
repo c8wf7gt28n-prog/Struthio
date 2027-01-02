@@ -305,6 +305,27 @@ fn a_run_that_cannot_be_saved_warns_on_the_pause_card() {
 }
 
 #[test]
+fn a_second_chance_that_is_paused_says_that_it_is_not_saved() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press("Enter");
+    visit.wait(120);
+    ["Escape", "ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.wait(30);
+    ["ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.wait(40);
+    assert_eq!(visit.screens(), ["PAUSED", "GAME OVER"]);
+    visit.stored.clear();
+    ["ArrowUp", "Escape"].iter().for_each(|key| visit.press(key));
+    assert!(visit.stored.is_empty(), "stored: {:?}", visit.stored);
+    assert!(
+        visit.said.iter().all(|words| words.contains("NOT SAVED")),
+        "{:?}",
+        visit.said
+    );
+    assert_eq!(visit.screens(), ["PAUSED"]);
+}
+
+#[test]
 fn turning_the_phone_pauses_the_run() {
     let mut visit = Visit::with(Vec::new());
     visit.press("Enter");

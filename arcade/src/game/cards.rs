@@ -34,7 +34,7 @@ pub struct Facts<'a> {
     pub has_extras: bool,
     /// Nothing can be stored here: records last only as long as the visit.
     pub forgetful: bool,
-    /// The run as it was last saved lasts only as long as the visit.
+    /// The run is not saved, and lasts only as long as the visit.
     pub at_risk: bool,
     pub settings: Settings,
     /// The best runs on record, the best first.
