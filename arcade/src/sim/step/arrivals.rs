@@ -79,6 +79,10 @@ const ARRIVAL_RISE: i64 = -320;
 const ARRIVAL_TRIES: i64 = 6;
 /// ...and if none will do, it is put off for so many ticks.
 const ARRIVAL_PUT_OFF: i64 = 12;
+/// No rival appears closer than this above or below an island...
+const AIR_PX: i64 = 6;
+/// ...and the ground lets none appear lower than this.
+const LOWEST_ARRIVAL: i64 = GROUND_Y - AIR_PX - BIRD.bottom;
 
 struct Arrival {
     x: i64,
@@ -92,7 +96,7 @@ struct Arrival {
 fn arrival_point(s: &mut State) -> Option<Arrival> {
     let here = s.player.body.y.div_euclid(PIXEL);
     let room_above = here - ARRIVAL_FAR >= CEILING_Y;
-    let room_below = here + ARRIVAL_FAR <= GROUND_Y - 30;
+    let room_below = here + ARRIVAL_FAR <= LOWEST_ARRIVAL;
     let rng = &mut s.rng;
     let from_above = match (room_above, room_below) {
         (false, false) => return None,
@@ -114,7 +118,24 @@ fn arrival_point(s: &mut State) -> Option<Arrival> {
 
 /// An island with the air above and below it in which no rival may appear.
 fn with_air(island: &Platform) -> Area {
-    const AIR_PX: i64 = 6;
     let [x, y, w, h] = island.rect;
     Area::rect([x, y - AIR_PX, w, h + 2 * AIR_PX])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wherever_the_player_is_the_ground_leaves_room_for_a_rival() {
+        let mut state = State::new(1);
+        state.platforms = [state.platforms[GROUND]; ISLAND_COUNT];
+        for here in CEILING_Y..GROUND_Y {
+            state.player.body.y = here * PIXEL;
+            for _ in 0..1000 {
+                let arrival = arrival_point(&mut state);
+                assert!(arrival.is_some(), "the player is at {here}");
+            }
+        }
+    }
 }
