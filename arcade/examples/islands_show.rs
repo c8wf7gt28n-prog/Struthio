@@ -8,7 +8,7 @@
 //! writes islands_sheet.png, islands_tower.png and islands_glow.png there.
 use std::path::Path;
 use std::time::Instant;
-use struthio::art::islands::{Glow, IslandArt, Islands, glow_gain};
+use struthio::art::islands::{GlowRun, IslandArt, Islands, glow_gain};
 use struthio::gfx::colour::{opaque, unpack};
 use struthio::gfx::{Pixel, Surface, png};
 use struthio::sim::tower::{ISLAND_COUNT, ISLANDS};
@@ -28,11 +28,7 @@ fn main() {
     let directory = Path::new(&directory);
     let started = Instant::now();
     let islands = Islands::load();
-    println!(
-        "loaded in {:.1} ms, {} bytes of pictures and glow",
-        started.elapsed().as_secs_f64() * 1000.0,
-        islands.bytes()
-    );
+    println!("loaded in {:.1} ms", started.elapsed().as_secs_f64() * 1000.0);
     write(&sheet(&islands), &directory.join("islands_sheet.png"));
     write(&tower(&islands), &directory.join("islands_tower.png"));
     write(
@@ -57,7 +53,7 @@ fn sheet(islands: &Islands) -> Surface {
     let mut corners = Vec::with_capacity(ISLAND_COUNT);
     let (mut x, mut y, mut shelf) = (MARGIN, MARGIN, 0);
     for number in 0..ISLAND_COUNT {
-        let picture = islands.art(number).picture();
+        let picture = islands.art(number).cutout.picture();
         if x + picture.width() + MARGIN > SHEET_WIDTH {
             (x, y, shelf) = (MARGIN, y + shelf + MARGIN, 0);
         }
@@ -72,7 +68,7 @@ fn sheet(islands: &Islands) -> Surface {
         let reach = left as usize - MARGIN / 2
             ..left as usize + art.cutout.width() + MARGIN / 2;
         sheet.row_mut(walkable_top)[reach].fill(FAINT);
-        blend(&mut sheet, &art.picture(), [left, top]);
+        blend(&mut sheet, &art.cutout.picture(), [left, top]);
         number_at(&mut sheet, number, [left - 12, walkable_top as i64 + 12]);
     }
     sheet
@@ -96,7 +92,7 @@ fn tower(islands: &Islands) -> Surface {
         let art: &IslandArt = islands.art(number);
         let spot = [island.rect[0] * 256, island.rect[1] * 256];
         for place in art.places(spot, whole) {
-            blend(&mut tower, &art.picture(), place);
+            blend(&mut tower, &art.cutout.picture(), place);
         }
         number_at(
             &mut tower,
@@ -122,7 +118,7 @@ fn glowing(art: &IslandArt) -> Surface {
     {
         let corner = [(MARGIN + place * width) as i64, MARGIN as i64];
         if pictured {
-            blend(&mut shown, &art.picture(), corner);
+            blend(&mut shown, &art.cutout.picture(), corner);
         }
         light(&mut shown, &art.glow, corner, gain);
     }
@@ -131,11 +127,16 @@ fn glowing(art: &IslandArt) -> Surface {
 
 /// Adds `gain` of a glow to what is there. The corner is the picture's, and
 /// the picture is taken to be wholly on the surface.
-fn light(onto: &mut Surface, glow: &Glow, [left, top]: [i64; 2], gain: f32) {
-    for run in glow.runs() {
+fn light(
+    onto: &mut Surface,
+    glow: &[GlowRun],
+    [left, top]: [i64; 2],
+    gain: f32,
+) {
+    for run in glow {
         let row =
             &mut onto.row_mut(top as usize + run.y)[left as usize + run.x..];
-        for (under, &light) in row.iter_mut().zip(run.light) {
+        for (under, &light) in row.iter_mut().zip(&run.light) {
             let (lit, mut colour) = (unpack(light), unpack(*under));
             for channel in 0..3 {
                 colour[channel] = (f32::from(colour[channel])

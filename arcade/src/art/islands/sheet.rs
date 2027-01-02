@@ -1,79 +1,66 @@
-//! The island sheet: ten painted masters, nine island looks and the ground,
-//! and where on each the walkable lip runs.
-use crate::gfx::Surface;
-use crate::gfx::colour::unpack;
+//! The island sheet: ten paintings, nine island looks and the ground, and
+//! where on each the lip runs that an island is stood on.
+use crate::gfx::Rect;
 use std::ops::Range;
 
 /// One painting on the sheet. From its top down: decoration that stands on
-/// the island, then at `cap_top` the walkable lip and the cap under it, then
-/// the body hanging below.
-pub(super) struct Master {
-    pub left: usize,
-    pub top: usize,
-    pub width: usize,
-    pub height: usize,
-    /// The row of the walkable top, counted from the master's own top.
-    pub cap_top: usize,
+/// the island, then the lip and the cap under it, then the body hanging below.
+pub struct Painting {
+    /// Where it is on the sheet.
+    pub area: Rect,
+    /// The row that is walked on, counted from the painting's own top.
+    pub lip_row: usize,
+    /// The columns that are: an island is as wide as these, and whatever is
+    /// painted beyond them overhangs.
+    pub lip: Range<usize>,
 }
 
-/// Rows of every master, from its walkable top down, that are the cap: the
-/// lip and its underside, which keep their thickness however deep the body is.
-pub(super) const CAP_ROWS: usize = 22;
+/// Rows of every painting, from its lip down, that are the cap: the lip and its
+/// underside, which keep their thickness however large the island is.
+pub const CAP_ROWS: usize = 22;
 
-/// The look the ground wears; islands wear 1 to 9.
-pub(super) const GROUND_LOOK: usize = 0;
+/// The look of the ground; the islands wear 1 to 9.
+pub const GROUND_LOOK: usize = 0;
 
-/// The masters by look.
-pub(super) const MASTERS: [Master; 10] = [
-    master(0, 266, 705, 212, 93),
-    master(0, 0, 164, 225, 119),
-    master(168, 0, 160, 205, 102),
-    master(332, 0, 152, 216, 126),
-    master(488, 0, 169, 224, 117),
-    master(661, 0, 173, 219, 114),
-    master(838, 0, 138, 193, 98),
-    master(980, 0, 168, 214, 105),
-    master(1152, 0, 232, 250, 133),
-    master(1388, 0, 268, 262, 144),
+/// The paintings by look.
+pub const PAINTINGS: [Painting; 10] = [
+    Painting { area: Rect::new(0, 266, 705, 212), lip_row: 93, lip: 0..705 },
+    Painting { area: Rect::new(0, 0, 164, 225), lip_row: 119, lip: 3..161 },
+    Painting { area: Rect::new(168, 0, 160, 205), lip_row: 102, lip: 3..157 },
+    Painting { area: Rect::new(332, 0, 152, 216), lip_row: 126, lip: 3..150 },
+    Painting { area: Rect::new(488, 0, 169, 224), lip_row: 117, lip: 3..166 },
+    Painting { area: Rect::new(661, 0, 173, 219), lip_row: 114, lip: 3..170 },
+    Painting { area: Rect::new(838, 0, 138, 193), lip_row: 98, lip: 3..135 },
+    Painting { area: Rect::new(980, 0, 168, 214), lip_row: 105, lip: 2..165 },
+    Painting { area: Rect::new(1152, 0, 232, 250), lip_row: 133, lip: 3..230 },
+    Painting { area: Rect::new(1388, 0, 268, 262), lip_row: 144, lip: 2..266 },
 ];
 
-const fn master(
-    left: usize,
-    top: usize,
-    width: usize,
-    height: usize,
-    cap_top: usize,
-) -> Master {
-    Master { left, top, width, height, cap_top }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::art::decode;
+    use crate::gfx::colour::unpack;
 
-/// Paint at least this solid is something to stand on.
-const SOLID_ALPHA: u8 = 128;
+    /// Paint at least this solid is something to stand on.
+    const SOLID_ALPHA: u8 = 128;
 
-/// The narrowest lip a master may have, in sheet pixels.
-const NARROWEST_LIP: usize = 8;
-
-impl Master {
-    /// The columns of the master its lip spans: the solid paint on the row of
-    /// the walkable top and the rows either side of it. An island is as wide
-    /// as its lip; whatever is painted beyond it overhangs.
-    pub fn lip(&self, sheet: &Surface) -> Range<usize> {
-        let rows = self.cap_top.saturating_sub(1)
-            ..=(self.cap_top + 1).min(self.height - 1);
-        let solid = |column: &usize| {
-            rows.clone()
-                .any(|row| self.alpha(sheet, *column, row) >= SOLID_ALPHA)
-        };
-        let left = (0..self.width).find(solid).unwrap_or(self.width);
-        let right = (0..self.width).rfind(solid).map_or(0, |column| column + 1);
-        assert!(
-            left + NARROWEST_LIP <= right,
-            "every master on the sheet has a lip to stand on"
-        );
-        left..right
-    }
-
-    fn alpha(&self, sheet: &Surface, column: usize, row: usize) -> u8 {
-        unpack(sheet.at(self.left + column, self.top + row))[3]
+    #[test]
+    fn every_lip_is_solid_paint_from_end_to_end_and_no_farther() {
+        let sheet = decode(include_bytes!("../../../art/islands.webp"));
+        for (look, Painting { area, lip_row, lip }) in
+            PAINTINGS.iter().enumerate()
+        {
+            let paint = sheet.part(*area);
+            // The row that is walked on, and the one on either side of it.
+            let solid = |column: &usize| {
+                (lip_row - 1..=lip_row + 1)
+                    .any(|row| unpack(paint.at(*column, row))[3] >= SOLID_ALPHA)
+            };
+            let columns: Vec<usize> =
+                (0..paint.width()).filter(solid).collect();
+            assert_eq!(columns.first(), Some(&lip.start), "look {look}");
+            assert_eq!(columns.last(), Some(&(lip.end - 1)), "look {look}");
+        }
     }
 }

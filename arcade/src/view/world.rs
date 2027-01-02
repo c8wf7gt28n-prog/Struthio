@@ -6,9 +6,9 @@ use super::backdrop::{Backdrop, Moment, Motion, Rear, moon_turn_after_tick};
 use super::camera::column;
 use super::places::Places;
 use super::steady::{self, Spot};
-use crate::art::islands::{Flow, Glow, Islands, glow_gain};
-use crate::art::look::Look;
-use crate::art::props::{Placed, Props};
+use crate::art::Placed;
+use crate::art::islands::{GlowRun, Islands, glow_gain, heat};
+use crate::art::props::Props;
 
 use crate::art::riders::{
     self, Feathers, Gait, Livery, PLAYERS_OWN, Pose, Riders,
@@ -87,12 +87,11 @@ impl Loading {
                 Some(rear) => self.backdrop = Some(rear.with_pillars()),
             }
         } else if self.islands.is_none() {
-            self.islands = Some(Islands::load_in(Look::Shown));
+            self.islands = Some(Islands::load());
         } else if self.riders.is_none() {
             self.riders = Some(Riders::load());
         } else if self.small_things.is_none() {
-            self.small_things =
-                Some((Props::load(), Rings::load_in(Look::Shown)));
+            self.small_things = Some((Props::load(), Rings::load()));
         }
     }
 
@@ -450,10 +449,10 @@ impl World {
                 }
                 frame.lay(&art.cutout, (left, top), Stamp::OVER);
                 if shot.lively {
-                    let flow = Flow::of(number, state.tick);
+                    let heat = heat(number, state.tick, art.cutout.width());
                     add_light(frame, &art.glow, (left, top), shown, |_| gain);
                     add_light(frame, &art.lava, (left, top), shown, |column| {
-                        flow.heat(column)
+                        heat[column]
                     });
                 }
             }
@@ -483,8 +482,7 @@ impl World {
                     centre,
                     Stamp::LIGHT.tinted(RING_CYAN, light),
                 );
-                let live = self.rings.live(
-                    RingKind::Cyan,
+                let live = self.rings.of(RingKind::Cyan).live(
                     centre,
                     state.tick + RING_STAGGER_TICKS * order,
                     self.ticks_since(self.rings_born),
@@ -505,18 +503,16 @@ impl World {
             );
             lay(
                 frame,
-                self.rings.live(RingKind::Gold, centre, state.tick, age),
+                self.rings.of(RingKind::Gold).live(centre, state.tick, age),
             );
         }
         for burst in &self.bursts {
             if let Some(centre) = ring_centre(burst.at, shot, whole) {
                 lay(
                     frame,
-                    self.rings.burst(
-                        burst.kind,
-                        centre,
-                        self.ticks_since(burst.born),
-                    ),
+                    self.rings
+                        .of(burst.kind)
+                        .burst(centre, self.ticks_since(burst.born)),
                 );
             }
         }
@@ -613,12 +609,12 @@ fn shield_light(ticks: i64) -> u32 {
 /// the picture, of 255.
 fn add_light(
     frame: &mut Surface,
-    glow: &Glow,
+    glow: &[GlowRun],
     (left, top): (i32, i32),
     shown: Rect,
     of: impl Fn(usize) -> u32,
 ) {
-    for run in glow.runs() {
+    for run in glow {
         let lights = Rect::new(
             left + run.x as i32,
             top + run.y as i32,

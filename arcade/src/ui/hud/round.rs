@@ -5,7 +5,7 @@
 use std::f32::consts::{PI, TAU};
 
 use super::fresh;
-use crate::art::rings::{BAND_STEPS, RingKind, RingPicture, Rings};
+use crate::art::rings::{BAND_STEPS, RingKind, Rings};
 use crate::gfx::colour::{mix, of_255, rgb};
 use crate::gfx::{Globe, Pixel, Stamp, Surface, chance, soft_light};
 use crate::sim::state::Climb;
@@ -103,22 +103,14 @@ pub struct Motion<'a> {
 impl Round {
     /// Makes the pictures out of the tower's own `rings`.
     pub fn new(rings: &Rings) -> Round {
-        let small = |picture| {
-            rings.picture(RingKind::Cyan, picture).resized(RING, RING)
-        };
+        let cyan = rings.of(RingKind::Cyan);
         Round {
             moon: Globe::new(map(), RADIUS),
             halo: soft_light(HALO),
-            rings: [
-                small(RingPicture::Locked),
-                small(RingPicture::Band { step: 0 }),
-            ],
+            rings: [&cyan.locked, &cyan.bands[0]]
+                .map(|ring| ring.resized(RING, RING)),
             ring_light: soft_light(RING),
-            gold: std::array::from_fn(|step| {
-                rings
-                    .picture(RingKind::Gold, RingPicture::Band { step })
-                    .clone()
-            }),
+            gold: rings.of(RingKind::Gold).bands.clone(),
         }
     }
 

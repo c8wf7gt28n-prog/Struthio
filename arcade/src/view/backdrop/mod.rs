@@ -51,7 +51,7 @@ mod pillars;
 mod sky;
 mod spans;
 mod tide;
-mod waves;
+pub(crate) mod waves;
 
 use moon::Moon;
 use night::Night;

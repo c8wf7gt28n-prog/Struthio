@@ -4,14 +4,14 @@
 //! `golden/props/placing.txt` is one such moment: the pictures the old game
 //! drew, furthest first, each with its left, top, width and height in the old
 //! screen's pixels.
-use struthio::art::props::{EggFrame, Placed, Props};
+use struthio::art::Placed;
+use struthio::art::props::{EggFrame, Props};
 
 use struthio::art::rings::{
-    RING_BURST_TICKS, RING_INTRO_TICKS, RingKind, RingPicture, Rings, Spark,
-    SparkSize, Strength,
+    RING_BURST_TICKS, RING_INTRO_TICKS, Ring, RingKind, Rings,
 };
 
-use struthio::gfx::{Stamp, Surface};
+use struthio::gfx::Surface;
 use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
 
 const ORACLE: &str = include_str!("golden/props/placing.txt");
@@ -73,8 +73,10 @@ fn moments() -> impl Iterator<Item = Moment<'static>> {
     })
 }
 
+const KINDS: [RingKind; 2] = [RingKind::Cyan, RingKind::Gold];
+
 /// A number of a moment. A ring's kind is told by the old game's name for
-/// its colouring, and read as its place in `RingKind::ALL`.
+/// its colouring, and read as its place in `KINDS`.
 fn number(word: &str) -> i64 {
     match word {
         "MAGENTA" => 0,
@@ -116,40 +118,41 @@ fn assert_fills(
         drawn.name,
         drawn.quad
     );
-    assert_eq!(
-        placed.how,
-        Stamp::OVER,
-        "{moment}: the old game laid every picture over the last"
-    );
 }
 
-fn ring_picture(name: &str, spark: Spark) -> RingPicture {
+/// The picture of a ring that the old game's name for it means. `sparks` are
+/// those the ring has at that moment, from the smallest to the largest.
+fn ring_picture<'a>(
+    ring: &'a Ring,
+    name: &str,
+    sparks: [&'a Surface; 3],
+) -> &'a Surface {
     let (name, frame) = name.split_once(':').unwrap_or((name, "0"));
     let frame: usize = frame.parse().expect("a frame");
     match name {
-        "band" => RingPicture::Band { step: frame },
-        "locked" => RingPicture::Locked,
-        "halo" => RingPicture::Halo(Strength::ALL[frame]),
-        // The old sheet kept its shockwaves strongest first.
-        "shock" => RingPicture::Shock(Strength::ALL[3 - frame]),
-        "spark" => RingPicture::Spark(spark, SparkSize::ALL[frame]),
+        "band" => &ring.bands[frame],
+        "locked" => &ring.locked,
+        "halo" => &ring.halos[frame],
+        "shock" => &ring.shocks[frame],
+        "spark" => sparks[frame],
         _ => panic!("the oracle drew {name}"),
     }
 }
 
 fn assert_ring(
-    rings: &Rings,
-    kind: RingKind,
+    ring: &Ring,
     placed: &[Placed],
     moment: &Moment,
-    spark: Spark,
+    sparks: [&Surface; 3],
 ) {
     let told = format!("{} {:?}", moment.what, moment.numbers);
     assert_eq!(placed.len(), moment.drawn.len(), "{told}: how many pictures");
     for (placed, drawn) in placed.iter().zip(&moment.drawn) {
-        let picture = rings.picture(kind, ring_picture(drawn.name, spark));
         assert!(
-            std::ptr::eq(placed.picture, picture),
+            std::ptr::eq(
+                placed.picture,
+                ring_picture(ring, drawn.name, sparks)
+            ),
             "{told}: the picture drawn for {}",
             drawn.name
         );
@@ -163,19 +166,14 @@ fn a_ring_to_be_taken_is_drawn_as_the_old_game_drew_it() {
     let mut seen = 0;
     for moment in moments().filter(|moment| moment.what == "live") {
         let [kind, tick, age] = moment.numbers;
-        let kind = RingKind::ALL[kind as usize];
-        let spark = if age < RING_INTRO_TICKS {
-            Spark::Arriving
+        let ring = rings.of(KINDS[kind as usize]);
+        let [large, medium, small] = &ring.arriving;
+        let sparks = if age < RING_INTRO_TICKS {
+            [small, medium, large]
         } else {
-            Spark::Orbiting
+            ring.orbiting.each_ref()
         };
-        assert_ring(
-            &rings,
-            kind,
-            &rings.live(kind, CENTRE, tick, age),
-            &moment,
-            spark,
-        );
+        assert_ring(ring, &ring.live(CENTRE, tick, age), &moment, sparks);
         seen += 1;
     }
     assert!(seen > 300, "the oracle holds {seen} moments of a live ring");
@@ -187,14 +185,10 @@ fn a_ring_being_taken_bursts_as_the_old_game_burst_it() {
     let mut ages = Vec::new();
     for moment in moments().filter(|moment| moment.what == "burst") {
         let [kind, _, age] = moment.numbers;
-        let kind = RingKind::ALL[kind as usize];
-        assert_ring(
-            &rings,
-            kind,
-            &rings.burst(kind, CENTRE, age),
-            &moment,
-            Spark::Bursting,
-        );
+        let ring = rings.of(KINDS[kind as usize]);
+        let [large, medium, small] = &ring.bursting;
+        let sparks = [small, medium, large];
+        assert_ring(ring, &ring.burst(CENTRE, age), &moment, sparks);
         ages.push(age);
     }
     assert!(
@@ -202,7 +196,7 @@ fn a_ring_being_taken_bursts_as_the_old_game_burst_it() {
         "the oracle holds every age of a burst"
     );
     assert!(
-        rings.burst(RingKind::Gold, CENTRE, -1).is_empty(),
+        rings.of(RingKind::Gold).burst(CENTRE, -1).is_empty(),
         "a ring not yet taken has no burst"
     );
 }
@@ -211,14 +205,13 @@ fn a_ring_being_taken_bursts_as_the_old_game_burst_it() {
 fn a_locked_ring_is_drawn_as_the_old_game_would_have_drawn_it() {
     let rings = Rings::load();
     for moment in moments().filter(|moment| moment.what == "locked") {
-        let kind = RingKind::ALL[moment.numbers[0] as usize];
-        assert_ring(
-            &rings,
-            kind,
-            &rings.locked(kind, CENTRE),
-            &moment,
-            Spark::Orbiting,
-        );
+        let ring = rings.of(KINDS[moment.numbers[0] as usize]);
+        // Its faintest halo, and the band with the light gone out of it.
+        let placed = [&ring.halos[0], &ring.locked].map(|picture| {
+            let half = picture.width() as i32 / 2;
+            Placed::at(picture, (CENTRE.0 - half, CENTRE.1 - half))
+        });
+        assert_ring(ring, &placed, &moment, ring.orbiting.each_ref());
     }
 }
 
@@ -227,7 +220,7 @@ fn a_ring_at_rest_is_never_stretched() {
     let rings = Rings::load();
     for tick in -40..400 {
         let ring =
-            rings.live(RingKind::Cyan, (97, 1013), tick, RING_INTRO_TICKS);
+            rings.of(RingKind::Cyan).live((97, 1013), tick, RING_INTRO_TICKS);
         assert!(
             ring.iter().all(|placed| !placed.is_stretched()),
             "at tick {tick}"
@@ -235,7 +228,8 @@ fn a_ring_at_rest_is_never_stretched() {
     }
     assert!(
         rings
-            .live(RingKind::Cyan, (97, 1013), 0, 3)
+            .of(RingKind::Cyan)
+            .live((97, 1013), 0, 3)
             .iter()
             .any(Placed::is_stretched),
         "an arriving ring grows"
@@ -247,7 +241,8 @@ fn a_ring_whose_arrival_has_not_begun_is_simply_there() {
     let rings = Rings::load();
     let onto = |age| {
         rings
-            .live(RingKind::Gold, CENTRE, 50, age)
+            .of(RingKind::Gold)
+            .live(CENTRE, 50, age)
             .iter()
             .map(|placed| placed.onto)
             .collect::<Vec<_>>()
@@ -285,10 +280,10 @@ fn prop<'a>(props: &'a Props, name: &str, life: Life) -> &'a Surface {
         ("egg:TILT_R", Life::Egg) => props.egg(EggFrame::RockRight),
         ("egg:TILT_L", _) => props.egg(EggFrame::TiltLeft),
         ("egg:TILT_R", _) => props.egg(EggFrame::TiltRight),
-        (GLINT, _) => props.glint(),
+        (GLINT, _) => &props.glint,
         _ => match name.split_once(':') {
             Some(("shimmer", flicker)) => {
-                props.shimmer(flicker.parse().expect("a flicker"))
+                &props.shimmers[flicker.parse::<usize>().expect("a flicker")]
             }
             _ => panic!("the oracle drew {name}"),
         },
@@ -363,6 +358,20 @@ fn a_fallen_rider_on_foot_is_an_egg_that_rocks() {
 fn a_rider_arrives_and_remounts_in_a_shimmer_that_blinks_out() {
     assert!(assert_life("SPAWNING", Life::Spawning) > 150);
     assert!(assert_life("REMOUNTING", Life::Remounting) > 90);
+}
+
+#[test]
+fn the_shimmers_come_round_again() {
+    let props = Props::load();
+    let arriving = actor(Life::Spawning, 1, 60);
+    let round = 4 * props.shimmers.len() as i64;
+    for tick in 0..round {
+        let now = props.shown_for(&arriving, CELL, tick);
+        let then = props.shown_for(&arriving, CELL, tick + round);
+        assert!(std::ptr::eq(now[0].picture, then[0].picture));
+        let next = props.shown_for(&arriving, CELL, tick + 4);
+        assert!(!std::ptr::eq(now[0].picture, next[0].picture));
+    }
 }
 
 #[test]

@@ -3,10 +3,10 @@
 //!
 //! Nine island looks and the ground are painted on one sheet. Each island of
 //! [`ISLANDS`] wears one of them, fitted so that the painted lip is exactly as
-//! wide as the island and its top row lies on the island's walkable top: the
-//! top edge of its rect in `State::platforms`. Spires and mushrooms stand
-//! above that row, the body hangs below it, and a little paint overhangs the
-//! lip on either side.
+//! wide as the island and lies on the island's walkable top: the top edge of
+//! its rect in `State::platforms`. Spires and mushrooms stand above that row,
+//! the body hangs below it, and a little paint overhangs the lip on either
+//! side.
 //!
 //! [`IslandArt::places`] says where on the playfield to draw the picture of an
 //! island. The world wraps, so an island near the seam is on screen twice:
@@ -14,12 +14,12 @@
 //!
 //! An island's rock is still, but its cyan cores burn with the music, and
 //! heat flows through the red lava along its crests. That moving light is kept
-//! apart from the picture, as a [`Glow`] each: runs of light to add over the
-//! picture once it is drawn, a share of the cores' each tick ([`glow_gain`]),
-//! and of the lava's as much as there is heat in each column ([`Flow`]).
+//! apart from the picture, as [`GlowRun`]s to add over the picture once it is
+//! drawn: a share of the cores' each tick ([`glow_gain`]), and of the lava's as
+//! much as there is heat in each column ([`heat`]).
 //!
 //! ```
-//! use struthio::art::islands::{Flow, Islands, glow_gain};
+//! use struthio::art::islands::{Islands, glow_gain, heat};
 //! use struthio::sim::State;
 //! use struthio::view::camera::View;
 //! use struthio::view::steady;
@@ -31,62 +31,46 @@
 //! let mut drawn = 0;
 //! for (number, spot) in steady::islands(&state).into_iter().enumerate() {
 //!     let art = islands.art(number);
-//!     let flow = Flow::of(number, state.tick);
+//!     let heat = heat(number, state.tick, art.cutout.width());
 //!     for [left, top] in art.places(spot, view) {
 //!         // Lay art.cutout over the backdrop with its corner at (left, top)
 //!         // of the playfield, leaving out what falls outside. Then for every
 //!         // run of art.glow add `gain` of run.light, channel by channel, to
 //!         // the frame from (left + run.x, top + run.y) rightwards; and for
 //!         // every run of art.lava, of each pixel as much as there is heat in
-//!         // its column of the picture: flow.heat(column), of 255.
+//!         // its column of the picture: heat[column], of 255.
 //!         drawn += 1;
 //!     }
-//!     assert!(flow.heat(0) > 0, "lava is never cold");
+//!     assert!(heat[0] > 0, "lava is never cold");
 //! }
 //! assert!(drawn >= 43 && gain > 0.0);
 //! ```
-//!
-//! The tower's islands only ever stand, drift and bob: none warns, rises or
-//! vanishes, so a picture and its glow are all an island ever shows.
 mod bake;
+mod colours;
+mod flow;
 mod glow;
 mod sheet;
 
-pub use glow::{Flow, Glow, GlowRun, glow_gain};
+pub use flow::{glow_gain, heat};
+pub use glow::GlowRun;
 
 use crate::art::decode;
-use crate::art::look::Look;
-use crate::gfx::{Cutout, Surface};
+use crate::gfx::Cutout;
 use crate::sim::rules::WORLD_WIDTH;
-use crate::sim::tower::{Axis, ISLAND_COUNT, ISLANDS, Island, Swing};
-use crate::view::camera::{ACROSS, DOWN, View, column};
+use crate::sim::tower::{ISLANDS, Island};
+use crate::view::camera::{ACROSS, View, column};
 use crate::view::steady::Spot;
-use bake::{Bake, Cut, bake};
-use sheet::{GROUND_LOOK, MASTERS, Master};
-use std::ops::Range;
-
-/// Frame pixels to a world pixel across, and to a line down: islands are cut in
-/// lines, two to a pixel of the rules, so that they are painted square.
-const PIXELS: i64 = ACROSS;
-const LINES_PER_PIXEL: i64 = DOWN / PIXELS;
-/// The playfield's width in frame pixels: where a picture wraps.
-const PLAYFIELD_WIDTH: i64 = WORLD_WIDTH * PIXELS;
-
-/// How deep the ground's body is drawn, in lines.
-const GROUND_DEPTH_LINES: f64 = 38.0;
-/// The most lines an island's cap takes, and the most of the island's depth.
-const CAP_LINES: f64 = 7.0;
-const CAP_SHARE: f64 = 0.5;
-/// An island's body stops this many lines short of an island that can pass
-/// beneath it.
-const GAP_LINES: i64 = 4;
+use bake::bake;
+use std::collections::BTreeMap;
 
 /// Every island's art, ready to draw.
 pub struct Islands {
-    /// Islands that look the same share one piece of art.
-    art: Vec<IslandArt>,
-    worn: [usize; ISLAND_COUNT],
+    art: BTreeMap<Outfit, IslandArt>,
 }
+
+/// What an island wears: a look, whether it is mirrored, and how wide it is.
+/// Two that wear the same are alike, and share one piece of art.
+type Outfit = (usize, bool, i64);
 
 /// One island as it is drawn.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -99,80 +83,43 @@ pub struct IslandArt {
     /// is ever positive: decoration stands above the walkable top and paint
     /// overhangs the lip.
     pub offset: [i64; 2],
-    /// The cores of the picture, which glow with the music.
-    pub glow: Glow,
-    /// Its lava at its hottest, with the light that throws on what is around
-    /// it.
-    pub lava: Glow,
+    /// The light of its cores, which glow with the music.
+    pub glow: Vec<GlowRun>,
+    /// That of its lava at its hottest, with the light it throws on what is
+    /// around it.
+    pub lava: Vec<GlowRun>,
 }
 
 impl Islands {
-    /// Decodes the sheet and bakes every island, in the colours the old game
-    /// painted them. Call it once: it takes a tenth of a second or so.
+    /// Decodes the sheet and bakes every island. Call it once: it takes a tenth
+    /// of a second or so.
     pub fn load() -> Islands {
-        Islands::load_in(Look::Painted)
-    }
-
-    /// The same, in the colours of a look: `Look::Shown` is what the game
-    /// draws.
-    pub fn load_in(look: Look) -> Islands {
         let sheet = decode(include_bytes!("../../../art/islands.webp"));
-        let lips = MASTERS.each_ref().map(|master| master.lip(&sheet));
-        let mut fits: Vec<Fit> = Vec::new();
-        let mut art = Vec::new();
-        let worn = ISLANDS.each_ref().map(|island| {
-            let fit =
-                Fit::of(island, &MASTERS[island.look], &lips[island.look]);
-            fits.iter().position(|baked| *baked == fit).unwrap_or_else(|| {
-                art.push(IslandArt::baked(
-                    &sheet,
-                    &fit,
-                    lips[fit.look].clone(),
-                    look,
-                ));
-                fits.push(fit);
-                fits.len() - 1
-            })
-        });
-        Islands { art, worn }
+        let mut art = BTreeMap::new();
+        for island in &ISLANDS {
+            art.entry(outfit(island)).or_insert_with(|| bake(&sheet, island));
+        }
+        Islands { art }
     }
 
     /// The art of island `number`, as [`ISLANDS`] and `State::platforms`
     /// number them: 0 is the ground.
     ///
     /// # Panics
-    /// If there is no such island: there are [`ISLAND_COUNT`].
+    /// If there is no such island.
     pub fn art(&self, number: usize) -> &IslandArt {
-        &self.art[self.worn[number]]
-    }
-
-    /// The bytes all the pictures and their glow take in memory.
-    pub fn bytes(&self) -> usize {
-        self.art
-            .iter()
-            .map(|art| art.cutout.bytes() + art.glow.bytes() + art.lava.bytes())
-            .sum()
+        &self.art[&outfit(&ISLANDS[number])]
     }
 }
 
+fn outfit(island: &Island) -> Outfit {
+    (island.look, island.mirror, island.rect[2])
+}
+
+/// Once round the world, in frame pixels.
+const AROUND: i64 = WORLD_WIDTH * ACROSS;
+
 impl IslandArt {
-    fn baked(
-        sheet: &Surface,
-        fit: &Fit,
-        lip: Range<usize>,
-        look: Look,
-    ) -> IslandArt {
-        let Bake { picture, glow, lava, overhang } =
-            bake(sheet, &MASTERS[fit.look], lip, fit.cut, fit.mirror, look);
-        let offset = [-(overhang as i64), -(fit.cut.decoration as i64)];
-        IslandArt { cutout: Cutout::of(&picture), offset, glow, lava }
-    }
-
-    /// The whole picture.
-    pub fn picture(&self) -> Surface {
-        self.cutout.picture()
-    }
-
     /// Where on the playfield to draw the picture, as the frame pixel of its
     /// top-left corner, for an island whose own corner is at `spot`, seen from
     /// `view`. An island that crosses the seam of the world is given twice,
@@ -182,93 +129,27 @@ impl IslandArt {
         &self,
         [x, y]: Spot,
         view: View,
-    ) -> impl Iterator<Item = [i64; 2]> + use<> {
-        let left = column(x).rem_euclid(PLAYFIELD_WIDTH) + self.offset[0];
+    ) -> impl Iterator<Item = [i64; 2]> {
+        let left = column(x).rem_euclid(AROUND) + self.offset[0];
         let top = view.row(y) + self.offset[1];
         let width = self.cutout.width() as i64;
-        [-PLAYFIELD_WIDTH, 0, PLAYFIELD_WIDTH]
+        [left - AROUND, left, left + AROUND]
+            .map(|left| [left, top])
             .into_iter()
-            .map(move |wrap| left + wrap)
-            .filter(move |&left| left < PLAYFIELD_WIDTH && left + width > 0)
-            .map(move |left| [left, top])
+            .filter(move |[left, _]| *left < AROUND && left + width > 0)
     }
-}
-
-/// Which master an island wears and how it is cut: islands with the same fit
-/// look the same.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct Fit {
-    look: usize,
-    mirror: bool,
-    cut: Cut,
-}
-
-impl Fit {
-    /// Fits a master to an island: its lip as wide as the island, everything
-    /// else in proportion, and the body no deeper than the space below.
-    fn of(island: &Island, master: &Master, lip: &Range<usize>) -> Fit {
-        let width = island.rect[2];
-        let lines_to_a_row = width as f64 / lip.len() as f64;
-        let painted_depth =
-            (master.height - master.cap_top) as f64 * lines_to_a_row;
-        let depth = if island.look == GROUND_LOOK {
-            GROUND_DEPTH_LINES
-        } else {
-            painted_depth.min(clear_lines_below(island) as f64)
-        };
-        let pixels = PIXELS as f64;
-        let height = (depth * pixels).round().max(2.0);
-        let cap = ((height / pixels * CAP_SHARE).min(CAP_LINES) * pixels)
-            .round()
-            .max(1.0);
-        let decoration =
-            (master.cap_top as f64 * lines_to_a_row * pixels).round().max(1.0);
-        let cut = Cut {
-            width: (width * PIXELS) as usize,
-            decoration: decoration as usize,
-            cap: cap as usize,
-            body: (height - cap) as usize,
-        };
-        Fit { look: island.look, mirror: island.mirror, cut }
-    }
-}
-
-/// The lines of clear sky under an island before the nearest island below
-/// that it, or the other, can come to hang over.
-fn clear_lines_below(island: &Island) -> i64 {
-    ISLANDS
-        .iter()
-        .filter(|below| {
-            below.rect[1] > island.rect[1] && can_cross(island, below)
-        })
-        .map(|below| {
-            (below.rect[1] - island.rect[1]) * LINES_PER_PIXEL - GAP_LINES
-        })
-        .min()
-        .map_or(i64::MAX, |lines| lines.max(0))
-}
-
-/// Whether two islands are ever one above the other, given how far each
-/// drifts and that the world wraps.
-fn can_cross(one: &Island, other: &Island) -> bool {
-    let span = |island: &Island| {
-        let drift = match island.swing {
-            Some(Swing { axis: Axis::Across, reach, .. }) => reach,
-            _ => 0,
-        };
-        (island.rect[0] - drift, island.rect[0] + island.rect[2] + drift)
-    };
-    let ((left, right), (other_left, other_right)) = (span(one), span(other));
-    [-WORLD_WIDTH, 0, WORLD_WIDTH]
-        .iter()
-        .any(|wrap| left < other_right + wrap && right > other_left + wrap)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::bake::LIP_GOLD;
+    use super::colours::LIP_GOLD;
     use super::*;
+    use crate::gfx::Surface;
     use crate::gfx::colour::{CLEAR, unpack};
+    use crate::sim::rules::PIXEL;
+    use crate::sim::tower::{Axis, ISLAND_COUNT, Swing};
+    use crate::view::camera::DOWN;
+    use std::ops::Range;
 
     fn flipped(picture: &Surface) -> Surface {
         let mut flipped = picture.clone();
@@ -280,7 +161,7 @@ mod tests {
     fn every_island_has_a_picture_of_solid_rock() {
         let islands = Islands::load();
         for number in 0..ISLAND_COUNT {
-            let picture = islands.art(number).picture();
+            let picture = islands.art(number).cutout.picture();
             let painted = picture
                 .pixels()
                 .iter()
@@ -307,17 +188,17 @@ mod tests {
         let islands = Islands::load();
         for (number, island) in ISLANDS.iter().enumerate() {
             let art = islands.art(number);
-            let corner = [island.rect[0] * PIXELS, 7 * DOWN];
+            let corner = [island.rect[0] * ACROSS, 7 * DOWN];
             let place = art
-                .places([island.rect[0] * 256, 7 * 256], View { top: 0 })
-                .find(|place| place[0] > corner[0] - PLAYFIELD_WIDTH / 2)
+                .places([island.rect[0] * PIXEL, 7 * PIXEL], View { top: 0 })
+                .find(|place| place[0] > corner[0] - AROUND / 2)
                 .unwrap();
             let (lip_column, lip_row) = (
                 (corner[0] - place[0]) as usize,
                 (corner[1] - place[1]) as usize,
             );
-            let width = (island.rect[2] * PIXELS) as usize;
-            let picture = art.picture();
+            let width = (island.rect[2] * ACROSS) as usize;
+            let picture = art.cutout.picture();
             let gold = |row: usize, columns: Range<usize>| {
                 picture.row(row)[columns]
                     .iter()
@@ -363,13 +244,17 @@ mod tests {
             let Some(twin) = twin_of(island) else { continue };
             let (art, twin) = (islands.art(number), islands.art(twin));
             assert_eq!(
-                art.picture(),
-                flipped(&twin.picture()),
+                art.cutout.picture(),
+                flipped(&twin.cutout.picture()),
                 "island {number}"
             );
-            assert_ne!(art.picture(), twin.picture(), "island {number}");
+            assert_ne!(
+                art.cutout.picture(),
+                twin.cutout.picture(),
+                "island {number}"
+            );
             let far_overhang = twin.cutout.width() as i64 + twin.offset[0]
-                - island.rect[2] * PIXELS;
+                - island.rect[2] * ACROSS;
             assert_eq!(
                 art.offset,
                 [-far_overhang, twin.offset[1]],
@@ -394,20 +279,55 @@ mod tests {
 
     #[test]
     fn all_the_islands_fit_in_twelve_megabytes() {
-        let bytes = Islands::load().bytes();
+        let light = |runs: &[GlowRun]| -> usize {
+            runs.iter()
+                .map(|run| size_of_val(run) + size_of_val(&*run.light))
+                .sum()
+        };
+        let islands = Islands::load();
+        let pieces = islands.art.values();
+        let bytes: usize = pieces
+            .map(|art| art.cutout.bytes() + light(&art.glow) + light(&art.lava))
+            .sum();
         assert!(bytes < 12 << 20, "{bytes} bytes");
+    }
+
+    /// Whether two islands are ever one above the other, given how far each
+    /// drifts and that the world wraps.
+    fn can_cross(one: &Island, other: &Island) -> bool {
+        let span = |island: &Island| {
+            let drift = match island.swing {
+                Some(Swing { axis: Axis::Across, reach, .. }) => reach,
+                _ => 0,
+            };
+            (island.rect[0] - drift, island.rect[0] + island.rect[2] + drift)
+        };
+        let ((left, right), (other_left, other_right)) =
+            (span(one), span(other));
+        [-WORLD_WIDTH, 0, WORLD_WIDTH]
+            .iter()
+            .any(|wrap| left < other_right + wrap && right > other_left + wrap)
     }
 
     #[test]
     fn no_body_reaches_the_island_below() {
+        /// Two lines of the old screen, which are clear between them at the
+        /// least.
+        const GAP: i64 = 2 * DOWN;
         let islands = Islands::load();
         for (number, island) in ISLANDS.iter().enumerate().skip(1) {
             let art = islands.art(number);
             let depth = art.cutout.height() as i64 + art.offset[1];
-            let clear = clear_lines_below(island).saturating_mul(PIXELS);
+            let clear = ISLANDS
+                .iter()
+                .filter(|below| {
+                    below.rect[1] > island.rect[1] && can_cross(island, below)
+                })
+                .map(|below| (below.rect[1] - island.rect[1]) * DOWN - GAP)
+                .min();
             assert!(
-                depth <= clear,
-                "island {number} hangs {depth} pixels into {clear}"
+                clear.is_some_and(|clear| depth <= clear),
+                "island {number} hangs {depth} pixels into {clear:?}"
             );
         }
     }
@@ -446,10 +366,10 @@ mod tests {
         let islands = Islands::load();
         for number in 0..ISLAND_COUNT {
             let art = islands.art(number);
-            let picture = art.picture();
+            let picture = art.cutout.picture();
             let lights: Vec<(usize, usize, [u8; 4])> = art
                 .lava
-                .runs()
+                .iter()
                 .flat_map(|run| {
                     run.light.iter().enumerate().map(move |(n, light)| {
                         (run.x + n, run.y, unpack(*light))
@@ -487,12 +407,12 @@ mod tests {
         let islands = Islands::load();
         for number in 0..ISLAND_COUNT {
             let art = islands.art(number);
-            let picture = art.picture();
+            let picture = art.cutout.picture();
             assert!(
-                art.glow.runs().len() > 100,
+                art.glow.len() > 100,
                 "island {number} has cores that glow"
             );
-            for run in art.glow.runs() {
+            for run in &art.glow {
                 let under = &picture.row(run.y)[run.x..run.x + run.light.len()];
                 for (&light, &paint) in run.light.iter().zip(under) {
                     let (light, paint) = (unpack(light), unpack(paint));

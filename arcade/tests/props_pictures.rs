@@ -1,57 +1,23 @@
-//! The pictures of the small things. The rings are the old game's own: what its
-//! painters painted is kept in `golden/props/sheet.webp`, and each ring painted
-//! here must match its part of that sheet. The eggs and the shimmer were
-//! painted anew, and are held to what they must show.
-use struthio::art::decode;
-use struthio::art::props::{EggFrame, Props, SHIMMER_FLICKERS};
-
-use struthio::art::rings::{
-    BAND_STEPS, RingKind, RingPicture, Rings, Spark, SparkSize, Strength,
-};
-
+//! The pictures of the small things: the eggs, the shimmer and the rings, held
+//! to what they must show. What of the rings is still painted as the old game
+//! painted it is held to the old game's own pictures where it is painted, in
+//! `art::rings`.
+use struthio::art::props::{EggFrame, Props};
+use struthio::art::rings::{BAND_STEPS, Ring, RingKind, Rings};
 use struthio::gfx::Surface;
-use struthio::gfx::colour::unpack;
 
-/// The sines and cosines of two languages may differ in their last digit,
-/// which can tip a channel over a rounding: by one of 255, never more.
-const TOLERANCE: u8 = 1;
+const KINDS: [RingKind; 2] = [RingKind::Cyan, RingKind::Gold];
 
-/// The rows of the sheet the ring pictures are on: the bands of each kind,
-/// then the halos, the shockwaves and the sparks of both.
-const BANDS_ROW: usize = 0;
-const HALOS_ROW: usize = 144;
-const SPARKS_ROW: usize = 336;
-
-fn oracle() -> Surface {
-    decode(include_bytes!("golden/props/sheet.webp"))
-}
-
-/// Asserts that `picture` is what the sheet holds with its top-left corner at
-/// `corner`.
-fn assert_matches(
-    picture: &Surface,
-    sheet: &Surface,
-    corner: (usize, usize),
-    what: &str,
-) {
-    for y in 0..picture.height() {
-        for x in 0..picture.width() {
-            let (ours, theirs) = (
-                unpack(picture.at(x, y)),
-                unpack(sheet.at(corner.0 + x, corner.1 + y)),
-            );
-            let apart = ours
-                .iter()
-                .zip(theirs)
-                .map(|(a, b)| a.abs_diff(b))
-                .max()
-                .unwrap_or(0);
-            assert!(
-                apart <= TOLERANCE,
-                "{what} at ({x}, {y}): painted {ours:?}, the old game painted {theirs:?}"
-            );
-        }
-    }
+/// Every picture a ring has.
+fn pictures(ring: &Ring) -> impl Iterator<Item = &Surface> {
+    ring.bands
+        .iter()
+        .chain([&ring.locked])
+        .chain(&ring.halos)
+        .chain(&ring.shocks)
+        .chain(&ring.orbiting)
+        .chain(&ring.arriving)
+        .chain(&ring.bursting)
 }
 
 #[test]
@@ -64,7 +30,7 @@ fn every_egg_and_every_shimmer_is_the_size_it_is_shown() {
         )
             == (36, 36))
     );
-    for shimmer in (0..SHIMMER_FLICKERS).map(|flicker| props.shimmer(flicker)) {
+    for shimmer in &props.shimmers {
         assert_eq!((shimmer.width(), shimmer.height()), (96, 96));
     }
 }
@@ -107,15 +73,6 @@ fn an_egg_about_to_hatch_keeps_its_cracks_while_it_rocks() {
 }
 
 #[test]
-fn the_shimmers_come_round_again() {
-    let props = Props::load();
-    assert!(std::ptr::eq(
-        props.shimmer(1),
-        props.shimmer(1 + SHIMMER_FLICKERS)
-    ));
-}
-
-#[test]
 fn painting_the_props_twice_gives_the_same_pictures() {
     let (first, second) = (Props::load(), Props::load());
     assert!(
@@ -123,102 +80,41 @@ fn painting_the_props_twice_gives_the_same_pictures() {
             .into_iter()
             .all(|frame| first.egg(frame) == second.egg(frame))
     );
-    assert!(
-        (0..SHIMMER_FLICKERS)
-            .all(|flicker| first.shimmer(flicker) == second.shimmer(flicker))
-    );
-    assert_eq!(first.glint(), second.glint());
-}
-
-#[test]
-fn every_band_is_the_band_the_old_game_painted() {
-    let (rings, sheet) = (Rings::load(), oracle());
-    for (row, kind) in RingKind::ALL.into_iter().enumerate() {
-        let pictures = (0..BAND_STEPS)
-            .map(|step| RingPicture::Band { step })
-            .chain([RingPicture::Locked]);
-        for (column, picture) in pictures.enumerate() {
-            let band = rings.picture(kind, picture);
-            assert_eq!((band.width(), band.height()), (72, 72));
-            assert_matches(
-                band,
-                &sheet,
-                (column * 72, BANDS_ROW + row * 72),
-                &format!("{kind:?} {picture:?}"),
-            );
-        }
-    }
-}
-
-#[test]
-fn every_halo_is_the_halo_the_old_game_painted() {
-    let (rings, sheet) = (Rings::load(), oracle());
-    for (set, kind) in RingKind::ALL.into_iter().enumerate() {
-        for (column, strength) in Strength::ALL.into_iter().enumerate() {
-            let halo = rings.picture(kind, RingPicture::Halo(strength));
-            assert_eq!((halo.width(), halo.height()), (96, 96));
-            assert_matches(
-                halo,
-                &sheet,
-                ((set * 4 + column) * 96, HALOS_ROW),
-                &format!("the {kind:?} halo {strength:?}"),
-            );
-        }
-    }
-}
-
-#[test]
-fn every_arriving_spark_is_the_spark_the_old_game_painted() {
-    let (rings, sheet) = (Rings::load(), oracle());
-    for (set, kind) in RingKind::ALL.into_iter().enumerate() {
-        for (column, size) in SparkSize::ALL.into_iter().enumerate() {
-            let spark =
-                rings.picture(kind, RingPicture::Spark(Spark::Arriving, size));
-            assert_eq!((spark.width(), spark.height()), (15, 15));
-            assert_matches(
-                spark,
-                &sheet,
-                ((set * 3 + column) * 16, SPARKS_ROW),
-                &format!("the {kind:?} spark {size:?}"),
-            );
-        }
-    }
+    assert!(first.shimmers == second.shimmers);
+    assert_eq!(first.glint, second.glint);
 }
 
 #[test]
 fn a_spark_is_painted_at_each_size_it_is_shown() {
     let rings = Rings::load();
-    let across = |spark, size| {
-        rings.picture(RingKind::Gold, RingPicture::Spark(spark, size)).width()
-    };
-    assert_eq!(
-        SparkSize::ALL.map(|size| across(Spark::Orbiting, size)),
-        [12, 17, 21]
-    );
-    assert_eq!(
-        SparkSize::ALL.map(|size| across(Spark::Bursting, size)),
-        [12, 18, 24]
-    );
+    let gold = rings.of(RingKind::Gold);
+    let across = |sparks: &[Surface; 3]| sparks.each_ref().map(Surface::width);
+    assert_eq!(across(&gold.orbiting), [12, 17, 21]);
+    assert_eq!(across(&gold.bursting), [24, 18, 12]);
 }
 
 #[test]
 fn the_band_comes_round_again() {
     let rings = Rings::load();
-    let band = |step| rings.picture(RingKind::Cyan, RingPicture::Band { step });
-    assert!(std::ptr::eq(band(3), band(3 + BAND_STEPS)));
+    let cyan = rings.of(RingKind::Cyan);
+    let band = |step: usize| {
+        let drawn = cyan.live((0, 0), 3 * step as i64, -1);
+        drawn.iter().map(|placed| placed.picture).find(|p| p.width() == 72)
+    };
+    assert!(std::ptr::eq(
+        band(3).expect("a band"),
+        band(3 + BAND_STEPS).expect("a band")
+    ));
     assert_ne!(band(3), band(4));
 }
 
 #[test]
 fn painting_the_rings_twice_gives_the_same_pictures() {
     let (first, second) = (Rings::load(), Rings::load());
-    for kind in RingKind::ALL {
-        for picture in RingPicture::all() {
-            assert_eq!(
-                first.picture(kind, picture),
-                second.picture(kind, picture),
-                "{kind:?} {picture:?}"
-            );
+    for kind in KINDS {
+        let pairs = pictures(first.of(kind)).zip(pictures(second.of(kind)));
+        for (place, (once, again)) in pairs.enumerate() {
+            assert_eq!(once, again, "picture {place} of the {kind:?} ring");
         }
     }
 }
@@ -228,14 +124,10 @@ fn all_the_pictures_together_are_under_three_megabytes() {
     const BUDGET_BYTES: usize = 3_000_000;
     let (props, rings) = (Props::load(), Rings::load());
     let eggs = EggFrame::ALL.into_iter().map(|frame| props.egg(frame));
-    let shimmers = (0..SHIMMER_FLICKERS).map(|flicker| props.shimmer(flicker));
-    let of_rings = RingKind::ALL.into_iter().flat_map(|kind| {
-        RingPicture::all().map(move |picture| (kind, picture))
-    });
-    let of_rings = of_rings.map(|(kind, picture)| rings.picture(kind, picture));
+    let of_rings = KINDS.iter().flat_map(|kind| pictures(rings.of(*kind)));
     let pixels: usize = eggs
-        .chain(shimmers)
-        .chain([props.glint()])
+        .chain(&props.shimmers)
+        .chain([&props.glint])
         .chain(of_rings)
         .map(|picture| picture.pixels().len())
         .sum();

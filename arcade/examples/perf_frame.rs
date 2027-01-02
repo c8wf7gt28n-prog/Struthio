@@ -17,7 +17,6 @@
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 use struthio::art::islands::{Islands, glow_gain};
-use struthio::art::look::Look;
 use struthio::art::riders::{self, Livery, Pose, Riders};
 use struthio::game::Struthio;
 use struthio::gfx::colour::{BLACK, lit, of_255, rgba, scaled};
@@ -83,7 +82,7 @@ fn main() {
     let mut emptier = vec![0_u8; CACHE_EMPTIER_BYTES];
 
     let backdrop = RefCell::new(Backdrop::load());
-    let islands = Islands::load_in(Look::Shown);
+    let islands = Islands::load();
     let riders = Riders::load();
     let started = Instant::now();
     let world = RefCell::new(World::load());
@@ -455,7 +454,7 @@ fn draw_islands(
             if glow == Glow::Unlit {
                 continue;
             }
-            for run in art.glow.runs() {
+            for run in &art.glow {
                 let lights = Rect::new(
                     left + run.x as i32,
                     top + run.y as i32,

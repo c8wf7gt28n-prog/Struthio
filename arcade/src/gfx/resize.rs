@@ -4,11 +4,11 @@ use super::Surface;
 use super::colour::{pack, unpack};
 
 /// What an old pixel, or a row of them, gives to a new one.
-struct Share {
+pub(crate) struct Share {
     /// Where the old one stands in its line.
-    from: usize,
+    pub(crate) from: usize,
     /// How much of the new one it fills. The shares in a new one add up to 1.
-    part: f32,
+    pub(crate) part: f32,
 }
 
 /// Red, green, blue and alpha, on their way to being blended.
@@ -58,7 +58,10 @@ fn shares(from: usize, to: usize) -> Vec<Vec<Share>> {
 }
 
 /// What some shares come to, of old ones that have these `channels`.
-fn blend(shares: &[Share], channels: impl Fn(usize) -> Channels) -> Channels {
+pub(crate) fn blend(
+    shares: &[Share],
+    channels: impl Fn(usize) -> Channels,
+) -> Channels {
     let mut blended = [0.0; 4];
     for Share { from, part } in shares {
         for (sum, channel) in blended.iter_mut().zip(channels(*from)) {

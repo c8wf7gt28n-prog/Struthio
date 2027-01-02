@@ -8,11 +8,11 @@
 //! long the painting took.
 use std::path::Path;
 use std::time::Instant;
-use struthio::art::look::Look;
-use struthio::art::props::{EggFrame, Placed, Props, SHIMMER_FLICKERS};
+use struthio::art::Placed;
+use struthio::art::props::{EggFrame, Props};
 
 use struthio::art::rings::{
-    RING_BURST_TICKS, RING_INTRO_TICKS, RingKind, RingPicture, Rings,
+    RING_BURST_TICKS, RING_INTRO_TICKS, RingKind, Rings,
 };
 
 use struthio::gfx::colour::rgb;
@@ -28,11 +28,12 @@ const TITLE_INK: Pixel = rgb(0xFFC83C);
 /// The space a label takes above a picture.
 const LABEL_ROWS: i32 = 22;
 const MARGIN: i32 = 24;
+const KINDS: [RingKind; 2] = [RingKind::Cyan, RingKind::Gold];
 
 fn main() {
     let directory = std::env::args().nth(1).unwrap_or_else(|| ".".into());
     let began = Instant::now();
-    let (props, rings) = (Props::load(), Rings::load_in(Look::Shown));
+    let (props, rings) = (Props::load(), Rings::load());
     println!("painted in {:.1} ms", began.elapsed().as_secs_f64() * 1000.0);
     for (name, picture) in [
         ("props_sheet.png", sheet(&props, &rings)),
@@ -60,53 +61,44 @@ fn lay(sheet: &mut Surface, placed: &[Placed]) {
 fn sheet(props: &Props, rings: &Rings) -> Surface {
     let mut sheet = Surface::filled(1760, 1680, GROUND);
     let mut row = Row { sheet: &mut sheet, x: MARGIN, y: MARGIN, height: 0 };
-    for kind in RingKind::ALL {
+    for kind in KINDS {
+        let ring = rings.of(kind);
         row.title(&format!(
             "THE {} RING: ITS BAND, TURNING, AND LOCKED",
             name(kind)
         ));
-        row.ring_pictures(
-            rings,
-            kind,
-            |picture| {
-                matches!(
-                    picture,
-                    RingPicture::Band { .. } | RingPicture::Locked
-                )
-            },
-            1,
-        );
+        for (step, band) in ring.bands.iter().enumerate() {
+            row.show(&format!("STEP {step}"), band, 1);
+        }
+        row.show("LOCKED", &ring.locked, 1);
     }
+    let strengths = ["FAINT", "SOFT", "STRONG", "FULL"];
     row.title("THE HALO, FAINT TO FULL");
-    for kind in RingKind::ALL {
-        row.ring_pictures(
-            rings,
-            kind,
-            |picture| matches!(picture, RingPicture::Halo(_)),
-            1,
-        );
+    for kind in KINDS {
+        for (strength, halo) in strengths.iter().zip(&rings.of(kind).halos) {
+            row.show(strength, halo, 1);
+        }
     }
     row.title("THE SHOCKWAVE, FAINT TO FULL");
-    for kind in RingKind::ALL {
-        row.ring_pictures(
-            rings,
-            kind,
-            |picture| matches!(picture, RingPicture::Shock(_)),
-            1,
-        );
+    for kind in KINDS {
+        let shocks = rings.of(kind).shocks.iter().rev();
+        for (strength, shock) in strengths.iter().zip(shocks) {
+            row.show(strength, shock, 1);
+        }
     }
-    for kind in RingKind::ALL {
+    for kind in KINDS {
         row.title(&format!(
             "THE {} SPARKS: IN ORBIT, ARRIVING, BURSTING",
             name(kind)
         ));
+        let ring = rings.of(kind);
         for magnified in [1, 4] {
-            row.ring_pictures(
-                rings,
-                kind,
-                |picture| matches!(picture, RingPicture::Spark(..)),
-                magnified,
-            );
+            ["S", "M", "L"]
+                .iter()
+                .zip(&ring.orbiting)
+                .chain(["L", "M", "S"].iter().zip(&ring.arriving))
+                .chain(["L", "M", "S"].iter().zip(&ring.bursting))
+                .for_each(|(size, spark)| row.show(size, spark, magnified));
         }
     }
     row.title("THE EGG: WHOLE, CRACKING, OPEN, TILTED, ROCKING. AND THE GLINT");
@@ -118,18 +110,14 @@ fn sheet(props: &Props, rings: &Rings) -> Surface {
                 magnified,
             )
         });
-        row.show("GLINT", props.glint(), magnified);
+        row.show("GLINT", &props.glint, magnified);
         row.new_line();
     }
     row.title("THE SHIMMER A RIDER ARRIVES IN");
     for magnified in [1, 2] {
-        (0..SHIMMER_FLICKERS).for_each(|flicker| {
-            row.show(
-                &format!("FLICKER {flicker}"),
-                props.shimmer(flicker),
-                magnified,
-            )
-        });
+        for (flicker, shimmer) in props.shimmers.iter().enumerate() {
+            row.show(&format!("FLICKER {flicker}"), shimmer, magnified);
+        }
     }
     sheet
 }
@@ -138,20 +126,6 @@ fn name(kind: RingKind) -> &'static str {
     match kind {
         RingKind::Cyan => "CYAN",
         RingKind::Gold => "GOLD",
-    }
-}
-
-/// A short name for a picture: what tells it from its neighbours.
-fn label(picture: RingPicture) -> String {
-    match picture {
-        RingPicture::Band { step } => format!("STEP {step}"),
-        RingPicture::Locked => "LOCKED".into(),
-        RingPicture::Halo(strength) | RingPicture::Shock(strength) => {
-            format!("{strength:?}").to_uppercase()
-        }
-        RingPicture::Spark(_, size) => {
-            format!("{size:?}").to_uppercase().chars().take(1).collect()
-        }
     }
 }
 
@@ -174,19 +148,6 @@ impl Row<'_> {
 
     fn new_line(&mut self) {
         (self.x, self.y, self.height) = (MARGIN, self.y + self.height + 8, 0);
-    }
-
-    /// Shows those of a ring's pictures that `wanted` picks out.
-    fn ring_pictures(
-        &mut self,
-        rings: &Rings,
-        kind: RingKind,
-        wanted: fn(&RingPicture) -> bool,
-        magnified: i32,
-    ) {
-        RingPicture::all().filter(wanted).for_each(|picture| {
-            self.show(&label(picture), rings.picture(kind, picture), magnified)
-        });
     }
 
     /// Shows a picture under its label, `magnified` times its size, on a new
@@ -244,27 +205,27 @@ fn lives(props: &Props, rings: &Rings) -> Surface {
             (cell / CELLS_ACROSS) * (CELL + LABEL_ROWS),
         )
     };
-    for (cell, (kind, moment)) in RingKind::ALL
+    for (cell, (kind, moment)) in KINDS
         .into_iter()
         .flat_map(|kind| film().into_iter().map(move |m| (kind, m)))
         .enumerate()
     {
         let (x, y) = corner(cell as i32);
         let centre = (x + CELL / 2, y + LABEL_ROWS + CELL / 2);
+        let ring = rings.of(kind);
         let (label, placed) = match moment {
             Moment::Arriving { age } => {
-                (format!("ARRIVING {age}"), rings.live(kind, centre, age, age))
+                (format!("ARRIVING {age}"), ring.live(centre, age, age))
             }
-            Moment::AtRest { tick } => (
-                format!("AT REST, TICK {tick}"),
-                rings.live(kind, centre, tick, tick),
-            ),
+            Moment::AtRest { tick } => {
+                (format!("AT REST, TICK {tick}"), ring.live(centre, tick, tick))
+            }
             Moment::Taken { age } => {
                 assert!(
                     age < RING_BURST_TICKS,
                     "the film shows the burst while it lasts"
                 );
-                (format!("TAKEN {age}"), rings.burst(kind, centre, age))
+                (format!("TAKEN {age}"), ring.burst(centre, age))
             }
         };
         strip.write(&label, (x + 8, y + 4), LABEL.left(LABEL_INK));

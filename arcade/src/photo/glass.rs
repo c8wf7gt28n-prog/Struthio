@@ -116,7 +116,7 @@ impl Glass {
             let [width, height] = [art.cutout.width(), art.cutout.height()]
                 .map(|side| (side as f32 * shrunk).round().max(1.0) as usize);
             if top < area.h && top + height as i32 > 0 {
-                let picture = art.picture().resized(width, height);
+                let picture = art.cutout.picture().resized(width, height);
                 for around in [-area.w, 0, area.w] {
                     behind.stamp(&picture, (left + around, top), Stamp::OVER);
                 }

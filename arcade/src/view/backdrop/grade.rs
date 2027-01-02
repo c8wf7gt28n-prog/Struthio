@@ -7,7 +7,7 @@
 //! nobody sees them. What is seen is the painting nearly as bright as it was
 //! painted, taken on a colour journey: it is dark beneath the tower, deep blue
 //! at its foot, teal over the city, blue above it and violet under the moon.
-use crate::art::look::Look;
+use crate::art::look;
 use crate::gfx::colour::{CLEAR, straight};
 use crate::gfx::{Surface, ease};
 
@@ -182,8 +182,9 @@ pub(super) fn grade(
             let shown = mood.colour(painted.map(|light| light * depth.light));
             Graded {
                 old,
-                colour: Look::Shown
-                    .of_bytes(shown.map(|light| curve.to_srgb(light))),
+                colour: look::shown_bytes(
+                    shown.map(|light| curve.to_srgb(light)),
+                ),
                 alpha,
             }
         };

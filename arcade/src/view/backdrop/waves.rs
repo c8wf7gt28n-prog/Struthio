@@ -15,7 +15,7 @@ pub(super) fn hump(x: f32) -> f32 {
 }
 
 /// A wave that swings between 1 and -1 once for every whole number.
-pub(super) fn wave(x: f32) -> f32 {
+pub(crate) fn wave(x: f32) -> f32 {
     let along = fraction(x);
     if along < 0.5 { hump(along * 2.0) } else { -hump(along * 2.0 - 1.0) }
 }

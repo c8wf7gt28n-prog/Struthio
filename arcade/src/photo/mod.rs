@@ -241,7 +241,6 @@ fn by_light(stone: Pixel, light: u32, colour: Pixel) -> Pixel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::art::look::Look;
     use crate::gfx::colour::{BLACK, rgb, rgba};
     use crate::pilot::{Pilot, Skill};
     use crate::save::Plumage;
@@ -261,7 +260,7 @@ mod tests {
     }
 
     fn set_up(flight: &Profile, width: usize) -> Photograph {
-        let islands = Islands::load_in(Look::Shown);
+        let islands = Islands::load();
         let moon = Backdrop::load().moon(0.0);
         let theme = Theme::of(Plumage::Azure);
         let caption = Caption {

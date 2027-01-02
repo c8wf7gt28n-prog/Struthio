@@ -65,6 +65,7 @@ pub use lamp::{glint, soft_light};
 pub use light::Hoop;
 pub use plane::Point;
 pub use rect::Rect;
+pub(crate) use resize::{Share, blend};
 pub use stamp::Stamp;
 pub use surface::Surface;
 pub use text::{Lettering, Typeface, grouped};
