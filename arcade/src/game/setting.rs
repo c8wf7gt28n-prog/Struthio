@@ -106,7 +106,7 @@ mod tests {
         }
     }
 
-    /// Whoever turns it down until nothing is heard, and once more to be sure.
+    /// Somebody turns it down until nothing is heard, and once more to be sure.
     #[test]
     fn a_volume_that_is_off_is_not_turned_down_to_the_loudest() {
         let silent = Settings {
