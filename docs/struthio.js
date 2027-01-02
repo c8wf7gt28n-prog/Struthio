@@ -1,292 +1,412 @@
 // STRUTHIO: the page's side of the game.
 //
 // The game is one WebAssembly module, written in Rust, that draws every pixel
-// itself. This script is its host and does four plain things: it tells the
-// game what happened (touches, keys, pads, the size of the room, what was
-// stored), asks it for a frame, copies the picture to the canvas, and carries
-// out what the game asks for (sounds, music, things to remember).
+// itself. This script is its host. It tells the game what happened (touches,
+// keys, controllers, the size of the room, what was stored), asks it for a
+// frame, copies the picture to the canvas, and carries out what the game asks
+// for (sounds, music, things to remember).
 //
 // There is no WebGL and no WebGPU here: a frame is bytes, shown with
-// putImageData. The byte layout of every signal and request is the table in
-// src/web/wire.rs; `tell` and `carryOut` below follow it line for line.
+// putImageData. src/web/wire.rs says how signals and requests are written in
+// bytes; `tell` and `REQUESTS` below follow it line for line.
 
-const canvas = document.getElementById('game');
-const room = document.getElementById('room');
+const byId = (id) => document.getElementById(id);
+const canvas = byId('game');
+const room = byId('room');
+const sky = byId('sky');
 const pen = canvas.getContext('2d', { alpha: false });
-const sky = document.getElementById('sky');
 const skyPen = sky.getContext('2d', { alpha: false });
-const MUSIC_FILE = './assets/audio/tarmac-at-midnight-loop.mp3';
-/** The module is asked for by this script's own version: the two are only ever used together. */
+
+/** A page inside another page is a guest there. */
+const isGuest = window.parent !== window;
+
+// ---- from the first byte to the last frame --------------------------------
+
+/** The module of this script's own version: the two only ever go together. */
 const GAME_FILE = `./struthio.wasm${new URL(import.meta.url).search}`;
-const STORED_UNDER = 'struthio.';
-const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'Escape', 'KeyA', 'KeyD', 'KeyW', 'KeyS']);
 
-// ---- telling the game what happened -------------------------------------
-
-/** The signals waiting to be delivered before the next frame. */
-const waiting = { bytes: new Uint8Array(1 << 12), length: 0 };
-const words = new TextEncoder();
-
-function room_for(count) {
-  if (waiting.length + count > waiting.bytes.length) {
-    const larger = new Uint8Array(Math.max(waiting.bytes.length * 2, waiting.length + count));
-    larger.set(waiting.bytes.subarray(0, waiting.length));
-    waiting.bytes = larger;
+async function start() {
+  try {
+    run(await load());
+  } catch (error) {
+    stopWith(error.message);
   }
-  const view = new DataView(waiting.bytes.buffer, waiting.length, count);
-  waiting.length += count;
-  return view;
-}
-const u8 = (value) => room_for(1).setUint8(0, value);
-const u32 = (value) => room_for(4).setUint32(0, value, true);
-const f32 = (value) => room_for(4).setFloat32(0, value, true);
-const f64 = (value) => room_for(8).setFloat64(0, value, true);
-function text(value) {
-  const bytes = words.encode(value);
-  u32(bytes.length);
-  const start = waiting.length;
-  room_for(bytes.length);
-  waiting.bytes.set(bytes, start);
+  keepACopy();
 }
 
-const PHASE = { down: 0, move: 1, up: 2, cancel: 3 };
-const TOOL = { touch: 0, pen: 1, mouse: 2 };
-const tell = {
-  flag(name, value) { u8(0); text(name); text(value); },
-  stored(key, value) { u8(1); text(key); text(value); },
-  forgetful() { u8(2); },
-  entropy(number) { u8(3); u32(number); },
-  viewport(width, height) { u8(4); f32(width); f32(height); },
-  pointer(id, phase, tool, x, y) { u8(5); u32(id); u8(phase); u8(tool); f32(x); f32(y); },
-  key(code, down, repeat) { u8(6); u8(down ? 1 : 0); u8(repeat ? 1 : 0); text(code); },
-  pad(index, standard, buttons, axes) { u8(7); u8(index); u8(standard ? 1 : 0); u32(buttons); u8(axes.length); axes.forEach(f32); },
-  padGone(index) { u8(8); u8(index); },
-  focus(here) { u8(9); u8(here ? 1 : 0); },
-  musicAt(ms) { u8(10); f64(ms); },
-  keepsPictures(keeps) { u8(11); u8(keeps ? 1 : 0); },
-  notStored(key) { u8(12); text(key); },
+async function load() {
+  const offline = { ok: false, status: 'no network' };
+  const file = await fetch(GAME_FILE).catch(() => offline);
+  if (!file.ok) {
+    throw new Error(`The game could not be fetched (${file.status}).`);
+  }
+  const code = await file.arrayBuffer();
+  if (!globalThis.WebAssembly?.validate(code)) {
+    throw new Error(
+      'This browser is too old to play. Any from 2023 or later will do.',
+    );
+  }
+  const { instance } = await WebAssembly.instantiate(code);
+  return instance.exports;
+}
+
+function run(game) {
+  game.struthio_start();
+  tellTheStart();
+  listen(game);
+  findAKeeper();
+  // Every frame asks for the one after it.
+  const next = guarded(game, (now) => {
+    frame(game, now);
+    requestAnimationFrame(next);
+  });
+  requestAnimationFrame(next);
+}
+
+function frame(game, now) {
+  tellTheRoom();
+  tellThePads();
+  tellTheMusic();
+  deliver(game);
+  if (game.struthio_frame(now)) show(game);
+  obey(game);
+}
+
+/**
+ * To make room for the inbox, the game's memory may have to grow, and every
+ * view of it that was taken before is then empty. So first where, then a view.
+ */
+function deliver(game) {
+  const inbox = game.struthio_inbox(waiting.length);
+  new Uint8Array(game.memory.buffer, inbox, waiting.length).set(waiting);
+  game.struthio_signals();
+  waiting.length = 0;
+}
+
+function show(game) {
+  const width = game.struthio_width();
+  const height = game.struthio_height();
+  const pixels = new Uint8ClampedArray(
+    game.memory.buffer,
+    game.struthio_picture(),
+    width * height * 4,
+  );
+  const picture = new ImageData(pixels, width, height);
+  fitTheCanvas(width, height);
+  pen.putImageData(picture, 0, 0, 0, 0, width, game.struthio_fresh_rows());
+  goOnAbove(picture);
+  byId('waking').hidden = true;
+}
+
+/**
+ * The memory may grow as the game writes, too. So first how much it wrote,
+ * then where, and then a view.
+ */
+function obey(game) {
+  const length = game.struthio_requests();
+  const address = game.struthio_outbox();
+  const outbox = new Outbox(
+    new Uint8Array(game.memory.buffer, address, length),
+  );
+  while (outbox.unread.length > 0) {
+    const request = REQUESTS[outbox.u8()];
+    if (!request) return; // what follows cannot be read
+    const [carryOut, ...kinds] = request;
+    const parts = kinds.map((kind) => outbox[kind]());
+    try {
+      carryOut(...parts);
+    } catch (error) {
+      // A sound that fails must not stop the game.
+      console.warn('STRUTHIO: a request could not be carried out', error);
+    }
+  }
+}
+
+// ---- telling the game what happened ---------------------------------------
+
+/** What will be delivered before the next frame, as bytes. */
+const waiting = [];
+
+function write(...parts) {
+  for (const byte of parts.flat()) waiting.push(byte);
+}
+
+/** The lowest byte first, as in every machine that has a browser. */
+const bytesOf = (numbers) => [...new Uint8Array(numbers.buffer)];
+const u8 = (number) => [number];
+const bool = (yes) => [yes ? 1 : 0];
+const u32 = (number) => bytesOf(Uint32Array.of(number));
+const f32 = (number) => bytesOf(Float32Array.of(number));
+const f64 = (number) => bytesOf(Float64Array.of(number));
+const sticks = (axes) => [axes.length, ...axes.flatMap(f32)];
+const text = (words) => {
+  const bytes = [...new TextEncoder().encode(words)];
+  return [...u32(bytes.length), ...bytes];
 };
 
-/** The day where the player is. Told again whenever the player is back: it may be another by then. */
+const tell = {
+  flag: (name, value) => write(u8(0), text(name), text(value)),
+  stored: (key, value) => write(u8(1), text(key), text(value)),
+  forgetful: () => write(u8(2)),
+  entropy: (number) => write(u8(3), u32(number)),
+  room: (width, height) => write(u8(4), f32(width), f32(height)),
+  pointer: (id, phase, tool, x, y) =>
+    write(u8(5), u32(id), u8(phase), u8(tool), f32(x), f32(y)),
+  key: (down, repeat, code) =>
+    write(u8(6), bool(down), bool(repeat), text(code)),
+  pad: (index, standard, buttons, axes) =>
+    write(u8(7), u8(index), bool(standard), u32(buttons), sticks(axes)),
+  padGone: (index) => write(u8(8), u8(index)),
+  focus: (here) => write(u8(9), bool(here)),
+  musicAt: (ms) => write(u8(10), f64(ms)),
+  keepsPictures: (keeps) => write(u8(11), bool(keeps)),
+  notStored: (key) => write(u8(12), text(key)),
+};
+
+function tellTheStart() {
+  for (const [name, value] of new URLSearchParams(location.search)) {
+    tell.flag(name, value);
+  }
+  tellTheDay();
+  if (navigator.maxTouchPoints > 0) tell.flag('touch', '1');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    tell.flag('calm', '1');
+  }
+  tellWhatIsStored();
+  tell.entropy(crypto.getRandomValues(new Uint32Array(1))[0]);
+}
+
+/**
+ * The day where the player is. It is told again whenever the player is back:
+ * it may be another by then.
+ */
 function tellTheDay() {
   const today = new Date();
   const two = (number) => String(number).padStart(2, '0');
-  tell.flag('date', `${today.getFullYear()}-${two(today.getMonth() + 1)}-${two(today.getDate())}`);
+  const month = two(today.getMonth() + 1);
+  tell.flag('date', `${today.getFullYear()}-${month}-${two(today.getDate())}`);
 }
 
-function tellTheStart() {
-  for (const [name, value] of new URLSearchParams(location.search)) tell.flag(name, value);
-  tellTheDay();
-  if (navigator.maxTouchPoints > 0) tell.flag('touch', '1');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) tell.flag('calm', '1');
+/** Other pages of the same address may keep things too. */
+const STORED_UNDER = 'struthio.';
+
+/** Every key with its value. To ask may be forbidden: then there is nothing. */
+function whatIsStored() {
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key.startsWith(STORED_UNDER)) tell.stored(key, localStorage.getItem(key));
-    }
+    return Object.entries(localStorage)
+      .filter(([key]) => key.startsWith(STORED_UNDER))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+function tellWhatIsStored() {
+  for (const [key, value] of whatIsStored()) tell.stored(key, value);
+  try {
+    // Whether anything more can be kept shows only when it is tried.
     localStorage.setItem(`${STORED_UNDER}probe`, '1');
     localStorage.removeItem(`${STORED_UNDER}probe`);
   } catch {
     tell.forgetful();
   }
-  tell.entropy(crypto.getRandomValues(new Uint32Array(1))[0]);
-  tellTheRoom();
 }
 
+/** No event tells of every change: a phone may move the edges of its screen. */
 function tellTheRoom() {
-  tell.viewport(room.clientWidth, room.clientHeight);
+  tell.room(room.clientWidth, room.clientHeight);
 }
 
-/** A place on the page as a place on the frame. */
-function onFrame(event) {
-  const box = canvas.getBoundingClientRect();
-  return [(event.clientX - box.left) * canvas.width / box.width, (event.clientY - box.top) * canvas.height / box.height];
-}
-
-function listen() {
-  const pointer = (phase) => (event) => {
-    // As the browser is told below to do nothing of its own, it does not do this: and inside another page, a game
-    // without the focus hears no keys.
-    if (phase === PHASE.down) canvas.focus({ preventScroll: true });
-    tell.pointer(event.pointerId, phase, TOOL[event.pointerType] ?? TOOL.mouse, ...onFrame(event));
-    event.preventDefault();
-  };
-  addEventListener('pointerdown', pointer(PHASE.down), { passive: false });
-  addEventListener('pointermove', pointer(PHASE.move), { passive: false });
-  addEventListener('pointerup', pointer(PHASE.up), { passive: false });
-  addEventListener('pointercancel', pointer(PHASE.cancel));
-  for (const kind of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick']) {
-    addEventListener(kind, (event) => event.preventDefault(), { passive: false });
-  }
-  // Browsers allow sound only once the player has done something. A key or a button counts when it goes down, but a
-  // finger only when it is lifted.
-  for (const kind of ['keydown', 'pointerdown', 'pointerup', 'touchend']) addEventListener(kind, wakeTheSound);
-  addEventListener('keydown', (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (GAME_KEYS.has(event.code)) event.preventDefault();
-    tell.key(event.code, true, event.repeat);
-  });
-  addEventListener('keyup', (event) => tell.key(event.code, false, false));
-  addEventListener('resize', tellTheRoom);
-  addEventListener('blur', () => tell.focus(false));
-  addEventListener('focus', () => tell.focus(true));
-  document.addEventListener('visibilitychange', () => {
-    tellTheDay();
-    tell.focus(document.visibilityState === 'visible');
-    hushWhileHidden();
-  });
-  addEventListener('gamepaddisconnected', (event) => tell.padGone(event.gamepad.index));
-}
+/** A signal has one bit for each button. */
+const MOST_BUTTONS = 32;
+/** A stick has two axes, and eight sticks are plenty. */
+const MOST_AXES = 16;
 
 function tellThePads() {
-  for (const pad of navigator.getGamepads?.() ?? []) {
+  for (const pad of gamepads()) {
     if (!pad?.connected) continue;
-    const buttons = pad.buttons.reduce((bits, button, n) => (n < 32 && button.pressed ? bits | (1 << n) : bits), 0);
-    tell.pad(pad.index, pad.mapping === 'standard', buttons >>> 0, [...pad.axes].slice(0, 16));
+    const standard = pad.mapping === 'standard';
+    const axes = pad.axes.slice(0, MOST_AXES);
+    tell.pad(pad.index, standard, held(pad.buttons), axes);
   }
 }
 
-// ---- sound --------------------------------------------------------------
-
-const sound = { context: null, out: null, learnt: new Map() };
-const music = { wanted: null, loading: null, buffer: null, playing: null, gain: null, tone: null, startedAt: 0 };
-
-/** To be called for everything the player does: makes the sound at first, and starts it whenever it is not running. */
-function wakeTheSound() {
-  if (!sound.context) {
-    const Context = window.AudioContext ?? window.webkitAudioContext;
-    if (!Context) return;
-    sound.context = new Context({ latencyHint: 'interactive' });
-    sound.out = sound.context.createDynamicsCompressor();
-    sound.out.connect(sound.context.destination);
-    for (const [id, samples] of sound.learnt) sound.learnt.set(id, asBuffer(samples));
-    if (music.wanted) setMusic(music.wanted);
-  }
-  if (sound.context.state !== 'running') sound.context.resume().catch(() => {});
-}
-
-/** A page nobody can see makes no sound. */
-function hushWhileHidden() {
-  if (!sound.context) return;
-  const hidden = document.visibilityState === 'hidden';
-  (hidden ? sound.context.suspend() : sound.context.resume()).catch(() => {});
-}
-
-function asBuffer({ rate, samples }) {
-  const buffer = sound.context.createBuffer(1, Math.max(1, samples.length), rate);
-  buffer.copyToChannel(samples, 0);
-  return buffer;
-}
-
-function learn(id, rate, samples) {
-  sound.learnt.set(id, sound.context ? asBuffer({ rate, samples }) : { rate, samples });
-}
-
-function play(id, gain, pan, pitch) {
-  const buffer = sound.learnt.get(id);
-  if (!sound.context || !(buffer instanceof AudioBuffer)) return;
-  const source = sound.context.createBufferSource();
-  const level = sound.context.createGain();
-  source.buffer = buffer;
-  source.playbackRate.value = pitch;
-  level.gain.value = gain;
-  let last = source.connect(level);
-  if (sound.context.createStereoPanner) {
-    const side = sound.context.createStereoPanner();
-    side.pan.value = pan;
-    last = last.connect(side);
-  }
-  last.connect(sound.out);
-  source.start();
-}
-
-/** Muffled at 0, as recorded at 1: where the low-pass filter closes. */
-const brightnessAsHertz = (brightness) => 300 * (20000 / 300) ** Math.min(1, Math.max(0, brightness));
-
-function setMusic(wanted) {
-  music.wanted = wanted;
-  if (!sound.context) return;
-  if (!music.gain) {
-    music.gain = sound.context.createGain();
-    music.gain.gain.value = 0;
-    music.tone = sound.context.createBiquadFilter();
-    music.tone.type = 'lowpass';
-    music.tone.connect(music.gain).connect(sound.context.destination);
-  }
-  const now = sound.context.currentTime;
-  const glide = Math.max(0.01, wanted.glideMs / 3000);
-  music.gain.gain.setTargetAtTime(wanted.playing ? wanted.gain : 0, now, glide);
-  music.tone.frequency.setTargetAtTime(brightnessAsHertz(wanted.brightness), now, glide);
-  if (wanted.playing && !music.playing) startMusic();
-  if (!wanted.playing && music.playing) {
-    music.playing.stop(now + glide * 4);
-    music.playing = null;
-  }
-}
-
-async function startMusic() {
-  music.loading ??= fetch(MUSIC_FILE).then((reply) => reply.arrayBuffer()).then((file) => sound.context.decodeAudioData(file));
+/** None if the browser knows none, or if this page may not ask for them. */
+function gamepads() {
   try {
-    music.buffer = await music.loading;
+    return navigator.getGamepads();
   } catch {
-    music.loading = null;
+    return [];
+  }
+}
+
+/** Which buttons are down: bit `n` is button `n`. */
+function held(buttons) {
+  return buttons
+    .slice(0, MOST_BUTTONS)
+    .reduce((bits, { pressed }, n) => bits | (pressed ? 1 << n : 0), 0);
+}
+
+// ---- listening to the player ----------------------------------------------
+
+const PHASES = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'];
+const TOOLS = { touch: 0, pen: 1, mouse: 2 };
+/** The page would scroll by some of these. */
+const GAME_KEYS = [
+  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+  'KeyA', 'KeyD', 'KeyW', 'KeyS',
+  'Space', 'Enter', 'Escape',
+];
+/** A browser would answer these by scrolling, zooming or opening a menu. */
+const UNWANTED = [
+  'touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick',
+];
+/**
+ * Browsers allow sound only once the player has done something. A key or a
+ * button counts when it goes down, but a finger only when it is lifted.
+ */
+const ALLOWS_SOUND = ['keydown', 'pointerdown', 'pointerup', 'touchend'];
+
+/** Called off once the game has stopped: then this is a page like any other. */
+const listening = new AbortController();
+
+function listen(game) {
+  // What is not passive can keep the browser from what it would do itself.
+  const options = { passive: false, signal: listening.signal };
+  const hear = (kind, act) => addEventListener(kind, act, options);
+  const prevent = (event) => event.preventDefault();
+  for (const kind of PHASES) hear(kind, tellThePointer);
+  for (const kind of UNWANTED) hear(kind, prevent);
+  for (const kind of ALLOWS_SOUND) hear(kind, wakeTheSound);
+  hear('keydown', pressAKey);
+  hear('keyup', (event) => tell.key(false, false, event.code));
+  hear('blur', () => tell.focus(false));
+  hear('focus', () => tell.focus(true));
+  hear('gamepaddisconnected', (event) => tell.padGone(event.gamepad.index));
+  const comesOrGoes = guarded(game, () => comeOrGo(game));
+  document.addEventListener('visibilitychange', comesOrGoes);
+}
+
+function tellThePointer(event) {
+  // A browser that is told to do nothing of its own gives no focus either, and
+  // without it a game inside another page hears no keys.
+  if (event.type === 'pointerdown') canvas.focus({ preventScroll: true });
+  const phase = PHASES.indexOf(event.type);
+  const tool = TOOLS[event.pointerType] ?? TOOLS.mouse;
+  tell.pointer(event.pointerId, phase, tool, ...onPicture(event));
+  event.preventDefault();
+}
+
+/** A place on the page as a place on the picture. */
+function onPicture(event) {
+  const box = canvas.getBoundingClientRect();
+  return [
+    ((event.clientX - box.left) * canvas.width) / box.width,
+    ((event.clientY - box.top) * canvas.height) / box.height,
+  ];
+}
+
+function pressAKey(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (GAME_KEYS.includes(event.code)) event.preventDefault();
+  tell.key(true, event.repeat, event.code);
+}
+
+/** What was stored when this page began, or when the player turned away. */
+let storedBefore = String(whatIsStored());
+
+/** The player turned to another page, or is back. */
+function comeOrGo(game) {
+  const here = document.visibilityState === 'visible';
+  if (here && String(whatIsStored()) !== storedBefore) {
+    // The game was played in another tab. This one would store what it knows
+    // of records and settings over the new ones: so it begins afresh.
+    location.reload();
     return;
   }
-  if (music.playing || !music.wanted?.playing) return;
-  music.playing = sound.context.createBufferSource();
-  music.playing.buffer = music.buffer;
-  music.playing.loop = true;
-  music.playing.connect(music.tone);
-  music.startedAt = sound.context.currentTime;
-  music.playing.start();
+  tellTheDay();
+  tell.focus(here);
+  if (here) {
+    sound.context?.resume();
+    return;
+  }
+  sound.context?.suspend();
+  // A hidden page is given no frames, and may be closed without another word:
+  // the run is saved at once.
+  deliver(game);
+  obey(game);
+  storedBefore = String(whatIsStored());
 }
 
-function tellTheMusic() {
-  if (music.playing) tell.musicAt(((sound.context.currentTime - music.startedAt) % music.buffer.duration) * 1000);
-}
+// ---- carrying out what the game asks --------------------------------------
 
-// ---- carrying out what the game asks -------------------------------------
+/** Every request by its number: what carries it out, and what comes with it. */
+const REQUESTS = [
+  [learn, 'u16', 'u32', 'samples'],
+  [play, 'u16', 'f32', 'f32', 'f32'],
+  [setMusic, 'bool', 'f32', 'f32', 'u16'],
+  [store, 'text', 'text'],
+  [forget, 'text'],
+  [buzz, 'u16'],
+  [announce, 'text'],
+  [develop, 'text', 'picture'],
+  [keepThePicture],
+];
 
-const said = new TextDecoder();
-
-function carryOut(memory, start, length) {
-  const view = new DataView(memory.buffer, start, length);
-  let at = 0;
-  const byte = () => view.getUint8(at++);
-  const u16 = () => view.getUint16((at += 2) - 2, true);
-  const long = () => view.getUint32((at += 4) - 4, true);
-  const real = () => view.getFloat32((at += 4) - 4, true);
-  const bytes = (count) => new Uint8Array(memory.buffer.slice(start + at, start + (at += count)));
-  const line = () => said.decode(bytes(long()));
-  while (at < length) {
-    const request = read();
-    if (!request) return; // a request this page does not know: the rest cannot be read
-    try {
-      request();
-    } catch (error) {
-      console.warn('STRUTHIO: a request could not be carried out', error); // a sound that fails must not stop the game
-    }
+/** What the game wrote, read from the front. */
+class Outbox {
+  constructor(unread) {
+    this.unread = unread;
   }
 
-  /** Reads one request and returns what carries it out. */
-  function read() {
-    switch (byte()) {
-      case 0: { const id = u16(), rate = long(), samples = new Float32Array(bytes(long() * 4).buffer); return () => learn(id, rate, samples); }
-      case 1: { const id = u16(), gain = real(), pan = real(), pitch = real(); return () => play(id, gain, pan, pitch); }
-      case 2: { const wanted = { playing: byte() === 1, gain: real(), brightness: real(), glideMs: u16() }; return () => setMusic(wanted); }
-      case 3: { const key = line(), value = line(); return () => remember(key, value); }
-      case 4: { const key = line(); return () => localStorage.removeItem(key); }
-      case 5: { const ms = u16(); return () => navigator.vibrate?.(ms); }
-      case 6: { const words = line(); return () => { document.getElementById('spoken').textContent = words; }; }
-      case 7: { const name = line(), width = long(), pixels = new Uint8ClampedArray(bytes(width * long() * 4).buffer); return () => { album.picture = asFile(name, new ImageData(pixels, width)); }; }
-      case 8: return () => keepThePicture();
-      default: return null;
-    }
+  /**
+   * The next bytes, in a copy. A number is only read from a place that its
+   * size divides: the start of a copy is one.
+   */
+  take(count) {
+    const taken = this.unread.slice(0, count);
+    this.unread = this.unread.subarray(count);
+    return taken;
+  }
+
+  u8() {
+    return this.take(1)[0];
+  }
+
+  bool() {
+    return this.u8() !== 0;
+  }
+
+  u16() {
+    return new Uint16Array(this.take(2).buffer)[0];
+  }
+
+  u32() {
+    return new Uint32Array(this.take(4).buffer)[0];
+  }
+
+  f32() {
+    return new Float32Array(this.take(4).buffer)[0];
+  }
+
+  text() {
+    return new TextDecoder().decode(this.take(this.u32()));
+  }
+
+  samples() {
+    return new Float32Array(this.take(this.u32() * 4).buffer);
+  }
+
+  picture() {
+    const width = this.u32();
+    const height = this.u32();
+    const pixels = this.take(width * height * 4);
+    return new ImageData(new Uint8ClampedArray(pixels.buffer), width, height);
   }
 }
 
-/** The game is told when there was no room, so that it can tell the player. */
-function remember(key, value) {
+/** The game is told when there was no room: so it can tell the player. */
+function store(key, value) {
   try {
     localStorage.setItem(key, value);
   } catch {
@@ -294,27 +414,164 @@ function remember(key, value) {
   }
 }
 
-// ---- pictures to keep ----------------------------------------------------
+function forget(key) {
+  localStorage.removeItem(key);
+}
 
-/** What keeps a picture for the player, if anything does, and the last picture: a promise of its file. */
-const album = { keeper: null, picture: null };
+function buzz(ms) {
+  navigator.vibrate?.(ms);
+}
+
+function announce(words) {
+  byId('spoken').textContent = words;
+}
+
+// ---- sound ----------------------------------------------------------------
+
+/** The sounds the game has taught, by number, and what they are played on. */
+const sound = { learnt: new Map(), context: null, out: null };
 
 /**
- * A page of its own can always keep one. A page inside another may not be allowed to, but the one around it may offer
- * a way: a promise of a function that takes the file, left in `window.pictureKeeper` before this script runs.
+ * Called whenever the player does something: a browser may stop the sound at
+ * any time.
+ */
+function wakeTheSound() {
+  if (!sound.context) makeTheSound();
+  if (sound.context.state !== 'running') sound.context.resume();
+}
+
+function makeTheSound() {
+  const context = new AudioContext();
+  sound.context = context;
+  sound.out = new DynamicsCompressorNode(context);
+  sound.out.connect(context.destination);
+  music.tone = new BiquadFilterNode(context, {
+    type: 'lowpass',
+    frequency: BRIGHT_HERTZ,
+  });
+  music.level = new GainNode(context, { gain: 0 });
+  music.tone.connect(music.level).connect(context.destination);
+  if (music.wanted) glideTheMusic();
+}
+
+function learn(id, rate, samples) {
+  const buffer = new AudioBuffer({ length: samples.length, sampleRate: rate });
+  buffer.copyToChannel(samples, 0);
+  sound.learnt.set(id, buffer);
+}
+
+function play(id, gain, pan, pitch) {
+  const { learnt, context, out } = sound;
+  if (!context) return; // the player has not done anything yet
+  const source = new AudioBufferSourceNode(context, {
+    buffer: learnt.get(id),
+    playbackRate: pitch,
+  });
+  source
+    .connect(new GainNode(context, { gain }))
+    .connect(new StereoPannerNode(context, { pan }))
+    .connect(out);
+  source.start();
+}
+
+// ---- music ----------------------------------------------------------------
+
+const MUSIC_FILE = './assets/audio/tarmac-at-midnight-loop.mp3';
+/** Where the filter closes when the music is most muffled, and when not. */
+const MUFFLED_HERTZ = 300;
+const BRIGHT_HERTZ = 20_000;
+/** Anything quicker clicks. */
+const QUICKEST_GLIDE_S = 0.01;
+
+/** What the game wants of the loop, and what it is played on. */
+const music = {
+  wanted: null,
+  loading: null,
+  source: null,
+  startedAt: 0,
+  tone: null,
+  level: null,
+};
+
+function setMusic(playing, gain, brightness, glideMs) {
+  music.wanted = { playing, gain, brightness, glideMs };
+  if (sound.context) glideTheMusic();
+}
+
+function glideTheMusic() {
+  const { playing, gain, brightness, glideMs } = music.wanted;
+  const now = sound.context.currentTime;
+  // The browser asks in how many seconds nearly two thirds of the way are to be
+  // done. In three times as long 95 % are, and for the game that is a glide.
+  const glide = Math.max(QUICKEST_GLIDE_S, glideMs / 3000);
+  const hertz = MUFFLED_HERTZ * (BRIGHT_HERTZ / MUFFLED_HERTZ) ** brightness;
+  music.level.gain.setTargetAtTime(playing ? gain : 0, now, glide);
+  music.tone.frequency.setTargetAtTime(hertz, now, glide);
+  if (playing && !music.source) startTheMusic();
+  if (!playing && music.source) {
+    music.source.stop(now + glide * 4); // when 2 % of it are left
+    music.source = null;
+  }
+}
+
+async function startTheMusic() {
+  music.loading ??= loadTheMusic();
+  const buffer = await music.loading;
+  // By now the game may want something else.
+  if (!buffer || music.source || !music.wanted.playing) return;
+  music.source = new AudioBufferSourceNode(sound.context, {
+    buffer,
+    loop: true,
+  });
+  music.source.connect(music.tone);
+  music.startedAt = sound.context.currentTime;
+  music.source.start();
+}
+
+async function loadTheMusic() {
+  try {
+    const file = await fetch(MUSIC_FILE);
+    return await sound.context.decodeAudioData(await file.arrayBuffer());
+  } catch {
+    music.loading = null; // to be tried again when music is next wanted
+  }
+}
+
+function tellTheMusic() {
+  if (!music.source) return;
+  const played = sound.context.currentTime - music.startedAt;
+  tell.musicAt((played % music.source.buffer.duration) * 1000);
+}
+
+// ---- pictures to keep -----------------------------------------------------
+
+/** The last picture, as a promise of its file, and what can keep it, if any. */
+const album = { picture: null, keeper: null };
+
+/**
+ * A page of its own can always keep one. A guest may not be allowed to, but
+ * the page around it may offer a way: a promise of a function that takes the
+ * file, left in `window.pictureKeeper` before this script runs.
  */
 async function findAKeeper() {
-  album.keeper = window.parent === window ? shareOrDownload : await Promise.resolve(window.pictureKeeper).catch(() => null);
+  album.keeper = isGuest
+    ? await window.pictureKeeper?.catch(() => null)
+    : shareOrDownload;
   if (album.keeper) tell.keepsPictures(true);
 }
 
-/** The file is made as soon as there is a picture: a phone opens its share sheet only right after a touch. */
-function asFile(name, picture) {
-  const sheet = document.createElement('canvas');
-  sheet.width = picture.width;
-  sheet.height = picture.height;
-  sheet.getContext('2d').putImageData(picture, 0, 0);
-  return new Promise((done) => sheet.toBlob((png) => done(new File([png], name, { type: 'image/png' })), 'image/png'));
+/**
+ * The file is made as soon as there is a picture: a phone opens its share
+ * sheet only right after a touch.
+ */
+function develop(name, picture) {
+  const paper = document.createElement('canvas');
+  paper.width = picture.width;
+  paper.height = picture.height;
+  paper.getContext('2d').putImageData(picture, 0, 0);
+  album.picture = new Promise((done) => {
+    paper.toBlob((png) => done(new File([png], name, { type: 'image/png' })));
+  });
 }
 
 async function keepThePicture() {
@@ -326,123 +583,110 @@ async function keepThePicture() {
   }
 }
 
-/** To the photographs of a phone by its share sheet, to a computer as a download. */
+/** To the photographs of a phone by its share sheet, or as a download. */
 async function shareOrDownload(file) {
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+  const onAPhone = matchMedia('(pointer: coarse)').matches;
+  if (onAPhone && navigator.canShare?.({ files: [file] })) {
     try {
       return await navigator.share({ files: [file] });
     } catch (error) {
       if (error.name === 'AbortError') return; // the player closed the sheet
     }
   }
+  download(file);
+}
+
+/** How long a browser may take to begin to read what it is to download. */
+const DOWNLOAD_MS = 10_000;
+
+function download(file) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   link.download = file.name;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  setTimeout(() => URL.revokeObjectURL(link.href), DOWNLOAD_MS);
 }
 
-// ---- the loop ------------------------------------------------------------
+// ---- the canvas in its room -----------------------------------------------
 
-/** Shows the picture as large as the room allows, in its own shape. True if the canvas had to change, which wipes it. */
+/** As large as the room allows, in the picture's own shape. */
 function fitTheCanvas(width, height) {
-  const another = canvas.width !== width || canvas.height !== height;
-  if (another) {
+  // This wipes it: so only when it must be.
+  if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
   }
   const scale = Math.min(room.clientWidth / width, room.clientHeight / height);
   canvas.style.width = `${Math.floor(width * scale)}px`;
   canvas.style.height = `${Math.floor(height * scale)}px`;
-  return another;
 }
 
-/** What is free above the picture, beside a phone's camera, shows its sky going on: the uppermost row, drawn out. */
+/**
+ * What is free above the picture, beside a phone's camera, shows its sky going
+ * on: the uppermost row, drawn out.
+ */
 function goOnAbove(picture) {
   const { left, top, width } = canvas.getBoundingClientRect();
   sky.hidden = top <= 0;
   if (sky.hidden) return;
-  Object.assign(sky.style, { left: `${left}px`, width: `${width}px`, height: `${top}px` });
+  sky.style.left = `${left}px`;
+  sky.style.width = `${width}px`;
+  sky.style.height = `${top}px`;
   skyPen.putImageData(picture, 0, 0, 0, 0, picture.width, 1);
 }
 
-function run(game) {
-  const { memory } = game;
-  const deliver = () => {
-    new Uint8Array(memory.buffer, game.struthio_inbox(waiting.length), waiting.length).set(waiting.bytes.subarray(0, waiting.length));
-    game.struthio_signals(waiting.length);
-    waiting.length = 0;
-  };
-  const obey = () => {
-    // The outbox may move as it is written: ask how much first, then where.
-    const length = game.struthio_requests();
-    carryOut(memory, game.struthio_outbox(), length);
-  };
-  const frame = (now) => {
-    tellThePads();
-    tellTheMusic();
-    deliver();
-    if (game.struthio_frame(now)) {
-      const width = game.struthio_width(), height = game.struthio_height();
-      const picture = new ImageData(new Uint8ClampedArray(memory.buffer, game.struthio_picture(), width * height * 4), width, height);
-      const rows = fitTheCanvas(width, height) ? height : game.struthio_fresh_rows();
-      pen.putImageData(picture, 0, 0, 0, 0, width, rows);
-      goOnAbove(picture);
-      document.getElementById('waking').hidden = true;
-    }
-    obey();
-    requestAnimationFrame(guarded(frame, game));
-  };
-  game.struthio_start();
-  tellTheStart();
-  listen();
-  findAKeeper();
-  // A hidden page is given no frames and may be closed without another word: the run is saved at once.
-  document.addEventListener('visibilitychange', guarded(() => {
-    if (document.visibilityState !== 'hidden') return;
-    deliver();
-    obey();
-  }, game));
-  requestAnimationFrame(guarded(frame, game));
-}
+// ---- when something goes wrong --------------------------------------------
 
-/** Never a blank page: whatever stops the game is said in words. */
-function guarded(step, game) {
-  return (now) => {
+/**
+ * Never a blank page: whatever stops the game is said in words. And what has
+ * stopped is not asked again: it would only stop once more, with other words.
+ */
+function guarded(game, step) {
+  return (given) => {
+    if (listening.signal.aborted) return;
     try {
-      step(now);
+      step(given);
     } catch (error) {
-      const length = game.struthio_trouble_len?.() ?? 0;
-      const trouble = length ? said.decode(new Uint8Array(game.memory.buffer, game.struthio_trouble(), length)) : String(error);
-      stopWith(trouble);
+      stopWith(lastWords(game) || String(error));
     }
   };
 }
 
+/** What the game said of its own end, if it was the game that ended. */
+function lastWords(game) {
+  const words = new Uint8Array(
+    game.memory.buffer,
+    game.struthio_trouble(),
+    game.struthio_trouble_len(),
+  );
+  return new TextDecoder().decode(words);
+}
+
+/** While the page listens, no finger and no key can press TRY AGAIN. */
 function stopWith(trouble) {
-  document.getElementById('trouble-words').textContent = trouble;
-  document.getElementById('trouble').hidden = false;
-  document.getElementById('waking').hidden = true;
-  document.getElementById('trouble-again').onclick = () => location.reload();
+  listening.abort();
+  sound.context?.close();
+  byId('trouble-words').textContent = trouble;
+  byId('trouble').hidden = false;
+  byId('waking').hidden = true;
+  byId('trouble-again').onclick = () => location.reload();
 }
 
-async function load() {
-  const file = await fetch(GAME_FILE).catch(() => ({ ok: false, status: 'no network' }));
-  if (!file.ok) throw new Error(`The game could not be fetched (${file.status}).`);
-  const code = await file.arrayBuffer();
-  if (!globalThis.WebAssembly?.validate(code)) throw new Error('This browser is too old to play. Any from 2023 or later will do.');
-  const { instance } = await WebAssembly.instantiate(code, {});
-  return instance.exports;
-}
+// ---- a copy for when there is no network ----------------------------------
 
-/** Has sw.js keep a copy of the game for when there is no network. A page inside another page is a guest and keeps nothing. */
+/** Kept by sw.js. A guest keeps nothing. */
 async function keepACopy() {
-  if (window.parent !== window) return;
+  if (isGuest) return;
   try {
-    await navigator.serviceWorker?.register('./sw.js', { updateViaCache: 'none' });
+    await navigator.serviceWorker?.register('./sw.js', {
+      updateViaCache: 'none',
+    });
   } catch (error) {
-    console.info('STRUTHIO: no copy could be kept, so the game needs a network', error);
+    console.info(
+      'STRUTHIO: no copy could be kept, so the game needs a network',
+      error,
+    );
   }
 }
 
-load().then(run, (error) => stopWith(String(error.message ?? error))).then(keepACopy);
+start();
