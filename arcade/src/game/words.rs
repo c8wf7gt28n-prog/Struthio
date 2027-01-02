@@ -15,6 +15,7 @@ use crate::ui::palette::{CREAM, CYAN, GOLD, LAVA, NIGHT, QUIET};
 static TITLE: Typeface = Typeface::heavy(84);
 static CALL: Typeface = Typeface::heavy(52);
 static NAME: Typeface = Typeface::heavy(34);
+static OFFER: Typeface = Typeface::heavy(26);
 
 /// How long the news of a round stays, and the news of one more life.
 const ROUND_NEWS_TICKS: u32 = 150;
@@ -26,7 +27,8 @@ const DUSK_ROWS: i32 = 150;
 const TOP_BAR_ROWS: i32 = 72;
 const FOOT_BAR_ROWS: i32 = 96;
 /// What stands in the bar at the top, from the left: a red light, as on
-/// anything that records, its size, and the words.
+/// anything that records, its size, and the words. What a player can do stands
+/// as far from the right.
 const LIGHT_AT: i32 = 32;
 const LIGHT_SIZE: i32 = 20;
 const WORDS_AT: i32 = 68;
@@ -100,8 +102,9 @@ pub struct LastFlightNotes {
     pub keys: bool,
 }
 
-/// Puts LAST FLIGHT between two bars, which say what it is, how much of it has
-/// been seen, and what a flap will do.
+/// Puts LAST FLIGHT between two bars. The one at the top says everything: what
+/// it is, how much of it has been seen, and what a flap will do. The wings lie
+/// over the other.
 pub fn draw_for_last_flight(
     frame: &mut Surface,
     layout: &Layout,
@@ -134,13 +137,13 @@ pub fn draw_for_last_flight(
     frame.fill(all, TO_COME);
     frame.fill(Rect { w: seen, ..all }, GOLD);
 
-    let (centre, _) = whole.middle();
+    let right = whole.w - LIGHT_AT;
     if notes.open && blinking {
-        let call = "FLAP TO TAKE OVER";
-        frame.write(call, (centre, sill + 14), NAME.centred(CREAM));
+        let offer = (right, playfield.y);
+        frame.write("FLAP TO TAKE OVER", offer, OFFER.right(CREAM));
     }
     let skip = if notes.keys { "ESC SKIPS" } else { "PAUSE SKIPS" };
-    frame.write(skip, (centre, sill + 62), LINE.centred(QUIET));
+    frame.write(skip, (right, level), LINE.right(QUIET));
 }
 
 /// Draws the words of the demonstration over the foot of the playfield: a
@@ -249,31 +252,32 @@ mod tests {
 
     #[test]
     fn last_flight_shows_the_ground_and_clears_the_wings() {
-        let notes =
-            LastFlightNotes { progress: 0.4, open: true, age: 0, keys: false };
-        for (across, down) in [(390.0, 844.0), (390.0, 787.0), (393.0, 659.0)] {
+        for (across, down) in
+            [(390.0, 844.0), (390.0, 787.0), (393.0, 659.0), (844.0, 390.0)]
+        {
             let layout = Layout::fit(across, down, true);
-            let mut frame = Surface::new(768, layout.height);
-            draw_for_last_flight(&mut frame, &layout, &notes);
-            let ground =
-                (layout.playfield.y + 1008 + layout.room_below()) as usize;
+            let drawn = |open| {
+                let mut frame = Surface::new(768, layout.height);
+                let (progress, age, keys) = (0.4, 0, false);
+                let notes = LastFlightNotes { progress, open, age, keys };
+                draw_for_last_flight(&mut frame, &layout, &notes);
+                frame
+            };
+            let (frame, before) = (drawn(true), drawn(false));
+            let offer = frame.rows().zip(before.rows());
             assert!(
-                frame.row(ground + 12).iter().all(|pixel| *pixel == 0),
+                offer.filter(|(open, shut)| open != shut).count() > 15,
+                "{down}: it says what a flap will do"
+            );
+            let ground = layout.playfield.y + 1008 + layout.room_below();
+            let mut foot = frame.rows().skip(ground as usize + 12);
+            assert!(
+                foot.next().expect("a row").iter().all(|pixel| *pixel == 0),
                 "{down}: nothing covers the ground"
             );
-            let words = |row: &&[Pixel]| {
-                row.iter().any(|pixel| *pixel != 0 && *pixel != BLACK)
-            };
-            let written = frame.rows().skip(ground).filter(words).count();
-            assert!(written > 30, "{down}: it says what a flap will do");
-            let (across, down) = layout.both_centre();
-            let beside_both = frame
-                .rows()
-                .skip(down as usize - 40)
-                .map(|row| row[across as usize]);
             assert!(
-                beside_both.into_iter().all(|pixel| pixel == BLACK),
-                "and leaves the controls their place"
+                foot.flatten().all(|pixel| [0, BLACK].contains(pixel)),
+                "{down}: and no words are where the wings are"
             );
         }
     }
