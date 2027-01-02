@@ -15,14 +15,15 @@ use std::f32::consts::TAU;
 pub fn posture(pose: Pose) -> Posture {
     let step = f32::from(pose.step);
     let poses = f32::from(pose.action.poses());
-    // An action that comes round to its beginning is so many turns through, and
-    // any other so much of the way.
+    // An action that goes on after its last pose, round to its beginning or
+    // over into another, is so many turns through, and any other so much of the
+    // way.
     let (turn, share) = (step / poses, step / (poses - 1.0));
     let posture = match pose.action {
         Action::Rest => resting(turn),
         Action::Run => running(turn),
         Action::Turn => CROUCHING.towards(RESTING, share),
-        Action::Leap => leaping(share),
+        Action::Leap => leaping(turn),
         Action::StepOff => {
             RESTING.towards(falling(0.3), (2.0 * share).min(1.0))
         }
@@ -308,20 +309,20 @@ fn on_tiptoe(toes: f32) -> f32 {
     TOES[0] * down + TOES[1] * (ahead - 1.0)
 }
 
-/// Out of a crouch, off the ground, and the legs are thrown back behind.
-fn leaping(share: f32) -> Posture {
+/// Out of a crouch, off the ground, and into the beat that lifted the bird.
+fn leaping(turn: f32) -> Posture {
     /// The feet leave the ground this far through the leap.
     const OFF_THE_GROUND: f32 = 0.35;
     const PUSHING: [Leg; 2] =
         [Leg::new(-52.0, 0.0, -40.0), Leg::new(-14.0, 0.0, -34.0)];
+    /// When the leap is over the beat is so far through, and goes on.
+    const BEATEN: f32 = 0.825;
     let leapt = Posture { legs: PUSHING, ..climbing(0.7) };
-    let sprung = share / OFF_THE_GROUND;
-    let posture = if sprung < 1.0 {
-        CROUCHING.towards(leapt, sprung)
-    } else {
-        leapt.towards(climbing(0.7), sprung - 1.0)
-    };
-    Posture { wings: both(stroke(0.45 * share)), ..posture }
+    let pushed = (turn / OFF_THE_GROUND).min(1.0);
+    let flown = ease(OFF_THE_GROUND, 1.0, turn);
+    let posture =
+        CROUCHING.towards(leapt, pushed).towards(beating(BEATEN), flown);
+    Posture { wings: both(stroke(BEATEN * turn)), ..posture }
 }
 
 /// The feet are on the ground: the legs give, the wings fold, and the bird
@@ -452,6 +453,20 @@ mod tests {
         {
             flows(&danced(action), &format!("{action:?}"));
         }
+    }
+
+    #[test]
+    fn a_leap_goes_over_into_the_beat_that_it_began_with() {
+        let leap = danced(Action::Leap);
+        let beat = Pose::beating(leap.len() as i64).expect("it goes on");
+        let flight = [leap, vec![posture(beat)]].concat();
+        flows(&flight, "out of a leap");
+        let ways = flight.iter().map(|posture| posture.wings[0].span.way);
+        let ways: Vec<f32> = ways.collect();
+        assert!(
+            ways.windows(2).all(|pair| (pair[1] - pair[0]).abs() < 60.0),
+            "its wing goes on from where it is: {ways:?}"
+        );
     }
 
     #[test]
