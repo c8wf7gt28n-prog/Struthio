@@ -689,7 +689,6 @@ function stopWith(trouble) {
   byId('trouble-words').textContent = trouble;
   byId('trouble').hidden = false;
   byId('waking').hidden = true;
-  byId('trouble-again').onclick = () => location.reload();
 }
 
 // ---- a copy for when there is no network ----------------------------------
