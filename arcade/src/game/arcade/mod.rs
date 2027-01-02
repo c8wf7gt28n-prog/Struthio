@@ -66,8 +66,8 @@ pub struct Arcade {
     touched: u64,
     /// Ticks since the last bird of this run fell.
     settled: u32,
-    /// How dark the curtain is: a screen opens from black. Not the first, whose
-    /// box has been on show while the game woke.
+    /// How dark the curtain is. At first it is open, for the box has been on
+    /// show while the game woke.
     curtain: u32,
     /// The next picture is wanted at once: the player did something, or the
     /// frame changed.
@@ -270,7 +270,7 @@ impl Arcade {
         }
     }
 
-    /// Tells them which choice is lit now, and what it is set to.
+    /// Says which choice is lit now, and what it is set to.
     fn read_out_choice(&self, cabinet: &mut Cabinet) {
         if let Some(Menu { card, .. }) = self.menu(cabinet) {
             let words = card.choices[self.chosen].words();
