@@ -183,7 +183,7 @@ impl Outbox {
     }
 
     /// Many numbers, one after another. There can be millions, and one `put`
-    /// for each would take several times as long.
+    /// for each would take three times as long.
     fn each<T: Copy>(
         &mut self,
         numbers: &[T],
@@ -198,6 +198,7 @@ impl Outbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::iter;
 
     /// A text as it is written.
     fn text(words: &str) -> Vec<u8> {
@@ -210,6 +211,77 @@ mod tests {
         let mut bytes = vec![tag];
         words.iter().for_each(|word| bytes.extend(text(word)));
         bytes
+    }
+
+    /// The other side of the door.
+    const PAGE: &str = include_str!("../../struthio.js");
+
+    /// What the page calls a signal or a request, and its bytes.
+    type Message = (&'static str, Vec<u8>);
+
+    /// Every signal, as the page's table says that it is written.
+    fn signals_of_the_page() -> Vec<Message> {
+        between("const tell = {\n", "\n};")
+            .split("),\n")
+            .map(|entry| {
+                let (name, call) = entry.split_once(": ").unwrap();
+                let (_, parts) = call.split_once("write(").unwrap();
+                // By turns a kind and what is written so; first the number.
+                let parts: Vec<&str> = words(parts).collect();
+                let kinds = parts.iter().step_by(2).skip(1).copied();
+                (name.trim(), message(parts[1].parse().unwrap(), kinds))
+            })
+            .collect()
+    }
+
+    /// Every request, as the page's table says that it is read.
+    fn requests_of_the_page() -> Vec<Message> {
+        (0..)
+            .zip(between("const REQUESTS = [\n", "\n];").lines())
+            .map(|(number, entry)| {
+                let mut words = words(entry);
+                (words.next().unwrap(), message(number, words))
+            })
+            .collect()
+    }
+
+    fn between(begin: &str, end: &str) -> &'static str {
+        let (_, rest) = PAGE.split_once(begin).unwrap();
+        rest.split_once(end).unwrap().0
+    }
+
+    fn words(code: &str) -> impl Iterator<Item = &str> {
+        code.split(|letter: char| !letter.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+    }
+
+    /// A message with its number first, and then a value of every kind: a 0, a
+    /// 1, a 2 and so on.
+    fn message<'a>(
+        number: u8,
+        kinds: impl Iterator<Item = &'a str>,
+    ) -> Vec<u8> {
+        let values = (0..).zip(kinds).map(|(count, kind)| value(count, kind));
+        iter::once(vec![number]).chain(values).flatten().collect()
+    }
+
+    /// A number as a value of a kind, by the page's word for the kind.
+    fn value(number: u8, kind: &str) -> Vec<u8> {
+        let one = 1u32.to_le_bytes();
+        let whole = u32::from(number).to_le_bytes();
+        let real = f32::from(number).to_le_bytes();
+        match kind {
+            "u8" | "bool" => vec![number],
+            "u16" => u16::from(number).to_le_bytes().into(),
+            "u32" => whole.into(),
+            "f32" => real.into(),
+            "f64" => f64::from(number).to_le_bytes().into(),
+            "text" => text(&number.to_string()),
+            "sticks" => [&[1], real.as_slice()].concat(),
+            "samples" => [one, real].concat(),
+            "picture" => [one, one, whole].concat(),
+            _ => panic!("the game knows no {kind}"),
+        }
     }
 
     #[test]
@@ -291,6 +363,99 @@ mod tests {
             samples: vec![0.5],
         }]);
         assert_eq!(out, [0, 2, 0, 0x80, 0xBB, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x3F]);
+    }
+
+    #[test]
+    fn the_game_reads_every_signal_as_the_page_writes_it() {
+        let (phase, tool) = (Phase::Move, Tool::Mouse);
+        let meant = [
+            ("flag", Signal::Flag { name: "0".into(), value: "1".into() }),
+            ("stored", Signal::Stored { key: "0".into(), value: "1".into() }),
+            ("forgetful", Signal::Forgetful),
+            ("entropy", Signal::Entropy(0)),
+            ("room", Signal::Room { width: 0.0, height: 1.0 }),
+            ("pointer", Signal::Pointer { id: 0, phase, tool, x: 3.0, y: 4.0 }),
+            (
+                "key",
+                Signal::Key { down: false, repeat: true, code: "2".into() },
+            ),
+            (
+                "pad",
+                Signal::Pad {
+                    index: 0,
+                    standard: true,
+                    buttons: 2,
+                    axes: vec![3.0],
+                },
+            ),
+            ("padGone", Signal::PadGone { index: 0 }),
+            ("focus", Signal::Focus(false)),
+            ("musicAt", Signal::MusicAt(0.0)),
+            ("keepsPictures", Signal::KeepsPictures(false)),
+            ("notStored", Signal::NotStored { key: "0".into() }),
+        ];
+        let read = signals_of_the_page().into_iter().map(|(name, bytes)| {
+            let mut inbox = Inbox { unread: &bytes };
+            (name, inbox.signal(), inbox.unread.len())
+        });
+        assert_eq!(
+            read.collect::<Vec<_>>(),
+            meant.map(|(name, signal)| (name, Some(signal), 0)),
+            "what it is called, what it means, and nothing of it is left"
+        );
+    }
+
+    #[test]
+    fn the_page_reads_every_request_as_the_game_writes_it() {
+        let meant = [
+            ("learn", Request::Learn { sound: 0, rate: 1, samples: vec![2.0] }),
+            (
+                "play",
+                Request::Play { sound: 0, gain: 1.0, pan: 2.0, pitch: 3.0 },
+            ),
+            (
+                "setMusic",
+                Request::Music(Music {
+                    playing: false,
+                    gain: 1.0,
+                    brightness: 2.0,
+                    glide_ms: 3,
+                }),
+            ),
+            ("store", Request::Store { key: "0".into(), value: "1".into() }),
+            ("forget", Request::Forget { key: "0".into() }),
+            ("buzz", Request::Buzz { ms: 0 }),
+            ("announce", Request::Announce("0".into())),
+            (
+                "develop",
+                Request::Picture {
+                    name: "0".into(),
+                    picture: Surface::filled(1, 1, 1),
+                },
+            ),
+            ("keepThePicture", Request::KeepPicture),
+        ];
+        assert_eq!(
+            requests_of_the_page(),
+            meant.map(|(name, request)| (name, bytes(vec![request])))
+        );
+    }
+
+    #[test]
+    fn the_page_numbers_phases_and_tools_as_the_game_does() {
+        assert_eq!(
+            PHASES,
+            [Phase::Down, Phase::Move, Phase::Up, Phase::Cancel]
+        );
+        assert_eq!(
+            between("const PHASES = ", ";\n"),
+            "['pointerdown', 'pointermove', 'pointerup', 'pointercancel']"
+        );
+        assert_eq!(TOOLS, [Tool::Finger, Tool::Pen, Tool::Mouse]);
+        assert_eq!(
+            between("const TOOLS = ", ";\n"),
+            "{ touch: 0, pen: 1, mouse: 2 }"
+        );
     }
 
     #[test]
