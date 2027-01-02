@@ -4,7 +4,7 @@
 use super::grade::{Graded, cut_out};
 use super::shine::{FULL_GAIN, Shine};
 use super::tide::Lit;
-use super::waves::{hump, phase};
+use super::waves::{fraction, hump, phase};
 use super::{MOST_ROWS_BELOW, Now, PILLAR_ROWS};
 use crate::gfx::Surface;
 use std::array::from_fn;
@@ -17,10 +17,7 @@ const GLINT_TICKS: f32 = 300.0;
 /// How far a glint's cycle moves on from one plate row to the next, and from
 /// one column to the next: together they tilt the glint across the pillar.
 const GLINT_CYCLES_PER_ROW: f32 = 0.0006;
-const GLINT_CYCLES_PER_COLUMN: f64 = 0.0004;
-/// The near plate lay to the right of the rear one in the old game's texture,
-/// and a glint's cycle counted columns from the left of both.
-const GLINT_FIRST_COLUMN: f32 = 768.5;
+const GLINT_CYCLES_PER_COLUMN: f32 = 0.0004;
 /// At its brightest a glint nearly doubles the gold under it.
 const GLINT_LIGHT: f32 = 0.9;
 /// The shimmer climbs the cyan edges once in this many ticks and plate rows.
@@ -30,13 +27,8 @@ const SHIMMER_LIGHT: f32 = 0.22;
 /// How much of a glint all of the gold shows as the music's beat lands, in
 /// 256ths.
 const GLINT_ON_THE_BEAT: f32 = 100.0;
-
-/// A glint counts a whole cycle in as many parts as a `u32` has values, so that
-/// a sum past the end of the cycle wraps round to its beginning by itself.
-const CYCLE: f64 = (1_u64 << u32::BITS) as f64;
-/// The glint's brightness is kept for two to this power points of its cycle.
-const GLINT_STEP_BITS: u32 = 10;
-const GLINT_STEPS: usize = 1 << GLINT_STEP_BITS;
+/// The glint's brightness is kept for so many points of its cycle.
+const GLINT_STEPS: usize = 1024;
 
 /// The near plate, and what on it catches the light.
 pub(super) struct Pillars {
@@ -76,16 +68,13 @@ impl Pillars {
 
     /// The gain of the gold at every column of a row.
     fn glint(&self, row: usize, now: Now) -> impl Fn(usize) -> i32 {
-        let cycles_in = (row as f32 + 0.5) * GLINT_CYCLES_PER_ROW
-            + GLINT_FIRST_COLUMN * GLINT_CYCLES_PER_COLUMN as f32;
-        let at_left = (f64::from(phase(now.ticks, GLINT_TICKS, cycles_in))
-            * CYCLE) as u32;
-        let per_column = (GLINT_CYCLES_PER_COLUMN * CYCLE) as u32;
+        let cycles_in = row as f32 * GLINT_CYCLES_PER_ROW;
+        let at_left = phase(now.ticks, GLINT_TICKS, cycles_in);
         let on_the_beat = (GLINT_ON_THE_BEAT * now.beat) as i32;
         move |column| {
-            let along = at_left.wrapping_add(column as u32 * per_column);
-            let step = along >> (u32::BITS - GLINT_STEP_BITS);
-            on_the_beat + self.glint[step as usize]
+            let along =
+                fraction(at_left + column as f32 * GLINT_CYCLES_PER_COLUMN);
+            on_the_beat + self.glint[(along * GLINT_STEPS as f32) as usize]
         }
     }
 }
