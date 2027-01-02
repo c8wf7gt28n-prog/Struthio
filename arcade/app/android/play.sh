@@ -101,7 +101,8 @@ for moment in 0.5 1 2 3; do
     fi
 done
 
-# Where the app was packed with extras, the player gets each of them whole. The keys are those of tests/screens.rs.
+# Where the app was packed with extras, the player gets each of them whole, and the licences. The keys are those of
+# tests/screens.rs.
 press() { for key in "$@"; do adb shell input keyevent "$key" && sleep 0.5; done; }
 if [ -d extras ]; then
     adb shell pm clear $app
@@ -109,12 +110,15 @@ if [ -d extras ]; then
     sleep 8
     process=$(adb shell pidof $app)
     press DPAD_DOWN DPAD_RIGHT ENTER DPAD_UP DPAD_UP ENTER
-    look 20-the-extras 1
+    look 20-the-licences-are-saved 4
+    press BACK && sleep 2
+    press DPAD_UP ENTER
+    look 21-the-extras 1
     press ENTER
-    look 21-the-book-is-saved 4
+    look 22-the-book-is-saved 4
     press BACK && sleep 2
     press DPAD_DOWN ENTER
-    look 22-the-stencil-is-saved 4
+    look 23-the-stencil-is-saved 4
     press BACK
     # The files belong to the app, so only root may read them back.
     for _ in {1..20}; do
@@ -124,7 +128,7 @@ if [ -d extras ]; then
     done
     there=/data/media/0/Download/STRUTHIO
     adb shell ls -l $there
-    for extra in extras/*; do
+    for extra in licences.txt extras/*; do
         sum=$(sha256sum "$extra" | cut -d ' ' -f 1)
         adb shell "sha256sum $there/*" | grep "$sum" || { echo "the player did not get $extra whole" && exit 1; }
     done

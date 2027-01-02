@@ -1,6 +1,7 @@
 //! A file for the player to keep. It goes among their own files, and they are
 //! shown at once whom they can send it to, and what can open it.
 use super::java::{Activity, ContentValues, Downloads, Images, Intent, Uri};
+use crate::host::file_name;
 use jni::objects::JCharSequence;
 use jni::sys::jint;
 use jni::{Env, errors};
@@ -41,13 +42,15 @@ impl Souvenir {
     }
 
     pub fn extra(extra: Extra) -> Souvenir {
-        let (name, kind) = match extra {
-            Extra::Book => ("STRUTHIO The Source Code.pdf", "application/pdf"),
-            Extra::Stencil => {
-                ("STRUTHIO Make your own stencil.zip", "application/zip")
-            }
-        };
-        Souvenir { name: name.to_string(), kind, folder: Folder::Downloads }
+        Souvenir {
+            name: file_name(extra).to_string(),
+            kind: match extra {
+                Extra::Book => "application/pdf",
+                Extra::Stencil => "application/zip",
+                Extra::Licences => "text/plain",
+            },
+            folder: Folder::Downloads,
+        }
     }
 
     pub fn keep(

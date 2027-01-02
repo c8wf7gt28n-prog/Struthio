@@ -475,7 +475,7 @@ fn the_last_fall_is_on_record_at_once_and_its_card_waits_for_the_feathers_to_set
 /// `app/android/play.sh` presses the same keys on a real phone.
 #[test]
 fn the_extras_are_behind_the_settings_and_lead_back_out_again() {
-    let mut visit = Visit::with(vec![Signal::HasExtras]);
+    let mut visit = Visit::with(Extra::ALL.map(Signal::HasExtra).to_vec());
     visit.press_each(&[
         "ArrowDown",
         "ArrowRight",
@@ -484,9 +484,11 @@ fn the_extras_are_behind_the_settings_and_lead_back_out_again() {
         "ArrowUp",
         "Enter",
     ]);
+    assert_eq!(visit.handed, [Extra::Licences]);
+    visit.press_each(&["ArrowUp", "Enter"]);
     assert_eq!(visit.screens(), ["SETTINGS", "EXTRAS"]);
     visit.press_each(&["Enter", "ArrowDown", "Enter"]);
-    assert_eq!(visit.handed, [Extra::Book, Extra::Stencil]);
+    assert_eq!(visit.handed[1..], [Extra::Book, Extra::Stencil]);
     visit.press_each(&["Escape", "Escape"]);
     assert_eq!(visit.screens(), ["SETTINGS", "STRUTHIO"]);
 }

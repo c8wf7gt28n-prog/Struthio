@@ -64,6 +64,7 @@ function run(game) {
 }
 
 function frame(game, now) {
+  tellTheRoom();
   tellThePads();
   tellTheMusic();
   deliver(game);
@@ -173,7 +174,6 @@ function tellTheStart() {
   }
   tellWhatIsStored();
   tell.entropy(crypto.getRandomValues(new Uint32Array(1))[0]);
-  tellTheRoom();
 }
 
 /**
@@ -190,11 +190,20 @@ function tellTheDay() {
 /** Other pages of the same address may keep things too. */
 const STORED_UNDER = 'struthio.';
 
-function tellWhatIsStored() {
+/** Every key with its value. To ask may be forbidden: then there is nothing. */
+function whatIsStored() {
   try {
-    for (const [key, value] of Object.entries(localStorage)) {
-      if (key.startsWith(STORED_UNDER)) tell.stored(key, value);
-    }
+    return Object.entries(localStorage)
+      .filter(([key]) => key.startsWith(STORED_UNDER))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+function tellWhatIsStored() {
+  for (const [key, value] of whatIsStored()) tell.stored(key, value);
+  try {
     // Whether anything more can be kept shows only when it is tried.
     localStorage.setItem(`${STORED_UNDER}probe`, '1');
     localStorage.removeItem(`${STORED_UNDER}probe`);
@@ -203,6 +212,7 @@ function tellWhatIsStored() {
   }
 }
 
+/** No event tells of every change: a phone may move the edges of its screen. */
 function tellTheRoom() {
   tell.room(room.clientWidth, room.clientHeight);
 }
@@ -213,11 +223,20 @@ const MOST_BUTTONS = 32;
 const MOST_AXES = 16;
 
 function tellThePads() {
-  for (const pad of navigator.getGamepads?.() ?? []) {
+  for (const pad of gamepads()) {
     if (!pad?.connected) continue;
     const standard = pad.mapping === 'standard';
     const axes = pad.axes.slice(0, MOST_AXES);
     tell.pad(pad.index, standard, held(pad.buttons), axes);
+  }
+}
+
+/** None if the browser knows none, or if this page may not ask for them. */
+function gamepads() {
+  try {
+    return navigator.getGamepads();
+  } catch {
+    return [];
   }
 }
 
@@ -248,21 +267,22 @@ const UNWANTED = [
  */
 const ALLOWS_SOUND = ['keydown', 'pointerdown', 'pointerup', 'touchend'];
 
+/** Called off once the game has stopped: then this is a page like any other. */
+const listening = new AbortController();
+
 function listen(game) {
+  // What is not passive can keep the browser from what it would do itself.
+  const options = { passive: false, signal: listening.signal };
+  const hear = (kind, act) => addEventListener(kind, act, options);
   const prevent = (event) => event.preventDefault();
-  for (const kind of PHASES) addEventListener(kind, tellThePointer);
-  for (const kind of UNWANTED) {
-    addEventListener(kind, prevent, { passive: false });
-  }
-  for (const kind of ALLOWS_SOUND) addEventListener(kind, wakeTheSound);
-  addEventListener('keydown', pressAKey);
-  addEventListener('keyup', (event) => tell.key(false, false, event.code));
-  addEventListener('resize', tellTheRoom);
-  addEventListener('blur', () => tell.focus(false));
-  addEventListener('focus', () => tell.focus(true));
-  addEventListener('gamepaddisconnected', (event) =>
-    tell.padGone(event.gamepad.index),
-  );
+  for (const kind of PHASES) hear(kind, tellThePointer);
+  for (const kind of UNWANTED) hear(kind, prevent);
+  for (const kind of ALLOWS_SOUND) hear(kind, wakeTheSound);
+  hear('keydown', pressAKey);
+  hear('keyup', (event) => tell.key(false, false, event.code));
+  hear('blur', () => tell.focus(false));
+  hear('focus', () => tell.focus(true));
+  hear('gamepaddisconnected', (event) => tell.padGone(event.gamepad.index));
   const comesOrGoes = guarded(game, () => comeOrGo(game));
   document.addEventListener('visibilitychange', comesOrGoes);
 }
@@ -292,9 +312,18 @@ function pressAKey(event) {
   tell.key(true, event.repeat, event.code);
 }
 
+/** What was stored when this page began, or when the player turned away. */
+let storedBefore = String(whatIsStored());
+
 /** The player turned to another page, or is back. */
 function comeOrGo(game) {
   const here = document.visibilityState === 'visible';
+  if (here && String(whatIsStored()) !== storedBefore) {
+    // The game was played in another tab. This one would store what it knows
+    // of records and settings over the new ones: so it begins afresh.
+    location.reload();
+    return;
+  }
   tellTheDay();
   tell.focus(here);
   if (here) {
@@ -306,6 +335,7 @@ function comeOrGo(game) {
   // the run is saved at once.
   deliver(game);
   obey(game);
+  storedBefore = String(whatIsStored());
 }
 
 // ---- carrying out what the game asks --------------------------------------
@@ -415,7 +445,10 @@ function makeTheSound() {
   sound.context = context;
   sound.out = new DynamicsCompressorNode(context);
   sound.out.connect(context.destination);
-  music.tone = new BiquadFilterNode(context, { type: 'lowpass' });
+  music.tone = new BiquadFilterNode(context, {
+    type: 'lowpass',
+    frequency: BRIGHT_HERTZ,
+  });
   music.level = new GainNode(context, { gain: 0 });
   music.tone.connect(music.level).connect(context.destination);
   if (music.wanted) glideTheMusic();
@@ -604,9 +637,13 @@ function goOnAbove(picture) {
 
 // ---- when something goes wrong --------------------------------------------
 
-/** Never a blank page: whatever stops the game is said in words. */
+/**
+ * Never a blank page: whatever stops the game is said in words. And what has
+ * stopped is not asked again: it would only stop once more, with other words.
+ */
 function guarded(game, step) {
   return (given) => {
+    if (listening.signal.aborted) return;
     try {
       step(given);
     } catch (error) {
@@ -625,7 +662,10 @@ function lastWords(game) {
   return new TextDecoder().decode(words);
 }
 
+/** While the page listens, no finger and no key can press TRY AGAIN. */
 function stopWith(trouble) {
+  listening.abort();
+  sound.context?.close();
   byId('trouble-words').textContent = trouble;
   byId('trouble').hidden = false;
   byId('waking').hidden = true;

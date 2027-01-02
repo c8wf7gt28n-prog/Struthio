@@ -6,14 +6,17 @@
 // show: that the page starts without a word on the console, that the box it
 // shows meanwhile is where the game draws it, that the sky goes on above the
 // picture beside a phone's camera, that it plays by touch and by key and is
-// heard, that what it stores is still there after a reload, that a
-// photograph of a run can be kept, that all this works inside another page too,
-// that it plays on without a network, and that a browser too old for it says so
-// in words; and that docs, which GitHub Pages can serve, holds the same page. It
-// needs Playwright and its Chromium.
+// heard, that what it stores is still there after a reload and is not undone
+// by another tab, that a photograph of a run can be kept, that all this works
+// inside another page too, that it plays on without a network, and that a
+// browser too old for it, or a game that has stopped, says so in words; and
+// that docs, which GitHub Pages can serve, holds the same page. It needs
+// Playwright and its Chromium.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { serve } from '../tools/serve.mjs';
 
 const { chromium } = createRequire('/')('playwright');
@@ -23,13 +26,28 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
 const FIRST_CHOICE = [195, 731];
 const LEFT_WING = [96, 736];
 const PAUSE = [365, 26];
+/** So many visits at a time: each is a whole game, and one machine draws them all. */
+const VISITS_AT_ONCE = 4;
 
 const { address, close } = await serve();
 const browser = await chromium.launch();
 
+/** In every page, `turn('hidden')` is the player turning to another tab, and `turn('visible')` coming back. */
+const canTurn = () => {
+  window.turn = (state) => {
+    Object.defineProperty(document, 'visibilityState', { get: () => state, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+};
+
+let visits = 0;
+
 /** A visit to the game with `check`, which fails if the page has said anything on its console. */
 async function visit(name, device, check) {
+  while (visits === VISITS_AT_ONCE) await new Promise((done) => setTimeout(done, 100));
+  visits += 1;
   const context = await browser.newContext(device);
+  await context.addInitScript(canTurn);
   const page = await context.newPage();
   const said = [];
   page.on('console', (message) => said.push(message.text()));
@@ -37,6 +55,7 @@ async function visit(name, device, check) {
   await check(page, context);
   assert.deepEqual(said, [], `${name}: the console is quiet`);
   await context.close();
+  visits -= 1;
   console.log(`ok  ${name}`);
 }
 
@@ -67,6 +86,18 @@ async function photographTheRun(page, view = page) {
   await page.waitForTimeout(4500);
 }
 
+/** The two files that name their version, with an older one in them: for each path of the site, where its file lies. */
+async function olderSite() {
+  const folder = await mkdtemp(join(tmpdir(), 'struthio-'));
+  const files = {};
+  for (const [path, name] of [['/', 'index.html'], ['/sw.js', 'sw.js']]) {
+    const file = await readFile(new URL(`../${name}`, import.meta.url), 'utf8');
+    files[path] = join(folder, name);
+    await writeFile(files[path], file.replaceAll(/\d{8,10}/g, '1982'));
+  }
+  return files;
+}
+
 const stored = (page) => page.evaluate(() => Object.keys(localStorage).sort());
 
 /** Before there is a game, the page shows its box out of focus: just where the game then draws it, in a room of any shape. */
@@ -86,7 +117,7 @@ async function theBoxComesIntoFocusWhereItIs(page, rooms) {
 
 /** docs holds the whole site once more, for GitHub Pages: tools/build.sh keeps the two alike. */
 async function theCopyIsTheSame() {
-  for (const name of ['index.html', 'manifest.webmanifest', 'struthio.js', 'struthio.wasm', 'sw.js']) {
+  for (const name of ['index.html', 'licences.txt', 'manifest.webmanifest', 'struthio.js', 'struthio.wasm', 'sw.js']) {
     const [here, there] = await Promise.all(['../', '../../docs/'].map((folder) => readFile(new URL(folder + name, import.meta.url))));
     assert.ok(here.equals(there), `docs/${name} is of another build: run tools/build.sh`);
   }
@@ -120,6 +151,20 @@ try {
       assert.ok((await page.evaluate(() => window.askedOn)).includes('touchend'));
     }),
 
+    visit('the music begins as bright as it was recorded', DESKTOP, async (page) => {
+      await page.addInitScript(() => {
+        window.BiquadFilterNode = class extends BiquadFilterNode {
+          constructor(...given) {
+            super(...given);
+            window.standsAt = this.frequency.value;
+          }
+        };
+      });
+      await open(page, '/');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(() => window.standsAt), 20_000);
+    }),
+
     visit('a phone with no room left says that the run is not saved', PHONE, async (page) => {
       await page.addInitScript(() => {
         Storage.prototype.setItem = () => { throw new DOMException('no room', 'QuotaExceededError'); };
@@ -149,9 +194,10 @@ try {
       theBoxComesIntoFocusWhereItIs(page, [[390, 844], [393, 659], [360, 900], [844, 390]])),
 
     visit('the picture reaches the foot of a phone, and beside its camera the sky goes on', PHONE, async (page, context) => {
+      await open(page, '/');
       const phone = await context.newCDPSession(page);
       await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
-      await open(page, '/');
+      await page.waitForTimeout(500);
       const [sky, game] = await page.evaluate(() => ['sky', 'game'].map((id) => {
         const canvas = document.getElementById(id);
         const { left, top, right, bottom } = canvas.getBoundingClientRect();
@@ -159,6 +205,7 @@ try {
       }));
       assert.ok(game.top >= 59 && game.top < 60, `the picture begins at ${game.top}`);
       assert.ok(Math.abs(game.bottom - PHONE.viewport.height) <= 1, `the picture ends at ${game.bottom}`);
+      assert.ok(game.left < 1 && game.right > PHONE.viewport.width - 1, `its sides are at ${game.left} and ${game.right}`);
       assert.deepEqual([sky.left, sky.top, sky.right, sky.bottom], [game.left, 0, game.right, game.top]);
       assert.deepEqual(sky.row, game.row);
     }),
@@ -193,6 +240,29 @@ try {
       assert.match(await game.evaluate(() => window.kept), /^struthio-.+\.png$/);
     }),
 
+    visit('a tab begins afresh if the game was played in another meanwhile', DESKTOP, async (page) => {
+      await open(page, '/');
+      await page.evaluate(() => { window.isOld = true; window.turn('hidden'); window.turn('visible'); });
+      await page.waitForTimeout(500);
+      assert.ok(await page.evaluate(() => window.isOld), 'nothing was stored meanwhile');
+      await page.evaluate(() => {
+        window.turn('hidden');
+        localStorage.setItem('struthio.arcade.v1.settings', '{"sound":3}'); // as another tab may
+        window.turn('visible');
+      });
+      await page.waitForFunction(() => !window.isOld);
+      await announced(page, 'STRUTHIO');
+    }),
+
+    visit('a page that may not ask for controllers plays without them', DESKTOP, async (page) => {
+      await page.route(`${address}/`, async (route) => {
+        const response = await route.fetch();
+        const headers = { ...response.headers(), 'Permissions-Policy': 'gamepad=()' };
+        await route.fulfill({ response, headers });
+      });
+      await open(page, '/');
+    }),
+
     visit('the game plays without a network, and clears away the copy of an older version', PHONE, async (page, context) => {
       await page.goto(`${address}/manifest.webmanifest`);
       await page.evaluate(() => caches.open('struthio-arcade-of-old'));
@@ -207,11 +277,62 @@ try {
       assert.ok(music);
     }),
 
+    visit('the licences go with the page, and are there without a network too', DESKTOP, async (page, context) => {
+      await open(page, '/');
+      await page.waitForFunction(() => navigator.serviceWorker.controller);
+      await context.setOffline(true);
+      await page.goto(await page.evaluate(() => document.querySelector('link[rel=license]').href));
+      assert.match(await page.textContent('body'), /^STRUTHIO: WHAT OTHERS WROTE/);
+    }),
+
+    visit('an update takes the place of the copy only when all of it is there', PHONE, async (page, context) => {
+      const older = await olderSite();
+      const host = await serve({ instead: older });
+      await page.goto(`${host.address}/`);
+      await page.waitForFunction(() => navigator.serviceWorker.controller);
+      delete older['/sw.js']; // the host has the new worker by now, but not the new page
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.update();
+        while (registration.installing || registration.waiting) await new Promise((done) => setTimeout(done, 100));
+      });
+      await context.setOffline(true);
+      await page.reload();
+      await announced(page, 'STRUTHIO');
+      host.close();
+    }),
+
     visit('a browser too old to play is told so, and offered another try', DESKTOP, async (page) => {
       await page.addInitScript(() => { WebAssembly.validate = () => false; });
       await page.goto(address);
       await page.locator('#trouble-again').waitFor();
       assert.match(await page.locator('#trouble-words').textContent(), /too old/);
+    }),
+
+    visit('a game that has stopped goes on saying why, and a finger tries again', PHONE, async (page) => {
+      await page.addInitScript(() => {
+        // Once `stopNow` is set, the game is asked for more room than there is.
+        const { instantiate } = WebAssembly;
+        WebAssembly.instantiate = async (code) => {
+          const game = (await instantiate(code)).instance.exports;
+          const struthio_inbox = (length) => game.struthio_inbox(window.stopNow ? -1 : length);
+          return { instance: { exports: { ...game, struthio_inbox } } };
+        };
+      });
+      for (const stop of [
+        () => { window.stopNow = true; }, // in the next frame
+        () => { window.stopNow = true; window.turn('hidden'); }, // before it
+      ]) {
+        await open(page, '/');
+        await page.evaluate(stop);
+        await page.locator('#trouble-again').waitFor();
+        await page.evaluate(() => window.turn('hidden'));
+        await page.waitForTimeout(100);
+        assert.match(await page.locator('#trouble-words').textContent(), /capacity overflow/);
+        await page.locator('#trouble-again').tap();
+        await page.waitForFunction(() => !window.stopNow);
+      }
+      await announced(page, 'STRUTHIO');
     }),
   ]);
 } finally {

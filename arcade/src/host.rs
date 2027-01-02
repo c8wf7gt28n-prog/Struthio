@@ -73,8 +73,8 @@ pub enum Signal {
     /// Whether the host can keep a picture for the player. It may find out
     /// late, or change its mind.
     KeepsPictures(bool),
-    /// The host was packed with what comes with the game, and can hand it over.
-    HasExtras,
+    /// The host has this, and can hand it over.
+    HasExtra(Extra),
 }
 
 /// The life of one touch.
@@ -118,8 +118,7 @@ pub enum Request {
     Picture { name: String, picture: Surface },
     /// The player wants to keep the last picture.
     KeepPicture,
-    /// The player wants this to keep. Only a host that said it has the extras
-    /// is asked for one.
+    /// The player wants this to keep. Only a host that said it has it is asked.
     HandOver(Extra),
     /// The player went back from where there is nothing further back: out of
     /// the game.
@@ -139,12 +138,19 @@ pub struct Music {
     pub glide_ms: u16,
 }
 
-/// What comes with the game where it is sold: the host has the files, and the
-/// game offers them.
+/// What comes with the game: the host has the files, and the game offers them.
+/// The book and the stencil only come with it where it is sold.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Extra {
     /// The book of its source.
     Book,
     /// The kit to make a stencil for the thumbs, for any phone.
     Stencil,
+    /// Who wrote the pieces of the game that are not its own, and on what
+    /// terms.
+    Licences,
+}
+
+impl Extra {
+    pub const ALL: [Extra; 3] = [Extra::Book, Extra::Stencil, Extra::Licences];
 }

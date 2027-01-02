@@ -2,7 +2,7 @@
 //! the game hears how the whole controller stands.
 use crate::buttons::{Button, bits};
 use android_activity::input::{
-    Axis, KeyAction, KeyEvent, Keycode, MotionEvent, Source,
+    Axis, KeyAction, KeyEvent, Keycode, MotionAction, MotionEvent, Source,
 };
 use std::collections::BTreeMap;
 use struthio::host::Signal;
@@ -41,9 +41,14 @@ impl Gamepads {
     /// What to tell the game of a stick that has moved, or of anything else on
     /// a controller that moves as one.
     pub fn steer(&mut self, event: &MotionEvent<'_>) -> Signal {
+        // When a controller is switched off, or its battery dies, Android takes
+        // its last event back. That still says how the stick stood, but nobody
+        // holds it any more.
+        let is_held = event.action() != MotionAction::Cancel;
         let axes = event.pointer_at_index(0);
+        let value = |axis| if is_held { axes.axis_value(axis) } else { 0.0 };
         // Most of the way to one of its ends.
-        let is_at = |axis, end: f32| axes.axis_value(axis) * end > 0.5;
+        let is_at = |axis, end: f32| value(axis) * end > 0.5;
         let gamepad = self.find(event.device_id());
         gamepad.levers = bits([
             (Button::L2, is_at(Axis::Ltrigger, 1.0) || is_at(Axis::Brake, 1.0)),
@@ -53,7 +58,7 @@ impl Gamepads {
             (Button::Left, is_at(Axis::HatX, -1.0)),
             (Button::Right, is_at(Axis::HatX, 1.0)),
         ]);
-        gamepad.stick = [Axis::X, Axis::Y].map(|axis| axes.axis_value(axis));
+        gamepad.stick = [Axis::X, Axis::Y].map(value);
         gamepad.signal()
     }
 

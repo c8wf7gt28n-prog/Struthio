@@ -5,13 +5,12 @@ use super::java::{
     Vibrator, WindowInsetsType,
 };
 use super::souvenir::{Souvenir, png_of};
-use crate::host::{Phone, Shake};
+use crate::host::{LICENCES, Phone, Shake};
 use crate::room::Measures;
 use android_activity::AndroidApp;
 use jni::objects::JObject;
 use jni::sys::{jint, jobject};
 use jni::{Env, JavaVM, errors};
-use ndk::asset::Asset;
 use std::error::Error;
 use std::io::{Cursor, Read};
 use std::thread;
@@ -98,13 +97,16 @@ impl Handset {
         });
     }
 
-    /// One of the files that `common.sh` packed in the app, if it did.
-    fn packed(&self, extra: Extra) -> Option<Asset> {
-        let name = match extra {
+    /// What is in one of the extras, if the app has it. `common.sh` packs the
+    /// book and the stencil, where they are at hand.
+    fn contents(&self, extra: Extra) -> Option<Box<dyn Read>> {
+        let packed = match extra {
             Extra::Book => c"book.pdf",
             Extra::Stencil => c"stencil.zip",
+            Extra::Licences => return Some(Box::new(LICENCES.as_bytes())),
         };
-        self.app.asset_manager().open(name)
+        let file = self.app.asset_manager().open(packed)?;
+        Some(Box::new(file))
     }
 
     /// Gives the player something to keep, with what `open` finds to be in it.
@@ -206,15 +208,13 @@ impl Phone for Handset {
         });
     }
 
-    fn has_extras(&self) -> bool {
-        [Extra::Book, Extra::Stencil]
-            .into_iter()
-            .all(|extra| self.packed(extra).is_some())
+    fn has(&self, extra: Extra) -> bool {
+        self.contents(extra).is_some()
     }
 
     fn hand_over(&self, extra: Extra) {
         self.give(Souvenir::extra(extra), move |handset| {
-            handset.packed(extra).ok_or_else(|| "it was not packed".into())
+            handset.contents(extra).ok_or_else(|| "it was not packed".into())
         });
     }
 
