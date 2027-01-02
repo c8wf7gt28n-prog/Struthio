@@ -214,11 +214,20 @@ const MOST_BUTTONS = 32;
 const MOST_AXES = 16;
 
 function tellThePads() {
-  for (const pad of navigator.getGamepads?.() ?? []) {
+  for (const pad of gamepads()) {
     if (!pad?.connected) continue;
     const standard = pad.mapping === 'standard';
     const axes = pad.axes.slice(0, MOST_AXES);
     tell.pad(pad.index, standard, held(pad.buttons), axes);
+  }
+}
+
+/** None if the browser knows none, or if this page may not ask for them. */
+function gamepads() {
+  try {
+    return navigator.getGamepads();
+  } catch {
+    return [];
   }
 }
 

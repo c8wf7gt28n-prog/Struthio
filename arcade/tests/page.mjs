@@ -209,6 +209,15 @@ try {
       assert.match(await game.evaluate(() => window.kept), /^struthio-.+\.png$/);
     }),
 
+    visit('a page that may not ask for controllers plays without them', DESKTOP, async (page) => {
+      await page.route(`${address}/`, async (route) => {
+        const response = await route.fetch();
+        const headers = { ...response.headers(), 'Permissions-Policy': 'gamepad=()' };
+        await route.fulfill({ response, headers });
+      });
+      await open(page, '/');
+    }),
+
     visit('the game plays without a network, and clears away the copy of an older version', PHONE, async (page, context) => {
       await page.goto(`${address}/manifest.webmanifest`);
       await page.evaluate(() => caches.open('struthio-arcade-of-old'));
