@@ -251,6 +251,28 @@ mod tests {
     }
 
     #[test]
+    fn a_save_has_handed_out_the_extra_lives_that_its_score_has_earned() {
+        for (score, earned) in [
+            (0, 0),
+            (29_999, 0),
+            (30_000, 1),
+            (99_999, 1),
+            (100_000, 2),
+            (199_999, 2),
+            (200_000, 3),
+        ] {
+            for life_bands in 0..=4 {
+                let state = State { score, life_bands, ..State::new(1) };
+                assert_eq!(
+                    read(&write(&state)).is_ok(),
+                    life_bands == earned,
+                    "{life_bands} extra lives for {score}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_crowd_is_refused_when_it_is_too_big_or_its_numbers_are_wrong() {
         let state = flown(9, 3000);
         let crowd = |ids: &[i64], next_actor_id| {

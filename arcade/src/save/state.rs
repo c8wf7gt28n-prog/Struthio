@@ -13,8 +13,8 @@ use super::fields::Fields;
 use super::json::{Json, LARGEST_NUMBER};
 use crate::sim::rivals::Plan;
 use crate::sim::rules::{
-    EXTRA_LIFE_EVERY, FLAP_COOLDOWN, HIGHEST_TIER, LAVA_Y_PX, MAX_LIVES,
-    MOST_MERCY, PIXEL, WING_MAX, next_life_at,
+    FLAP_COOLDOWN, HIGHEST_TIER, LAVA_Y_PX, MAX_LIVES, MOST_MERCY, PIXEL,
+    WING_MAX, extra_lives_earned,
 };
 use crate::sim::state::{
     Actor, Body, Class, Climb, Ghost, Kind, Lava, Life, Platform, Player,
@@ -107,16 +107,11 @@ fn everybody_has_a_number(state: &State) -> bool {
     ids.chain([state.next_actor_id]).is_sorted_by(|a, b| a < b)
 }
 
-/// The rules hand out every extra life a score has earned the moment it is
-/// earned, by counting up to the score; so a save that claims a great score
-/// with its extra lives still owed, or more of them handed out than its score
-/// could have earned, is not one the rules left. The greatest score a save can
-/// hold would have them counting for minutes while the picture stands still.
-/// (Before the first is earned, a save may claim that it was: that does no
-/// harm.)
+/// The rules hand out an extra life the moment a score has earned it, one by
+/// one. If a save owed them all for the greatest score it can hold, they would
+/// be at it for minutes while the picture stands still.
 fn lives_are_settled(state: &State) -> bool {
-    let most = state.score / EXTRA_LIFE_EVERY + 1;
-    state.life_bands <= most && state.score < next_life_at(state.life_bands)
+    state.life_bands == extra_lives_earned(state.score)
 }
 
 fn write_player(out: &mut String, player: &Player) -> fmt::Result {
