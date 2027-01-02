@@ -313,7 +313,8 @@ impl Ghost {
 }
 
 impl Life {
-    /// Whether the physics moves it. What is hatching stays where it lies.
+    /// Whether it flies, walks or falls. What is hatching lies still, and goes
+    /// only where its island takes it.
     pub fn moves(self) -> bool {
         matches!(self, Life::Mounted | Life::Dismounted | Life::Egg)
     }

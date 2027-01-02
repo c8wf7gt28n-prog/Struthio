@@ -58,25 +58,19 @@ impl Tick<'_> {
         None
     }
 
-    /// The islands move first and carry whoever stands on them.
+    /// The islands move first. Each carries whoever stands on it, and pushes
+    /// along whoever it runs into.
     pub(super) fn move_islands(&mut self) {
-        let s = &mut *self.state;
-        let before = s.platforms;
-        for (p, island) in s.platforms.iter_mut().zip(&ISLANDS) {
-            *p = island.at(p.tick + 1);
-        }
-        let now = s.platforms;
-        let carry = |body: &mut Body, on: Option<usize>| {
-            let Some(on) = on else { return };
-            let ([x, y, ..], [new_x, new_y, ..]) =
-                (before[on].rect, now[on].rect);
-            body.x = wrapped(body.x + (new_x - x) * PIXEL);
-            body.y += (new_y - y) * PIXEL;
-        };
-        carry(&mut s.player.body, s.player.grounded);
-        for a in s.actors.iter_mut().filter(|a| a.life.moves()) {
-            let on = physics::standing(&a.body, a.bounds(), &before);
-            carry(&mut a.body, on);
+        let State { platforms, player, actors, .. } = &mut *self.state;
+        for (platform, island) in platforms.iter_mut().zip(&ISLANDS) {
+            let before = Area::rect(platform.rect);
+            *platform = island.at(platform.tick + 1);
+            let now = Area::rect(platform.rect);
+            take_along(&mut player.body, &BIRD, &before, &now);
+            for a in actors.iter_mut() {
+                let bounds = a.bounds();
+                take_along(&mut a.body, bounds, &before, &now);
+            }
         }
     }
 
@@ -184,6 +178,17 @@ impl Tick<'_> {
                 self.changes.push((a.id, Change::BecomesEgg));
             }
         }
+    }
+}
+
+/// Moves a body as far as an island has moved, if it stood on it or is now in
+/// its way.
+fn take_along(body: &mut Body, bounds: &Bounds, before: &Area, now: &Area) {
+    let me = Area::of(body.x, body.y, bounds);
+    let in_its_way = me.overlaps(now) && !me.overlaps(before);
+    if me.stands_on(before) || in_its_way {
+        body.x = wrapped(body.x + now.left - before.left);
+        body.y += now.top - before.top;
     }
 }
 

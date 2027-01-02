@@ -1,16 +1,18 @@
 //! The long flights: the pilot climbs the tower round after round while every
 //! tick is checked against the tower's promises. No more rivals than the
-//! round allows, none far from the player, none seen to arrive; the player
-//! always in the tower and on the screen; rounds that follow one another
-//! cleanly; and a run that can be saved and read back at any moment.
+//! round allows, none far from the player, none seen to arrive; nobody moved
+//! further in a tick than it can fly; the player always in the tower and on
+//! the screen; rounds that follow one another cleanly; and a run that can be
+//! saved and read back at any moment.
 mod digest;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use struthio::pilot::{Pilot, Skill};
 use struthio::save;
 use struthio::sim::event::Event;
-use struthio::sim::rules::BIRD;
-use struthio::sim::state::{Body, Shell};
+use struthio::sim::physics::short_way;
+use struthio::sim::rules::{BIRD, CORNER_CORRECT_PX, MAX_AIR_SPEED, MAX_FALL};
+use struthio::sim::state::{Body, PLAYER, Shell};
 
 use struthio::sim::tower::{
     DESPAWN_DISTANCE, GROUND_Y, ISLANDS, RING_SETS, TOP_Y,
@@ -26,6 +28,12 @@ const SAVE_EVERY_TICKS: i64 = 997;
 const IN_SIGHT_BELOW_TICKS: i64 = 90;
 /// Subpixels to a pixel of the rules.
 const PIXEL: i64 = 256;
+/// As far as anybody moves in one tick, in subpixels. To the side: as fast as
+/// anything flies, one pixel more with an island that carries it or pushes it
+/// along, and the slide round the corner of an island. Up and down: as fast as
+/// anything falls, and the island's pixel.
+const FURTHEST_ACROSS: i64 = MAX_AIR_SPEED + PIXEL + CORNER_CORRECT_PX * PIXEL;
+const FURTHEST_DOWN: i64 = MAX_FALL + PIXEL;
 /// The player's feet are never shown nearer to the top of the screen than this,
 /// in pixels of the rules.
 const HIGHEST_FEET: i64 = 15;
@@ -75,6 +83,7 @@ fn fly(flight: &Flight) -> Log {
             state.player.invulnerable = state.player.invulnerable.max(2);
         }
         let input = pilot.fly(&state);
+        let before = everybody(&state);
         let events = step(&mut state, &input);
         log.ticks = tick + 1;
         if flight.chained {
@@ -88,6 +97,7 @@ fn fly(flight: &Flight) -> Log {
             break;
         }
         check_tick(&state, &events, &mut camera, &mut log);
+        check_moves(&before, &state, &events, &mut log);
         if tick % SAVE_EVERY_TICKS == 0
             || events.iter().any(|event| matches!(event, Event::Checkpoint(_)))
         {
@@ -103,6 +113,38 @@ fn fly(flight: &Flight) -> Log {
         }
     }
     log
+}
+
+/// Where everybody is, by their numbers.
+fn everybody(state: &State) -> BTreeMap<i64, Body> {
+    let rivals = state.actors.iter().map(|rival| (rival.id, rival.body));
+    rivals.chain([(PLAYER, state.player.body)]).collect()
+}
+
+/// Nobody moves further in one tick than it can fly.
+fn check_moves(
+    before: &BTreeMap<i64, Body>,
+    state: &State,
+    events: &[Event],
+    log: &mut Log,
+) {
+    // Only the player is ever put down somewhere else.
+    let put_down = events.iter().any(|event| {
+        matches!(event, Event::PlayerDeath(_) | Event::RoundStart { .. })
+    });
+    for (id, now) in everybody(state) {
+        let Some(was) = before.get(&id) else { continue };
+        let across = short_way(was.x, now.x).abs();
+        let down = (now.y - was.y).abs();
+        if (across > FURTHEST_ACROSS || down > FURTHEST_DOWN)
+            && !(id == PLAYER && put_down)
+        {
+            log.broken.insert(format!(
+                "in tick {} rider {id} moved by {across} and {down}",
+                state.tick
+            ));
+        }
+    }
 }
 
 /// Every promise the tower makes about one tick.
