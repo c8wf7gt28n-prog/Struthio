@@ -508,17 +508,18 @@ fn the_desk_keeps_its_run_apart_and_ends_it_with_another_that_waits() {
 }
 
 #[test]
-fn a_screen_that_was_left_is_come_back_to_where_it_was_left() {
-    let mut visit = Visit::with(Vec::new());
-    visit.press("ArrowDown");
-    visit.press("ArrowRight");
-    visit.press("Enter");
-    visit.press("Escape");
-    visit.press("Enter");
-    let screens = visit.screens();
-    assert_eq!(
-        screens.iter().filter(|screen| *screen == "SETTINGS").count(),
-        2,
-        "{screens:?}"
-    );
+fn every_way_back_leads_to_the_choice_that_led_away() {
+    let to_the_settings = ["ArrowDown", "ArrowRight", "Enter"];
+    let to_the_extras = ["ArrowUp", "ArrowUp", "Enter"];
+    let mut visit = Visit::with(vec![Signal::HasExtras]);
+    for (way, screen) in
+        [(to_the_settings, "SETTINGS"), (to_the_extras, "EXTRAS")]
+    {
+        way.iter().for_each(|key| visit.press(key));
+        assert_eq!(visit.screens(), [screen]);
+        visit.press("Escape");
+        visit.screens();
+        visit.press("Enter");
+        assert_eq!(visit.screens(), [screen], "it is still lit");
+    }
 }

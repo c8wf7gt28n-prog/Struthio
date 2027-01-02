@@ -226,13 +226,11 @@ impl Arcade {
         self.go(screen, moment, cabinet);
     }
 
-    /// Back along the trail, to the choice that led away. Only from the extras
-    /// it is to the first of the settings.
+    /// Back along the trail, to the choice that led away.
     fn go_back(&mut self, cabinet: &mut Cabinet) {
         let Some((screen, chosen)) = self.trail.pop() else { return };
-        let from_extras = self.screen == Screen::Extras;
         self.go(screen, Moment::Back, cabinet);
-        self.chosen = if from_extras { 0 } else { chosen };
+        self.chosen = chosen;
     }
 
     fn open(&mut self, screen: Screen, cabinet: &mut Cabinet) {
