@@ -225,9 +225,11 @@ const MOST_AXES = 16;
 function tellThePads() {
   for (const pad of gamepads()) {
     if (!pad?.connected) continue;
+    const buttons = held(pad.buttons);
+    if (buttons) wakeTheSound();
     const standard = pad.mapping === 'standard';
     const axes = pad.axes.slice(0, MOST_AXES);
-    tell.pad(pad.index, standard, held(pad.buttons), axes);
+    tell.pad(pad.index, standard, buttons, axes);
   }
 }
 
@@ -263,7 +265,8 @@ const UNWANTED = [
 ];
 /**
  * Browsers allow sound only once the player has done something. A key or a
- * button counts when it goes down, but a finger only when it is lifted.
+ * button counts when it goes down, but a finger only when it is lifted. Of a
+ * controller's buttons there is no event: see `tellThePads`.
  */
 const ALLOWS_SOUND = ['keydown', 'pointerdown', 'pointerup', 'touchend'];
 
@@ -460,6 +463,12 @@ function learn(id, rate, samples) {
   sound.learnt.set(id, buffer);
 }
 
+/**
+ * A sound that still cannot be heard after this is called off. The phone was
+ * ringing, say, and what it tells of is over.
+ */
+const TOO_LATE_MS = 250;
+
 function play(id, gain, pan, pitch) {
   const { learnt, context, out } = sound;
   if (!context) return; // the player has not done anything yet
@@ -472,6 +481,12 @@ function play(id, gain, pan, pitch) {
     .connect(new StereoPannerNode(context, { pan }))
     .connect(out);
   source.start();
+  // While the sound stands still, so does its clock: all that is asked for
+  // would be heard at once in the end.
+  const callOff = () => {
+    if (context.state !== 'running') source.stop();
+  };
+  setTimeout(callOff, TOO_LATE_MS);
 }
 
 // ---- music ----------------------------------------------------------------
@@ -489,6 +504,7 @@ const music = {
   loading: null,
   source: null,
   startedAt: 0,
+  end: null,
   tone: null,
   level: null,
 };
@@ -507,11 +523,15 @@ function glideTheMusic() {
   const hertz = MUFFLED_HERTZ * (BRIGHT_HERTZ / MUFFLED_HERTZ) ** brightness;
   music.level.gain.setTargetAtTime(playing ? gain : 0, now, glide);
   music.tone.frequency.setTargetAtTime(hertz, now, glide);
+  clearTimeout(music.end);
   if (playing && !music.source) startTheMusic();
-  if (!playing && music.source) {
-    music.source.stop(now + glide * 4); // when 2 % of it are left
-    music.source = null;
-  }
+  if (!playing) music.end = setTimeout(endTheMusic, glide * 7000);
+}
+
+/** When a thousandth of it is left, and it was not wanted again meanwhile. */
+function endTheMusic() {
+  music.source?.stop();
+  music.source = null;
 }
 
 async function startTheMusic() {
@@ -669,7 +689,6 @@ function stopWith(trouble) {
   byId('trouble-words').textContent = trouble;
   byId('trouble').hidden = false;
   byId('waking').hidden = true;
-  byId('trouble-again').onclick = () => location.reload();
 }
 
 // ---- a copy for when there is no network ----------------------------------

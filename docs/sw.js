@@ -5,7 +5,7 @@
 // the script its module, with the version in the address (?v=...), so no page
 // can ever run the code of another version. tools/build.sh works the version
 // out from the files and writes it here and into index.html.
-const VERSION = '422360474';
+const VERSION = '3960592906';
 /** Every copy's name begins so, whatever its version. */
 const COPIES = 'struthio-arcade-';
 const COPY = COPIES + VERSION;
@@ -69,15 +69,26 @@ async function takeOver() {
 }
 
 /**
- * The page comes from the network, so that everybody plays the newest version,
- * or else from the copy. So do the licences, which are visited as a page is.
+ * A page comes from the network, so that everybody plays the newest version. It
+ * comes from the copy if the host has none any more, if the line is cut, or if
+ * it is late. So do the licences, which are visited as a page is.
  */
 async function page(request) {
-  const late = new Promise((done) => setTimeout(done, PATIENCE_MS));
-  const reply = await Promise.race([fetch(request), late]).catch(() => null);
-  // From 500 on, a status says that the trouble is the server's own.
-  if (reply && reply.status < 500) return reply;
-  return (await kept(request)) ?? kept('./');
+  // What follows a ? is for the game, and index.html is another name of ./
+  const { pathname } = new URL(request.url);
+  const copy = await kept(pathname.replace(/index\.html$/, ''));
+  if (!copy) return fetch(request);
+  const late = new Promise((done) => setTimeout(done, PATIENCE_MS, copy));
+  return Promise.race([wholePage(request), late]).catch(() => copy);
+}
+
+/** From the first byte to the last, or an error. */
+async function wholePage(request) {
+  const reply = await fetch(request);
+  // From 400 on, a status says that what is sent is not the page.
+  if (reply.status >= 400) throw new Error(`The host says ${reply.status}.`);
+  await reply.clone().blob();
+  return reply;
 }
 
 /** All else comes from the copy, where everything is of one version. */
