@@ -56,8 +56,8 @@ impl Show {
         self.aloft = false;
     }
 
-    /// A run is taken up in the middle, at `state`: whatever would arrive with
-    /// a new one is there.
+    /// Shows a run as it stands at `state`, in the middle of it: whatever would
+    /// arrive with a new one is there.
     pub fn take_up(&mut self, state: &State) {
         self.begin(state);
         for _ in 0..ARRIVAL_TICKS {

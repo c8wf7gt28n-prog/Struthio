@@ -3,6 +3,7 @@
 //! remember.
 use struthio::flight::Recorder;
 use struthio::game::Struthio;
+use struthio::gfx::{Rect, Surface};
 use struthio::host::{Extra, Game, Phase, Request, Signal, Tool};
 use struthio::pilot::{Pilot, Skill};
 use struthio::save::Memory;
@@ -17,6 +18,13 @@ const LONGEST_DEMO_SECONDS: usize = 81;
 /// On a tall phone: a place on the left wing, and the button that pauses.
 const LEFT_WING: (f32, f32) = (190.0, 1450.0);
 const PAUSE: (f32, f32) = (720.0, 52.0);
+/// What never stands still behind the end of a run, nor on its card: the moon
+/// in the HUD and the one in the sky, which turn, and the choice that glows.
+const NEVER_STILL: [Rect; 3] = [
+    Rect::new(354, 4, 62, 64),
+    Rect::new(480, 176, 256, 256),
+    Rect::new(34, 690, 700, 98),
+];
 
 /// One visit to the game on a tall phone, and all the host has been asked so
 /// far.
@@ -76,6 +84,14 @@ impl Visit {
         self.now_ms += after_ms;
         self.game.frame(self.now_ms);
         self.note();
+    }
+
+    /// The picture that is up, all of it.
+    fn picture(&mut self) -> Surface {
+        self.game.signal(Signal::Focus(true));
+        self.now_ms += FRAME_MS;
+        let frame = self.game.frame(self.now_ms).expect("it was asked for");
+        frame.picture.clone()
     }
 
     /// Takes down what the game asks of its host.
@@ -256,6 +272,34 @@ fn a_run_that_was_left_is_a_whole_run_when_it_is_taken_up() {
         ["FLIGHT PHOTO"],
         "and there is a photograph to be had of it"
     );
+}
+
+#[test]
+fn behind_the_end_of_a_run_is_that_run_however_long_it_was_watched_again() {
+    let mut visit = Visit::with(vec![flag("calm", "1")]);
+    visit.press("Enter");
+    for _ in 0..12 {
+        visit.press("ArrowLeft");
+        visit.wait(20);
+    }
+    ["Escape", "ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.wait(30);
+    let mut after = |watched| {
+        ["ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+        visit.wait(watched);
+        visit.press("Escape");
+        visit.wait(110);
+        visit.picture()
+    };
+    let (at_once, later) = (after(0), after(150));
+    for (y, (row, again)) in at_once.rows().zip(later.rows()).enumerate() {
+        let moved = (0..row.len()).find(|&x| {
+            let still = |place: &Rect| !place.contains(x as i32, y as i32);
+            row[x] != again[x] && NEVER_STILL.iter().all(still)
+        });
+        assert_eq!(moved, None, "something else is there in row {y}");
+    }
+    assert!(visit.screens().iter().all(|screen| screen != "FLIGHT PHOTO"));
 }
 
 /// An old save has no flight beside it, and neither has one whose flight was

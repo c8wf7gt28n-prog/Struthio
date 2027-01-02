@@ -92,7 +92,7 @@ impl Arcade {
 
     pub(super) fn end_last_flight(&mut self, cabinet: &mut Cabinet) {
         self.last_flight = None;
-        self.show.hud.begin(&self.run.state);
+        self.show.take_up(&self.run.state);
         self.go(Screen::Over, Moment::GameOver, cabinet);
     }
 
