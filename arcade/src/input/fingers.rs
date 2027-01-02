@@ -1,16 +1,11 @@
 //! Fingers on the frame. In flight a finger on a wing pad beats that wing and
 //! holds it, and a flick downwards is a dart. On a menu a finger taps.
-//!
-//! The old game moved its menus by the wing pads too, and a finger on a wing
-//! still does where a menu finds the pads within reach.
 use super::wing_pads::Flick;
 use super::wings::Wings;
 use super::{Controls, Device, Mode, Move};
 use crate::host::Phase;
-use crate::sim::state::Side;
 
 /// A finger that is down, and what it is there for.
-#[derive(PartialEq)]
 pub enum Finger {
     /// It landed on a wing in flight, or on both.
     Flapping {
@@ -20,10 +15,7 @@ pub enum Finger {
         flick: Flick,
         darted: bool,
     },
-    /// It landed on a menu's wings, and moves the menu when it lifts. If the
-    /// bird flies by then, it only lights the wings under it.
-    Choosing { wings: Wings },
-    /// It landed on a menu away from the wings.
+    /// It landed on a menu.
     Pointing { landed: [f32; 2] },
 }
 
@@ -32,15 +24,7 @@ impl Finger {
     pub fn held(&self) -> Option<Wings> {
         match self {
             Finger::Flapping { holds, .. } => *holds,
-            _ => None,
-        }
-    }
-
-    /// The wings it lights.
-    pub fn lit(&self) -> Option<Wings> {
-        match self {
-            Finger::Choosing { wings } => Some(*wings),
-            _ => self.held(),
+            Finger::Pointing { .. } => None,
         }
     }
 }
@@ -69,18 +53,14 @@ impl Controls {
 
     fn land(&mut self, id: u32, at: [f32; 2]) {
         self.device = Device::Touch;
-        let finger = match (self.mode, self.wing_pads.wings_at(at)) {
-            (Mode::Flying, Some(wings)) => {
+        let finger = match self.mode {
+            Mode::Menu => Finger::Pointing { landed: at },
+            Mode::Flying => {
+                let Some(wings) = self.wing_pads.wings_at(at) else { return };
                 self.press(wings);
                 let flick = self.wing_pads.flick_from(wings, at);
                 Finger::Flapping { holds: Some(wings), flick, darted: false }
             }
-            (Mode::Flying, None) => return,
-            (Mode::Menu, Some(wings)) => {
-                self.choose(wings);
-                Finger::Choosing { wings }
-            }
-            (Mode::Menu, None) => Finger::Pointing { landed: at },
         };
         self.fingers.insert(id, finger);
     }
@@ -98,57 +78,19 @@ impl Controls {
         }
     }
 
-    /// A lift means something only on a menu.
+    /// A finger that lifts from a menu may have tapped it.
     fn lift(&mut self, id: u32, at: [f32; 2]) {
-        let Some(finger) = self.fingers.remove(&id) else { return };
-        match (self.mode, finger) {
-            (Mode::Menu, Finger::Choosing { wings: Wings::One(side) }) => {
-                let left = side == Side::Left;
-                if !self.menu_answered {
-                    self.say(if left { Move::Left } else { Move::Right });
-                }
-                // Once the last has lifted, the menu can be answered anew.
-                self.menu_answered &= self.anybody_chooses();
-            }
-            (Mode::Menu, Finger::Pointing { landed: [x, y] })
-                if (at[0] - x).hypot(at[1] - y) <= TAP_SLOP_PIXELS =>
-            {
-                self.say(Move::Tap { x, y });
-            }
-            _ => {}
-        }
-    }
-
-    /// The host has taken a finger for itself: whatever it was about to do on
-    /// a menu, neither it nor the one beside it does it now.
-    fn take_away(&mut self, id: u32) {
-        if let Some(Finger::Choosing { wings: Wings::One(_) }) =
+        if let Some(Finger::Pointing { landed: [x, y] }) =
             self.fingers.remove(&id)
+            && (at[0] - x).hypot(at[1] - y) <= TAP_SLOP_PIXELS
         {
-            self.menu_answered = self.anybody_chooses();
+            self.say(Move::Tap { x, y });
         }
     }
 
-    /// A finger comes down on a menu's wings: with both of them down, the menu
-    /// is answered.
-    fn choose(&mut self, wings: Wings) {
-        match wings {
-            Wings::Both => self.say(Move::Accept),
-            Wings::One(side) => {
-                if self.chooses(side.other()) && !self.menu_answered {
-                    self.menu_answered = true;
-                    self.say(Move::Accept);
-                }
-            }
-        }
-    }
-
-    fn chooses(&self, side: Side) -> bool {
-        let choosing = Finger::Choosing { wings: Wings::One(side) };
-        self.fingers.values().any(|finger| *finger == choosing)
-    }
-
-    fn anybody_chooses(&self) -> bool {
-        self.chooses(Side::Left) || self.chooses(Side::Right)
+    /// The host has taken a finger for itself: whatever it was about to do, it
+    /// does not do it now.
+    fn take_away(&mut self, id: u32) {
+        self.fingers.remove(&id);
     }
 }

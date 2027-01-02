@@ -107,7 +107,7 @@ pub enum Move {
     Back,
     /// Asked for in flight: Escape, or a controller's Start.
     Pause,
-    /// A finger tapped the frame here, in frame pixels, away from the wings.
+    /// A finger tapped the frame here, in frame pixels.
     Tap {
         x: f32,
         y: f32,
@@ -153,9 +153,6 @@ pub struct Controls {
     beats: Beats,
     wing_pads: WingPads,
     fingers: BTreeMap<u32, Finger>,
-    /// The fingers on a menu's wings have had their say (both were down, or
-    /// one was taken away): lifting the others moves nothing.
-    menu_answered: bool,
     keys_held: Option<Wings>,
     pads: Pads,
     pads_said: Reading,
@@ -181,7 +178,6 @@ impl Controls {
             beats: Beats::default(),
             wing_pads: WingPads::default(),
             fingers: BTreeMap::new(),
-            menu_answered: false,
             keys_held: None,
             pads: Pads::default(),
             pads_said: Reading::default(),
@@ -229,18 +225,12 @@ impl Controls {
     }
 
     /// Switches between flying and a menu. A change lets go of everything:
-    /// what is still held down does nothing until it is pressed again. The
-    /// wings under a finger that chose on the menu stay lit.
+    /// what is still held down does nothing until it is pressed again.
     pub fn set_mode(&mut self, mode: Mode) {
-        if mode == self.mode {
-            return;
+        if mode != self.mode {
+            self.mode = mode;
+            self.drop_everything();
         }
-        self.mode = mode;
-        self.fingers.retain(|_, finger| {
-            mode == Mode::Flying && matches!(finger, Finger::Choosing { .. })
-        });
-        self.menu_answered = false;
-        self.let_go();
     }
 
     /// Lets go of every wing and forgets every beat that waits: for when the
@@ -257,10 +247,10 @@ impl Controls {
         }
     }
 
-    /// The player has looked away, and no lift will be heard.
+    /// Lets go of the fingers as well: for when no lift will be heard, or none
+    /// is to mean anything.
     fn drop_everything(&mut self) {
         self.fingers.clear();
-        self.menu_answered = false;
         self.let_go();
     }
 
@@ -284,18 +274,14 @@ impl Controls {
         }
     }
 
-    /// The moves made since this was last asked, oldest first. On a menu a
-    /// finger on a wing is `Left` or `Right` when it lifts, both wings down
-    /// together (or the spot for both) are `Accept`, and a finger anywhere
-    /// else is a `Tap`.
+    /// The moves made since this was last asked, oldest first.
     pub fn moves(&mut self) -> Vec<Move> {
         std::mem::take(&mut self.moves)
     }
 
     /// Whether a wing is down now, by any device: its pad lights up.
     pub fn wing_held(&self, side: Side) -> bool {
-        let lit = self.fingers.values().filter_map(Finger::lit);
-        self.held().into_iter().chain(lit).any(|wings| wings.has(side))
+        self.held().is_some_and(|held| held.has(side))
     }
 
     /// Whether a finger now down has flicked into a dart: the pads flare.
