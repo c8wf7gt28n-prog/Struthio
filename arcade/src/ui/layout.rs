@@ -188,11 +188,12 @@ mod tests {
                 "they meet in the middle"
             );
             let [(x, y), (_, _)] = layout.wing_centres();
-            let first_row =
-                if layout.has_deck() { layout.deck.y - 108 } else { 112 };
-            assert!(
-                left.contains(x, first_row) && !left.contains(x, first_row - 1)
-            );
+            let highest = if layout.has_deck() {
+                layout.deck.y - 108
+            } else {
+                layout.playfield.y
+            };
+            assert_eq!(left.y, highest, "a thumb may land as high as this");
             assert!(
                 left.contains(x, y)
                     && left.contains(-200, y)

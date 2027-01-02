@@ -235,9 +235,8 @@ fn write_actor(out: &mut String, actor: &Actor) -> fmt::Result {
 }
 
 fn read_actors(json: &Json) -> Option<Vec<Actor>> {
-    let list = json.list()?;
-    let possible = list.len() as i64 <= MOST_RIVALS;
-    if possible { list.iter().map(read_actor).collect() } else { None }
+    let list = json.list().filter(|list| list.len() as i64 <= MOST_RIVALS)?;
+    list.iter().map(read_actor).collect()
 }
 
 fn read_actor(json: &Json) -> Option<Actor> {

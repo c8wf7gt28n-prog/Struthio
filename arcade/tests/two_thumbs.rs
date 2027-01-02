@@ -101,9 +101,9 @@ fn two_thumbs_out_of_time_fly_as_straight_as_two_in_time() {
     }
 }
 
-/// Taps and presses, on wings that are rested or still coming down: for so many
-/// ticks the first thumb is down, and so many after it the second lands, for
-/// four.
+/// Taps and presses, on wings that are rested or still coming down. The first
+/// thumb is down for so many ticks; the second lands so many after it, and
+/// stays for four.
 #[test]
 fn two_thumbs_that_are_one_beat_leave_the_bird_looking_as_it_did() {
     let one_beat = |down: u32, lag: u32| {

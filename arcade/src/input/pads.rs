@@ -257,10 +257,6 @@ mod tests {
 
     const RESTING: [f32; 2] = [0.0, 0.0];
 
-    fn resting() -> Reading {
-        Reading::default()
-    }
-
     #[test]
     fn a_stick_points_once_it_is_past_half_way() {
         let mut pads = Pads::default();
@@ -437,7 +433,8 @@ mod tests {
             (true, true, BIRD.facing),
         ] {
             let mut controls = flying();
-            let down = Reading { left, right, down: true, ..resting() };
+            let down =
+                Reading { left, right, down: true, ..Reading::default() };
             controls.pads_say(down);
             assert_eq!(controls.tick(BIRD).dart, Some(dart), "{down:?}");
             controls.pads_say(down);
@@ -447,7 +444,7 @@ mod tests {
 
     #[test]
     fn up_beats_both_wings_as_a_flap_button_does_and_holds_neither() {
-        let held = Reading { left: true, ..resting() };
+        let held = Reading { left: true, ..Reading::default() };
         for pressed in [
             Reading { up: true, ..held },
             Reading { flap: true, ..held },
@@ -471,12 +468,12 @@ mod tests {
     fn a_d_pad_flies_as_the_arrow_keys_do() {
         let way = |bits: u32| {
             let [left, right, down] = [1, 2, 4].map(|bit| bits & bit != 0);
-            Reading { left, right, down, ..resting() }
+            Reading { left, right, down, ..Reading::default() }
         };
         for ways in 0..8 * 8 * 8 {
             for apart_ms in [90.0, 130.0, 170.0] {
                 let (mut pad, mut keys) = (flying(), flying());
-                let mut before = resting();
+                let mut before = Reading::default();
                 for reading in 0..3 {
                     let now = way(ways >> (3 * reading) & 7);
                     let now_ms = f64::from(reading) * apart_ms;

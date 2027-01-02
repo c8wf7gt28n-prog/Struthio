@@ -304,7 +304,7 @@ mod tests {
             assert_eq!(
                 read(&write(&state)).is_ok(),
                 possible,
-                "{hold} {cooldown}"
+                "{hold} ticks of hold, {cooldown} of cooldown"
             );
         }
     }
