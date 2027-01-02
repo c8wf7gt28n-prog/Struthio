@@ -33,9 +33,18 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(answer(request));
 });
 
+/**
+ * For some minutes after an update a host may still give out the page of an
+ * older version, which names files that are not in this copy. Then the older
+ * copy stays in use, and the next visit tries again.
+ */
 async function keepAll() {
   const copy = await caches.open(COPY);
   await Promise.all(FILES.map((address) => keep(copy, address)));
+  const start = await kept('./');
+  if (!(await start.text()).includes(`?v=${VERSION}`)) {
+    throw new Error('The host still gives out an older page.');
+  }
   await self.skipWaiting();
 }
 
@@ -45,7 +54,7 @@ async function keep(copy, address) {
   await copy.put(address, direct(reply));
 }
 
-/** Safari takes no page from a service worker if a redirect led to it. */
+/** No browser takes a page from a service worker if a redirect led to it. */
 function direct(reply) {
   return reply.redirected ? new Response(reply.body, reply) : reply;
 }

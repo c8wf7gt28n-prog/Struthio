@@ -13,8 +13,10 @@
 // that docs, which GitHub Pages can serve, holds the same page. It needs
 // Playwright and its Chromium.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { serve } from '../tools/serve.mjs';
 
 const { chromium } = createRequire('/')('playwright');
@@ -75,6 +77,18 @@ async function photographTheRun(page, view = page) {
   await press('ArrowDown', 'Enter'); // PHOTO
   await announced(view, 'FLIGHT PHOTO');
   await page.waitForTimeout(4500);
+}
+
+/** The two files that name their version, with an older one in them: for each path of the site, where its file lies. */
+async function olderSite() {
+  const folder = await mkdtemp(join(tmpdir(), 'struthio-'));
+  const files = {};
+  for (const [path, name] of [['/', 'index.html'], ['/sw.js', 'sw.js']]) {
+    const file = await readFile(new URL(`../${name}`, import.meta.url), 'utf8');
+    files[path] = join(folder, name);
+    await writeFile(files[path], file.replaceAll(/\d{8,10}/g, '1982'));
+  }
+  return files;
 }
 
 const stored = (page) => page.evaluate(() => Object.keys(localStorage).sort());
@@ -254,6 +268,23 @@ try {
       for (const path of ['/', '/?desk']) await open(page, path);
       const music = await page.evaluate(() => fetch('./assets/audio/tarmac-at-midnight-loop.mp3').then((reply) => reply.ok));
       assert.ok(music);
+    }),
+
+    visit('an update takes the place of the copy only when all of it is there', PHONE, async (page, context) => {
+      const older = await olderSite();
+      const host = await serve({ instead: older });
+      await page.goto(`${host.address}/`);
+      await page.waitForFunction(() => navigator.serviceWorker.controller);
+      delete older['/sw.js']; // the host has the new worker by now, but not the new page
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.update();
+        while (registration.installing || registration.waiting) await new Promise((done) => setTimeout(done, 100));
+      });
+      await context.setOffline(true);
+      await page.reload();
+      await announced(page, 'STRUTHIO');
+      host.close();
     }),
 
     visit('a browser too old to play is told so, and offered another try', DESKTOP, async (page) => {
