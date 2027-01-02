@@ -2,7 +2,6 @@
 //! eyes, and then enlarged for them to keep.
 use super::cards::Ending;
 use super::run::{Run, Standing};
-use super::seeds::Tower;
 use crate::flight::{Mark, Profile};
 use crate::gfx::colour::BLACK;
 use crate::gfx::{Rect, Stamp, Surface, ease};
@@ -62,10 +61,11 @@ impl Darkroom {
         today: &str,
         theme: Theme,
     ) -> Darkroom {
+        let day = run.tower.day(today);
         Darkroom {
             flight: run.profile.clone(),
-            caption: caption(run, ending, today),
-            name: format!("struthio-{today}-{}.png", run.state.score),
+            caption: caption(run, ending, day),
+            name: format!("struthio-{day}-{}.png", run.state.score),
             theme,
             photograph: None,
             dark: false,
@@ -170,13 +170,13 @@ impl Darkroom {
 
 /// What the print of a run says of it. Its time is that of the exposure, and
 /// its rings are those in the picture.
-fn caption(run: &Run, ending: Ending, today: &str) -> Caption {
+fn caption(run: &Run, ending: Ending, day: &str) -> Caption {
     let flight = &run.profile;
     let rings = flight.count(Mark::Ring) + flight.count(Mark::Gold);
     let honours = [
         (ending == Ending::NewHighScore).then_some("NEW HIGH SCORE"),
         (run.standing == Standing::Practice).then_some("SECOND CHANCE"),
-        (run.tower == Tower::Daily).then_some("DAILY TOWER"),
+        run.tower.is_daily().then_some("DAILY TOWER"),
     ];
     let honours: Vec<&str> = honours.into_iter().flatten().collect();
     Caption {
@@ -188,7 +188,7 @@ fn caption(run: &Run, ending: Ending, today: &str) -> Caption {
             clock_time(flight.ticks())
         ),
         honour: honours.join(" · "),
-        date: today
+        date: day
             .get(2..)
             .map(|short| format!("'{}", short.replace('-', " ")))
             .unwrap_or_default(),
@@ -198,6 +198,7 @@ fn caption(run: &Run, ending: Ending, today: &str) -> Caption {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::seeds::Tower;
     use crate::sim::Input;
 
     #[test]
@@ -222,7 +223,8 @@ mod tests {
 
     #[test]
     fn the_caption_says_what_is_in_the_picture_and_what_to_be_proud_of() {
-        let mut run = Run::new(7, Tower::Daily, None);
+        let christmas = Tower::Daily("2026-12-25".into());
+        let mut run = Run::new(7, christmas, None);
         (0..75 * TICKS_PER_SECOND as usize)
             .for_each(|_| drop(run.fly(&Input::default())));
         let caption = caption(&run, Ending::NewHighScore, "2026-12-25");

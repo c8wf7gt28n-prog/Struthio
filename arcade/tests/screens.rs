@@ -195,11 +195,21 @@ fn what_a_host_keeps_of(state: &State, flight: Option<&str>) -> Vec<Signal> {
     kept.collect()
 }
 
-/// What a host remembers of a run that an expert flew for so many `ticks`, all
-/// of it on record.
 fn a_run_flown_for(ticks: usize) -> Vec<Signal> {
-    let (mut state, mut recorder, mut pilot) =
-        (State::new(9), Recorder::new(9), Pilot::new(Skill::Expert, 9));
+    a_run_up(9, ticks)
+}
+
+/// The seed of the tower that is everybody's on 25 December 2026.
+const THE_TOWER_OF_CHRISTMAS: u32 = 1_294_219_629;
+
+/// What a host remembers of a run that an expert flew for so many `ticks` up
+/// the tower of a `seed`, all of it on record.
+fn a_run_up(seed: u32, ticks: usize) -> Vec<Signal> {
+    let (mut state, mut recorder, mut pilot) = (
+        State::new(seed),
+        Recorder::new(seed),
+        Pilot::new(Skill::Expert, seed),
+    );
     for _ in 0..ticks {
         let input = pilot.fly(&state);
         recorder.step(&mut state, &input);
@@ -440,6 +450,33 @@ fn where_no_picture_can_be_kept_none_is_made_for_it() {
     visit.press("Enter");
     assert_eq!((visit.pictures.len(), visit.kept), (0, 0));
     assert_eq!(visit.screens(), ["GAME OVER"], "the one choice is to go back");
+}
+
+#[test]
+fn a_daily_run_belongs_to_the_day_of_its_tower_though_it_ends_after_midnight() {
+    let mut remembered = a_run_up(THE_TOWER_OF_CHRISTMAS, 3000);
+    remembered.push(Signal::KeepsPictures(true));
+    let mut visit = Visit::with(remembered);
+    visit.take_up_the_run();
+    visit.wait(10);
+    visit.game.signal(flag("date", "2026-12-26"));
+    for keys in [
+        &["Escape", "ArrowUp", "Enter"][..],
+        &["ArrowDown", "Enter"],
+        &["Enter"],
+        &["Escape"],
+        &["Escape"],
+        &["ArrowDown", "Enter"],
+    ] {
+        keys.iter().for_each(|key| visit.press(key));
+        visit.wait(30);
+    }
+    let [(photograph, _)] = &visit.pictures[..] else {
+        panic!("one print to keep, after {:?}", visit.said)
+    };
+    assert!(photograph.starts_with("struthio-2026-12-25-"), "{photograph}");
+    let records = visit.said.last().expect("the records are read out");
+    assert!(records.contains("DAILY 25 DEC"), "{:?}", visit.said);
 }
 
 #[test]

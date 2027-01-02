@@ -241,7 +241,8 @@ mod tests {
 
     #[test]
     fn a_second_chance_is_practice() {
-        let mut run = Run::new(5, Tower::Daily, None);
+        let christmas = Tower::Daily("2026-12-25".into());
+        let mut run = Run::new(5, christmas.clone(), None);
         flown(&mut run, 400);
         let mut replay = run.last_flight().expect("there is a flight to watch");
         while !replay.open_to_take_over() {
@@ -249,8 +250,8 @@ mod tests {
         }
         let chance = Run::second_chance(replay.take_over(), run.tower);
         assert_eq!(
-            (chance.standing, chance.tower),
-            (Standing::Practice, Tower::Daily)
+            (chance.standing, &chance.tower),
+            (Standing::Practice, &christmas)
         );
         assert!(chance.flight().is_none());
     }

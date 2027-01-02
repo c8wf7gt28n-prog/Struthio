@@ -6,7 +6,7 @@
 use super::cabinet::Cabinet;
 use super::comeback::Comeback;
 use super::run::Run;
-use super::seeds::Tower;
+use super::seeds::{Tower, daily};
 use crate::flight::{self, Flight, Proof, Verification};
 use crate::save::Memory;
 
@@ -30,7 +30,8 @@ pub enum Awaited {
 #[derive(Default)]
 pub struct Logbook {
     best: Option<Flight>,
-    best_today: Option<Flight>,
+    /// The best flight up the tower of this day.
+    best_daily: Option<(String, Flight)>,
     /// The stored best flight, until it has been flown again.
     unproven: Option<Verification>,
     /// The run that an earlier visit left.
@@ -44,10 +45,13 @@ impl Logbook {
         let read = |text: Option<&str>| flight::read(text?).ok();
         let comeback = memory.run_to_continue().map(|saved| {
             let flight = read(memory.flight_so_far());
-            let daily = flight
-                .as_ref()
-                .is_some_and(|flight| flight.seed() == cabinet.seeds.daily());
-            let tower = if daily { Tower::Daily } else { Tower::Fresh };
+            let today = &cabinet.seeds.today;
+            let tower = match &flight {
+                Some(flight) if flight.seed() == daily(today) => {
+                    Tower::Daily(today.clone())
+                }
+                _ => Tower::Fresh,
+            };
             Comeback::to(saved, tower, flight.as_ref())
         });
         Logbook {
@@ -80,11 +84,14 @@ impl Logbook {
         }
     }
 
-    /// The best flight up a tower.
-    pub fn best(&self, tower: Tower) -> Option<&Flight> {
+    /// The best flight up a tower: up any, or up that of a day.
+    pub fn best(&self, tower: &Tower) -> Option<&Flight> {
         match tower {
             Tower::Fresh => self.best.as_ref(),
-            Tower::Daily => self.best_today.as_ref(),
+            Tower::Daily(day) => {
+                let (its_day, flight) = self.best_daily.as_ref()?;
+                (its_day == day).then_some(flight)
+            }
         }
     }
 
@@ -97,15 +104,17 @@ impl Logbook {
     /// tower takes its place.
     pub fn enter(&mut self, run: &Run, memory: &mut Memory) {
         let Some(flight) = run.flight() else { return };
-        if !flight.beats(self.best(run.tower)) {
+        if !flight.beats(self.best(&run.tower)) {
             return;
         }
-        match run.tower {
+        match &run.tower {
             Tower::Fresh => {
                 memory.keep_best_flight(&flight.to_text());
                 self.best = Some(flight);
             }
-            Tower::Daily => self.best_today = Some(flight),
+            Tower::Daily(day) => {
+                self.best_daily = Some((day.clone(), flight));
+            }
         }
     }
 }
@@ -116,6 +125,13 @@ mod tests {
     use crate::game::run::Standing;
     use crate::host::Signal;
     use crate::pilot::{Pilot, Skill};
+
+    const CHRISTMAS: &str = "2026-12-25";
+    const BOXING_DAY: &str = "2026-12-26";
+
+    fn on(day: &str) -> Tower {
+        Tower::Daily(day.into())
+    }
 
     /// A run flown by an expert for so many ticks.
     fn flown(seed: u32, tower: Tower, ticks: usize) -> Run {
@@ -137,7 +153,7 @@ mod tests {
         let mut cabinet = Cabinet::new();
         cabinet.hear(&Signal::Flag {
             name: "date".into(),
-            value: "2026-12-25".into(),
+            value: CHRISTMAS.into(),
         });
         cabinet.memory.keep_best_flight(&text(best));
         cabinet.memory.save_run(&left.state, Some(&text(left)));
@@ -154,19 +170,22 @@ mod tests {
                 .map(|awaited| logbook.work_left(awaited)),
             [4100, 4100 + 2 * 2300]
         );
-        assert!(logbook.best(Tower::Fresh).is_none(), "nothing is trusted yet");
+        assert!(
+            logbook.best(&Tower::Fresh).is_none(),
+            "nothing is trusted yet"
+        );
         while logbook.work_left(Awaited::Ghost) > 0 {
             logbook.read_on(TICKS_AT_LEISURE);
         }
         assert_eq!(logbook.work_left(Awaited::Run), 2 * 2300);
-        assert_eq!(logbook.best(Tower::Fresh), best.flight().as_ref());
+        assert_eq!(logbook.best(&Tower::Fresh), best.flight().as_ref());
         while logbook.work_left(Awaited::Run) > 0 {
             logbook.read_on(TICKS_IN_HASTE);
         }
         let back = logbook.take_up().expect("the run that was left");
         assert_eq!(
-            (back.standing, back.tower, &back.state),
-            (Standing::Ranked, Tower::Fresh, &left.state)
+            (back.standing, &back.tower, &back.state),
+            (Standing::Ranked, &Tower::Fresh, &left.state)
         );
         assert!(back.ghost().is_some(), "the best flight goes with it");
         assert!(logbook.take_up().is_none());
@@ -175,20 +194,15 @@ mod tests {
     #[test]
     fn a_daily_run_stays_one_on_its_day() {
         let best = flown(5, Tower::Fresh, 100);
-        let mut cabinet = Cabinet::new();
-        cabinet.hear(&Signal::Flag {
-            name: "date".into(),
-            value: "2026-12-25".into(),
-        });
-        let left = flown(cabinet.seeds.daily(), Tower::Daily, 700);
+        let left = flown(daily(CHRISTMAS), on(CHRISTMAS), 700);
         let mut cabinet = cabinet_after(&left, &best);
         let tower = |cabinet: &Cabinet| {
             Logbook::open(cabinet).take_up().map(|run| run.tower)
         };
-        assert_eq!(tower(&cabinet), Some(Tower::Daily));
+        assert_eq!(tower(&cabinet), Some(on(CHRISTMAS)));
         cabinet.hear(&Signal::Flag {
             name: "date".into(),
-            value: "2026-12-26".into(),
+            value: BOXING_DAY.into(),
         });
         assert_eq!(
             tower(&cabinet),
@@ -205,14 +219,25 @@ mod tests {
         let (mut logbook, mut memory) = (Logbook::default(), Memory::default());
         for (run, best) in [(&short, &short), (&long, &long), (&short, &long)] {
             logbook.enter(run, &mut memory);
-            assert_eq!(logbook.best(Tower::Fresh), best.flight().as_ref());
+            assert_eq!(logbook.best(&Tower::Fresh), best.flight().as_ref());
             assert_eq!(
                 memory.best_flight(),
                 best.flight().map(|flight| flight.to_text()).as_deref()
             );
         }
-        logbook.enter(&flown(9, Tower::Daily, 2000), &mut memory);
-        assert_eq!(logbook.best(Tower::Daily), short.flight().as_ref());
-        assert_eq!(logbook.best(Tower::Fresh), long.flight().as_ref());
+    }
+
+    #[test]
+    fn the_best_flight_up_a_daily_tower_flies_beside_no_run_up_another() {
+        let (mut logbook, mut memory) = (Logbook::default(), Memory::default());
+        let better = flown(9, Tower::Fresh, 6000);
+        logbook.enter(&better, &mut memory);
+        for day in [CHRISTMAS, BOXING_DAY] {
+            assert_eq!(logbook.best(&on(day)), None);
+            let run = flown(daily(day), on(day), 2000);
+            logbook.enter(&run, &mut memory);
+            assert_eq!(logbook.best(&on(day)), run.flight().as_ref());
+        }
+        assert_eq!(logbook.best(&Tower::Fresh), better.flight().as_ref());
     }
 }
