@@ -83,13 +83,11 @@ impl Stage {
             // waits for that.
             MainEvent::RedrawNeeded { .. } => self.draw(metronome::now()),
             MainEvent::TerminateWindow { .. } => self.window = None,
-            // The player has been away, and may have put on music of their own
-            // meanwhile.
-            MainEvent::Resume { .. } => {
-                self.play.give_way(self.handset.hears_music());
-            }
             MainEvent::GainedFocus => {
                 self.handset.fill_the_screen();
+                // The player looked elsewhere, and may have put on music of
+                // their own meanwhile.
+                self.play.give_way(self.handset.hears_music());
                 self.play.look_back();
             }
             MainEvent::LostFocus | MainEvent::Pause => self.play.look_away(),
