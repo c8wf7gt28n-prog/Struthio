@@ -10,9 +10,8 @@ use crate::gfx::soft_light;
 use crate::view::backdrop::{Backdrop, Rear};
 
 /// How long each piece takes to load, in parts of the whole: the night and the
-/// moon, the pillars before them, the islands, the riders, and the small
-/// things.
-const PIECES: [u8; 5] = [13, 7, 6, 3, 3];
+/// moon, the pillars before them, the islands, and all that flies among them.
+const PIECES: [u8; 4] = [11, 9, 7, 2];
 
 /// The art being made ready, a piece at a time, so that a loading screen can
 /// show how far it has got.
@@ -35,8 +34,8 @@ impl Loading {
             0 => self.rear = Some(Rear::load()),
             1 => self.backdrop = self.rear.take().map(Rear::with_pillars),
             2 => self.islands = Some(Islands::load()),
-            3 => self.riders = Some(Riders::load()),
-            4 => {
+            3 => {
+                self.riders = Some(Riders::load());
                 self.props = Some(Props::load());
                 self.rings = Some(Rings::load());
             }
