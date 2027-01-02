@@ -314,7 +314,7 @@ mod tests {
     use super::*;
     use crate::host::Music;
     use crate::sim::event::Death;
-    use crate::sim::state::{Actor, Body, Class, Flap, Ghost, Kind, Life};
+    use crate::sim::state::{Actor, Body, Class, Flap, Kind, Life, Manner};
 
     /// One frame of a sixty-a-second clock.
     const FRAME_MS: f64 = 1000.0 / 60.0;
@@ -800,7 +800,7 @@ mod tests {
             id: 9,
             kind: Kind::Egg,
             class: Class::Hunter,
-            ghost: Ghost::Inky,
+            manner: Manner::Mirror,
             tier: 1,
             life: Life::Hatching,
             body: Body { x: 230 * 256, y: 0, vx: 0, vy: 0 },

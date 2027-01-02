@@ -1,4 +1,4 @@
-//! How rivals fly: every class has its nerve, and every ghost its own idea of
+//! How rivals fly: every class has its nerve, and every manner its own idea of
 //! where to go.
 use super::physics::{WRAP, short_way};
 use super::rng;
@@ -53,7 +53,7 @@ const WINDOW_PER_TIER: i64 = 3;
 /// A rival whose feet are this little above the lava beats its wings, whatever
 /// it wanted.
 const LAVA_MARGIN_PX: i64 = 24;
-/// Inky mirrors the player about a point this far above it.
+/// A mirror is the image of the player about a point this far above it.
 const MIRROR_ABOVE_PX: i64 = 40;
 
 fn decide(state: &mut State, index: usize) -> Plan {
@@ -65,8 +65,8 @@ fn decide(state: &mut State, index: usize) -> Plan {
 
     // Where it would like to be, and which way that is.
     let hunting = actor.timer >= STALL_HUNT;
-    let ghost = if hunting { Ghost::Blinky } else { actor.ghost };
-    let (target_x, target_y) = target(ghost, &actor.body, &player, mirror_y);
+    let manner = if hunting { Manner::Chaser } else { actor.manner };
+    let (target_x, target_y) = target(manner, &actor.body, &player, mirror_y);
     let (patience, climb_margin) = match actor.class {
         Class::Bounder => (24, -10),
         Class::Hunter => (12, -2),
@@ -106,32 +106,37 @@ fn decide(state: &mut State, index: usize) -> Plan {
     Plan { window, flap_cooldown: 0, wants_flap, dir }
 }
 
-/// Pinky and Inky look this many ticks ahead of the player.
+/// An ambusher and a mirror look this many ticks ahead of the player.
 const LOOK_AHEAD: i64 = 4;
-/// Clyde, this near the player, makes for a corner this far above it.
+/// A shy one, this near the player, makes for a corner this far above it.
 const SHY_PX: i64 = 72;
 const CORNERS_X_PX: [i64; 2] = [24, 232];
 const CORNER_ABOVE_PX: i64 = 70;
 
-/// Where a ghost would like to be: four ideas, after four famous ones.
-fn target(ghost: Ghost, me: &Body, player: &Body, mirror_y: i64) -> (i64, i64) {
+/// Where a rival would like to be.
+fn target(
+    manner: Manner,
+    me: &Body,
+    player: &Body,
+    mirror_y: i64,
+) -> (i64, i64) {
     const CENTRE_X: i64 = WRAP / 2;
     let there = (player.x, player.y);
     let ahead =
         (player.x + LOOK_AHEAD * player.vx, player.y + LOOK_AHEAD * player.vy);
     let near = short_way(me.x, player.x).abs() <= SHY_PX * PIXEL
         && (player.y - me.y).abs() <= SHY_PX * PIXEL;
-    match ghost {
-        Ghost::Blinky => there,
-        Ghost::Pinky => ahead,
-        Ghost::Inky => (2 * CENTRE_X - ahead.0, 2 * mirror_y - ahead.1),
-        Ghost::Clyde if near => {
+    match manner {
+        Manner::Chaser => there,
+        Manner::Ambusher => ahead,
+        Manner::Mirror => (2 * CENTRE_X - ahead.0, 2 * mirror_y - ahead.1),
+        Manner::Shy if near => {
             let corner = CORNERS_X_PX[usize::from(me.x >= CENTRE_X)];
             (
                 corner * PIXEL,
                 (player.y.div_euclid(PIXEL) - CORNER_ABOVE_PX) * PIXEL,
             )
         }
-        Ghost::Clyde => there,
+        Manner::Shy => there,
     }
 }

@@ -12,7 +12,7 @@ use struthio::art::rings::{
 };
 
 use struthio::gfx::Surface;
-use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
+use struthio::sim::state::{Actor, Body, Class, Kind, Life, Manner};
 
 const ORACLE: &str = include_str!("golden/props/placing.txt");
 /// Frame pixels to each pixel of the old screen.
@@ -255,7 +255,7 @@ fn actor(life: Life, id: i64, timer: i64) -> Actor {
         id,
         kind: Kind::Egg,
         class: Class::Bounder,
-        ghost: Ghost::Blinky,
+        manner: Manner::Chaser,
         tier: 0,
         life,
         body: Body::default(),

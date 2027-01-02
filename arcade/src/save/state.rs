@@ -17,7 +17,7 @@ use crate::sim::rules::{
     MOST_MERCY, PIXEL, WING_MAX, next_life_at,
 };
 use crate::sim::state::{
-    Actor, Body, Class, Climb, Ghost, Kind, Lava, Life, Platform, Player,
+    Actor, Body, Class, Climb, Kind, Lava, Life, Manner, Platform, Player,
     Shell, State, VERSION,
 };
 use crate::sim::tower::{ALL_RINGS, GOLD_TAKEN, ISLAND_COUNT, ISLANDS, Island};
@@ -216,17 +216,18 @@ fn read_climb(json: &Json) -> Option<Climb> {
 fn write_actor(out: &mut String, actor: &Actor) -> fmt::Result {
     #[rustfmt::skip]
     let Actor {
-        id, kind, class, ghost, tier, life, body: Body { x, y, vx, vy },
+        id, kind, class, manner, tier, life, body: Body { x, y, vx, vy },
         facing, plan, timer, rng_draws, awarded,
     } = actor;
-    let (class, ghost) = (class.name(), ghost.name());
+    let (class, manner) = (class.name(), manner.name());
     let (kind, life, phase) = (kind.name(), life.name(), packed(*plan));
     write!(out, r#"{{"class":"{class}","facing":{facing},"#)?;
-    write!(out, r#""ghost":"{ghost}","id":{id},"#)?;
+    write!(out, r#""id":{id},"#)?;
     if let Some(awarded) = awarded {
         write!(out, r#""joustAwarded":{awarded},"#)?;
     }
-    write!(out, r#""kind":"{kind}","lifecycle":"{life}","phase":{phase},"#)?;
+    write!(out, r#""kind":"{kind}","lifecycle":"{life}","#)?;
+    write!(out, r#""manner":"{manner}","phase":{phase},"#)?;
     write!(out, r#""rngDraws":{rng_draws},"tier":{tier},"timer":{timer},"#)?;
     write!(out, r#""vx":{vx},"vy":{vy},"x":{x},"y":{y}}}"#)
 }
@@ -247,7 +248,7 @@ fn read_actor(json: &Json) -> Option<Actor> {
         id: fields.number("id", ORDINAL)?,
         kind: fields.named("kind", Kind::from_name)?,
         class: fields.named("class", Class::from_name)?,
-        ghost: fields.named("ghost", Ghost::from_name)?,
+        manner: fields.named("manner", Manner::from_name)?,
         tier: fields.number("tier", 0..=HIGHEST_TIER)?,
         life: fields.named("lifecycle", Life::from_name)?,
         body: read_body(&mut fields)?,

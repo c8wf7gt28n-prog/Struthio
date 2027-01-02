@@ -17,7 +17,7 @@ use struthio::art::rings::{
 
 use struthio::gfx::colour::rgb;
 use struthio::gfx::{Pixel, Rect, Stamp, Surface, Typeface, png};
-use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
+use struthio::sim::state::{Actor, Body, Class, Kind, Life, Manner};
 
 /// The night the game is played against.
 const GROUND: Pixel = rgb(0x07131F);
@@ -274,7 +274,7 @@ fn actor(life: Life, timer: i64) -> Actor {
         id: 0,
         kind: Kind::Egg,
         class: Class::Bounder,
-        ghost: Ghost::Blinky,
+        manner: Manner::Chaser,
         tier: 0,
         life,
         body: Body::default(),

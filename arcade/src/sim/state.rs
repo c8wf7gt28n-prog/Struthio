@@ -160,7 +160,7 @@ pub struct Actor {
     pub id: i64,
     pub kind: Kind,
     pub class: Class,
-    pub ghost: Ghost,
+    pub manner: Manner,
     pub tier: i64,
     pub life: Life,
     pub body: Body,
@@ -287,8 +287,13 @@ named! {
     Lava { Safe = "SAFE", Sink = "SINK", Rescued = "RESCUED" }
     Kind { Rival = "RIVAL", Rider = "RIDER", Egg = "EGG" }
     Class { Bounder = "BOUNDER", Hunter = "HUNTER", Shadow = "SHADOW" }
-    /// How a rival chooses where to fly, after four famous ghosts.
-    Ghost { Blinky = "BLINKY", Pinky = "PINKY", Inky = "INKY", Clyde = "CLYDE" }
+    /// How a rival chooses where to fly. A chaser makes for the player, an
+    /// ambusher for where the player will be, and a mirror flies as the image of
+    /// the player; a shy one chases until it comes near.
+    Manner {
+        Chaser = "CHASER", Ambusher = "AMBUSHER", Mirror = "MIRROR",
+        Shy = "SHY",
+    }
     Life {
         Spawning = "SPAWNING", Mounted = "MOUNTED", Dismounted = "DISMOUNTED",
         Egg = "EGG", Hatching = "HATCHING", Remounting = "REMOUNTING",
@@ -312,9 +317,9 @@ impl Class {
     }
 }
 
-impl Ghost {
-    pub const ALL: [Ghost; 4] =
-        [Ghost::Blinky, Ghost::Pinky, Ghost::Inky, Ghost::Clyde];
+impl Manner {
+    pub const ALL: [Manner; 4] =
+        [Manner::Chaser, Manner::Ambusher, Manner::Mirror, Manner::Shy];
 }
 
 impl Life {

@@ -7,7 +7,7 @@ use struthio::host::{Extra, Game, Phase, Request, Signal, Tool};
 use struthio::pilot::{Pilot, Skill};
 use struthio::save::Memory;
 use struthio::sim::State;
-use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life, Shell};
+use struthio::sim::state::{Actor, Body, Class, Kind, Life, Manner, Shell};
 
 const FRAME_MS: f64 = 1000.0 / 60.0;
 /// The title gives up waiting within so many seconds, and no demonstration is
@@ -167,7 +167,7 @@ fn a_run_about_to_end() -> Vec<Signal> {
         id: 1,
         kind: Kind::Rival,
         class: Class::Hunter,
-        ghost: Ghost::Blinky,
+        manner: Manner::Chaser,
         tier: 1,
         life: Life::Mounted,
         body: above,

@@ -150,7 +150,7 @@ mod tests {
     use crate::gfx::{Point, Rect};
     use crate::sim::event::Death;
     use crate::sim::rules::PIXEL;
-    use crate::sim::state::{self, Actor, Body, Class, Ghost, Life, Side};
+    use crate::sim::state::{self, Actor, Body, Class, Life, Manner, Side};
     use crate::sim::tower::GOLD_RING;
     use crate::sim::{Input, step};
     use crate::view::camera::View;
@@ -164,7 +164,7 @@ mod tests {
             id,
             kind: state::Kind::Rival,
             class,
-            ghost: Ghost::Blinky,
+            manner: Manner::Chaser,
             tier: 1,
             life: Life::Mounted,
             body,

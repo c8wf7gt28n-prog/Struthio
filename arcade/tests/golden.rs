@@ -21,7 +21,7 @@ use struthio::sim::rules::{
     FEWEST_RIVALS, FLAP_COOLDOWN, MAX_LIVES, MERCY_AFTER, PIXEL, STALL_HUNT,
 };
 use struthio::sim::state::{
-    Actor, Body, Class, Flap, Ghost, Kind, Lava, Life, Shell, Side,
+    Actor, Body, Class, Flap, Kind, Lava, Life, Manner, Shell, Side,
 };
 use struthio::sim::tower::GROUND;
 use struthio::sim::{Event, Input, State, step};
@@ -385,7 +385,7 @@ const SCENES: [Scene; 17] = [
             let x = s.player.body.x / PIXEL;
             let shadow = Actor {
                 class: Class::Shadow,
-                ghost: Ghost::Inky,
+                manner: Manner::Mirror,
                 ..rival(x - 8, LAVA_Y + 2)
             };
             cast(s, [rival(x + 6, LAVA_Y - 12), shadow]);
@@ -414,7 +414,7 @@ const SCENES: [Scene; 17] = [
         name: "a rival that has waited too long",
         arrange: |s| {
             let waited =
-                Actor { timer: 5000, ghost: Ghost::Clyde, ..rival(120, 100) };
+                Actor { timer: 5000, manner: Manner::Shy, ..rival(120, 100) };
             cast(s, [waited]);
         },
         hands: &[(300, LEFT)],
@@ -458,7 +458,7 @@ fn rival(x: i64, y: i64) -> Actor {
         id: 0,
         kind: Kind::Rival,
         class: Class::Hunter,
-        ghost: Ghost::Blinky,
+        manner: Manner::Chaser,
         tier: 1,
         life: Life::Mounted,
         body: Body { x: x * PIXEL, y: y * PIXEL, vx: 0, vy: 0 },

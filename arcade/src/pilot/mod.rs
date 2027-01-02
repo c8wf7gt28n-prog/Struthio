@@ -154,7 +154,7 @@ impl Course {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
+    use crate::sim::state::{Actor, Body, Class, Kind, Life, Manner};
     use crate::sim::step;
 
     /// Open sky in the void between the islands, in subpixels.
@@ -171,7 +171,7 @@ mod tests {
             id: 1,
             kind: Kind::Rival,
             class: Class::Hunter,
-            ghost: Ghost::Blinky,
+            manner: Manner::Chaser,
             tier: 1,
             life: Life::Mounted,
             body: Body {

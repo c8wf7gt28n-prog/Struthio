@@ -47,14 +47,14 @@ impl Tick<'_> {
         let one_more = i64::from(altitude(y) >= 2.0 / 3.0);
         let s = &mut *self.state;
         let id = s.next_actor_id;
-        let ghost = Ghost::ALL[(id % 4) as usize];
+        let manner = Manner::ALL[(id % 4) as usize];
         s.next_actor_id += 1;
         s.climb.cooldown = self.rules.fill_gap;
         s.actors.push(Actor {
             id,
             kind: Kind::Rival,
             class,
-            ghost,
+            manner,
             tier: (self.rules.tier + one_more).min(HIGHEST_TIER),
             life: Life::Mounted,
             body: Body {
@@ -69,7 +69,7 @@ impl Tick<'_> {
             rng_draws: 0,
             awarded: Some(false),
         });
-        self.events.push(Event::Spawn { actor: id, class, ghost, from_above });
+        self.events.push(Event::Spawn { actor: id, class, manner, from_above });
     }
 }
 

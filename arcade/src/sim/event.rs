@@ -4,7 +4,7 @@
 //! Whoever it happened to may be gone when the tick is over, or be somewhere
 //! else. Then the event says where it was: `x` and `y` are the place of a body,
 //! as the rules keep it.
-use super::state::{Class, Flap, Ghost, Side};
+use super::state::{Class, Flap, Manner, Side};
 
 #[rustfmt::skip]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -33,7 +33,7 @@ pub enum Event {
     JoustWin { rival: i64, class: Class, x: i64, y: i64 },
 
     // Rivals come and go.
-    Spawn { actor: i64, class: Class, ghost: Ghost, from_above: bool },
+    Spawn { actor: i64, class: Class, manner: Manner, from_above: bool },
     Mount { actor: i64 },
     Despawn { actor: i64 },
     EggTaken { actor: i64, chain: i64 },

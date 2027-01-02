@@ -355,7 +355,7 @@ mod tests {
             id,
             kind: crate::sim::state::Kind::Rival,
             class: Class::Hunter,
-            ghost: crate::sim::state::Ghost::Blinky,
+            manner: crate::sim::state::Manner::Chaser,
             tier: 0,
             life: Life::Mounted,
             body: state.player.body,

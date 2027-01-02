@@ -3,7 +3,7 @@
 use struthio::sim::physics::standing;
 use struthio::sim::rivals::Plan;
 use struthio::sim::rules::{EGG, PIXEL, RIDER, WORLD_WIDTH};
-use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
+use struthio::sim::state::{Actor, Body, Class, Kind, Life, Manner};
 use struthio::sim::tower::{GROUND, GROUND_Y, ISLANDS};
 use struthio::sim::{Event, Input, State, step};
 
@@ -13,7 +13,7 @@ fn rider_at(body: Body) -> Actor {
         id: 1,
         kind: Kind::Rider,
         class: Class::Bounder,
-        ghost: Ghost::Blinky,
+        manner: Manner::Chaser,
         tier: 1,
         life: Life::Dismounted,
         body,

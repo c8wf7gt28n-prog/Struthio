@@ -3,7 +3,7 @@
 //! the player. First a contact of each sort, then the same contact over a
 //! whole grid of speeds and heights, which must end as it did in the old game
 //! (`golden/joust.txt`).
-use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
+use struthio::sim::state::{Actor, Body, Class, Kind, Life, Manner};
 use struthio::sim::{Event, Input, State, step};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -29,7 +29,7 @@ fn meet(vx: i64, vy: i64, rivals_above_px: &[i64]) -> Vec<Event> {
         id: 99 + number as i64,
         kind: Kind::Rival,
         class: Class::Hunter,
-        ghost: Ghost::Blinky,
+        manner: Manner::Chaser,
         tier: 1,
         life: Life::Mounted,
         body: Body { x: 120 * 256, y: (100 - above) * 256, vx: 0, vy },
