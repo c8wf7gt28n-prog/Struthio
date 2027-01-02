@@ -96,7 +96,15 @@ pub(super) fn read(json: &Json) -> Option<State> {
     rng.end()?;
     run.end()?;
     fields.end()?;
-    extra_lives_are_settled(&state).then_some(state)
+    let possible = everybody_has_a_number(&state) && lives_are_settled(&state);
+    possible.then_some(state)
+}
+
+/// They arrived one after the other, each with a number of its own, and the
+/// next to arrive gets one that nobody has.
+fn everybody_has_a_number(state: &State) -> bool {
+    let ids = state.actors.iter().map(|actor| actor.id);
+    ids.chain([state.next_actor_id]).is_sorted_by(|a, b| a < b)
 }
 
 /// The rules hand out every extra life a score has earned the moment it is
@@ -106,7 +114,7 @@ pub(super) fn read(json: &Json) -> Option<State> {
 /// hold would have them counting for minutes while the picture stands still.
 /// (Before the first is earned, a save may claim that it was: that does no
 /// harm.)
-fn extra_lives_are_settled(state: &State) -> bool {
+fn lives_are_settled(state: &State) -> bool {
     let most = state.score / EXTRA_LIFE_EVERY + 1;
     state.life_bands <= most && state.score < next_life_at(state.life_bands)
 }
@@ -235,9 +243,7 @@ pub(super) const MOST_ACTORS: usize = 16;
 
 fn read_actors(json: &Json) -> Option<Vec<Actor>> {
     let list = json.list().filter(|list| list.len() <= MOST_ACTORS)?;
-    let actors: Option<Vec<Actor>> = list.iter().map(read_actor).collect();
-    // They arrived one after the other, each with a number of its own.
-    actors.filter(|actors| actors.is_sorted_by(|a, b| a.id < b.id))
+    list.iter().map(read_actor).collect()
 }
 
 fn read_actor(json: &Json) -> Option<Actor> {

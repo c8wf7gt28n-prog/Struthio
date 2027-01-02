@@ -252,18 +252,25 @@ mod tests {
 
     #[test]
     fn a_crowd_is_refused_when_it_is_too_big_or_its_numbers_are_wrong() {
-        let mut state = flown(9, 3000);
-        let crowd = |state: &State, ids: &[i64]| -> Vec<Actor> {
+        let state = flown(9, 3000);
+        let crowd = |ids: &[i64], next_actor_id| {
             let one = state.actors[0];
-            ids.iter().map(|id| Actor { id: *id, ..one }).collect()
+            let actors = ids.iter().map(|id| Actor { id: *id, ..one });
+            let actors = actors.collect();
+            read(&write(&State { actors, next_actor_id, ..state.clone() }))
         };
-        let most: Vec<i64> = (1..=MOST_ACTORS as i64).collect();
-        state.actors = crowd(&state, &most);
-        assert_eq!(read(&write(&state)), Ok(state.clone()));
-        let one_more: Vec<i64> = (0..=MOST_ACTORS as i64).collect();
-        for ids in [&one_more[..], &[3, 3], &[4, 3]] {
-            state.actors = crowd(&state, ids);
-            assert_eq!(read(&write(&state)), Err(Rejected::Schema));
+        let most = MOST_ACTORS as i64;
+        let ids: Vec<i64> = (1..=most + 1).collect();
+        assert!(crowd(&ids[..MOST_ACTORS], most + 1).is_ok());
+        assert_eq!(crowd(&ids, most + 2), Err(Rejected::Schema));
+        assert!(crowd(&[3, 4], 5).is_ok());
+        for (ids, next) in [([3, 3], 5), ([4, 3], 5), ([3, 4], 4), ([3, 4], 1)]
+        {
+            assert_eq!(
+                crowd(&ids, next),
+                Err(Rejected::Schema),
+                "{ids:?}, and the next to arrive is {next}"
+            );
         }
     }
 
