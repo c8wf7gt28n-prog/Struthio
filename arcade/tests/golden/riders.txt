@@ -1,8 +1,8 @@
-d718cab2e62a2701 climb, steady
-ca75d1e98de6de6c climb, ragged
-dd8e01fe6b235a69 mortal, steady
-b36f0e6e8d297a11 mortal, ragged
-da01ea7e722d502b wild, steady
-cb22cc289baaa043 wild, ragged
-c5ffcb1e32661997 wild_mortal, steady
-1b9b8b0a678a009c wild_mortal, ragged
+40b05ec9c816b147 climb, steady
+4e566d71bf1baf00 climb, ragged
+66785a3bf05e9b41 mortal, steady
+259deb9d0c19cbd8 mortal, ragged
+a8188d775e097ddd wild, steady
+793be4dea81fcf1f wild, ragged
+77a569e7c7174f64 wild_mortal, steady
+bf4ec8c412202e35 wild_mortal, ragged
