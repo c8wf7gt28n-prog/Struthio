@@ -26,6 +26,8 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
 const FIRST_CHOICE = [195, 731];
 const LEFT_WING = [96, 736];
 const PAUSE = [365, 26];
+/** So many visits at a time: each is a whole game, and one machine draws them all. */
+const VISITS_AT_ONCE = 4;
 
 const { address, close } = await serve();
 const browser = await chromium.launch();
@@ -38,8 +40,12 @@ const canTurn = () => {
   };
 };
 
+let visits = 0;
+
 /** A visit to the game with `check`, which fails if the page has said anything on its console. */
 async function visit(name, device, check) {
+  while (visits === VISITS_AT_ONCE) await new Promise((done) => setTimeout(done, 100));
+  visits += 1;
   const context = await browser.newContext(device);
   await context.addInitScript(canTurn);
   const page = await context.newPage();
@@ -49,6 +55,7 @@ async function visit(name, device, check) {
   await check(page, context);
   assert.deepEqual(said, [], `${name}: the console is quiet`);
   await context.close();
+  visits -= 1;
   console.log(`ok  ${name}`);
 }
 
