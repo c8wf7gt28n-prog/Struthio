@@ -198,7 +198,7 @@ impl Director {
             Moment::Title => self.enter(Occasion::Title),
             Moment::RunStart => self.enter(Occasion::Run),
             Moment::Replay => self.enter(Occasion::Replay),
-            Moment::GameOver => self.music.occasion = Occasion::Over,
+            Moment::GameOver => self.enter(Occasion::Over),
             Moment::Pause => self.music.paused = true,
             // A run that an earlier visit left is heard here for the first
             // time.
@@ -547,6 +547,19 @@ mod tests {
         director.clock(5000.0 + 12.0 * FRAME_MS);
         director.music_at(FIRST_BEAT_MS + 500.0);
         assert_eq!(played(&director.requests()), [Sound::GameOver]);
+    }
+
+    #[test]
+    fn a_run_ended_from_the_pause_card_sounds_like_any_that_is_over() {
+        let [fallen, given_up] = [false, true].map(|paused| {
+            let mut director = directing_a_run();
+            if paused {
+                director.moment(Moment::Pause);
+            }
+            director.moment(Moment::GameOver);
+            last_mix(&mut director)
+        });
+        assert_eq!(given_up, fallen);
     }
 
     #[test]
