@@ -109,12 +109,8 @@ impl Darkroom {
     /// far across it, and how high in the tower, 0 to 1.
     pub fn expose(&mut self, hurried: bool) -> Vec<[f32; 2]> {
         let Some(photograph) = &mut self.photograph else { return Vec::new() };
-        let ticks = self.flight.ticks();
-        let climb = (SHORTEST_CLIMB_TICKS + ticks / TICKS_PER_SECOND as usize)
-            .min(LONGEST_CLIMB_TICKS);
-        self.open = if hurried { climb } else { self.open + 1 };
-        let share = ease(0.0, climb as f32, self.open as f32);
-        self.lit = (share * ticks as f32) as usize;
+        self.open = if hurried { LONGEST_CLIMB_TICKS } else { self.open + 1 };
+        self.lit = on_film(self.flight.ticks(), self.open);
         photograph.expose(&self.flight, self.lit)
     }
 
@@ -168,6 +164,16 @@ impl Darkroom {
     }
 }
 
+/// How many of a flight's `ticks` are on the film when the shutter has been open
+/// for so many: in the end all of them, and a run that was left waiting for days
+/// has more than an `f32` can count.
+fn on_film(ticks: usize, open: usize) -> usize {
+    let climb = (SHORTEST_CLIMB_TICKS + ticks / TICKS_PER_SECOND as usize)
+        .min(LONGEST_CLIMB_TICKS);
+    let share = ease(0.0, climb as f32, open as f32);
+    (f64::from(share) * ticks as f64) as usize
+}
+
 /// What the print of a run says of it. Its time is that of the exposure, and
 /// its rings are those in the picture.
 fn caption(run: &Run, ending: Ending, day: &str) -> Caption {
@@ -200,6 +206,14 @@ mod tests {
     use super::*;
     use crate::game::seeds::Tower;
     use crate::sim::Input;
+
+    #[test]
+    fn a_flight_is_on_the_film_in_the_end_however_long_it_was() {
+        const DAY: usize = 24 * 60 * 60 * TICKS_PER_SECOND as usize;
+        for ticks in [0, 1, 3600, DAY, 7 * DAY + 1, 365 * DAY + 1] {
+            assert_eq!(on_film(ticks, LONGEST_CLIMB_TICKS), ticks);
+        }
+    }
 
     #[test]
     fn the_print_is_as_large_as_leaves_room_for_the_choices() {
