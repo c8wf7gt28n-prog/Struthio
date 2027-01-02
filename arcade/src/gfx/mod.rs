@@ -66,7 +66,7 @@ pub use light::Hoop;
 pub use pen::EDGE_INK;
 pub use plane::Point;
 pub use rect::Rect;
-pub(crate) use resize::{Share, blend};
+pub(crate) use resize::{Share, shares};
 pub use stamp::Stamp;
 pub use surface::Surface;
 pub use text::{Lettering, Typeface, grouped};

@@ -2,7 +2,7 @@
 //! and the light of those that burn.
 use crate::art::hue::Hue;
 use crate::art::look::shown;
-use crate::gfx::colour::{CLEAR, pack, rgb};
+use crate::gfx::colour::{CLEAR, pack, rgb, straight};
 use crate::gfx::{Pixel, ease};
 
 /// The thin bright line along the lip of every island.
@@ -30,18 +30,15 @@ pub struct Rock {
 }
 
 impl Rock {
-    /// What an average of the paint comes to: of red, green and blue, each
-    /// weighed by its alpha, and of alpha.
-    pub fn of([red, green, blue, alpha]: [f32; 4]) -> Rock {
-        let cover = (alpha + 0.5) as u8;
+    /// What a pixel of the painting becomes.
+    pub fn of(painted: Pixel) -> Rock {
+        let [red, green, blue, cover] = straight(painted);
         if cover < FAINTEST {
             return Rock::default();
         }
         let cover = if cover < SOLID { cover } else { 255 };
-        // The old game kept its bakes in whole bytes before it coloured them,
-        // and the colours are steep enough for the rounding to show.
-        let paint = [red, green, blue]
-            .map(|channel| (channel / alpha + 0.5).floor() / 255.0);
+        let paint =
+            [red, green, blue].map(|channel| f32::from(channel) / 255.0);
         let seen = shown(worn(paint));
         let pixel = |colour: [f32; 3], alpha: u8| {
             let [red, green, blue] =
@@ -109,22 +106,22 @@ fn core([red, green, blue]: [f32; 3]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::unpack;
+    use crate::gfx::colour::{premultiply, unpack};
 
-    /// A grey pixel as solid as `alpha`, as the baking hands it over.
-    fn grey(grey: f32, alpha: f32) -> Rock {
-        Rock::of([grey * alpha, grey * alpha, grey * alpha, alpha])
+    /// A grey pixel as solid as `alpha`.
+    fn grey(grey: u8, alpha: u8) -> Rock {
+        Rock::of(premultiply(grey, grey, grey, alpha))
     }
 
     #[test]
     fn a_clear_pixel_stays_clear_and_a_soft_edge_keeps_its_cover() {
-        assert_eq!(grey(0.0, 0.0), Rock::default());
-        let edge = grey(128.0, 128.0).paint;
+        assert_eq!(grey(0, 0), Rock::default());
+        let edge = grey(128, 128).paint;
         assert_eq!(edge >> 24, 128);
         assert!(
             unpack(edge)[..3].iter().all(|channel| *channel <= 128),
             "still no brighter than its cover allows"
         );
-        assert_eq!(grey(0.0, 255.0).paint, rgb(0x000000));
+        assert_eq!(grey(0, 255).paint, rgb(0x000000));
     }
 }
