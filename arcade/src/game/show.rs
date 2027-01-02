@@ -14,6 +14,7 @@ use crate::ui::banner::Banner;
 use crate::view::fx::Effects;
 use crate::view::shot::Shot;
 use crate::view::world::World;
+use std::collections::VecDeque;
 
 /// Whatever arrives as a run begins is in its place after so many ticks.
 const ARRIVAL_TICKS: usize = 60;
@@ -25,9 +26,8 @@ pub struct Show {
     pub world: World,
     pub hud: Hud,
     effects: Effects,
-    banner: Option<Banner>,
-    /// The news that came at the same moment, and waits for that to end.
-    to_follow: Option<Banner>,
+    /// The news being told, and behind it what has yet to be told.
+    news: VecDeque<Banner>,
     /// At the last tick the player's bird was there, and in the air.
     present: bool,
     aloft: bool,
@@ -39,8 +39,7 @@ impl Show {
             world,
             hud,
             effects: Effects::load(),
-            banner: None,
-            to_follow: None,
+            news: VecDeque::new(),
             present: false,
             aloft: false,
         }
@@ -52,7 +51,7 @@ impl Show {
         self.world.begin();
         self.hud.begin(state);
         self.effects.clear();
-        (self.banner, self.to_follow) = (None, None);
+        self.news.clear();
         self.present = state.player.active();
         self.aloft = false;
     }
@@ -110,21 +109,22 @@ impl Show {
         landed
     }
 
-    /// The news of this tick takes the place of older news. Of news that came
-    /// at once the first is told first, and the last when that has gone.
+    /// The news of this tick takes the place of older news, and is told one
+    /// piece after the other.
     fn tell_the_news(&mut self, events: &[Event]) {
-        if self.banner.as_mut().is_some_and(|banner| !banner.tick()) {
-            self.banner = self.to_follow.take();
+        if self.news.front_mut().is_some_and(|banner| !banner.tick()) {
+            self.news.pop_front();
         }
-        let mut news = events.iter().filter_map(words::banner_for);
-        if let Some(first) = news.next() {
-            self.banner = Some(first);
-            self.to_follow = news.next_back().or(self.to_follow.take());
+        let fresh: VecDeque<Banner> =
+            events.iter().filter_map(words::banner_for).collect();
+        if !fresh.is_empty() {
+            self.news = fresh;
         }
     }
 
+    /// Tells this, and nothing of what was being told.
     pub fn announce(&mut self, banner: Banner) {
-        self.banner = Some(banner);
+        self.news = [banner].into();
     }
 
     /// Draws the world of `state` and everything in the air over it, jolted and
@@ -149,7 +149,7 @@ impl Show {
 
     /// Draws the news of the run, if there is any, over the world.
     pub fn draw_news(&self, frame: &mut Surface, playfield: Rect) {
-        if let Some(banner) = &self.banner {
+        if let Some(banner) = self.news.front() {
             banner.draw(frame, playfield);
         }
     }
@@ -179,27 +179,43 @@ mod tests {
 
     const PLAYFIELD: Rect = Rect::new(0, 200, 768, 1152);
 
-    #[test]
-    fn the_last_ring_may_bring_a_life_and_then_says_where_the_gold_one_is() {
-        let (mut show, state) = (show(), State::new(7));
-        let last =
-            [Event::ExtraLife { lives: 4 }, Event::GoldRingOpen { round: 1 }];
-        show.tick(&state, &last, 0.0, 1.0);
-        let words = |show: &Show| {
-            show.banner.as_ref().map(|banner| banner.words().to_string())
-        };
-        assert_eq!(words(&show).as_deref(), Some("EXTRA JOUST MARK"));
-        let mut told = vec![words(&show)];
-        for _ in 0..400 {
+    const LIFE: Event = Event::ExtraLife { lives: 4 };
+    const GOLD_RING_OPEN: Event = Event::GoldRingOpen { round: 1 };
+    const CLEAR: Event =
+        Event::RoundClear { round: 1, blasted: 4, clean: false };
+
+    /// What the show tells if this happens in its next tick, until it has no
+    /// more to say.
+    fn told(show: &mut Show, events: &[Event]) -> Vec<String> {
+        let state = State::new(7);
+        show.tick(&state, events, 0.0, 1.0);
+        let mut told = Vec::new();
+        while let Some(banner) = show.news.front() {
+            told.push(banner.words().to_string());
             show.tick(&state, &[], 0.0, 1.0);
-            told.push(words(&show));
         }
         told.dedup();
+        told
+    }
+
+    #[test]
+    fn news_that_comes_at_once_is_told_one_after_the_other() {
+        let all = [LIFE, GOLD_RING_OPEN, CLEAR];
+        let each = all.each_ref().map(|event| {
+            told(&mut show(), std::slice::from_ref(event)).concat()
+        });
+        assert_eq!(told(&mut show(), &all), each);
+    }
+
+    #[test]
+    fn what_is_told_gives_way_to_what_is_new() {
+        let mut show = show();
+        show.tick(&State::new(7), &[LIFE, GOLD_RING_OPEN], 0.0, 1.0);
         assert_eq!(
-            told[1].as_deref(),
-            Some("6/6 · THE GOLD RING IS AT THE MOON")
+            told(&mut show, &[CLEAR]),
+            ["ROUND 1 CLEAR"],
+            "the gold ring is not at the moon any more"
         );
-        assert_eq!(told[2..], [None]);
     }
 
     fn show() -> Show {
