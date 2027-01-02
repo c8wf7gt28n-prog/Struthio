@@ -26,15 +26,14 @@
 //! A ring at rest is drawn exactly as it was painted: its band is 72 frame
 //! pixels across, its halo 96, and its sparks are painted at the sizes they
 //! are shown. Only in the 22 ticks of an arrival or a burst do pictures grow
-//! and shrink, and then `Placed::onto` is not the size of the picture and
-//! the picture is stretched to fit, as the old game stretched it.
+//! and shrink, and then `Placed::onto` is not the size of the picture, and the
+//! picture is stretched to fit.
 use super::{Placed, in_turn};
 use crate::gfx::{Rect, Surface};
 use fire::{BAND_ACROSS, Flame, HALO_ACROSS};
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 
 mod fire;
-mod paint;
 
 /// The two colourings of a ring.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -73,9 +72,8 @@ pub struct Ring {
 /// The band turns through this many pictures, and then is where it began:
 /// its eight segments have each moved on to the next one's place.
 pub const BAND_STEPS: usize = 10;
-/// The shockwave is painted this many pixels across and stretched to the size
-/// it has reached: twice as fine as the old game painted it, since it is shown
-/// at up to 276.
+/// The shockwave is painted this many pixels across, and stretched to the size
+/// that it has reached: 276 at most.
 const SHOCK_ACROSS: usize = 192;
 
 impl Rings {

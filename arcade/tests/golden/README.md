@@ -18,7 +18,7 @@ repository's history, and so are the scripts that recorded it:
 | `layout.txt` | which islands and rings can be reached from where, and with how few flaps | `tower_layout.rs` |
 | `islands.json` | the measurements of the island sheet | `tower_rings.rs` |
 | `input/flights.txt` | touches, keys and pads, and the wing beats they made | `input_oracle.rs` |
-| `props/` | the eggs and rings as they were painted, and where each was drawn; some lines are written anew, see below | `art/rings/fire/old.rs`, `props_placing.rs` |
+| `props/` | where the eggs and the rings were drawn; some lines are written anew, see below | `props_placing.rs` |
 | `saves/` | what was left in storage at some moments, and the states it was read back as | `save_old_game.rs` |
 
 One thing is meant to be different: this game forgives two thumbs that do not
