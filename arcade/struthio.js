@@ -64,6 +64,7 @@ function run(game) {
 }
 
 function frame(game, now) {
+  tellTheRoom();
   tellThePads();
   tellTheMusic();
   deliver(game);
@@ -173,7 +174,6 @@ function tellTheStart() {
   }
   tellWhatIsStored();
   tell.entropy(crypto.getRandomValues(new Uint32Array(1))[0]);
-  tellTheRoom();
 }
 
 /**
@@ -203,6 +203,7 @@ function tellWhatIsStored() {
   }
 }
 
+/** No event tells of every change: a phone may move the edges of its screen. */
 function tellTheRoom() {
   tell.room(room.clientWidth, room.clientHeight);
 }
@@ -261,7 +262,6 @@ function listen(game) {
   for (const kind of ALLOWS_SOUND) hear(kind, wakeTheSound);
   hear('keydown', pressAKey);
   hear('keyup', (event) => tell.key(false, false, event.code));
-  hear('resize', tellTheRoom);
   hear('blur', () => tell.focus(false));
   hear('focus', () => tell.focus(true));
   hear('gamepaddisconnected', (event) => tell.padGone(event.gamepad.index));

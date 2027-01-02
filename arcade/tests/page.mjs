@@ -163,9 +163,10 @@ try {
       theBoxComesIntoFocusWhereItIs(page, [[390, 844], [393, 659], [360, 900], [844, 390]])),
 
     visit('the picture reaches the foot of a phone, and beside its camera the sky goes on', PHONE, async (page, context) => {
+      await open(page, '/');
       const phone = await context.newCDPSession(page);
       await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
-      await open(page, '/');
+      await page.waitForTimeout(500);
       const [sky, game] = await page.evaluate(() => ['sky', 'game'].map((id) => {
         const canvas = document.getElementById(id);
         const { left, top, right, bottom } = canvas.getBoundingClientRect();
@@ -173,6 +174,7 @@ try {
       }));
       assert.ok(game.top >= 59 && game.top < 60, `the picture begins at ${game.top}`);
       assert.ok(Math.abs(game.bottom - PHONE.viewport.height) <= 1, `the picture ends at ${game.bottom}`);
+      assert.ok(game.left < 1 && game.right > PHONE.viewport.width - 1, `its sides are at ${game.left} and ${game.right}`);
       assert.deepEqual([sky.left, sky.top, sky.right, sky.bottom], [game.left, 0, game.right, game.top]);
       assert.deepEqual(sky.row, game.row);
     }),
