@@ -100,8 +100,7 @@ fn signed(record: &Json) -> Option<(&Json, &str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::save::state::MOST_ACTORS;
-    use crate::sim::state::Actor;
+    use crate::sim::state::{Actor, Climb};
     use crate::sim::{Input, step};
 
     /// A run some way in, with rivals about.
@@ -281,10 +280,9 @@ mod tests {
             let actors = actors.collect();
             read(&write(&State { actors, next_actor_id, ..state.clone() }))
         };
-        let most = MOST_ACTORS as i64;
-        let ids: Vec<i64> = (1..=most + 1).collect();
-        assert!(crowd(&ids[..MOST_ACTORS], most + 1).is_ok());
-        assert_eq!(crowd(&ids, most + 2), Err(Rejected::Schema));
+        assert!(crowd(&[1, 2, 3, 4, 5, 6, 7, 8], 9).is_ok());
+        let one_too_many = crowd(&[1, 2, 3, 4, 5, 6, 7, 8, 9], 10);
+        assert_eq!(one_too_many, Err(Rejected::Schema));
         assert!(crowd(&[3, 4], 5).is_ok());
         for (ids, next) in [([3, 3], 5), ([4, 3], 5), ([3, 4], 4), ([3, 4], 1)]
         {
@@ -292,6 +290,21 @@ mod tests {
                 crowd(&ids, next),
                 Err(Rejected::Schema),
                 "{ids:?}, and the next to arrive is {next}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_wait_is_longer_than_the_rules_ask_for() {
+        for (hold, cooldown, possible) in
+            [(75, 240, true), (76, 0, false), (0, 241, false)]
+        {
+            let mut state = State::new(1);
+            state.climb = Climb { hold, cooldown, ..state.climb };
+            assert_eq!(
+                read(&write(&state)).is_ok(),
+                possible,
+                "{hold} {cooldown}"
             );
         }
     }

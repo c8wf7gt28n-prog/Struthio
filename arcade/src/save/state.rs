@@ -20,7 +20,10 @@ use crate::sim::state::{
     Actor, Body, Class, Climb, Ghost, Kind, Lava, Life, Platform, Player,
     Shell, State, VERSION,
 };
-use crate::sim::tower::{ALL_RINGS, GOLD_TAKEN, ISLAND_COUNT, ISLANDS, Island};
+use crate::sim::tower::{
+    ALL_RINGS, GOLD_TAKEN, ISLAND_COUNT, ISLANDS, Island, MOST_RIVALS,
+    ROUND_CLEAR_HOLD, round_rules,
+};
 
 /// The state as text.
 pub fn write(state: &State) -> String {
@@ -187,22 +190,20 @@ fn write_climb(out: &mut String, climb: &Climb) -> fmt::Result {
 
 /// Every ring taken and the gold one too.
 const EVERY_RING: i64 = ALL_RINGS | GOLD_TAKEN;
-/// The old game's own bounds, in ticks. The rules ask for 75 and for 240 at
-/// the most.
-const LONGEST_HOLD: i64 = 600;
-const LONGEST_COOLDOWN: i64 = 1000;
 
 fn read_climb(json: &Json) -> Option<Climb> {
     let mut fields = Fields::of(json)?;
     let check = fields.number("check", 0..=ISLAND_COUNT as i64 - 1)?;
+    // No round waits longer for the next rival than the first.
+    let longest_wait = round_rules(1).replace_delay;
     let climb = Climb {
         round: fields.number("round", ORDINAL)?,
         ring_mask: fields.number("ringMask", 0..=EVERY_RING)?,
         kills: fields.number("kills", COUNT)?,
         check: usize::try_from(check).ok()?,
         go: fields.bool("go")?,
-        hold: fields.number("hold", 0..=LONGEST_HOLD)?,
-        cooldown: fields.number("cooldown", 0..=LONGEST_COOLDOWN)?,
+        hold: fields.number("hold", 0..=ROUND_CLEAR_HOLD)?,
+        cooldown: fields.number("cooldown", 0..=longest_wait)?,
         // Builds before the mercy rule saved none, and played as if it were
         // nought.
         mercy: if fields.has("mercy") {
@@ -233,12 +234,10 @@ fn write_actor(out: &mut String, actor: &Actor) -> fmt::Result {
     write!(out, r#""vx":{vx},"vy":{vy},"x":{x},"y":{y}}}"#)
 }
 
-/// The most rivals, riders and eggs a save may hold, as in the old game.
-pub(super) const MOST_ACTORS: usize = 16;
-
 fn read_actors(json: &Json) -> Option<Vec<Actor>> {
-    let list = json.list().filter(|list| list.len() <= MOST_ACTORS)?;
-    list.iter().map(read_actor).collect()
+    let list = json.list()?;
+    let possible = list.len() as i64 <= MOST_RIVALS;
+    if possible { list.iter().map(read_actor).collect() } else { None }
 }
 
 fn read_actor(json: &Json) -> Option<Actor> {
