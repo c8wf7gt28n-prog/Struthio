@@ -20,9 +20,9 @@
 //! - hands over every signal as it arrives, with the time of its frame:
 //!   `controls.hear(&signal, now_ms)`;
 //! - says where the wing pads are whenever the frame's layout changes
-//!   ([`Controls::set_wing_pads`]), and whether the bird is flying
-//!   ([`Controls::set_mode`]): a change of mode lets go of everything, so the
-//!   press that left a menu is not also a wing beat;
+//!   ([`Controls::set_wing_pads`]), and with every screen that opens whether the
+//!   bird is flying ([`Controls::set_mode`]): that lets go of everything, so
+//!   what is pressed on one screen does nothing on the next;
 //! - once for every tick flown, steps the rules with
 //!   `controls.tick(Bird::of(&state))`, and calls [`Controls::let_go`] when the
 //!   bird dies;
@@ -217,13 +217,12 @@ impl Controls {
         self.wing_pads = pads;
     }
 
-    /// Switches between flying and a menu. A change lets go of everything:
-    /// what is still held down does nothing until it is pressed again.
+    /// Another screen is up, and this is what the devices are read for there.
+    /// Nothing that was pressed before is meant for it, and what is still held
+    /// down does nothing until it is pressed again.
     pub fn set_mode(&mut self, mode: Mode) {
-        if mode != self.mode {
-            self.mode = mode;
-            self.drop_everything();
-        }
+        self.mode = mode;
+        self.drop_everything();
     }
 
     /// Lets go of every wing and forgets every beat that waits: for when the
@@ -234,9 +233,10 @@ impl Controls {
         self.holders.clear();
     }
 
-    /// Lets go of the fingers as well: for when no lift will be heard, or none
-    /// is to mean anything.
+    /// Lets go of the fingers as well, and forgets the moves: for when nobody is
+    /// there any more, or the screen is another.
     fn drop_everything(&mut self) {
+        self.moves.clear();
         self.fingers.clear();
         self.let_go();
     }

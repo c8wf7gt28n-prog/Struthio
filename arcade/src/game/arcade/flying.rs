@@ -19,33 +19,36 @@ const SETTLING_TICKS: u32 = 48;
 const SETTLING_PACE: f64 = 0.4;
 
 impl Arcade {
-    /// The player is to have what an earlier visit left: at once if it has been
-    /// flown again by now, which it mostly has.
+    /// The player is to have a run: at once if all that an earlier visit left
+    /// has been flown again by now, which it mostly has.
     pub(super) fn wait_for(&mut self, awaited: Awaited, cabinet: &mut Cabinet) {
-        let work = self.logbook.work_left(awaited);
+        let work = self.logbook.work_left();
         if work > 0 {
             self.waited_for = (awaited, work);
             return self.go(Screen::Waiting, Moment::Accept, cabinet);
         }
         match awaited {
-            Awaited::Ghost => self.begin_on(Tower::Fresh, cabinet),
-            Awaited::Run => self.come_back(cabinet),
+            Awaited::New(tower) => self.begin_on(tower, cabinet),
+            Awaited::Left => self.come_back(cabinet),
         }
     }
 
-    /// The player waits, and whatever they press meanwhile is not meant for
-    /// what comes next.
+    /// The player waits, while the logbook reads on in haste.
     pub(super) fn wait(&mut self, cabinet: &mut Cabinet) {
-        drop(cabinet.controls.moves());
         self.logbook.read_on(TICKS_IN_HASTE);
-        let (awaited, _) = self.waited_for;
-        if self.logbook.work_left(awaited) == 0 {
+        if self.logbook.work_left() == 0 {
+            let (awaited, _) = self.waited_for.clone();
             self.wait_for(awaited, cabinet);
         }
     }
 
-    /// A new run up a tower, beside the ghost of the best flight there.
-    pub(super) fn begin_on(&mut self, tower: Tower, cabinet: &mut Cabinet) {
+    /// A new run up a tower, beside the ghost of the best flight there. The one
+    /// that was left is given up for it.
+    fn begin_on(&mut self, tower: Tower, cabinet: &mut Cabinet) {
+        if let Some(left) = self.logbook.take_up() {
+            self.run = left;
+            self.record_run(cabinet);
+        }
         let seed = match &tower {
             Tower::Fresh => cabinet.seeds.fresh(),
             Tower::Daily(day) => daily(day),

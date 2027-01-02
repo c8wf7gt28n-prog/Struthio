@@ -1,6 +1,8 @@
 //! The game from the outside, as a player meets it: fingers, keys and time go
 //! in, and out come the words of each screen and what the host is asked to
 //! remember.
+use std::collections::BTreeMap;
+
 use struthio::flight::Recorder;
 use struthio::game::Struthio;
 use struthio::gfx::{Rect, Surface};
@@ -18,6 +20,11 @@ const LONGEST_DEMO_SECONDS: usize = 81;
 /// On a tall phone: a place on the left wing, and the button that pauses.
 const LEFT_WING: (f32, f32) = (190.0, 1450.0);
 const PAUSE: (f32, f32) = (720.0, 52.0);
+/// There too: what the title offers beside a run that was left, and the last
+/// choice of a paused one.
+const NEW_RUN: (f32, f32) = (118.0, 1531.0);
+const DAILY: (f32, f32) = (295.0, 1531.0);
+const END_RUN: (f32, f32) = (384.0, 859.0);
 /// The keys that lead from the title to the settings.
 const TO_THE_SETTINGS: [&str; 3] = ["ArrowDown", "ArrowRight", "Enter"];
 /// The first of the settings, on its card.
@@ -39,6 +46,8 @@ struct Visit {
     drawn: usize,
     said: Vec<String>,
     stored: Vec<String>,
+    /// What the host holds by now of what it was asked to remember.
+    remembered: BTreeMap<String, String>,
     /// Sounds played.
     heard: usize,
     /// Pictures made ready to be kept, by name and size, and how often the
@@ -53,6 +62,14 @@ impl Visit {
     /// Switches on with what an earlier visit left, and waits for the first
     /// screen: the title, or the desk's.
     fn with(remembered: Vec<Signal>) -> Visit {
+        let mut visit = Visit::waking(remembered);
+        visit.wait(30);
+        assert_eq!(visit.screens(), ["STRUTHIO"]);
+        visit
+    }
+
+    /// Switches on. The game has yet to wake.
+    fn waking(remembered: Vec<Signal>) -> Visit {
         let mut game = Struthio::new();
         for (name, value) in
             [("touch", "1"), ("seed", "11"), ("date", "2026-12-25")]
@@ -62,20 +79,18 @@ impl Visit {
         remembered.into_iter().for_each(|signal| game.signal(signal));
         game.signal(Signal::Entropy(5));
         game.signal(Signal::Room { width: 390.0, height: 844.0 });
-        let mut visit = Visit {
+        Visit {
             game,
             now_ms: 0.0,
             drawn: 0,
             said: Vec::new(),
             stored: Vec::new(),
+            remembered: BTreeMap::new(),
             heard: 0,
             pictures: Vec::new(),
             kept: 0,
             handed: Vec::new(),
-        };
-        visit.wait(30);
-        assert_eq!(visit.screens(), ["STRUTHIO"]);
-        visit
+        }
     }
 
     fn wait(&mut self, frames: usize) {
@@ -106,7 +121,10 @@ impl Visit {
         for request in self.game.requests() {
             match request {
                 Request::Announce(words) => self.said.push(words),
-                Request::Store { key, .. } => self.stored.push(key),
+                Request::Store { key, value } => {
+                    self.stored.push(key.clone());
+                    self.remembered.insert(key, value);
+                }
                 Request::Play { .. } => self.heard += 1,
                 Request::Picture { name, picture } => self
                     .pictures
@@ -118,17 +136,17 @@ impl Visit {
         }
     }
 
-    fn tap(&mut self, (x, y): (f32, f32)) {
+    fn tap(&mut self, place: (f32, f32)) {
         for phase in [Phase::Down, Phase::Up] {
-            self.game.signal(Signal::Pointer {
-                id: 1,
-                phase,
-                tool: Tool::Finger,
-                x,
-                y,
-            });
+            self.touch(1, phase, place);
             self.wait(2);
         }
+    }
+
+    /// One of several fingers comes down, or lifts.
+    fn touch(&mut self, id: u32, phase: Phase, (x, y): (f32, f32)) {
+        let tool = Tool::Finger;
+        self.game.signal(Signal::Pointer { id, phase, tool, x, y });
     }
 
     fn press(&mut self, code: &str) {
@@ -256,6 +274,51 @@ fn a_thumb_on_the_resting_wings_resumes_the_run() {
     assert_eq!(visit.screens(), ["PAUSED"], "and could be paused again");
 }
 
+/// Whoever cannot wait taps on the box while the game still wakes.
+#[test]
+fn nothing_is_chosen_before_there_is_anything_to_choose_from() {
+    let mut visit = Visit::waking(a_run_flown_for(600));
+    visit.tap(NEW_RUN);
+    visit.wait(30);
+    assert_eq!(visit.screens(), ["STRUTHIO"]);
+    assert_eq!(visit.stored, [""; 0], "no run took the place of the one left");
+}
+
+#[test]
+fn a_finger_chooses_on_no_other_screen_than_it_came_down_on() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press("Enter");
+    visit.wait(30);
+    visit.tap(PAUSE);
+    visit.touch(2, Phase::Down, LEFT_WING);
+    visit.tap(END_RUN);
+    visit.wait(60);
+    visit.stored.clear();
+    visit.touch(2, Phase::Up, LEFT_WING);
+    visit.wait(2);
+    assert_eq!(visit.screens(), ["PAUSED", "GAME OVER"]);
+    assert_eq!(visit.stored, [""; 0], "no other run has begun");
+}
+
+/// The two may come between two ticks, in either order: a phone's own way back
+/// is told as Escape, and may lead out of the game.
+#[test]
+fn a_player_who_pauses_or_resumes_and_is_gone_finds_the_run_paused() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press("Enter");
+    visit.wait(30);
+    for paused_already in [false, true] {
+        let escape =
+            Signal::Key { code: "Escape".into(), down: true, repeat: false };
+        visit.game.signal(escape);
+        visit.game.signal(Signal::Focus(false));
+        visit.wait(30);
+        visit.tap(PAUSE);
+        let said: &[&str] = if paused_already { &[] } else { &["PAUSED"] };
+        assert_eq!(visit.screens(), said, "it does not fly");
+    }
+}
+
 #[test]
 fn a_hidden_page_saves_the_run_without_being_given_another_frame() {
     let mut visit = Visit::with(Vec::new());
@@ -317,6 +380,28 @@ fn behind_the_end_of_a_run_is_that_run_however_long_it_was_watched_again() {
         assert_eq!(moved, None, "something else is there in row {y}");
     }
     assert!(visit.screens().iter().all(|screen| screen != "FLIGHT PHOTO"));
+}
+
+/// It counts as much as if it had been taken up and ended: its score, and its
+/// flight.
+#[test]
+fn a_run_that_was_left_goes_on_record_when_another_takes_its_place() {
+    let on_record = |leaves_it: &dyn Fn(&mut Visit)| {
+        let mut visit = Visit::with(a_run_flown_for(3000));
+        leaves_it(&mut visit);
+        visit.wait(30);
+        ["table", "records", "flight"].map(|name| {
+            visit.remembered.remove(&format!("struthio.arcade.v1.{name}"))
+        })
+    };
+    let ended = on_record(&|visit| {
+        visit.press("Enter");
+        visit.tap(END_RUN);
+    });
+    assert!(ended.iter().all(Option::is_some), "{ended:?}");
+    for another in [NEW_RUN, DAILY] {
+        assert_eq!(on_record(&|visit| visit.tap(another)), ended);
+    }
 }
 
 /// An old save has no flight beside it, and neither has one whose flight was

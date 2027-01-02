@@ -94,12 +94,14 @@ impl Arcade {
     /// Does what the player picked.
     pub(super) fn perform(&mut self, act: Act, cabinet: &mut Cabinet) {
         match act {
-            Act::Start => self.wait_for(Awaited::Ghost, cabinet),
+            Act::Start => {
+                self.wait_for(Awaited::New(Tower::Fresh), cabinet);
+            }
             Act::Daily => {
                 let today = Tower::Daily(cabinet.seeds.today.clone());
-                self.begin_on(today, cabinet)
+                self.wait_for(Awaited::New(today), cabinet);
             }
-            Act::Continue => self.wait_for(Awaited::Run, cabinet),
+            Act::Continue => self.wait_for(Awaited::Left, cabinet),
             Act::Resume => self.resume(cabinet),
             Act::EndRun => self.end_run(cabinet),
             Act::LastFlight => self.show_last_flight(cabinet),
