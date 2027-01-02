@@ -312,10 +312,11 @@ fn the_last_fall_is_on_record_at_once_and_its_card_waits_for_the_feathers_to_set
     for _ in 0..16 {
         visit.tap(LEFT_WING);
     }
+    visit.tap(PAUSE);
     assert_eq!(
         visit.screens(),
         ["GAME OVER"],
-        "and none of it has pressed anything on the card"
+        "none of it has begun another run: there is nothing to pause"
     );
     visit.wait(30);
     visit.tap(LEFT_WING);
