@@ -165,9 +165,11 @@ impl Arcade {
                 self.stir();
                 self.read_out(cabinet);
             }
+            // Its card has other choices now.
             Signal::KeepsPictures(_) if self.screen == Screen::Photo => {
                 self.chosen = 0;
                 self.stir();
+                self.read_out(cabinet);
             }
             Signal::Key { code, down: true, repeat: false }
                 if cabinet.at_desk() && input::is_wing_key(code) =>
@@ -232,14 +234,24 @@ impl Arcade {
     /// Back along the trail, to the choice that led away.
     fn go_back(&mut self, cabinet: &mut Cabinet) {
         let Some((screen, chosen)) = self.trail.pop() else { return };
-        self.go(screen, Moment::Back, cabinet);
-        self.chosen = chosen;
+        self.director.moment(Moment::Back);
+        self.open_at(screen, chosen, cabinet);
     }
 
+    /// Opens a screen, with the first of its choices lit.
     fn open(&mut self, screen: Screen, cabinet: &mut Cabinet) {
-        self.screen = screen;
+        self.open_at(screen, 0, cabinet);
+    }
+
+    /// Opens a screen, with the `chosen` of its choices lit.
+    fn open_at(
+        &mut self,
+        screen: Screen,
+        chosen: usize,
+        cabinet: &mut Cabinet,
+    ) {
+        (self.screen, self.chosen) = (screen, chosen);
         (self.opened, self.touched) = (self.age, self.age);
-        self.chosen = 0;
         self.darkroom = None;
         self.stir();
         cabinet.controls.set_mode(if screen == Screen::Flying {
@@ -253,7 +265,15 @@ impl Arcade {
     /// Reads the card that is up to someone who cannot see it.
     fn read_out(&self, cabinet: &mut Cabinet) {
         if let Some(Menu { card, .. }) = self.menu(cabinet) {
-            let words = self.screen.read_out(&card);
+            let words = self.screen.read_out(&card, self.chosen);
+            cabinet.requests.push(Request::Announce(words));
+        }
+    }
+
+    /// Tells them which choice is lit now, and what it is set to.
+    fn read_out_choice(&self, cabinet: &mut Cabinet) {
+        if let Some(Menu { card, .. }) = self.menu(cabinet) {
+            let words = card.choices[self.chosen].words();
             cabinet.requests.push(Request::Announce(words));
         }
     }

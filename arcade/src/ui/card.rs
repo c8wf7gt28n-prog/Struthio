@@ -283,14 +283,20 @@ impl Card {
         next.start + ((2 * along + 1) * next.len() - 1) / (2 * row.len())
     }
 
-    /// Everything it says besides its heading and its choices, line by line.
-    pub fn words(&self) -> impl Iterator<Item = String> {
+    /// Everything it says besides its heading, line by line, for someone who
+    /// cannot see it: its choices last, and which of them is `chosen`.
+    pub fn words(&self, chosen: usize) -> impl Iterator<Item = String> {
         let rows = self.table.iter().map(|Row { number, detail, remark }| {
             format!("{number}, {detail}, {remark}")
         });
         let [lines, note] = [&self.lines[..], self.note.as_slice()]
             .map(|said| said.iter().map(|(words, _)| words.clone()));
-        lines.chain(rows).chain(note)
+        let choices =
+            self.choices.iter().enumerate().map(move |(index, choice)| {
+                let lit = if index == chosen { ", SELECTED" } else { "" };
+                format!("{}{lit}", choice.words())
+            });
+        lines.chain(rows).chain(note).chain(choices)
     }
 }
 
@@ -548,8 +554,12 @@ mod tests {
         let [heading, _, table, ..] = card.tops(area);
         assert!(table > heading + 80 && table + 2 * TABLE_ROWS < choice);
         assert_eq!(
-            card.words().collect::<Vec<_>>(),
-            ["12,450, ROUND 7, 25 DEC", "8,888,888, ROUND 7, 25 DEC"]
+            card.words(0).collect::<Vec<_>>(),
+            [
+                "12,450, ROUND 7, 25 DEC",
+                "8,888,888, ROUND 7, 25 DEC",
+                "BACK, SELECTED"
+            ]
         );
     }
 

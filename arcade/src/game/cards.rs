@@ -93,13 +93,14 @@ impl Screen {
 
     /// Its `card` for someone who cannot see it: what the screen is called, by
     /// its heading or by the picture it shows instead of one, and every word.
-    pub fn read_out(self, card: &Card) -> String {
+    /// The `chosen` of its choices is lit.
+    pub fn read_out(self, card: &Card, chosen: usize) -> String {
         let name = match self {
             Screen::Title => "STRUTHIO",
             Screen::Photo => "FLIGHT PHOTO",
             _ => &card.heading,
         };
-        let words = [name.to_string()].into_iter().chain(card.words());
+        let words = [name.to_string()].into_iter().chain(card.words(chosen));
         words.collect::<Vec<String>>().join(". ")
     }
 }

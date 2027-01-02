@@ -18,6 +18,10 @@ const LONGEST_DEMO_SECONDS: usize = 81;
 /// On a tall phone: a place on the left wing, and the button that pauses.
 const LEFT_WING: (f32, f32) = (190.0, 1450.0);
 const PAUSE: (f32, f32) = (720.0, 52.0);
+/// The keys that lead from the title to the settings.
+const TO_THE_SETTINGS: [&str; 3] = ["ArrowDown", "ArrowRight", "Enter"];
+/// The first of the settings, on its card.
+const SOUND: (f32, f32) = (384.0, 360.0);
 /// What never stands still behind the end of a run, nor on its card: the moon
 /// in the HUD and the one in the sky, which turn, and the choice that glows.
 const NEVER_STILL: [Rect; 3] = [
@@ -138,6 +142,10 @@ impl Visit {
         }
     }
 
+    fn press_each(&mut self, codes: &[&str]) {
+        codes.iter().for_each(|code| self.press(code));
+    }
+
     /// Takes up the run that an earlier visit left: it waits on a card until it
     /// is resumed.
     fn take_up_the_run(&mut self) {
@@ -148,14 +156,10 @@ impl Visit {
     }
 
     /// The screens announced since this was last asked, by the first of their
-    /// words.
+    /// words. A choice that is lit is said as well, but without a full stop.
     fn screens(&mut self) -> Vec<String> {
-        self.said
-            .drain(..)
-            .map(|words| {
-                words.split('.').next().unwrap_or_default().to_string()
-            })
-            .collect()
+        let card = |words: String| Some(words.split_once(". ")?.0.to_string());
+        self.said.drain(..).filter_map(card).collect()
     }
 
     fn stored_under(&self, part: &str) -> bool {
@@ -260,7 +264,7 @@ fn a_run_that_was_left_is_a_whole_run_when_it_is_taken_up() {
     visit.take_up_the_run();
     visit.wait(10);
     visit.press("Escape");
-    ["ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["ArrowUp", "Enter"]);
     assert_eq!(visit.screens(), ["PAUSED", "GAME OVER"]);
     let kept = |key: &str| visit.stored.iter().any(|stored| stored == key);
     assert!(
@@ -269,7 +273,7 @@ fn a_run_that_was_left_is_a_whole_run_when_it_is_taken_up() {
         visit.stored
     );
     visit.wait(30);
-    ["ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["ArrowDown", "Enter"]);
     assert_eq!(
         visit.screens(),
         ["FLIGHT PHOTO"],
@@ -285,10 +289,10 @@ fn behind_the_end_of_a_run_is_that_run_however_long_it_was_watched_again() {
         visit.press("ArrowLeft");
         visit.wait(20);
     }
-    ["Escape", "ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["Escape", "ArrowUp", "Enter"]);
     visit.wait(30);
     let mut after = |watched| {
-        ["ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+        visit.press_each(&["ArrowDown", "Enter"]);
         visit.wait(watched);
         visit.press("Escape");
         visit.wait(110);
@@ -314,7 +318,7 @@ fn last_flight_is_offered_only_if_there_is_one() {
         !matches!(signal, Signal::Stored { key, .. } if key.ends_with("flight"))
     });
     let mut visit = Visit::with(remembered);
-    ["Enter", "ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["Enter", "ArrowUp", "Enter"]);
     let over = visit.said.last().expect("the end of the run").clone();
     assert_eq!(visit.screens(), ["PAUSED", "GAME OVER"]);
     assert!(!over.contains("LAST FLIGHT"), "nothing was flown here: {over}");
@@ -323,8 +327,7 @@ fn last_flight_is_offered_only_if_there_is_one() {
 #[test]
 fn a_long_run_is_waited_for_and_nothing_pressed_meanwhile_counts() {
     let mut visit = Visit::with(a_run_flown_for(36_000));
-    visit.press("Enter");
-    visit.press("Enter");
+    visit.press_each(&["Enter", "Enter"]);
     assert_eq!(visit.screens(), [] as [&str; 0], "it is on its way");
     visit.wait(60);
     assert_eq!(visit.screens(), ["PAUSED"], "and waits in its turn");
@@ -333,8 +336,7 @@ fn a_long_run_is_waited_for_and_nothing_pressed_meanwhile_counts() {
 #[test]
 fn a_run_that_cannot_be_saved_warns_on_the_pause_card() {
     let mut visit = Visit::with(Vec::new());
-    visit.press("Enter");
-    visit.press("Escape");
+    visit.press_each(&["Enter", "Escape"]);
     assert!(
         visit.said.iter().all(|words| !words.contains("NOT SAVED")),
         "{:?}",
@@ -356,13 +358,13 @@ fn a_second_chance_that_is_paused_says_that_it_is_not_saved() {
     let mut visit = Visit::with(Vec::new());
     visit.press("Enter");
     visit.wait(120);
-    ["Escape", "ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["Escape", "ArrowUp", "Enter"]);
     visit.wait(30);
-    ["ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["ArrowDown", "Enter"]);
     visit.wait(40);
     assert_eq!(visit.screens(), ["PAUSED", "GAME OVER"]);
     visit.stored.clear();
-    ["ArrowUp", "Escape"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["ArrowUp", "Escape"]);
     assert!(visit.stored.is_empty(), "stored: {:?}", visit.stored);
     assert!(
         visit.said.iter().all(|words| words.contains("NOT SAVED")),
@@ -373,9 +375,39 @@ fn a_second_chance_that_is_paused_says_that_it_is_not_saved() {
 }
 
 #[test]
+fn somebody_who_cannot_see_hears_what_there_is_to_choose_and_what_is_lit() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press_each(&TO_THE_SETTINGS);
+    visit.press_each(&["ArrowRight", "ArrowDown", "Escape"]);
+    assert_eq!(
+        visit.said,
+        [
+            "RECORDS",
+            "SETTINGS",
+            "SETTINGS. ← → CHANGE A SETTING. SOUND, 8, SELECTED. MUSIC, 8. \
+             SCREEN SHAKE, ON. FLASHES, ON. SCANLINES, OFF. GHOST OF YOUR \
+             BEST, ON. VIBRATION, ON. PLUMAGE, CREAM. BACK",
+            "SOUND, 9",
+            "MUSIC, 8",
+            "STRUTHIO. ← → FLAP · ↑ RISE · ↓ DART. START. DAILY. RECORDS. \
+             SETTINGS, SELECTED",
+        ]
+    );
+}
+
+#[test]
+fn a_finger_can_turn_the_sound_off() {
+    let mut visit = Visit::with(Vec::new());
+    visit.press_each(&TO_THE_SETTINGS);
+    assert_eq!(visit.screens(), ["SETTINGS"]);
+    (0..4).for_each(|_| visit.tap(SOUND));
+    assert_eq!(visit.said, ["SOUND, 9", "SOUND, 10", "SOUND, OFF", "SOUND, 1"]);
+}
+
+#[test]
 fn a_card_left_alone_is_drawn_twenty_times_a_second_on_every_screen() {
     let mut visit = Visit::with(Vec::new());
-    ["Enter", "Escape"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["Enter", "Escape"]);
     visit.wait(30);
     for hertz in [60, 90, 120, 144, 240] {
         visit.drawn = 0;
@@ -429,13 +461,18 @@ fn the_last_fall_is_on_record_at_once_and_its_card_waits_for_the_feathers_to_set
 #[test]
 fn the_extras_are_behind_the_settings_and_lead_back_out_again() {
     let mut visit = Visit::with(vec![Signal::HasExtras]);
-    ["ArrowDown", "ArrowRight", "Enter", "ArrowUp", "ArrowUp", "Enter"]
-        .iter()
-        .for_each(|key| visit.press(key));
+    visit.press_each(&[
+        "ArrowDown",
+        "ArrowRight",
+        "Enter",
+        "ArrowUp",
+        "ArrowUp",
+        "Enter",
+    ]);
     assert_eq!(visit.screens(), ["SETTINGS", "EXTRAS"]);
-    ["Enter", "ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["Enter", "ArrowDown", "Enter"]);
     assert_eq!(visit.handed, [Extra::Book, Extra::Stencil]);
-    ["Escape", "Escape"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["Escape", "Escape"]);
     assert_eq!(visit.screens(), ["SETTINGS", "STRUTHIO"]);
 }
 
@@ -445,10 +482,10 @@ fn photograph_a_run(visit: &mut Visit) {
     visit.press("Enter");
     visit.wait_seconds(6);
     visit.press("Escape");
-    ["ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["ArrowUp", "Enter"]);
     assert_eq!(visit.screens(), ["PAUSED", "GAME OVER"]);
     visit.wait(30);
-    ["ArrowDown", "Enter"].iter().for_each(|key| visit.press(key));
+    visit.press_each(&["ArrowDown", "Enter"]);
     assert_eq!(visit.screens(), ["FLIGHT PHOTO"]);
 }
 
@@ -564,9 +601,7 @@ fn at_the_desk_a_new_run_waits_for_the_key_that_is_its_first_flap() {
         "no title and no demonstration: a run that waits"
     );
     visit.heard = 0;
-    for key in ["Escape", "KeyS", "ArrowUp"] {
-        visit.press(key);
-    }
+    visit.press_each(&["Escape", "KeyS", "ArrowUp"]);
     visit.tap(LEFT_WING);
     visit.tap(PAUSE);
     assert_eq!(visit.screens(), [] as [&str; 0]);
@@ -590,16 +625,13 @@ fn the_desk_keeps_its_run_apart_and_ends_it_with_another_that_waits() {
     let mut visit = Visit::with(
         a_run_about_to_end().into_iter().chain([flag("desk", "1")]).collect(),
     );
-    visit.press("Enter");
-    visit.press("Escape");
+    visit.press_each(&["Enter", "Escape"]);
     assert!(
         visit.stored.iter().all(|key| key.contains(".desk.")),
         "stored: {:?}",
         visit.stored
     );
-    visit.press("ArrowDown");
-    visit.press("ArrowDown");
-    visit.press("Enter");
+    visit.press_each(&["ArrowDown", "ArrowDown", "Enter"]);
     visit.wait(30);
     visit.press("Enter");
     assert_eq!(visit.screens(), ["PAUSED", "GAME OVER", "STRUTHIO"]);
@@ -607,13 +639,12 @@ fn the_desk_keeps_its_run_apart_and_ends_it_with_another_that_waits() {
 
 #[test]
 fn every_way_back_leads_to_the_choice_that_led_away() {
-    let to_the_settings = ["ArrowDown", "ArrowRight", "Enter"];
     let to_the_extras = ["ArrowUp", "ArrowUp", "Enter"];
     let mut visit = Visit::with(vec![Signal::HasExtras]);
     for (way, screen) in
-        [(to_the_settings, "SETTINGS"), (to_the_extras, "EXTRAS")]
+        [(TO_THE_SETTINGS, "SETTINGS"), (to_the_extras, "EXTRAS")]
     {
-        way.iter().for_each(|key| visit.press(key));
+        visit.press_each(&way);
         assert_eq!(visit.screens(), [screen]);
         visit.press("Escape");
         visit.screens();

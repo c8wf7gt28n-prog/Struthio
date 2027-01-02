@@ -83,6 +83,14 @@ impl Choice {
         Choice { value: Some(value.into()), ..Choice::new(label) }
     }
 
+    /// What it says: its label, and what it is set to if it is a setting.
+    pub fn words(&self) -> String {
+        match &self.value {
+            Some(value) => format!("{}, {value}", self.label),
+            None => self.label.clone(),
+        }
+    }
+
     /// The least columns between its words and the ends of its plate.
     pub(super) fn margin(&self) -> i32 {
         match (self.size, &self.value) {

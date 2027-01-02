@@ -64,6 +64,7 @@ impl Arcade {
         if next != self.chosen {
             self.chosen = next;
             self.director.moment(Moment::MenuMove);
+            self.read_out_choice(cabinet);
         }
         None
     }
@@ -125,6 +126,7 @@ impl Arcade {
         cabinet.memory.set_settings(settings);
         self.obey(settings);
         self.director.moment(Moment::MenuMove);
+        self.read_out_choice(cabinet);
     }
 
     /// Puts the settings into effect where they are not simply read as needed.
