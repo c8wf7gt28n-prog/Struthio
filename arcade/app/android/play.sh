@@ -4,7 +4,7 @@
 #   app/android/play.sh STRUTHIO.apk pictures
 #
 # The title comes up, a run is flown, put away and taken up again, and the app is left and opened anew. It fails if the
-# app dies on the way.
+# app dies on the way, falls silent, or is heard while it is put away.
 set -euo pipefail
 apk=$1 pictures=$2
 app=struthio.arcade
@@ -36,6 +36,9 @@ change_looks() {
 }
 looks=disable
 
+# How many streams of sound the app has running. An emulator without a loudspeaker may have none at all.
+streams() { adb shell dumpsys audio | grep "u/pid:[0-9]*/$process " | grep -c state:started || true; }
+
 is_in_front() { adb shell dumpsys activity activities | grep -i 'resumedactivity' | grep -q $app; }
 
 # Android tells everybody once how to get out of a full screen, and that lies over the game.
@@ -59,9 +62,15 @@ tap 500 830
 look 04-a-run-begins 1
 for _ in 1 2 3 4 5 6; do tap 250 900 && tap 750 900; done
 look 05-flying 0
+# Opened once more while it is open, as from the row of a tablet, it plays on, and aloud.
+aloud=$(streams)
+adb shell am start -W -n $activity
+look 05-flying-on 1
+[ "$(streams)" = "$aloud" ] || { echo "the app fell silent" && exit 1; }
 
 adb shell input keyevent KEYCODE_HOME
 look 06-put-away 2
+[ "$(streams)" = 0 ] || { echo "the app is put away and still heard" && exit 1; }
 adb shell am start -W -n $activity
 look 07-the-run-waits 2
 adb shell input keyevent KEYCODE_BACK
@@ -102,6 +111,10 @@ for moment in 0.5 1 2 3; do
         seen "14-other-looks-after-$moment-and-later"
     fi
 done
+
+# Before anybody can have an app from Google, its machines touch it at random for some minutes. So does this.
+adb shell monkey -p $app -s 1 --throttle 20 --pct-syskeys 0 --pct-appswitch 5 6000
+look 15-touched-at-random 2
 
 # Where the app was packed with extras, the player gets each of them whole, and the licences. The keys are those of
 # tests/screens.rs.
