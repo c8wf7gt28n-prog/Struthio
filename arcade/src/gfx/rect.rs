@@ -61,17 +61,6 @@ impl Rect {
         Rect::new(x, y, (right - x).max(0), (bottom - y).max(0))
     }
 
-    /// The smallest rectangle that holds them both.
-    pub fn joined(&self, other: Rect) -> Rect {
-        let (x, y) = (self.x.min(other.x), self.y.min(other.y));
-        Rect::new(
-            x,
-            y,
-            self.right().max(other.right()) - x,
-            self.bottom().max(other.bottom()) - y,
-        )
-    }
-
     /// The same rectangle somewhere else.
     pub const fn moved(&self, dx: i32, dy: i32) -> Rect {
         Rect::new(self.x + dx, self.y + dy, self.w, self.h)
@@ -107,12 +96,6 @@ mod tests {
             "touching edges share no pixel"
         );
         assert!(a.intersection(Rect::new(-9, -9, 3, 3)).is_empty());
-    }
-
-    #[test]
-    fn two_rectangles_are_held_by_one() {
-        let held = Rect::new(2, 3, 4, 5).joined(Rect::new(-1, 4, 3, 9));
-        assert_eq!(held, Rect::new(-1, 3, 7, 10));
     }
 
     #[test]

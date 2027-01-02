@@ -1,4 +1,4 @@
-//! Plain shapes: filled, shaded and rounded rectangles, and outlines.
+//! Plain shapes: filled, shaded, veiled and rounded rectangles.
 use super::brush::covered;
 use super::colour::{alpha, dimmed, mix, over};
 use super::plane::{from_to, length_of};
@@ -73,27 +73,6 @@ impl Surface {
                     *pixel = mix(ground, colour, covered(outside));
                 }
             });
-        }
-    }
-
-    /// Draws the edge of a rectangle, `width` pixels thick, just inside it.
-    pub fn outline(&mut self, area: Rect, width: i32, colour: Pixel) {
-        let width = width.min(area.w / 2).min(area.h / 2).max(0);
-        let inner = area.grown(-width);
-        for y in [area.y, inner.bottom()] {
-            self.fill(Rect::new(area.x, y, area.w, width), colour);
-        }
-        for x in [area.x, inner.right()] {
-            self.fill(Rect::new(x, inner.y, width, inner.h), colour);
-        }
-    }
-
-    /// Fills a diamond: a square stood on its corner, `reach` pixels from its
-    /// centre to each point.
-    pub fn diamond(&mut self, (x, y): (i32, i32), reach: i32, colour: Pixel) {
-        for row in -reach..=reach {
-            let half = reach - row.abs();
-            self.fill(Rect::new(x - half, y + row, 2 * half + 1, 1), colour);
         }
     }
 }
@@ -177,29 +156,5 @@ mod tests {
         );
         frame.fill_rounded(Rect::new(-5, -5, 0, 3), 4, WHITE, BLACK);
         frame.fill_rounded(Rect::new(8, 8, 90, 90), 4, WHITE, BLACK);
-    }
-
-    #[test]
-    fn an_outline_leaves_the_middle_alone() {
-        let mut frame = Surface::filled(5, 5, BLACK);
-        frame.outline(Rect::new(0, 0, 5, 5), 1, rgb(0xFFFFFF));
-        assert_eq!(
-            [frame.at(0, 0), frame.at(4, 2), frame.at(2, 4), frame.at(2, 2)],
-            [WHITE, WHITE, WHITE, BLACK]
-        );
-    }
-
-    #[test]
-    fn a_diamond_is_widest_at_its_middle_and_comes_to_points() {
-        let mut frame = Surface::filled(9, 9, BLACK);
-        frame.diamond((4, 4), 3, WHITE);
-        let lit = |y: usize| {
-            frame.row(y).iter().filter(|pixel| **pixel == WHITE).count()
-        };
-        assert_eq!(
-            [lit(0), lit(1), lit(2), lit(4), lit(7), lit(8)],
-            [0, 1, 3, 7, 1, 0]
-        );
-        frame.diamond((0, 0), 40, WHITE);
     }
 }
