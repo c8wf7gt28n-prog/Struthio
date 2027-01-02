@@ -36,8 +36,7 @@ fn meet(vx: i64, vy: i64, rivals_above_px: &[i64]) -> Vec<Event> {
         facing: -1,
         plan: struthio::sim::rivals::Plan::default(),
         timer: 0,
-        rng_draws: 0,
-        awarded: Some(false),
+        awarded: false,
     };
     state.actors = rivals_above_px.iter().enumerate().map(rival).collect();
     step(&mut state, &Input::default())

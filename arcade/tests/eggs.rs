@@ -20,8 +20,7 @@ fn rider_at(body: Body) -> Actor {
         facing: 1,
         plan: Plan::default(),
         timer: 0,
-        rng_draws: 0,
-        awarded: Some(true),
+        awarded: true,
     }
 }
 

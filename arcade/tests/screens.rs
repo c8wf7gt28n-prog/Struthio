@@ -174,8 +174,7 @@ fn a_run_about_to_end() -> Vec<Signal> {
         facing: -1,
         plan: struthio::sim::rivals::Plan::default(),
         timer: 0,
-        rng_draws: 0,
-        awarded: Some(false),
+        awarded: false,
     }];
     state.next_actor_id = 2;
     what_a_host_keeps_of(&state, None)

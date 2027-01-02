@@ -34,7 +34,6 @@ pub enum Event {
 
     // Rivals come and go.
     Spawn { actor: i64, class: Class, manner: Manner, from_above: bool },
-    Mount { actor: i64 },
     Despawn { actor: i64 },
     EggTaken { actor: i64, chain: i64 },
     Hatch { actor: i64, x: i64, y: i64 },

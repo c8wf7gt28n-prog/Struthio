@@ -7,7 +7,7 @@
 //! `DEPTH_LIMIT`. It never panics.
 //!
 //! `written` keeps the fields in the order they are held, as `JSON.stringify`
-//! does; `canonical` sorts them, which is the form the old game hashes.
+//! does; `canonical` sorts them, which is the form a checksum is taken of.
 //!
 //! ```
 //! use struthio::save::json::Json;

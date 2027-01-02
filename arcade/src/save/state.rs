@@ -1,5 +1,5 @@
-//! The state of a run as the old game wrote it down: canonical JSON, with
-//! the keys in the order of the alphabet, no spaces, and whole numbers only.
+//! The state of a run written down: canonical JSON, with the keys in the order
+//! of the alphabet, no spaces, and whole numbers only.
 //! Each part is written and read side by side.
 //!
 //! Writing takes each struct apart whole, so a field that is added to one of
@@ -35,7 +35,7 @@ const LAVA_Y: i64 = LAVA_Y_PX * PIXEL;
 fn write_state(out: &mut String, state: &State) -> fmt::Result {
     #[rustfmt::skip]
     let State {
-        tick, shell, next_actor_id, event_serial, score, lives, rng, player,
+        tick, shell, next_actor_id, score, lives, rng, player,
         climb, egg_chain, clean, deaths, life_bands, platforms, actors,
     } = state;
     let shell = shell.name();
@@ -49,7 +49,7 @@ fn write_state(out: &mut String, state: &State) -> fmt::Result {
     write!(out, r#","rng":{{"gameplayState":{rng}}},"#)?;
     write!(out, r#""run":{{"clean":{clean},"deaths":{deaths},"#)?;
     write!(out, r#""eggChain":{egg_chain},"lifeBands":{life_bands}}},"#)?;
-    write!(out, r#""sim":{{"eventSerial":{event_serial},"lives":{lives},"#)?;
+    write!(out, r#""sim":{{"lives":{lives},"#)?;
     write!(out, r#""nextActorId":{next_actor_id},"score":{score},"#)?;
     write!(out, r#""shell":"{shell}","tick":{tick}}},"tower":"#)?;
     write_climb(out, climb)?;
@@ -79,7 +79,6 @@ pub(super) fn read(json: &Json) -> Option<State> {
         tick: sim.number("tick", COUNT)?,
         shell: sim.named("shell", Shell::from_name)?,
         next_actor_id: sim.number("nextActorId", ORDINAL)?,
-        event_serial: sim.number("eventSerial", COUNT)?,
         score: sim.number("score", COUNT)?,
         lives: sim.number("lives", 0..=MAX_LIVES)?,
         rng: u32::try_from(draw).ok()?,
@@ -201,13 +200,7 @@ fn read_climb(json: &Json) -> Option<Climb> {
         go: fields.bool("go")?,
         hold: fields.number("hold", 0..=LONGEST_HOLD)?,
         cooldown: fields.number("cooldown", 0..=LONGEST_COOLDOWN)?,
-        // Builds before the mercy rule saved none, and played as if it were
-        // nought.
-        mercy: if fields.has("mercy") {
-            fields.number("mercy", 0..=MOST_MERCY)?
-        } else {
-            0
-        },
+        mercy: fields.number("mercy", 0..=MOST_MERCY)?,
     };
     fields.end()?;
     Some(climb)
@@ -217,18 +210,15 @@ fn write_actor(out: &mut String, actor: &Actor) -> fmt::Result {
     #[rustfmt::skip]
     let Actor {
         id, kind, class, manner, tier, life, body: Body { x, y, vx, vy },
-        facing, plan, timer, rng_draws, awarded,
+        facing, plan, timer, awarded,
     } = actor;
     let (class, manner) = (class.name(), manner.name());
     let (kind, life, phase) = (kind.name(), life.name(), packed(*plan));
     write!(out, r#"{{"class":"{class}","facing":{facing},"#)?;
-    write!(out, r#""id":{id},"#)?;
-    if let Some(awarded) = awarded {
-        write!(out, r#""joustAwarded":{awarded},"#)?;
-    }
+    write!(out, r#""id":{id},"joustAwarded":{awarded},"#)?;
     write!(out, r#""kind":"{kind}","lifecycle":"{life}","#)?;
     write!(out, r#""manner":"{manner}","phase":{phase},"#)?;
-    write!(out, r#""rngDraws":{rng_draws},"tier":{tier},"timer":{timer},"#)?;
+    write!(out, r#""tier":{tier},"timer":{timer},"#)?;
     write!(out, r#""vx":{vx},"vy":{vy},"x":{x},"y":{y}}}"#)
 }
 
@@ -255,20 +245,15 @@ fn read_actor(json: &Json) -> Option<Actor> {
         facing: read_facing(&mut fields)?,
         plan: unpacked(fields.number("phase", COUNT)?),
         timer: fields.number("timer", COUNT)?,
-        rng_draws: fields.number("rngDraws", COUNT)?,
-        awarded: if fields.has("joustAwarded") {
-            Some(fields.bool("joustAwarded")?)
-        } else {
-            None
-        },
+        awarded: fields.bool("joustAwarded")?,
     };
     fields.end()?;
     Some(actor)
 }
 
-/// A rival's plan in one number, as the old game kept it: bits 0 and 1 say
-/// where it steers, bit 2 that it wants to beat its wings, bits 3 to 6 how long
-/// they rest, and all the others how long the plan still stands.
+/// A rival's plan in one number: bits 0 and 1 say where it steers, bit 2 that
+/// it wants to beat its wings, bits 3 to 6 how long they rest, and all the
+/// others how long the plan still stands.
 fn packed(plan: Plan) -> i64 {
     let dir = match plan.dir {
         -1 => 1,

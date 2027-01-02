@@ -171,8 +171,7 @@ mod tests {
             facing: 1,
             plan: crate::sim::rivals::Plan::default(),
             timer: 0,
-            rng_draws: 0,
-            awarded: None,
+            awarded: false,
         };
         state.actors = vec![
             rival(2, Class::Bounder),

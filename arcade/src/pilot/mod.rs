@@ -183,8 +183,7 @@ mod tests {
             facing: 1,
             plan: crate::sim::rivals::Plan::default(),
             timer: 0,
-            rng_draws: 0,
-            awarded: Some(false),
+            awarded: false,
         });
         state
     }

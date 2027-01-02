@@ -13,7 +13,6 @@ pub struct State {
     pub tick: i64,
     pub shell: Shell,
     pub next_actor_id: i64,
-    pub event_serial: i64,
     pub score: i64,
     pub lives: i64,
     pub rng: u32,
@@ -34,7 +33,6 @@ impl State {
             tick: 0,
             shell: Shell::Play,
             next_actor_id: 1,
-            event_serial: 0,
             score: 0,
             lives: START_LIVES,
             rng: super::rng::seed(seed),
@@ -170,18 +168,14 @@ pub struct Actor {
     /// Mounted, the ticks it has been in the saddle, as far as the stall.
     /// Otherwise the ticks left of this life.
     pub timer: i64,
-    pub rng_draws: i64,
-    /// It was already scored once. `None`: saved before this was kept.
-    pub awarded: Option<bool>,
+    /// It has been unseated before, and paid for.
+    pub awarded: bool,
 }
 
 impl Actor {
     /// A rival, or about to be one again: not a fallen rider or a resting egg.
     pub fn armed(&self) -> bool {
-        matches!(
-            self.life,
-            Life::Spawning | Life::Mounted | Life::Remounting | Life::Hatching
-        )
+        matches!(self.life, Life::Mounted | Life::Remounting | Life::Hatching)
     }
 
     pub fn area(&self) -> Area {
@@ -281,8 +275,7 @@ macro_rules! named {
 
 named! {
     Shell {
-        Attract = "ATTRACT", Play = "PLAY", Pause = "PAUSE",
-        GameOver = "GAMEOVER",
+        Play = "PLAY", Pause = "PAUSE", GameOver = "GAMEOVER",
     }
     Lava { Safe = "SAFE", Sink = "SINK", Rescued = "RESCUED" }
     Kind { Rival = "RIVAL", Rider = "RIDER", Egg = "EGG" }
@@ -295,8 +288,8 @@ named! {
         Shy = "SHY",
     }
     Life {
-        Spawning = "SPAWNING", Mounted = "MOUNTED", Dismounted = "DISMOUNTED",
-        Egg = "EGG", Hatching = "HATCHING", Remounting = "REMOUNTING",
+        Mounted = "MOUNTED", Dismounted = "DISMOUNTED", Egg = "EGG",
+        Hatching = "HATCHING", Remounting = "REMOUNTING",
     }
     Side { Left = "LEFT", Right = "RIGHT" }
     /// The wings of a beat: one of them, or both for straight up. A `Late` wing
@@ -327,11 +320,6 @@ impl Life {
     /// only where its island takes it.
     pub fn moves(self) -> bool {
         matches!(self, Life::Mounted | Life::Dismounted | Life::Egg)
-    }
-
-    /// Whether it has lost its bird and not yet found another.
-    pub fn unseated(self) -> bool {
-        !matches!(self, Life::Spawning | Life::Mounted)
     }
 }
 

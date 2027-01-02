@@ -61,7 +61,6 @@ fn decide(state: &mut State, index: usize) -> Plan {
     let mirror_y = player.y - MIRROR_ABOVE_PX * PIXEL;
     let draw = rng::next(&mut state.rng);
     let actor = &mut state.actors[index];
-    actor.rng_draws += 1;
 
     // Where it would like to be, and which way that is.
     let hunting = actor.timer >= STALL_HUNT;

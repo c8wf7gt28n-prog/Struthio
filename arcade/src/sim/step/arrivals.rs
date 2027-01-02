@@ -66,8 +66,7 @@ impl Tick<'_> {
             facing: if x < WORLD_WIDTH / 2 { 1 } else { -1 },
             plan: Plan::default(),
             timer: 0,
-            rng_draws: 0,
-            awarded: Some(false),
+            awarded: false,
         });
         self.events.push(Event::Spawn { actor: id, class, manner, from_above });
     }

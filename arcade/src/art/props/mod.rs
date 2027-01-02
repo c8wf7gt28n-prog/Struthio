@@ -181,7 +181,7 @@ impl Props {
                 }
                 drawn
             }
-            Life::Spawning | Life::Remounting => {
+            Life::Remounting => {
                 if actor.timer <= SHIMMER_BLINK_TICKS && !lit {
                     return vec![];
                 }

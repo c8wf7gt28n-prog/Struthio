@@ -465,17 +465,16 @@ fn rival(x: i64, y: i64) -> Actor {
         facing: -1,
         plan: Plan::default(),
         timer: 0,
-        rng_draws: 0,
-        awarded: Some(false),
+        awarded: false,
     }
 }
 
 fn rider(x: i64, y: i64) -> Actor {
     let (kind, life) = (Kind::Rider, Life::Dismounted);
-    Actor { kind, life, timer: 30, awarded: Some(true), ..rival(x, y) }
+    Actor { kind, life, timer: 30, awarded: true, ..rival(x, y) }
 }
 
 fn egg(x: i64, y: i64) -> Actor {
     let (kind, life) = (Kind::Egg, Life::Egg);
-    Actor { kind, life, timer: 300, awarded: Some(true), ..rival(x, y) }
+    Actor { kind, life, timer: 300, awarded: true, ..rival(x, y) }
 }

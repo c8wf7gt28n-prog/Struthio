@@ -48,19 +48,12 @@ impl Tick<'_> {
     /// Whoever has reached the end of one life begins the next.
     pub(super) fn grow_up(&mut self) {
         for a in &mut self.state.actors {
-            if a.awarded.is_none() && a.life.unseated() {
-                a.awarded = Some(true);
-            }
             if a.timer != 0 {
                 continue;
             }
             let (actor, Body { x, y, .. }) = (a.id, a.body);
             match a.life {
                 Life::Mounted | Life::Dismounted => {}
-                Life::Spawning => {
-                    (a.life, a.plan) = (Life::Mounted, Plan::default());
-                    self.events.push(Event::Mount { actor });
-                }
                 Life::Egg => {
                     (a.life, a.timer) = (Life::Hatching, HATCHING);
                     self.events.push(Event::Hatch { actor, x, y });

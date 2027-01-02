@@ -281,7 +281,6 @@ fn actor(life: Life, timer: i64) -> Actor {
         facing: 1,
         plan: struthio::sim::rivals::Plan::default(),
         timer,
-        rng_draws: 0,
-        awarded: None,
+        awarded: false,
     }
 }

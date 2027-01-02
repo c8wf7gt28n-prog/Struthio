@@ -262,8 +262,7 @@ fn actor(life: Life, id: i64, timer: i64) -> Actor {
         facing: 1,
         plan: struthio::sim::rivals::Plan::default(),
         timer,
-        rng_draws: 0,
-        awarded: None,
+        awarded: false,
     }
 }
 
@@ -355,15 +354,14 @@ fn a_fallen_rider_on_foot_is_an_egg_that_rocks() {
 }
 
 #[test]
-fn a_rider_arrives_and_remounts_in_a_shimmer_that_blinks_out() {
-    assert!(assert_life("SPAWNING", Life::Spawning) > 150);
+fn a_rider_remounts_in_a_shimmer_that_blinks_out() {
     assert!(assert_life("REMOUNTING", Life::Remounting) > 90);
 }
 
 #[test]
 fn the_shimmers_come_round_again() {
     let props = Props::load();
-    let arriving = actor(Life::Spawning, 1, 60);
+    let arriving = actor(Life::Remounting, 1, 60);
     let round = 4 * props.shimmers.len() as i64;
     for tick in 0..round {
         let now = props.shown_for(&arriving, CELL, tick);

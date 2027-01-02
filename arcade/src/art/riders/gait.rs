@@ -362,8 +362,7 @@ mod tests {
             facing: 1,
             plan: crate::sim::rivals::Plan::default(),
             timer: 0,
-            rng_draws: 0,
-            awarded: None,
+            awarded: false,
         };
         rival.body.y -= 60 * 256;
         state.actors.push(rival);

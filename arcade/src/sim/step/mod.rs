@@ -24,7 +24,6 @@ pub fn step(state: &mut State, input: &Input) -> Vec<Event> {
         tick.run(input);
         events = tick.events;
     }
-    state.event_serial += events.len() as i64;
     state.tick += 1;
     events
 }

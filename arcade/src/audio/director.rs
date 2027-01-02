@@ -807,8 +807,7 @@ mod tests {
             facing: 1,
             plan: crate::sim::rivals::Plan::default(),
             timer: 0,
-            rng_draws: 0,
-            awarded: Some(false),
+            awarded: false,
         });
         director.hear(&[Event::Hatch { actor: 9, x: 230 * 256, y: 0 }], &state);
         assert!(pans(&director.requests())[0] > 0.4);
