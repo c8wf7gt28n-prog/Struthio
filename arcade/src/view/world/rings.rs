@@ -46,9 +46,9 @@ impl World {
                 picture.draw(frame);
             }
         };
-        for (order, &at) in (0..).zip(state.rules().rings) {
-            if state.climb.ring_mask >> order & 1 == 0 {
-                let clock = state.tick + RING_STAGGER_TICKS * order;
+        for (ring, &at) in state.rules().rings.iter().enumerate() {
+            if !state.climb.has_ring(ring) {
+                let clock = state.tick + RING_STAGGER_TICKS * ring as i64;
                 let age = self.ticks_since(self.past.rings_born);
                 hang(RingKind::Cyan, at, clock, age);
             }

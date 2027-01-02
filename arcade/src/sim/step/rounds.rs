@@ -41,14 +41,12 @@ impl Tick<'_> {
         let me = self.state.player.area();
         let reach = RING_RADIUS + RING_SLACK_PX;
         for (i, centre) in self.rules.rings.iter().enumerate() {
-            let taken = self.state.climb.ring_mask & (1 << i) != 0;
+            let taken = self.state.climb.has_ring(i);
             if !taken && me.centred_within(*centre, reach) {
                 self.take_ring(i);
             }
         }
-        // With all six, whether or not a save says the gold ring was taken
-        // already.
-        let open = self.state.climb.rings_taken() == 6;
+        let open = self.state.climb.gold_open();
         if open && me.centred_within(GOLD_RING, reach) {
             self.take_gold_ring();
         }

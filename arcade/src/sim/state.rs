@@ -85,6 +85,11 @@ impl Climb {
         }
     }
 
+    /// Whether this ring of the round is taken. The first is 0.
+    pub fn has_ring(&self, ring: usize) -> bool {
+        self.ring_mask >> ring & 1 == 1
+    }
+
     pub fn rings_taken(&self) -> i64 {
         i64::from((self.ring_mask & ALL_RINGS).count_ones())
     }

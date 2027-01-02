@@ -123,3 +123,6 @@ pub struct Bounds {
 pub const BIRD: Bounds = Bounds { left: 8, right: 21, top: 14, bottom: 25 };
 pub const RIDER: Bounds = Bounds { left: 11, right: 17, top: 15, bottom: 25 };
 pub const EGG: Bounds = Bounds { left: 11, right: 18, top: 17, bottom: 25 };
+
+/// How far below that corner the middle of a bird is, in whole pixels.
+pub const BIRD_MIDDLE_Y: i64 = (BIRD.top + BIRD.bottom) / 2;

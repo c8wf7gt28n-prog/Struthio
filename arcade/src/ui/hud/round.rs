@@ -68,9 +68,8 @@ impl Round {
     }
 
     pub fn tick(&mut self, climb: Climb) {
-        let new = climb.ring_mask & !self.climb.ring_mask;
         for (ring, since) in self.taken.iter_mut().enumerate() {
-            since.tick(new >> ring & 1 == 1);
+            since.tick(climb.has_ring(ring) && !self.climb.has_ring(ring));
         }
         self.climb = climb;
         self.age += 1;
@@ -92,7 +91,7 @@ impl Round {
 
         for (ring, aside) in PLACES.into_iter().enumerate() {
             let place = (x + aside, y);
-            let taken = self.climb.ring_mask >> ring & 1 == 1;
+            let taken = self.climb.has_ring(ring);
             if taken {
                 let news = self.taken[ring].fresh(RING_TICKS);
                 let shine = RING_LIGHT + TAKEN_LIGHT * news / 255;

@@ -6,7 +6,7 @@ use crate::gfx::colour::{mix, of_255, rgb, scaled};
 use crate::gfx::plane::{from_to, length_of};
 use crate::gfx::{Pixel, Point, Rect, Stamp, Surface};
 use crate::sim::State;
-use crate::sim::rules::{BIRD, PIXEL};
+use crate::sim::rules::{BIRD_MIDDLE_Y, PIXEL};
 use crate::sim::tower::altitude;
 use crate::ui::medal::{Head, Medal};
 use crate::ui::palette::{CYAN, INK, LAVA};
@@ -20,9 +20,6 @@ const TOP: i32 = 236;
 const ROWS: i32 = 600;
 /// The tower is so many storeys tall, with a mark at every one.
 const STOREYS: i32 = 8;
-/// From the top of a bird's box to the middle of the bird, in pixels of the
-/// rules.
-const MIDDLE_OF_A_BIRD: i64 = (BIRD.top + BIRD.bottom) / 2;
 
 /// Half the thickness of the line, how far to each side its shadow reaches, and
 /// how dark that is, of 255.
@@ -97,7 +94,7 @@ impl Altimeter {
         };
         centred(&self.line, row(0.5), Stamp::OVER);
         for (order, [_, y]) in state.rules().rings.iter().enumerate() {
-            let taken = state.climb.ring_mask >> order & 1 == 1;
+            let taken = state.climb.has_ring(order);
             let ring = &self.rings[usize::from(taken)];
             centred(ring, row(altitude(*y)), Stamp::OVER);
         }
@@ -109,7 +106,7 @@ impl Altimeter {
         for (flight, how) in birds {
             if let Some(flight) = flight.filter(|flight| flight.player.active())
             {
-                let y = flight.player.body.y / PIXEL + MIDDLE_OF_A_BIRD;
+                let y = flight.player.body.y / PIXEL + BIRD_MIDDLE_Y;
                 centred(&self.head, row(altitude(y)), how);
             }
         }
@@ -188,7 +185,7 @@ mod tests {
     /// A run whose bird has its middle on a level of the tower.
     fn flying_at(level: i64) -> State {
         let mut state = State::new(7);
-        state.player.body.y = (level - MIDDLE_OF_A_BIRD) * 256;
+        state.player.body.y = (level - BIRD_MIDDLE_Y) * 256;
         state
     }
 
