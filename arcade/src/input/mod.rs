@@ -76,7 +76,6 @@ use thumbs::Thumbs;
 use wings::Wings;
 
 pub use keys::is_wing_key;
-pub use thumbs::Grace;
 pub use wing_pads::{DART_TRAVEL, WingPads};
 
 /// What the devices are being read for.
@@ -174,16 +173,11 @@ impl Controls {
     /// bottom of the playfield. `device` is the one to assume until a player
     /// touches something.
     pub fn new(device: Device) -> Controls {
-        Controls::with_grace(device, Grace::GIVEN)
-    }
-
-    /// The same, more or less forgiving than this game is.
-    pub fn with_grace(device: Device, grace: Grace) -> Controls {
         Controls {
             mode: Mode::Menu,
             device,
             now_ms: 0.0,
-            thumbs: Thumbs::new(grace),
+            thumbs: Thumbs::default(),
             beats: Beats::default(),
             wing_pads: WingPads::default(),
             fingers: BTreeMap::new(),
@@ -324,7 +318,7 @@ impl Controls {
         let first = side.other();
         let first_held = self.held().is_some_and(|held| held.has(first));
         if self.thumbs.join(side, self.now_ms, first_held) {
-            self.beats.straighten(first, self.thumbs.grace.in_the_air);
+            self.beats.straighten(first);
         } else {
             self.beats.flap(wings);
         }

@@ -2,7 +2,7 @@
 //! straight up all the same. Here thumbs press a screen, the controls make
 //! wing beats of it, the rules fly them, and the bird is looked at every tick.
 use struthio::host::{Phase, Signal, Tool};
-use struthio::input::{Bird, Controls, Device, Grace, Mode};
+use struthio::input::{Bird, Controls, Device, Mode};
 use struthio::sim::state::{Body, Flap, Shell, Side};
 use struthio::sim::{Event, State, step};
 
@@ -19,7 +19,7 @@ struct Flight {
 }
 
 impl Flight {
-    fn new(grace: Grace) -> Flight {
+    fn new() -> Flight {
         let mut state = State::new(9);
         state.shell = Shell::Play;
         for _ in 0..5 {
@@ -30,7 +30,7 @@ impl Flight {
             Body { x: 128 * 256, y: 200 * 256, vx: SPEED, vy: 0 };
         state.player.grounded = None;
         state.player.facing = 1;
-        let mut controls = Controls::with_grace(Device::Touch, grace);
+        let mut controls = Controls::new(Device::Touch);
         controls.set_mode(Mode::Flying);
         Flight { highest: state.player.body.y, state, controls, now_ms: 0.0 }
     }
@@ -74,10 +74,10 @@ impl Flight {
 #[test]
 fn two_thumbs_out_of_time_fly_as_straight_as_two_in_time() {
     for first in [Side::Left, Side::Right] {
-        let mut in_time = Flight::new(Grace::GIVEN);
+        let mut in_time = Flight::new();
         assert!(in_time.press_both(first, 0));
         for lag in 1..=6 {
-            let mut late = Flight::new(Grace::GIVEN);
+            let mut late = Flight::new();
             assert!(
                 late.press_both(first, lag),
                 "{first:?} first, the other {lag} ticks later"
@@ -97,7 +97,7 @@ fn two_thumbs_out_of_time_fly_as_straight_as_two_in_time() {
 #[test]
 fn thumbs_further_apart_still_lift_it_straight_up() {
     for (first, lag) in [(Side::Left, 7), (Side::Right, 8), (Side::Left, 9)] {
-        let mut flight = Flight::new(Grace::GIVEN);
+        let mut flight = Flight::new();
         flight.thumb(first, Phase::Down);
         (0..lag).for_each(|_| drop(flight.tick()));
         flight.thumb(first.other(), Phase::Down);
@@ -116,16 +116,8 @@ fn thumbs_further_apart_still_lift_it_straight_up() {
 }
 
 #[test]
-fn without_grace_they_had_to_be_in_time() {
-    assert!(Flight::new(Grace::NONE).press_both(Side::Left, 0));
-    for lag in 1..=6 {
-        assert!(!Flight::new(Grace::NONE).press_both(Side::Left, lag), "{lag}");
-    }
-}
-
-#[test]
 fn one_thumb_alone_is_not_kept_waiting() {
-    let mut flight = Flight::new(Grace::GIVEN);
+    let mut flight = Flight::new();
     flight.thumb(Side::Left, Phase::Down);
     let events = flight.tick();
     assert!(
@@ -138,7 +130,7 @@ fn one_thumb_alone_is_not_kept_waiting() {
 
 #[test]
 fn a_thumb_that_stays_down_steers_again_after_a_moment() {
-    let mut flight = Flight::new(Grace::GIVEN);
+    let mut flight = Flight::new();
     flight.thumb(Side::Left, Phase::Down);
     flight.thumb(Side::Right, Phase::Down);
     flight.tick();
@@ -147,13 +139,13 @@ fn a_thumb_that_stays_down_steers_again_after_a_moment() {
         flight.tick();
         flight.state.player.body.vx == 0
     });
-    assert_eq!(still.count(), Grace::GIVEN.lift_ticks as usize);
+    assert_eq!(still.count(), 6);
     assert!(flight.state.player.body.vx > 0);
 }
 
 #[test]
 fn taps_from_side_to_side_stay_what_they_are() {
-    let mut flight = Flight::new(Grace::GIVEN);
+    let mut flight = Flight::new();
     let mut flown = Vec::new();
     for side in [Side::Left, Side::Right, Side::Left, Side::Right] {
         flight.thumb(side, Phase::Down);

@@ -17,13 +17,14 @@ repository's history, and so are the scripts that recorded it:
 | `joust.txt` | who wins a contact, for every pairing of speeds and heights | `joust_rules.rs` |
 | `layout.txt` | which islands and rings can be reached from where, and with how few flaps | `tower_layout.rs` |
 | `islands.json` | the measurements of the island sheet | `tower_rings.rs` |
-| `input/flights.txt` | touches, keys and pads, and the wing beats they made | `input_oracle.rs` |
+| `input/flights.txt` | touches, keys and pads, and the wing beats that this game makes of them | `input_oracle.rs` |
 | `props/` | the eggs and rings as they were painted, and where each was drawn | `art/rings/fire/old.rs`, `props_placing.rs` |
 | `saves/` | what was left in storage at some moments, and the states it was read back as | `save_old_game.rs` |
 
-One thing is meant to be different: this game forgives two thumbs that do not
-keep time, and the first did not. `input_oracle.rs` therefore flies its
-recordings with no grace, and `two_thumbs.rs` says what the grace does.
+The hands are an exception. `input/flights.txt` holds what the same fingers, keys
+and pads did, but the answers in it are this game's own: it forgives two thumbs
+that do not keep time, and the first game did not. After a deliberate change,
+`STRUTHIO_BLESS=1 cargo test --test input_oracle` writes the answers afresh.
 
 ## A flight
 

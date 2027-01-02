@@ -17,38 +17,18 @@
 use super::wings::Wings;
 use crate::sim::state::Side;
 
+/// A second wing joins one that is still down if it comes within this many
+/// milliseconds of it.
+const TOGETHER_MS: f64 = 160.0;
 /// Two taps, the first thumb up again before the second is down, are one beat
-/// if they come within this many milliseconds.
+/// if they come within this many.
 const TAPS_MS: f64 = 100.0;
-
-/// How much is overlooked.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Grace {
-    /// A second wing joins one that is still down if it comes within this many
-    /// milliseconds of it.
-    pub chord_ms: f64,
-    /// A beat that has flown by then is straightened in the air, at once. (Once
-    /// the bird's wings have rested, which takes seven ticks, the rules make
-    /// that a straight beat of its own.) Without this, the second wing waits
-    /// until the bird can flap again.
-    pub in_the_air: bool,
-    /// Ticks in which a wing that is left down of two does not steer.
-    pub lift_ticks: u32,
-}
-
-impl Grace {
-    /// As this game has it.
-    pub const GIVEN: Grace =
-        Grace { chord_ms: 160.0, in_the_air: true, lift_ticks: 6 };
-
-    /// As the old game had it, whose recordings are flown with it.
-    pub const NONE: Grace =
-        Grace { chord_ms: TAPS_MS, in_the_air: false, lift_ticks: 0 };
-}
+/// For this many ticks a wing that is left down of two does not steer.
+const LIFT_TICKS: u32 = 6;
 
 /// What must be remembered of the thumbs to tell one beat from two.
+#[derive(Default)]
 pub struct Thumbs {
-    pub grace: Grace,
     /// The last press of one wing, as long as the other can still join it.
     lone: Option<Press>,
     /// Ticks for which a single wing does not steer yet.
@@ -63,20 +43,16 @@ struct Press {
 }
 
 impl Thumbs {
-    pub fn new(grace: Grace) -> Thumbs {
-        Thumbs { grace, lone: None, quiet_ticks: 0, faced: None }
-    }
-
     /// One wing was pressed. True if it joins the press before it, which was
     /// the other wing's: then the two are one beat. `other_held` says that the
     /// other wing is still down.
     pub fn join(&mut self, side: Side, now_ms: f64, other_held: bool) -> bool {
-        let window = if other_held { self.grace.chord_ms } else { TAPS_MS };
+        let window = if other_held { TOGETHER_MS } else { TAPS_MS };
         let joined = self.lone.take().is_some_and(|first| {
             first.side != side && now_ms - first.at_ms <= window
         });
         if joined {
-            self.quiet_ticks = self.grace.lift_ticks;
+            self.quiet_ticks = LIFT_TICKS;
         } else {
             self.lone = Some(Press { side, at_ms: now_ms });
             self.quiet_ticks = 0;
@@ -129,14 +105,10 @@ mod tests {
     const LEFT: Side = Side::Left;
     const RIGHT: Side = Side::Right;
 
-    fn thumbs() -> Thumbs {
-        Thumbs::new(Grace::GIVEN)
-    }
-
     #[test]
     fn two_taps_are_one_beat_within_a_tenth_of_a_second() {
         let tapped = |apart| {
-            let mut thumbs = thumbs();
+            let mut thumbs = Thumbs::default();
             assert!(!thumbs.join(LEFT, 1000.0, false));
             thumbs.join(RIGHT, 1000.0 + apart, false)
         };
@@ -146,7 +118,7 @@ mod tests {
     #[test]
     fn thumbs_that_are_down_together_have_longer() {
         let pressed = |apart, held| {
-            let mut thumbs = thumbs();
+            let mut thumbs = Thumbs::default();
             thumbs.join(LEFT, 1000.0, false);
             thumbs.join(RIGHT, 1000.0 + apart, held)
         };
@@ -157,7 +129,7 @@ mod tests {
     #[test]
     fn a_beat_of_two_spends_both_presses_so_a_third_wing_starts_afresh() {
         for third in [LEFT, RIGHT] {
-            let mut thumbs = thumbs();
+            let mut thumbs = Thumbs::default();
             assert!(!thumbs.join(LEFT, 0.0, false));
             assert!(thumbs.join(RIGHT, 10.0, false));
             assert!(!thumbs.join(third, 20.0, false));
@@ -166,14 +138,14 @@ mod tests {
 
     #[test]
     fn the_same_wing_twice_is_two_beats() {
-        let mut thumbs = thumbs();
+        let mut thumbs = Thumbs::default();
         assert!(!thumbs.join(LEFT, 0.0, false));
         assert!(!thumbs.join(LEFT, 10.0, false));
     }
 
     #[test]
     fn the_wing_that_is_lifted_last_steers_after_six_ticks() {
-        let mut thumbs = thumbs();
+        let mut thumbs = Thumbs::default();
         thumbs.join(LEFT, 0.0, false);
         thumbs.join(RIGHT, 10.0, true);
         let mut steer = |held| thumbs.steer(Some(held), LEFT, false);
@@ -186,7 +158,7 @@ mod tests {
 
     #[test]
     fn a_late_wing_turns_the_bird_back_to_where_it_faced() {
-        let mut thumbs = thumbs();
+        let mut thumbs = Thumbs::default();
         assert_eq!(
             thumbs.steer(Some(Wings::One(LEFT)), RIGHT, false),
             Some(LEFT)
