@@ -5,6 +5,7 @@ use super::stopwatch::Stopwatch;
 use std::f32::consts::FRAC_PI_2;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
+use std::time::{Duration, Instant};
 use struthio::host::Music;
 
 /// The game's sounds go through the compressor; the music does not. Nothing
@@ -21,9 +22,14 @@ pub struct Mixer {
 
 /// What the game's end tells this one.
 pub(super) enum Command {
-    Play(Playing),
+    /// A sound, and when it was asked for.
+    Play(Playing, Instant),
     Music(Music),
 }
+
+/// A sound that had to wait longer than this is not heard at all. The player
+/// looked elsewhere, or the phone was ringing, and what it tells of is over.
+const TOO_LATE: Duration = Duration::from_millis(250);
 
 /// Sounds that can play at once. One more cuts off the oldest.
 const MOST_PLAYING: usize = 32;
@@ -56,7 +62,8 @@ impl Mixer {
     fn obey(&mut self, command: Command) {
         match command {
             Command::Music(music) => self.music.set(music),
-            Command::Play(sound) => {
+            Command::Play(_, asked) if asked.elapsed() > TOO_LATE => {}
+            Command::Play(sound, _) => {
                 if self.playing.len() == MOST_PLAYING {
                     self.playing.remove(0);
                 }
@@ -115,5 +122,35 @@ impl Playing {
         let sample = before + (after - before) * self.place.fract() as f32;
         self.place += self.speed;
         Some(self.sides.map(|side| side * sample))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Jukebox;
+    use super::*;
+    use std::thread::sleep;
+    use struthio::audio::SAMPLE_RATE;
+
+    const MUSIC: Music =
+        Music { playing: true, gain: 1.0, brightness: 1.0, glide_ms: 0 };
+
+    /// A minute of sounds is asked for, and then the music, before anybody
+    /// hears any of it.
+    #[test]
+    fn a_sound_is_heard_at_once_or_not_at_all() {
+        let heard_after = |sounds: u32| {
+            let (mut jukebox, mut mixer) = Jukebox::new();
+            jukebox.learn(0, SAMPLE_RATE, vec![0.5; 480]);
+            (0..sounds).for_each(|_| jukebox.play(0, 1.0, 0.0, 1.0));
+            jukebox.music(MUSIC);
+            sleep(TOO_LATE + Duration::from_millis(1));
+            let mut samples = [0.0; 4800];
+            mixer.fill(&mut samples);
+            samples
+        };
+        let music = heard_after(0);
+        assert!(music.iter().any(|sample| *sample != 0.0));
+        assert!(heard_after(400) == music, "the music, and nothing else");
     }
 }

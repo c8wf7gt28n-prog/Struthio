@@ -40,6 +40,20 @@ const canTurn = () => {
   };
 };
 
+/** In every page, `sounds` holds all that the game has begun to play and has not called off. */
+const canListen = () => {
+  window.sounds = new Set();
+  const { start, stop } = AudioBufferSourceNode.prototype;
+  AudioBufferSourceNode.prototype.start = function () {
+    window.sounds.add(this);
+    start.call(this);
+  };
+  AudioBufferSourceNode.prototype.stop = function (...when) {
+    window.sounds.delete(this);
+    stop.apply(this, when);
+  };
+};
+
 let visits = 0;
 
 /** A visit to the game with `check`, which fails if the page has said anything on its console. */
@@ -48,6 +62,7 @@ async function visit(name, device, check) {
   visits += 1;
   const context = await browser.newContext(device);
   await context.addInitScript(canTurn);
+  await context.addInitScript(canListen);
   const page = await context.newPage();
   const said = [];
   page.on('console', (message) => said.push(message.text()));
@@ -149,6 +164,55 @@ try {
       await open(page, '/');
       await page.touchscreen.tap(...FIRST_CHOICE);
       assert.ok((await page.evaluate(() => window.askedOn)).includes('touchend'));
+    }),
+
+    visit('what nobody can hear while the phone rings is not heard later', PHONE, async (page) => {
+      await open(page, '/');
+      await page.touchscreen.tap(...FIRST_CHOICE); // START
+      await page.waitForFunction(() => window.sounds.size > 0);
+      await page.evaluate(async () => {
+        const [{ context }] = window.sounds;
+        context.resume = async () => {};
+        await context.suspend();
+        window.sounds.clear();
+      });
+      await page.touchscreen.tap(...LEFT_WING);
+      await page.waitForFunction(() => window.sounds.size > 0);
+      await page.waitForFunction(() => window.sounds.size === 0);
+    }),
+
+    visit('a player who has only a controller hears the game', DESKTOP, async (page) => {
+      await page.addInitScript(() => {
+        const start = { pressed: false };
+        const pad = { index: 0, connected: true, mapping: 'standard', axes: [], buttons: [start] };
+        navigator.getGamepads = () => [pad];
+        window.pressStart = () => { start.pressed = true; };
+      });
+      await open(page, '/');
+      await page.evaluate(() => window.pressStart());
+      await page.waitForFunction(() => window.sounds.size > 0);
+    }),
+
+    visit('a run begun while the music of the last one fades goes on with it', DESKTOP, async (page) => {
+      const press = async (...keys) => {
+        for (const key of keys) await page.keyboard.press(key, { delay: 30 });
+      };
+      await open(page, '/');
+      await press('Enter'); // START
+      await page.waitForFunction(() => [...window.sounds].some(({ loop }) => loop));
+      await press('Escape');
+      await announced(page, 'PAUSED');
+      await page.evaluate(() => { window.before = [...window.sounds]; });
+      await press('ArrowUp', 'Enter'); // END RUN
+      await announced(page, 'GAME OVER');
+      await page.waitForTimeout(600);
+      await press('ArrowDown', 'ArrowRight', 'Enter'); // TITLE
+      await announced(page, 'STRUTHIO');
+      await press('Enter'); // START
+      await page.waitForTimeout(1500);
+      const areOld = await page.evaluate(() =>
+        [...window.sounds].filter(({ loop }) => loop).map((music) => window.before.includes(music)));
+      assert.deepEqual(areOld, [true]);
     }),
 
     visit('the music begins as bright as it was recorded', DESKTOP, async (page) => {
