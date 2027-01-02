@@ -97,7 +97,7 @@ impl Arcade {
         }
         self.drawn = self.age;
         let area = self.card_area(layout);
-        card.draw_lit(frame, area, self.chosen, self.pulse());
+        card.draw_lit(frame, area, self.chosen, pulse(self.age));
         Some(area.bottom() as usize)
     }
 
@@ -159,7 +159,7 @@ impl Arcade {
     }
 
     fn draw_card(&self, frame: &mut Surface, cabinet: &Cabinet, card: &Card) {
-        let pulse = self.pulse();
+        let pulse = pulse(self.age);
         if self.screen == Screen::Title {
             return self.title.draw_panel(frame, card, self.chosen, pulse);
         }
@@ -188,12 +188,6 @@ impl Arcade {
             }
             _ => layout.playfield,
         }
-    }
-
-    /// A slow pulse for the lit choice of a card, 0 to 1: it comes and goes in
-    /// a second and a half.
-    fn pulse(&self) -> f32 {
-        0.5 + 0.5 * (self.age as f32 / 14.0).sin()
     }
 
     /// How far the logbook has got with what the player waits for.
@@ -323,4 +317,32 @@ impl Arcade {
 /// Draws night over all of it, so much of 255.
 fn darken(frame: &mut Surface, by: u32) {
     frame.fill(frame.bounds(), rgba(0x000000, by));
+}
+
+/// A slow pulse for the lit choice of a card, 0 to 1: it comes and goes in a
+/// second and a half. The sum is done wide, so a game left running for weeks
+/// still glows smoothly.
+fn pulse(age: u64) -> f32 {
+    0.5 + 0.5 * (age as f64 / 14.0).sin() as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lit_choice_glows_as_smoothly_after_a_year_as_in_the_first_minute() {
+        const MINUTE: u64 = 60 * TICKS_PER_SECOND as u64;
+        const YEAR: u64 = 365 * 24 * 60 * MINUTE;
+        let largest_step = |from: u64| {
+            (from..from + MINUTE)
+                .map(|age| (pulse(age + 1) - pulse(age)).abs())
+                .fold(0.0, f32::max)
+        };
+        let (first, later) = (largest_step(0), largest_step(YEAR));
+        assert!(
+            (first - later).abs() < 0.001,
+            "{first} at first, then {later}"
+        );
+    }
 }
