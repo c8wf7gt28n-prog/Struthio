@@ -160,15 +160,10 @@ fn storm(seed: u64, signals: usize) {
             0 => controls.set_mode(dice.pick(&[Mode::Flying, Mode::Menu])),
             1 => controls.let_go(),
             2 => {
-                let mut place = || std::array::from_fn(|_| dice.pick(&PLACES));
-                let pads = WingPads {
-                    both: place(),
-                    ..WingPads::of(place(), place())
-                };
-                controls.set_wing_pads(WingPads {
-                    dart_travel: dice.pick(&[None, Some(22.0), Some(f32::NAN)]),
-                    ..pads
+                let [left, right, both] = std::array::from_fn(|_| {
+                    std::array::from_fn(|_| dice.pick(&PLACES))
                 });
+                controls.set_wing_pads(WingPads { left, right, both });
             }
             3 => now_ms = dice.pick(&TIMES_MS),
             4..=12 => {

@@ -2,11 +2,17 @@
 //! straight up all the same. Here thumbs press a screen, the controls make
 //! wing beats of it, the rules fly them, and the bird is looked at every tick.
 use struthio::host::{Phase, Signal, Tool};
-use struthio::input::{Bird, Controls, Device, Mode};
+use struthio::input::{Bird, Controls, Device, Mode, WingPads};
 use struthio::sim::state::{Body, Flap, Shell, Side};
 use struthio::sim::{Event, State, step};
 
 const TICK_MS: f64 = 1000.0 / 60.0;
+/// Each wing has a half of the frame.
+const PADS: WingPads = WingPads {
+    left: [0.0, 900.0, 384.0, 300.0],
+    right: [384.0, 900.0, 384.0, 300.0],
+    both: [0.0; 4],
+};
 /// The bird flies to the right, this fast, when the thumbs come down.
 const SPEED: i64 = 300;
 
@@ -31,6 +37,7 @@ impl Flight {
         state.player.grounded = None;
         state.player.facing = 1;
         let mut controls = Controls::new(Device::Touch);
+        controls.set_wing_pads(PADS);
         controls.set_mode(Mode::Flying);
         Flight { highest: state.player.body.y, state, controls, now_ms: 0.0 }
     }

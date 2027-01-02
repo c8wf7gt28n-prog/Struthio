@@ -76,7 +76,7 @@ use thumbs::Thumbs;
 use wings::Wings;
 
 pub use keys::is_wing_key;
-pub use wing_pads::{DART_TRAVEL, WingPads};
+pub use wing_pads::WingPads;
 
 /// What the devices are being read for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -166,9 +166,8 @@ pub struct Controls {
 const MOVES_KEPT: usize = 32;
 
 impl Controls {
-    /// Controls on a menu, with nothing held and the wing pads lying over the
-    /// bottom of the playfield. `device` is the one to assume until a player
-    /// touches something.
+    /// Controls on a menu, with nothing held and no wing pads yet. `device` is
+    /// the one to assume until a player touches something.
     pub fn new(device: Device) -> Controls {
         Controls {
             mode: Mode::Menu,
@@ -214,14 +213,9 @@ impl Controls {
 
     /// Where the wing pads are now. A finger already down keeps the wing it
     /// landed on. The pads are there to be touched even when the screen does
-    /// not draw them, and a finger near one or in the gap between them means
-    /// the nearer wing.
+    /// not draw them.
     pub fn set_wing_pads(&mut self, pads: WingPads) {
         self.wing_pads = pads;
-    }
-
-    pub fn mode(&self) -> Mode {
-        self.mode
     }
 
     /// Switches between flying and a menu. A change lets go of everything:
@@ -334,6 +328,12 @@ mod tests {
     use crate::host::{Phase, Tool};
     use crate::sim::state::Flap;
 
+    /// Each wing has a half of the frame, from row 900 down.
+    const PADS: WingPads = WingPads {
+        left: [0.0, 900.0, 384.0, 400.0],
+        right: [384.0, 900.0, 384.0, 400.0],
+        both: [0.0; 4],
+    };
     const ON_LEFT: [f32; 2] = [100.0, 1000.0];
     const ON_RIGHT: [f32; 2] = [600.0, 1000.0];
     const OFF_THE_WINGS: [f32; 2] = [384.0, 400.0];
@@ -353,6 +353,7 @@ mod tests {
 
     fn flying() -> Controls {
         let mut controls = Controls::new(Device::Touch);
+        controls.set_wing_pads(PADS);
         controls.set_mode(Mode::Flying);
         controls
     }

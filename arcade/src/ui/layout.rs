@@ -22,7 +22,7 @@ const WINGS_DOWN_THE_DECK: i32 = 47;
 const WINGS_ABOVE_FOOT: i32 = 116;
 /// How far a thumb may stray above the deck, and off the frame, and still be on
 /// its wing.
-const ASTRAY_ABOVE: i32 = 72;
+const ASTRAY_ABOVE: i32 = 108;
 const ASTRAY_OUTSIDE: i32 = 4096;
 /// The spot between the wings that beats both fills most of the gap between
 /// their rings, and a thumb that comes down too low is still on it.
@@ -188,6 +188,11 @@ mod tests {
                 "they meet in the middle"
             );
             let [(x, y), (_, _)] = layout.wing_centres();
+            let first_row =
+                if layout.has_deck() { layout.deck.y - 108 } else { 112 };
+            assert!(
+                left.contains(x, first_row) && !left.contains(x, first_row - 1)
+            );
             assert!(
                 left.contains(x, y)
                     && left.contains(-200, y)

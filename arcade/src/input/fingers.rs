@@ -58,7 +58,7 @@ impl Controls {
             Mode::Flying => {
                 let Some(wings) = self.wing_pads.wings_at(at) else { return };
                 self.press(wings);
-                let flick = self.wing_pads.flick_from(wings, at);
+                let flick = Flick::from(wings, at);
                 Finger::Flapping { holds: Some(wings), flick, darted: false }
             }
         };

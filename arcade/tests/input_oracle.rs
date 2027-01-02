@@ -36,11 +36,12 @@ impl Flight {
             ["mode", "fly"] => self.controls.set_mode(Mode::Flying),
             ["mode", "menu"] => self.controls.set_mode(Mode::Menu),
             ["letgo"] => self.controls.let_go(),
-            ["pads", lx, ly, lw, lh, rx, ry, rw, rh] => {
-                self.controls.set_wing_pads(WingPads::of(
-                    [lx, ly, lw, lh].map(number),
-                    [rx, ry, rw, rh].map(number),
-                ));
+            ["pads", lx, ly, lw, lh, rx, ry, rw, rh, bx, by, bw, bh] => {
+                self.controls.set_wing_pads(WingPads {
+                    left: [lx, ly, lw, lh].map(number),
+                    right: [rx, ry, rw, rh].map(number),
+                    both: [bx, by, bw, bh].map(number),
+                });
             }
             ["tick", can_flap, facing] => {
                 return Some(self.tick(can_flap == "1", facing));

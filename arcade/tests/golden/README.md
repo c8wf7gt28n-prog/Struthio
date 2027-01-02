@@ -22,8 +22,9 @@ repository's history, and so are the scripts that recorded it:
 | `saves/` | what was left in storage at some moments, and the states it was read back as | `save_old_game.rs` |
 
 The hands are an exception. `input/flights.txt` holds what the same fingers, keys
-and pads did, but the answers in it are this game's own: it forgives two thumbs
-that do not keep time, and the first game did not. After a deliberate change,
+and pads did (the fingers a little lower on the glass, where this game has its
+wings), but the answers in it are this game's own: it forgives two thumbs that do
+not keep time, and the first game did not. After a deliberate change,
 `STRUTHIO_BLESS=1 cargo test --test input_oracle` writes the answers afresh.
 
 ## A flight
