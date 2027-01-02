@@ -99,8 +99,11 @@ const DPAD_DOWN: u32 = 0b0010_0000_0000_0000;
 const DPAD_LEFT: u32 = 0b0100_0000_0000_0000;
 const DPAD_RIGHT: u32 = 0b1000_0000_0000_0000;
 
-/// A stick past this far from its centre points that way.
+/// A stick points some way once it is past this far from its centre...
 const AXIS_ON: f64 = 0.5;
+/// ...and until it is back within this far. So a thumb that trembles on the
+/// line is one press and not many.
+const AXIS_OFF: f64 = 0.4;
 
 impl Pad {
     fn read(&mut self, standard: bool, buttons: u32, axes: &[f32]) {
@@ -110,14 +113,16 @@ impl Pad {
         }
         let stick = |index| self.axes.get(index).map_or(0.0, PadAxis::stick);
         let (x, y) = (stick(0), stick(1));
+        let before = self.reading;
+        let line = |pointed| if pointed { AXIS_OFF } else { AXIS_ON };
         let pressed = |mask: u32| buttons & mask != 0;
         let start_buttons =
             if standard { START_BUTTONS_STANDARD } else { START_BUTTONS_OTHER };
         let sticks_and_buttons = Reading {
-            left: x < -AXIS_ON || pressed(DPAD_LEFT),
-            right: x > AXIS_ON || pressed(DPAD_RIGHT),
-            up: y < -AXIS_ON || pressed(DPAD_UP),
-            down: y > AXIS_ON || pressed(DPAD_DOWN),
+            left: x < -line(before.left) || pressed(DPAD_LEFT),
+            right: x > line(before.right) || pressed(DPAD_RIGHT),
+            up: y < -line(before.up) || pressed(DPAD_UP),
+            down: y > line(before.down) || pressed(DPAD_DOWN),
             flap: pressed(FLAP_BUTTONS),
             start: pressed(start_buttons),
         };
@@ -268,6 +273,22 @@ mod tests {
             pads.read(0, true, 0, &[-0.9, 0.9]),
             Reading { left: true, down: true, ..Reading::default() }
         );
+    }
+
+    #[test]
+    fn a_stick_that_trembles_half_way_out_points_all_the_while() {
+        for [x, y] in [[-1.0, 0.0], [1.0, 0.0], [0.0, -1.0], [0.0, 1.0]] {
+            let mut pads = Pads::default();
+            let mut at = |out: f32| pads.read(0, true, 0, &[x * out, y * out]);
+            let resting = at(0.0);
+            let pointing = at(0.55);
+            assert_ne!(pointing, resting);
+            for out in [0.45, 0.55].repeat(30) {
+                assert_eq!(at(out), pointing, "{out} of the way to {x}, {y}");
+            }
+            assert_eq!(at(0.35), resting);
+            assert_eq!(at(0.45), resting, "until it is half way out again");
+        }
     }
 
     #[test]
