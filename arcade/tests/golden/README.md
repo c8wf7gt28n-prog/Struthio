@@ -1,52 +1,53 @@
-# What the first STRUTHIO ARCADE did
+# What is on record
 
-This game replaces one written in JavaScript, STRUTHIO ARCADE 1.9.0, and
-promises to fly, look and remember as that one did. The promise is kept by
-recordings: that game's own code was run, and what it did was written down
-here. The tests hold this game to it.
+What this game does is written down here, and the tests hold it to that, so that
+nobody changes it without noticing.
 
-The recordings are finished: that game will never change. It is still in this
-repository's history, and so are the scripts that recorded it:
-
-    git show 07f1b1c:arcade/tests/golden/record.mjs
+Most of it was first recorded from the game that this one replaces, STRUTHIO
+ARCADE 1.9.0, written in JavaScript: it was the proof that this one flies, looks
+and remembers as that one did. Since then the rules have been mended. The same
+flights, from the same seeds and by the same hands, are on record as they go
+now.
 
 | files | what they hold | held to it by |
 | --- | --- | --- |
-| `*.frames`, `*.chain`, `*.seen` | whole flights: the input of every tick, the digest of the state every 600 ticks, and what happened how often | `golden.rs`, `flight_golden.rs`, `save_flights.rs`, `riders_gait.rs` |
-| `scenes/` | short flights from saves arranged to reach what no new run can | `golden.rs` |
+| `*.frames` | five long flights: what was pressed in every tick | `golden.rs`, `flight_golden.rs`, `save_flights.rs` |
+| `rules.txt` | what came of these flights, and of some scenes | `golden.rs` |
+| `riders.txt` | how every rider held itself in them | `riders_gait.rs` |
 | `joust.txt` | who wins a contact, for every pairing of speeds and heights | `joust_rules.rs` |
 | `layout.txt` | which islands and rings can be reached from where, and with how few flaps | `tower_layout.rs` |
 | `islands.json` | the measurements of the island sheet | `tower_rings.rs` |
 | `input/flights.txt` | touches, keys and pads, and the wing beats they made | `input_oracle.rs` |
 | `props/` | the eggs and rings as they were painted, and where each was drawn | `art/rings/fire/old.rs`, `props_placing.rs` |
-| `saves/` | what was left in storage at some moments, and the states it was read back as | `save_old_game.rs` |
+| `saves/` | what two earlier games had stored, and what this one stores | `save_released.rs`, `screens.rs` |
 
 One thing is meant to be different: this game forgives two thumbs that do not
 keep time, and the first did not. `input_oracle.rs` therefore flies its
 recordings with no grace, and `two_thumbs.rs` says what the grace does.
 
+## To record it anew
+
+Whoever changes the game on purpose puts it on record as it is then, and looks
+at what has changed besides:
+
+    STRUTHIO_BLESS=1 cargo test --release --test golden
+    STRUTHIO_BLESS=1 cargo test --release
+
+The first flies the flights, and the second records what is seen in them.
+
 ## A flight
 
-A flight starts from a seed and is three files:
+`name.frames` is one byte a tick, read by `sim::Input::from_byte`. The seed a
+flight starts from is in `tests/record/mod.rs`; who flew it, and how long, is in
+`golden.rs`, and so are the scenes.
 
-- `name.frames`: one byte a tick, read by `sim::Input::from_byte`;
-- `name.chain`: `seed N`, `shielded 0` or `1`, then the link of the digest
-  chain after every 600 ticks and after the last. In a shielded flight the
-  bird's lives and its shimmer are topped up before every tick, so that it can
-  climb for ten rounds;
-- `name.seen`: `LABEL count` a line, for everything that happened.
+A line of `rules.txt` is ten seconds of a flight or a scene: the fingerprint of
+everything that happened in them and of every state they went through.
 
-A scene is one file: `save` (the record, exactly as it was stored), `frames`
-(the input bytes, in hex), and `chain` and `seen` as in a flight.
+## What was stored
 
-## A save
-
-A `.stored` file is a storage: one `key<TAB>value` a line. `expected.tsv` says
-what each must be read as: name, seat, status, slot, tick, the digest of the
-state, and its digest 2400 ticks later.
-
-`written_by_rust.stored` goes the other way: it is what this game writes, byte
-for byte, and the first game has read it back to the same states. After a
-deliberate change of format, `STRUTHIO_BLESS=1 cargo test --test save_old_game`
-writes it afresh; the first game would then have to be shown it again, with
-`check.mjs` from the history.
+A `.stored` file is a storage, one `key<TAB>value` a line. `first_game.stored`
+was left by STRUTHIO ARCADE 1.9.0. `released.stored` was left by version 2.0.1
+of this game, the last that flew by the old rules: somebody changed the
+settings, flew one run to its end, and went away in the middle of the next.
+Nobody can make these two again. `this_game.stored` is what this game stores.

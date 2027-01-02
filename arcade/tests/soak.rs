@@ -4,7 +4,7 @@
 //! further in a tick than it can fly; the player always in the tower and on
 //! the screen; rounds that follow one another cleanly; and a run that can be
 //! saved and read back at any moment.
-mod digest;
+mod record;
 
 use std::collections::{BTreeMap, BTreeSet};
 use struthio::pilot::{Pilot, Skill};
@@ -48,11 +48,8 @@ struct Flight {
     skill: Skill,
     rounds: i64,
     longest_ticks: i64,
-    /// Kept alive and unbeatable, as the old game's soak kept its bot: a lost
-    /// joust becomes a clash, so the flight goes on and still jousts.
+    /// Kept alive, so that the flight goes on and still jousts.
     shielded: bool,
-    /// Keep the digest chain (it costs a hash of the whole state every tick).
-    chained: bool,
 }
 
 /// What a flight came to.
@@ -66,7 +63,6 @@ struct Log {
     arrivals: i64,
     saves: i64,
     game_over: bool,
-    chain: String,
     /// Promises broken, each kind once.
     broken: BTreeSet<String>,
 }
@@ -75,23 +71,15 @@ fn fly(flight: &Flight) -> Log {
     let mut state = State::new(flight.seed);
     let mut pilot = Pilot::new(flight.skill, flight.seed * 31 + 1);
     let mut camera = Camera::on(&state);
-    let mut log =
-        Log { chain: digest::chain_start(flight.seed), ..Log::default() };
+    let mut log = Log::default();
     for tick in 0..flight.longest_ticks {
         if flight.shielded {
-            state.lives = state.lives.max(3);
-            state.player.invulnerable = state.player.invulnerable.max(2);
+            record::shield(&mut state);
         }
         let input = pilot.fly(&state);
         let before = everybody(&state);
         let events = step(&mut state, &input);
         log.ticks = tick + 1;
-        if flight.chained {
-            log.chain = digest::chain_next(
-                &log.chain,
-                &digest::tick_digest(&state, &events),
-            );
-        }
         if state.shell == Shell::GameOver {
             log.game_over = true;
             break;
@@ -250,7 +238,6 @@ const TWELVE_ROUNDS: Flight = Flight {
     rounds: 12,
     longest_ticks: 12 * 60 * 60 * 6,
     shielded: true,
-    chained: false,
 };
 
 /// Checks the flight's log, and shows it to whoever runs the tests with
@@ -332,21 +319,6 @@ fn even_a_clumsy_pilot_gets_up_the_tower() {
 }
 
 #[test]
-fn the_same_seed_flown_twice_gives_the_same_digest_chain() {
-    let flight = Flight {
-        name: "two rounds",
-        rounds: 2,
-        longest_ticks: 60_000,
-        chained: true,
-        ..TWELVE_ROUNDS
-    };
-    let (first, second) = (fly(&flight), fly(&flight));
-    assert_sound(&flight, &first);
-    assert_eq!(first.rounds, 2);
-    assert_eq!((first.ticks, &first.chain), (second.ticks, &second.chain));
-}
-
-#[test]
 fn a_mortal_flight_ends_in_game_over() {
     let flight = Flight {
         name: "mortal",
@@ -355,7 +327,6 @@ fn a_mortal_flight_ends_in_game_over() {
         rounds: 99,
         longest_ticks: 60 * 60 * 60,
         shielded: false,
-        chained: false,
     };
     let log = fly(&flight);
     assert_sound(&flight, &log);

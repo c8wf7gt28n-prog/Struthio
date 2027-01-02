@@ -3,7 +3,6 @@
 //! as exactly the run that was saved; junk under any key costs only what was
 //! under that key; and a save that a forger has signed properly still cannot
 //! hold a state that panics the rules.
-use std::path::PathBuf;
 use struthio::fingerprint::fingerprint;
 use struthio::host::Signal;
 use struthio::save::json::Json;
@@ -34,10 +33,10 @@ fn input(tick: i64) -> Input {
     }
 }
 
-/// A save this game wrote, some way into a run with rivals about.
-fn new_save() -> (State, String) {
+/// A run with rivals about, after so many ticks, and its save.
+fn saved_after(ticks: i64) -> (State, String) {
     let mut state = State::new(5);
-    for tick in 0..1200 {
+    for tick in 0..ticks {
         step(&mut state, &input(tick));
     }
     assert!(!state.actors.is_empty());
@@ -45,22 +44,17 @@ fn new_save() -> (State, String) {
     (state, text)
 }
 
-/// A save the old game wrote: slot B of `golden/saves/mid_climb.stored`.
-fn old_save() -> (State, String) {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/golden/saves/mid_climb.stored");
-    let stored = std::fs::read_to_string(path).expect("the fixture");
-    let line = stored
-        .lines()
-        .find(|line| line.starts_with("struthio.arcade.v1.run.B\t"))
-        .expect("slot B");
-    let text = line.split_once('\t').expect("key<TAB>value").1.to_string();
-    (run::read(&text).expect("the old game's save"), text)
+fn early_save() -> (State, String) {
+    saved_after(1200)
+}
+
+fn late_save() -> (State, String) {
+    saved_after(3600)
 }
 
 #[test]
 fn every_prefix_of_a_save_is_refused() {
-    for (_, text) in [new_save(), old_save()] {
+    for (_, text) in [early_save(), late_save()] {
         assert!(text.is_ascii());
         for end in 0..text.len() {
             assert_eq!(
@@ -78,7 +72,7 @@ fn every_prefix_of_a_save_is_refused() {
 fn a_save_changed_by_one_character_is_refused_or_read_as_the_original() {
     const CHANGES_OF_EACH_KIND: usize = 3000;
     let mut dice = Dice(0x5EED_CAFE);
-    for (state, text) in [new_save(), old_save()] {
+    for (state, text) in [early_save(), late_save()] {
         let (mut refused, mut harmless) = (0, 0);
         let mut try_it = |changed: String, what: &str| match run::read(&changed)
         {
@@ -127,7 +121,7 @@ fn a_save_changed_by_one_character_is_refused_or_read_as_the_original() {
 
 #[test]
 fn every_digit_of_a_save_matters() {
-    let (_, text) = old_save();
+    let (_, text) = late_save();
     let digits: Vec<usize> = (0..text.len())
         .filter(|at| text.as_bytes()[*at].is_ascii_digit())
         .collect();
@@ -144,7 +138,7 @@ fn every_digit_of_a_save_matters() {
 
 #[test]
 fn a_torn_write_to_either_slot_leaves_the_other_save_readable() {
-    let ((early, early_text), (late, late_text)) = (new_save(), old_save());
+    let ((early, early_text), (late, late_text)) = (early_save(), late_save());
     assert!(late.tick > early.tick);
     for cut in (0..late_text.len()).step_by(41) {
         let torn = &late_text[..cut];
@@ -186,7 +180,7 @@ fn junk(dice: &mut Dice) -> String {
             "struthio-arcade-flight 1 ".to_string() + &"é".repeat(dice.roll(80))
         },
         &|dice| {
-            let (_, text) = new_save();
+            let (_, text) = early_save();
             let (from, to) = (dice.roll(text.len()), dice.roll(text.len()));
             text[from.min(to)..from.max(to)].to_string()
         },
@@ -207,7 +201,7 @@ fn junk_under_every_key_panics_nothing_and_the_game_carries_on() {
         "flight",
     ];
     let mut dice = Dice(0xBAD_5EED);
-    let (state, good) = new_save();
+    let (state, good) = early_save();
     for round in 0..400 {
         let mut memory = Memory::default();
         for seat in ["", "desk."] {
@@ -302,7 +296,7 @@ fn forged(text: &str, dice: &mut Dice) -> String {
 fn no_state_that_gets_past_the_reader_can_panic_the_rules() {
     let mut dice = Dice(0xF0_46E5);
     let (mut accepted, mut flown) = (0, 0);
-    for (_, text) in [new_save(), old_save()] {
+    for (_, text) in [early_save(), late_save()] {
         for _ in 0..1500 {
             let Ok(mut state) = run::read(&forged(&text, &mut dice)) else {
                 continue;

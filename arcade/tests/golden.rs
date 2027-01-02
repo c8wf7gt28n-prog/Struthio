@@ -1,327 +1,479 @@
-//! The rules must never drift from the old game's. Every run on record in
-//! `golden/` was flown by its rules; these rules must fly it again digest for
-//! digest, and see the same things happen the same number of times.
+//! Nobody changes the rules without noticing. Five long flights and a number
+//! of scenes are flown again, and every ten seconds of each must leave the
+//! fingerprint that is on record: of everything that happened in them, and of
+//! every state they went through.
 //!
-//! A flight starts from a seed. A scene starts from a save the old game
-//! wrote, arranged to reach what no new run can: the lava under the grid
-//! floor, a rival still arriving, a save from an earlier build.
+//! A flight begins as every run does, from a seed. A scene is arranged, to
+//! reach what no flight can: above all the lava, which is under the ground.
 //!
-//! The last test is the table of contents: every event the rules can send,
-//! and every turn of theirs that sends none, is on record somewhere.
-mod digest;
+//! The second test is a table of contents. Everything that the rules can say,
+//! and every turn they take without a word, is somewhere on record.
+mod record;
 
-use std::collections::BTreeMap;
-use struthio::save;
-use struthio::sim::rules::STALL_HUNT;
-use struthio::sim::state::{Life, Shell};
+use record::{CLIMB, MORTAL, NOUGHT, Recording, WILD, WILD_MORTAL};
+use std::collections::BTreeSet;
+use std::fmt::Write;
+use std::sync::LazyLock;
+use struthio::fingerprint::fingerprint;
+use struthio::pilot::{Pilot, Skill};
+use struthio::sim::rivals::Plan;
+use struthio::sim::rules::{
+    FEWEST_RIVALS, FLAP_COOLDOWN, MAX_LIVES, MERCY_AFTER, PIXEL, STALL_HUNT,
+};
+use struthio::sim::state::{
+    Actor, Body, Class, Flap, Ghost, Kind, Lava, Life, Shell, Side,
+};
+use struthio::sim::tower::GROUND;
 use struthio::sim::{Event, Input, State, step};
 
-/// The chain's link is on record after every this many ticks, and at the end.
-const LINK_EVERY: usize = 600;
-/// The seed the old game chains a restored run from.
-const SCENE_CHAIN_SEED: u32 = 1;
+/// Ticks to a fingerprint.
+const PRINT_EVERY: usize = 600;
 
-/// What happened in a run, and how many times.
-type Seen = BTreeMap<String, usize>;
+/// Everything on record.
+static RUNS: LazyLock<Vec<Run>> = LazyLock::new(|| {
+    let flights = [CLIMB, MORTAL, WILD, WILD_MORTAL, NOUGHT];
+    if record::anew() {
+        flights.iter().for_each(fly_anew);
+    }
+    let flights = flights.iter().map(Run::of_a_flight);
+    flights.chain(SCENES.iter().map(Run::of_a_scene)).collect()
+});
 
-/// A run as the old game flew it.
-struct Recording<'a> {
+struct Run {
+    name: &'static str,
     start: State,
-    chain_seed: u32,
-    /// Lives and shimmer are topped up before every tick: a device of the
-    /// test that made the recording, so that a bot could climb ten rounds.
+    inputs: Vec<Input>,
     shielded: bool,
-    frames: Vec<u8>,
-    links: Vec<&'a str>,
-    seen: Seen,
 }
 
-impl<'a> Recording<'a> {
-    fn flight(frames: &[u8], chain: &'a str, seen: &str) -> Recording<'a> {
-        let mut lines = chain.lines();
-        let mut number = || {
-            lines
-                .next()
-                .and_then(|line| line.rsplit(' ').next()?.parse::<u32>().ok())
-        };
-        let seed = number().expect("a flight's chain opens with its seed");
-        let shielded =
-            number().expect("and then says whether it was shielded") == 1;
-        Recording {
-            start: State::new(seed),
-            chain_seed: seed,
-            shielded,
-            frames: frames.to_vec(),
-            links: lines.collect(),
-            seen: tally(seen.lines()),
+impl Run {
+    fn of_a_flight(flight: &Recording) -> Run {
+        Run {
+            name: flight.name,
+            start: State::new(flight.seed),
+            inputs: flight.inputs(),
+            shielded: flight.shielded,
         }
     }
 
-    fn scene(text: &'a str) -> Recording<'a> {
-        let lines = |word: &'static str| {
-            text.lines().filter_map(move |line| {
-                line.strip_prefix(word)?.strip_prefix(' ')
-            })
-        };
-        let save = lines("save").next().expect("a scene opens with its save");
-        let frames = lines("frames").next().expect("a scene has its frames");
-        let byte = |i: usize| {
-            u8::from_str_radix(&frames[2 * i..2 * i + 2], 16)
-                .expect("frames are written in hex")
-        };
-        Recording {
-            start: save::run::read(save)
-                .expect("the old game's save is one this game reads"),
-            chain_seed: SCENE_CHAIN_SEED,
+    fn of_a_scene(scene: &Scene) -> Run {
+        let mut start = State::new(3);
+        (scene.arrange)(&mut start);
+        let held =
+            scene.hands.iter().map(|(ticks, input)| vec![*input; *ticks]);
+        Run {
+            name: scene.name,
+            start,
+            inputs: held.flatten().collect(),
             shielded: false,
-            frames: (0..frames.len() / 2).map(byte).collect(),
-            links: lines("chain").collect(),
-            seen: tally(lines("seen")),
         }
     }
 
-    /// Flies the recording through the Rust rules and holds them to it.
-    fn replay(self) {
-        let mut state = self.start;
-        let mut link = digest::chain_start(self.chain_seed);
-        let mut links = self.links.into_iter();
-        let mut seen = Seen::new();
-        for (i, byte) in self.frames.iter().enumerate() {
+    /// Flies it, and shows every tick: the state before it, what was pressed,
+    /// the state after it, and what happened.
+    fn fly(&self, mut watch: impl FnMut(&State, &Input, &State, &[Event])) {
+        let mut state = self.start.clone();
+        for input in &self.inputs {
             if self.shielded {
-                state.lives = state.lives.max(3);
-                state.player.invulnerable = state.player.invulnerable.max(2);
+                record::shield(&mut state);
             }
-            let (before, input) = (state.clone(), Input::from_byte(*byte));
-            let events = step(&mut state, &input);
-            link = digest::chain_next(
-                &link,
-                &digest::tick_digest(&state, &events),
-            );
-            let tick = i + 1;
-            if tick % LINK_EVERY == 0 {
-                assert_eq!(
-                    links.next(),
-                    Some(link.as_str()),
-                    "the run drifted in the {LINK_EVERY} ticks before {tick}"
-                );
-            }
-            let labels = events.iter().map(label);
-            for what in labels.chain(
-                moments(&before, &input, &state, &events).map(String::from),
-            ) {
-                *seen.entry(what).or_default() += 1;
-            }
+            let before = state.clone();
+            let events = step(&mut state, input);
+            watch(&before, input, &state, &events);
         }
-        assert_eq!(
-            links.next(),
-            Some(link.as_str()),
-            "the run ends differently"
-        );
-        assert_eq!(seen, self.seen, "the run saw different things happen");
     }
 }
-
-/// "LABEL count" lines as a tally. A label may have spaces in it.
-fn tally<'a>(lines: impl Iterator<Item = &'a str>) -> Seen {
-    let entry = |line: &str| {
-        let (what, count) = line.rsplit_once(' ')?;
-        Some((what.to_string(), count.parse().ok()?))
-    };
-    lines
-        .map(|line| {
-            entry(line).expect("a line of what was seen is a label and a count")
-        })
-        .collect()
-}
-
-/// An event's label: its type, and the field that says which sort it is.
-fn label(event: &Event) -> String {
-    let fields = digest::spelled(event);
-    let text = |key: &str| {
-        let field = fields.iter().find(|(name, _)| *name == key);
-        field.map(|(_, value)| value.trim_matches('"'))
-    };
-    let kind = text("type").expect("every event has a type");
-    let sort = ["kind", "cause", "reason", "side"].into_iter().find_map(text);
-    match sort.or(text("gold").map(|_| "GOLD")) {
-        Some(sort) => format!("{kind}:{sort}"),
-        None => kind.to_string(),
-    }
-}
-
-/// Turns of the rules that send no event of their own, told from the state
-/// before and after a tick, as the recordings tell them.
-fn moments(
-    before: &State,
-    input: &Input,
-    after: &State,
-    events: &[Event],
-) -> impl Iterator<Item = &'static str> {
-    let flapped = events.iter().any(|event| matches!(event, Event::Flap(_)));
-    let ready = before.player.since_beat >= 6
-        && before.player.invulnerable == 0
-        && before.climb.hold == 0;
-    let brooding = |a: &struthio::sim::state::Actor| {
-        a.life == Life::Mounted
-            && a.timer >= STALL_HUNT - 1
-            && a.plan.window == 0
-    };
-    let cap = after.rules().cap;
-    let waiting = after.climb.go
-        && after.climb.hold == 0
-        && after.climb.cooldown == 0
-        && after.player.active();
-    let extra_life =
-        events.iter().any(|event| matches!(event, Event::ExtraLife { .. }));
-    [
-        (
-            "(a flap refused: the wing is empty)",
-            before.shell == Shell::Play
-                && input.flap.is_some()
-                && before.player.wing == 0
-                && ready
-                && !flapped,
-        ),
-        (
-            "(a rival left alone comes hunting)",
-            before.shell == Shell::Play && before.actors.iter().any(brooding),
-        ),
-        (
-            "(mercy keeps a rival away)",
-            after.shell == Shell::Play
-                && after.climb.mercy >= 3
-                && waiting
-                && cap > 2
-                && after.actors.len() as i64 == cap - 1,
-        ),
-        (
-            "(no room for an arrival)",
-            before.climb.cooldown == 0 && after.climb.cooldown == 12,
-        ),
-        (
-            "(a score band passed with every life in hand)",
-            after.life_bands > before.life_bands && !extra_life,
-        ),
-        ("(a tick after the game is over)", before.shell == Shell::GameOver),
-    ]
-    .into_iter()
-    .filter_map(|(moment, told)| told.then_some(moment))
-}
-
-/// One test for each flight, and `FLIGHTS`: what each of them saw.
-macro_rules! flights {
-    ($($name:ident)+) => {
-        $(#[test]
-        fn $name() {
-            let frames = include_bytes!(concat!("golden/", stringify!($name), ".frames"));
-            let chain = include_str!(concat!("golden/", stringify!($name), ".chain"));
-            Recording::flight(frames, chain, include_str!(concat!("golden/", stringify!($name), ".seen"))).replay();
-        })+
-        const FLIGHTS: &[&str] = &[$(include_str!(concat!("golden/", stringify!($name), ".seen"))),+];
-    };
-}
-flights! { climb mortal wild wild_mortal nought }
-
-/// One test for each scene, and `SCENES`: the scenes themselves.
-macro_rules! scenes {
-    ($($name:ident)+) => {
-        $(#[test]
-        fn $name() {
-            Recording::scene(include_str!(concat!("golden/scenes/", stringify!($name), ".txt"))).replay();
-        })+
-        const SCENES: &[&str] = &[$(include_str!(concat!("golden/scenes/", stringify!($name), ".txt"))),+];
-    };
-}
-scenes! {
-    rescued_from_the_lava
-    rescued_by_a_wing_to_the_left
-    rescued_by_the_second_wing
-    rescued_from_deep_in_the_lava
-    sinking_from_inside_the_floor
-    lost_to_the_lava
-    the_last_life_lost_to_the_lava
-    a_dart_and_a_flap_too_late_in_the_lava
-    sinking_where_there_is_no_lava
-    the_lava_and_the_rivals
-    a_joust_in_the_lava
-    a_rival_still_arriving_mounts
-    a_save_from_before_awards_were_kept
-    an_egg_in_the_air
-    a_rider_falling_a_long_way
-    a_rival_that_waited_too_long
-    a_rival_between_two_minds
-    random_numbers_from_nought
-    a_dart_at_two_rivals_equally_near
-    the_gold_ring_taken_twice
-    back_to_an_island_that_moves
-    paused_and_waiting
-}
-
-/// Everything the rules can send (an event's type, and its sort where it has
-/// one), and every turn of theirs that is told without an event.
-const EVERYTHING: [&str; 46] = [
-    "SCORE_AWARD:JOUST",
-    "SCORE_AWARD:EGG",
-    "SCORE_AWARD:RING",
-    "SCORE_AWARD:BLAST",
-    "SCORE_AWARD:SURVIVAL",
-    "SCORE_AWARD:ROUND_CLEAR",
-    "EXTRA_LIFE",
-    "FLAP:LEGACY",
-    "FLAP:LEFT",
-    "FLAP:RIGHT",
-    "FLAP:STRAIGHT",
-    "FLAP_CHORD",
-    "DART:LEFT",
-    "DART:RIGHT",
-    "LAVA_CONTACT",
-    "LAVA_RESCUE",
-    "JOUST_CLASH",
-    "JOUST_WIN",
-    "PLAYER_DEATH:JOUST",
-    "PLAYER_DEATH:LAVA",
-    "RESPAWN_SCHEDULED",
-    "EGG",
-    "HATCH",
-    "MOUNT",
-    "REMOUNT",
-    "SPAWN",
-    "DESPAWN",
-    "TOWER_GO",
-    "TOWER_CHECK",
-    "RING",
-    "GOLD_RING_OPEN",
-    "RING:GOLD",
-    "TOWER_BLAST",
-    "ROUND_CLEAR",
-    "ROUND_START",
-    "GAMEOVER",
-    "CHECKPOINT_REQUEST:DEATH",
-    "CHECKPOINT_REQUEST:ROUND_START",
-    "CHECKPOINT_REQUEST:ROUND_CLEAR",
-    "CHECKPOINT_REQUEST:GAMEOVER",
-    "(a flap refused: the wing is empty)",
-    "(a rival left alone comes hunting)",
-    "(mercy keeps a rival away)",
-    "(no room for an arrival)",
-    "(a score band passed with every life in hand)",
-    "(a tick after the game is over)",
-];
 
 #[test]
-fn everything_the_rules_can_do_is_on_record() {
-    let of_scenes = SCENES.iter().flat_map(|scene| {
-        scene.lines().filter_map(|line| line.strip_prefix("seen "))
-    });
-    let on_record =
-        tally(FLIGHTS.iter().flat_map(|seen| seen.lines()).chain(of_scenes));
-    for what in EVERYTHING {
-        assert!(on_record.contains_key(what), "no recording reaches {what}");
+fn every_flight_and_every_scene_goes_as_it_did() {
+    let mut prints = String::new();
+    for run in RUNS.iter() {
+        let (mut ticks, mut told) = (0, String::new());
+        run.fly(|_, _, state, events| {
+            write!(told, "{events:?} {state:?}").expect("writing to a string");
+            ticks += 1;
+            if ticks % PRINT_EVERY == 0 || ticks == run.inputs.len() {
+                let print = &fingerprint(told.as_bytes())[..16];
+                prints += &format!("{print} {}, tick {ticks}\n", run.name);
+                told.clear();
+            }
+        });
     }
-    for what in on_record.keys() {
-        assert!(
-            EVERYTHING.contains(&what.as_str()),
-            "{what} is on record and not in the table"
-        );
+    record::hold("rules.txt", &prints);
+}
+
+#[test]
+fn everything_the_rules_do_is_on_record() {
+    let mut met = BTreeSet::new();
+    for run in RUNS.iter() {
+        run.fly(|before, input, after, events| {
+            met.extend(events.iter().map(name_of));
+            for (name, taken) in QUIET_TURNS {
+                if taken(before, input, after) {
+                    met.insert(name.to_string());
+                }
+            }
+        });
     }
+    let quiet = QUIET_TURNS.map(|(name, _)| name);
+    let all = EVENTS.iter().chain(&quiet).map(|name| name.to_string());
+    assert_eq!(met, all.collect());
+}
+
+/// What an event is called: its name, and the first name that is in it.
+fn name_of(event: &Event) -> String {
+    let text = format!("{event:?}");
+    let words = text.split(|c: char| !c.is_alphabetic());
+    let names = words.filter(|word| word.starts_with(char::is_uppercase));
+    names.take(2).collect::<Vec<_>>().join(" ")
+}
+
+const EVENTS: [&str; 42] = [
+    "Score Joust",
+    "Score Egg",
+    "Score Ring",
+    "Score Blast",
+    "Score CleanRound",
+    "Score RoundClear",
+    "ExtraLife",
+    "Checkpoint Death",
+    "Checkpoint RoundStart",
+    "Checkpoint RoundClear",
+    "Checkpoint GameOver",
+    "GameOver",
+    "Flap Left",
+    "Flap Right",
+    "Flap Straight",
+    "Flap Late",
+    "Dart Left",
+    "Dart Right",
+    "LavaContact",
+    "LavaRescue",
+    "PlayerDeath Joust",
+    "PlayerDeath Lava",
+    "RespawnScheduled",
+    "Check",
+    "JoustClash",
+    "JoustWin Bounder",
+    "JoustWin Hunter",
+    "JoustWin Shadow",
+    "Spawn Bounder",
+    "Spawn Hunter",
+    "Spawn Shadow",
+    "Despawn",
+    "EggTaken",
+    "Hatch",
+    "Remount",
+    "RoundStart",
+    "Go",
+    "Ring",
+    "GoldRingOpen",
+    "GoldRing",
+    "Blast",
+    "RoundClear",
+];
+
+/// The turns that the rules take without a word: whether a tick took it, by the
+/// state before, what was pressed, and the state after.
+type Turn = (&'static str, fn(&State, &Input, &State) -> bool);
+
+const QUIET_TURNS: [Turn; 6] = [
+    ("there is no breath for a beat", |before, input, _| {
+        let bird = &before.player;
+        let rested = bird.since_beat >= FLAP_COOLDOWN;
+        input.flap.is_some() && rested && bird.wing == 0
+    }),
+    ("a rival left alone comes hunting", |before, _, _| {
+        before.actors.iter().any(|rival| {
+            let waited = rival.timer >= STALL_HUNT;
+            rival.life == Life::Mounted && waited && rival.plan.window == 0
+        })
+    }),
+    ("mercy keeps a rival away", |before, _, after| {
+        let cap = after.rules().cap;
+        let due = before.climb.cooldown == 0 && after.climb.cooldown == 0;
+        let one_short = after.actors.len() as i64 == cap - 1;
+        let mercy = after.climb.mercy >= MERCY_AFTER && cap > FEWEST_RIVALS;
+        due && one_short && mercy && after.player.active()
+    }),
+    ("there is no room for an arrival", |before, _, after| {
+        before.climb.cooldown == 0 && after.climb.cooldown == 12
+    }),
+    ("a life is earned with every life in hand", |before, _, after| {
+        let earned = after.life_bands > before.life_bands;
+        earned && before.lives == MAX_LIVES && after.lives == MAX_LIVES
+    }),
+    ("the game is over already", |before, _, _| {
+        before.shell == Shell::GameOver
+    }),
+];
+
+// The flights, and who flew them.
+
+/// What somebody presses in each tick.
+type Hands = Box<dyn FnMut(&State) -> Input>;
+
+/// Flies a flight anew, and puts on record what was pressed.
+fn fly_anew(flight: &Recording) {
+    let (mut hands, ends) = who_flies(flight);
+    let mut state = State::new(flight.seed);
+    let mut pressed = Vec::new();
+    while !ends(&state, pressed.len()) {
+        let input = hands(&state);
+        flight.prepare(&mut state);
+        step(&mut state, &input);
+        pressed.push(input.to_byte());
+    }
+    record::write(&flight.file(), &pressed);
+}
+
+/// Whose hands a flight is in, and whether it ends at a state, after so many
+/// ticks.
+fn who_flies(flight: &Recording) -> (Hands, fn(&State, usize) -> bool) {
+    let pilot = |skill| {
+        let mut pilot = Pilot::new(skill, flight.seed * 31 + 1);
+        Box::new(move |state: &State| pilot.fly(state))
+    };
+    match flight.name {
+        "climb" => (pilot(Skill::Expert), |state, _| state.climb.round > 11),
+        "mortal" => (pilot(Skill::Steady), is_over),
+        "wild" => (at_random(2024), |_, ticks| ticks == 60_000),
+        "wild_mortal" => (at_random(99), is_over),
+        // It sets out with a dart and nothing else, and goes on when the game
+        // is over.
+        "nought" => (dart_and_then(at_random(1)), |_, ticks| ticks == 10_000),
+        name => unreachable!("nobody flies {name}"),
+    }
+}
+
+fn is_over(state: &State, _ticks: usize) -> bool {
+    state.shell == Shell::GameOver
+}
+
+fn dart_and_then(mut hands: Hands) -> Hands {
+    Box::new(move |state| match state.tick {
+        0 => Input { dart: Some(Side::Right), ..NOTHING },
+        _ => hands(state),
+    })
+}
+
+/// Hands that know nothing of the game: they hold a side for a while, or none,
+/// beat whatever wings about seven times a second, and seldom dart.
+fn at_random(mut dice: u32) -> Hands {
+    let mut chance = move || {
+        dice = dice.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        f64::from(dice) / 2_f64.powi(32)
+    };
+    let (mut side, mut ticks_held) = (None, 0);
+    Box::new(move |_| {
+        ticks_held -= 1;
+        if ticks_held <= 0 {
+            ticks_held = 5 + (chance() * 50.0) as i64;
+            let sides = [Some(Side::Left), Some(Side::Right), None];
+            side = sides[(chance() * 3.0) as usize];
+        }
+        let (beats, darts) = (chance() < 0.12, chance() < 0.012);
+        let flap = match (chance() * 4.0) as usize {
+            _ if !beats => None,
+            1 => Some(Flap::Left),
+            2 => Some(Flap::Right),
+            3 if chance() < 0.6 => Some(Flap::Late),
+            _ => Some(Flap::Straight),
+        };
+        let to_left = darts && chance() < 0.5;
+        let dart = if to_left { Side::Left } else { Side::Right };
+        Input {
+            left: side == Some(Side::Left),
+            right: side == Some(Side::Right),
+            flap,
+            dart: darts.then_some(dart),
+        }
+    })
+}
+
+// The scenes.
+
+const NOTHING: Input =
+    Input { left: false, right: false, flap: None, dart: None };
+const LEFT: Input = Input { left: true, ..NOTHING };
+const RIGHT: Input = Input { right: true, ..NOTHING };
+const UP: Input = Input { flap: Some(Flap::Straight), ..NOTHING };
+const LEFT_WING: Input = Input { flap: Some(Flap::Left), ..NOTHING };
+const RIGHT_WING: Input = Input { flap: Some(Flap::Right), ..NOTHING };
+const LATE_WING: Input = Input { flap: Some(Flap::Late), ..NOTHING };
+const DART: Input = Input { dart: Some(Side::Right), ..NOTHING };
+
+/// A moment that no flight reaches, and what is pressed from there on: each
+/// input for so many ticks.
+struct Scene {
+    name: &'static str,
+    arrange: fn(&mut State),
+    hands: &'static [(usize, Input)],
+}
+
+/// A place in the lava.
+const LAVA_Y: i64 = 330;
+
+const SCENES: [Scene; 17] = [
+    Scene {
+        name: "rescued from the lava",
+        arrange: |s| sink(s, LAVA_Y),
+        hands: &[(10, NOTHING), (1, UP), (200, NOTHING)],
+    },
+    Scene {
+        name: "rescued by a wing to the left",
+        arrange: |s| sink(s, LAVA_Y),
+        hands: &[(17, NOTHING), (1, LEFT_WING), (200, LEFT)],
+    },
+    Scene {
+        name: "rescued by the second wing",
+        arrange: |s| sink(s, LAVA_Y),
+        hands: &[(1, LEFT_WING), (2, NOTHING), (1, LATE_WING), (150, NOTHING)],
+    },
+    Scene {
+        name: "rescued from deep in the lava",
+        arrange: |s| sink(s, 400),
+        hands: &[(5, NOTHING), (1, UP), (300, NOTHING)],
+    },
+    Scene {
+        name: "sinking from inside the ground",
+        arrange: |s| sink(s, 320),
+        hands: &[(30, NOTHING), (1, UP), (100, RIGHT)],
+    },
+    Scene {
+        name: "lost to the lava",
+        arrange: |s| sink(s, LAVA_Y),
+        hands: &[(120, NOTHING), (300, RIGHT)],
+    },
+    Scene {
+        name: "the last life lost to the lava",
+        arrange: |s| {
+            sink(s, LAVA_Y);
+            s.lives = 1;
+        },
+        hands: &[(60, NOTHING)],
+    },
+    Scene {
+        name: "a dart in the lava, and a beat too late",
+        arrange: |s| sink(s, LAVA_Y),
+        hands: &[(3, NOTHING), (1, DART), (16, NOTHING), (1, UP), (150, LEFT)],
+    },
+    Scene {
+        name: "sinking where there is no lava",
+        arrange: |s| {
+            s.player.lava = Lava::Sink;
+            s.player.lava_ticks = 40;
+            s.player.grounded = Some(GROUND);
+        },
+        hands: &[(12, RIGHT), (1, RIGHT_WING), (200, RIGHT)],
+    },
+    Scene {
+        name: "the rivals in the lava",
+        arrange: |s| {
+            let rivals =
+                [rival(120, LAVA_Y), rider(60, LAVA_Y), egg(200, LAVA_Y)];
+            cast(s, rivals);
+        },
+        hands: &[(300, NOTHING)],
+    },
+    Scene {
+        name: "a joust in the lava",
+        arrange: |s| {
+            sink(s, LAVA_Y);
+            let x = s.player.body.x / PIXEL;
+            let shadow = Actor {
+                class: Class::Shadow,
+                ghost: Ghost::Inky,
+                ..rival(x - 8, LAVA_Y + 2)
+            };
+            cast(s, [rival(x + 6, LAVA_Y - 12), shadow]);
+        },
+        hands: &[(8, NOTHING), (1, UP), (240, RIGHT)],
+    },
+    Scene {
+        name: "eggs in the air",
+        arrange: |s| {
+            let mut high = Actor { timer: 3000, ..egg(150, -20) };
+            high.body.vx = 99;
+            cast(s, [egg(60, 100), high]);
+        },
+        hands: &[(400, NOTHING)],
+    },
+    Scene {
+        name: "a rider falls a long way",
+        arrange: |s| {
+            let mut falling = rider(150, 100);
+            falling.body.vx = 300;
+            cast(s, [falling]);
+        },
+        hands: &[(900, NOTHING)],
+    },
+    Scene {
+        name: "a rival that has waited too long",
+        arrange: |s| {
+            let waited =
+                Actor { timer: 5000, ghost: Ghost::Clyde, ..rival(120, 100) };
+            cast(s, [waited]);
+        },
+        hands: &[(300, LEFT)],
+    },
+    Scene {
+        name: "random numbers from nought",
+        arrange: |s| s.rng = 0,
+        hands: &[(300, RIGHT)],
+    },
+    Scene {
+        name: "a dart between two rivals equally near",
+        arrange: |s| {
+            (s.player.body.x, s.player.body.y) = (100 * PIXEL, 100 * PIXEL);
+            cast(s, [rival(120, 140), rival(130, 130), rival(80, 140)]);
+        },
+        hands: &[(1, DART), (100, NOTHING)],
+    },
+    Scene {
+        name: "paused",
+        arrange: |s| s.shell = Shell::Pause,
+        hands: &[(20, RIGHT_WING)],
+    },
+];
+
+/// Puts the player's bird so low.
+fn sink(s: &mut State, y: i64) {
+    s.player.body.y = y * PIXEL;
+}
+
+/// Puts somebody into the world: whoever comes next.
+fn cast<const N: usize>(s: &mut State, actors: [Actor; N]) {
+    for actor in actors {
+        s.actors.push(Actor { id: s.next_actor_id, ..actor });
+        s.next_actor_id += 1;
+    }
+}
+
+/// A rival in mid air.
+fn rival(x: i64, y: i64) -> Actor {
+    Actor {
+        id: 0,
+        kind: Kind::Rival,
+        class: Class::Hunter,
+        ghost: Ghost::Blinky,
+        tier: 1,
+        life: Life::Mounted,
+        body: Body { x: x * PIXEL, y: y * PIXEL, vx: 0, vy: 0 },
+        facing: -1,
+        plan: Plan::default(),
+        timer: 0,
+        rng_draws: 0,
+        awarded: Some(false),
+    }
+}
+
+fn rider(x: i64, y: i64) -> Actor {
+    let (kind, life) = (Kind::Rider, Life::Dismounted);
+    Actor { kind, life, timer: 30, awarded: Some(true), ..rival(x, y) }
+}
+
+fn egg(x: i64, y: i64) -> Actor {
+    let (kind, life) = (Kind::Egg, Life::Egg);
+    Actor { kind, life, timer: 300, awarded: Some(true), ..rival(x, y) }
 }

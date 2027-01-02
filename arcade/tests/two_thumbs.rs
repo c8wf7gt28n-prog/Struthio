@@ -52,17 +52,19 @@ impl Flight {
     }
 
     /// One thumb comes down, and the other `lag` ticks later. They lift as far
-    /// apart, the other way round. True if from the second thumb on the bird
-    /// neither drifts nor turns, for half a second.
+    /// apart, the other way round, or in the last tick before the one that is
+    /// left would steer. True if from the second thumb on the bird neither
+    /// drifts nor turns, for half a second.
     fn press_both(&mut self, first: Side, lag: u32) -> bool {
         self.thumb(first, Phase::Down);
         (0..lag).for_each(|_| drop(self.tick()));
         self.thumb(first.other(), Phase::Down);
+        let apart = lag.min(Grace::GIVEN.lift_ticks);
         (0..30).all(|tick| {
             if tick == 6 {
                 self.thumb(first.other(), Phase::Up);
             }
-            if tick == 6 + lag {
+            if tick == 6 + apart {
                 self.thumb(first, Phase::Up);
             }
             self.tick();

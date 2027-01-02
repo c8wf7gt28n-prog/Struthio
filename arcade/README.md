@@ -123,7 +123,7 @@ You start with 11 Joust Marks (lives), the maximum.
     art                      the paintings, built into the game
     assets                   what the page itself loads: the music, the icons
     ../docs                  the page and all it needs once more, for GitHub Pages
-    tests                    tests/golden holds what version 1.9.0 did, and this game is held to it
+    tests                    tests/golden holds what the game did when it was put on record
     app                      the game as an app; app/src/lib.rs says what each module is
     examples                 pictures, sounds and timings of single parts
     tools                    build, serve, measure

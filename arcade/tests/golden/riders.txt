@@ -1,0 +1,8 @@
+d718cab2e62a2701 climb, steady
+ca75d1e98de6de6c climb, ragged
+dd8e01fe6b235a69 mortal, steady
+b36f0e6e8d297a11 mortal, ragged
+da01ea7e722d502b wild, steady
+cb22cc289baaa043 wild, ragged
+c5ffcb1e32661997 wild_mortal, steady
+1b9b8b0a678a009c wild_mortal, ragged

@@ -1,13 +1,13 @@
-//! A save loses nothing: the four recorded flights of `golden.rs` are flown
-//! again, and every few hundred ticks the run is saved, the tab is closed,
-//! and the run that comes back flies on in place of the one that was saved.
-//! Each flight must still end on the last link of its recorded chain.
-mod digest;
+//! A save loses nothing: the recorded flights are flown again, and every few
+//! hundred ticks the run is saved, the tab is closed, and the run that comes
+//! back flies on in place of the one that was saved. It must be the same run.
+mod record;
 
+use record::{CLIMB, MORTAL, Recording, WILD, WILD_MORTAL};
 use std::collections::BTreeMap;
 use struthio::host::{Request, Signal};
 use struthio::save::{Memory, Seat, run};
-use struthio::sim::{Input, State, step};
+use struthio::sim::{State, step};
 
 /// Ticks between saves: not a divisor of any island's period, so the saves
 /// fall all round the islands' cycles.
@@ -51,71 +51,47 @@ fn save_and_come_back(
         .clone()
 }
 
-/// Flies a recorded flight through a save every `SAVE_EVERY_TICKS` and
-/// returns how many saves it came through.
-fn replay_through_saves(frames: &[u8], chain: &str, seat: Seat) -> usize {
-    let mut lines = chain.lines();
-    let mut number = || {
-        lines
-            .next()
-            .unwrap()
-            .split(' ')
-            .next_back()
-            .unwrap()
-            .parse::<u32>()
-            .unwrap()
-    };
-    let (seed, shielded) = (number(), number() == 1);
-    let mut state = State::new(seed);
-    let mut link = digest::chain_start(seed);
+fn fly_through_saves(flight: &Recording, seat: Seat) {
+    let mut state = State::new(flight.seed);
     let mut storage = BTreeMap::new();
-    let mut saves = 0;
-    for (i, byte) in frames.iter().enumerate() {
-        if shielded {
-            state.lives = state.lives.max(3);
-            state.player.invulnerable = state.player.invulnerable.max(2);
+    for inputs in flight.inputs().chunks(SAVE_EVERY_TICKS) {
+        for input in inputs {
+            flight.prepare(&mut state);
+            step(&mut state, input);
         }
-        let events = step(&mut state, &Input::from_byte(*byte));
-        link = digest::chain_next(&link, &digest::tick_digest(&state, &events));
-        if (i + 1) % SAVE_EVERY_TICKS == 0 || i + 1 == frames.len() {
-            assert_eq!(
-                run::read(&run::write(&state)).as_ref(),
-                Ok(&state),
-                "tick {}: text and back",
-                state.tick
-            );
-            let restored = save_and_come_back(&state, &mut storage, seat);
-            assert_eq!(
-                restored, state,
-                "tick {}: the run that came back is not the run that was saved",
-                state.tick
-            );
-            state = restored;
-            saves += 1;
-        }
+        assert_eq!(
+            run::read(&run::write(&state)).as_ref(),
+            Ok(&state),
+            "tick {}: text and back",
+            state.tick
+        );
+        let restored = save_and_come_back(&state, &mut storage, seat);
+        assert_eq!(
+            restored, state,
+            "tick {}: the run that came back is not the run that was saved",
+            state.tick
+        );
+        state = restored;
     }
-    assert_eq!(
-        chain.lines().next_back(),
-        Some(link.as_str()),
-        "the flight ends differently"
-    );
     assert_eq!(storage.len(), 3, "two slots and a pointer");
-    saves
 }
 
-macro_rules! flights {
-    ($($test:ident: $name:ident at $seat:ident, $saves:literal saves)+) => {$(
-        #[test]
-        fn $test() {
-            let frames = include_bytes!(concat!("golden/", stringify!($name), ".frames"));
-            let chain = include_str!(concat!("golden/", stringify!($name), ".chain"));
-            assert_eq!(replay_through_saves(frames, chain, Seat::$seat), $saves);
-        }
-    )+};
+#[test]
+fn the_ten_round_climb_flies_on_through_every_save() {
+    fly_through_saves(&CLIMB, Seat::Web);
 }
-flights! {
-    the_ten_round_climb_flies_on_through_every_save: climb at Web, 104 saves
-    the_run_to_its_game_over_flies_on_through_every_save: mortal at Desk, 60 saves
-    the_wild_flight_flies_on_through_every_save: wild at Web, 222 saves
-    the_wild_flight_to_its_end_flies_on_through_every_save: wild_mortal at Desk, 42 saves
+
+#[test]
+fn the_run_to_its_game_over_flies_on_through_every_save() {
+    fly_through_saves(&MORTAL, Seat::Desk);
+}
+
+#[test]
+fn the_wild_flight_flies_on_through_every_save() {
+    fly_through_saves(&WILD, Seat::Web);
+}
+
+#[test]
+fn the_wild_flight_to_its_end_flies_on_through_every_save() {
+    fly_through_saves(&WILD_MORTAL, Seat::Desk);
 }

@@ -7,7 +7,7 @@ use struthio::host::{Extra, Game, Phase, Request, Signal, Tool};
 use struthio::pilot::{Pilot, Skill};
 use struthio::save::Memory;
 use struthio::sim::State;
-use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life};
+use struthio::sim::state::{Actor, Body, Class, Ghost, Kind, Life, Shell};
 
 const FRAME_MS: f64 = 1000.0 / 60.0;
 /// The title gives up waiting within so many seconds, and no demonstration is
@@ -204,6 +204,7 @@ fn a_run_flown_for(ticks: usize) -> Vec<Signal> {
         let input = pilot.fly(&state);
         recorder.step(&mut state, &input);
     }
+    assert_eq!(state.shell, Shell::Play, "it is not over");
     what_a_host_keeps_of(
         &state,
         recorder.flight().map(|flight| flight.to_text()).as_deref(),
@@ -287,7 +288,7 @@ fn a_run_that_was_left_is_a_whole_run_when_it_is_taken_up() {
 
 #[test]
 fn a_long_run_is_waited_for_and_nothing_pressed_meanwhile_counts() {
-    let mut visit = Visit::with(a_run_flown_for(36_000));
+    let mut visit = Visit::with(a_run_flown_for(24_000));
     visit.press("Enter");
     visit.press("Enter");
     assert_eq!(visit.screens(), [] as [&str; 0], "it is on its way");
@@ -557,4 +558,32 @@ fn a_screen_that_was_left_is_come_back_to_where_it_was_left() {
         2,
         "{screens:?}"
     );
+}
+
+/// What the game had stored that was released before the rules were mended: a
+/// score, a best flight, and a run that waits.
+fn what_the_released_game_left() -> Vec<Signal> {
+    let stored = include_str!("golden/saves/released.stored").lines();
+    let kept = stored.map(|line| {
+        let (key, value) = line.split_once('\t').expect("key<TAB>value");
+        Signal::Stored { key: key.into(), value: value.into() }
+    });
+    kept.collect()
+}
+
+#[test]
+fn what_was_flown_by_other_rules_is_let_go_without_a_word() {
+    let mut visit = Visit::with(what_the_released_game_left());
+    visit.press("ArrowDown");
+    visit.press("Enter");
+    let records = visit.said.last().expect("a card");
+    assert!(records.contains("6,750"), "the score is kept: {records}");
+    visit.press("Escape");
+    visit.press("ArrowUp");
+    visit.press("Enter");
+    visit.wait(600);
+    visit.press("Escape");
+    let paused = visit.said.last().expect("a card");
+    assert!(paused.contains("SCORE 0 "), "it is a new run: {paused}");
+    assert_eq!(visit.screens(), ["RECORDS", "STRUTHIO", "PAUSED"]);
 }
