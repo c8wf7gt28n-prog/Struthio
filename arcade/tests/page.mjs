@@ -8,10 +8,10 @@
 // picture beside a phone's camera, that it plays by touch and by key and is
 // heard, that what it stores is still there after a reload and is not undone
 // by another tab, that a photograph of a run can be kept, that all this works
-// inside another page too, that it plays on without a network, and that a
-// browser too old for it, or a game that has stopped, says so in words; and
-// that docs, which GitHub Pages can serve, holds the same page. It needs
-// Playwright and its Chromium.
+// inside another page too, that it plays on without a network and without a
+// host, and that a browser too old for it, or a game that has stopped, says so
+// in words; and that docs, which GitHub Pages can serve, holds the same page.
+// It needs Playwright and its Chromium.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -275,6 +275,19 @@ try {
       for (const path of ['/', '/?desk']) await open(page, path);
       const music = await page.evaluate(() => fetch('./assets/audio/tarmac-at-midnight-loop.mp3').then((reply) => reply.ok));
       assert.ok(music);
+    }),
+
+    visit('the copy is played if the host has no page any more, or only the beginning of one', PHONE, async (page, context) => {
+      await open(page, '/');
+      await page.waitForFunction(() => navigator.serviceWorker.controller);
+      const [worker] = context.serviceWorkers();
+      for (const reply of [
+        () => new Response('Nothing here.', { status: 404 }),
+        () => new Response(new ReadableStream({ pull: (rest) => rest.error('The line is cut.') })),
+      ]) {
+        await worker.evaluate(`self.fetch = async () => (${reply})()`);
+        for (const path of ['/', '/?desk', '/index.html']) await open(page, path);
+      }
     }),
 
     visit('the licences go with the page, and are there without a network too', DESKTOP, async (page, context) => {
