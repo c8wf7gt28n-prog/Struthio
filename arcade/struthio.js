@@ -504,6 +504,7 @@ const music = {
   loading: null,
   source: null,
   startedAt: 0,
+  end: null,
   tone: null,
   level: null,
 };
@@ -522,11 +523,15 @@ function glideTheMusic() {
   const hertz = MUFFLED_HERTZ * (BRIGHT_HERTZ / MUFFLED_HERTZ) ** brightness;
   music.level.gain.setTargetAtTime(playing ? gain : 0, now, glide);
   music.tone.frequency.setTargetAtTime(hertz, now, glide);
+  clearTimeout(music.end);
   if (playing && !music.source) startTheMusic();
-  if (!playing && music.source) {
-    music.source.stop(now + glide * 4); // when 2 % of it are left
-    music.source = null;
-  }
+  if (!playing) music.end = setTimeout(endTheMusic, glide * 7000);
+}
+
+/** When a thousandth of it is left, and it was not wanted again meanwhile. */
+function endTheMusic() {
+  music.source?.stop();
+  music.source = null;
 }
 
 async function startTheMusic() {

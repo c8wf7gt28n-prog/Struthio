@@ -193,6 +193,28 @@ try {
       await page.waitForFunction(() => window.sounds.size > 0);
     }),
 
+    visit('a run begun while the music of the last one fades goes on with it', DESKTOP, async (page) => {
+      const press = async (...keys) => {
+        for (const key of keys) await page.keyboard.press(key, { delay: 30 });
+      };
+      await open(page, '/');
+      await press('Enter'); // START
+      await page.waitForFunction(() => [...window.sounds].some(({ loop }) => loop));
+      await press('Escape');
+      await announced(page, 'PAUSED');
+      await page.evaluate(() => { window.before = [...window.sounds]; });
+      await press('ArrowUp', 'Enter'); // END RUN
+      await announced(page, 'GAME OVER');
+      await page.waitForTimeout(600);
+      await press('ArrowDown', 'ArrowRight', 'Enter'); // TITLE
+      await announced(page, 'STRUTHIO');
+      await press('Enter'); // START
+      await page.waitForTimeout(1500);
+      const areOld = await page.evaluate(() =>
+        [...window.sounds].filter(({ loop }) => loop).map((music) => window.before.includes(music)));
+      assert.deepEqual(areOld, [true]);
+    }),
+
     visit('the music begins as bright as it was recorded', DESKTOP, async (page) => {
       await page.addInitScript(() => {
         window.BiquadFilterNode = class extends BiquadFilterNode {
