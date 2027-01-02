@@ -10,9 +10,10 @@
 //! The wings are the left and right arrows (or A and D), the two wing pads
 //! under the thumbs, and a controller's stick or d-pad. Two wings pressed
 //! together are one hard, straight-up flap; so is the spot between them, Up, W,
-//! Space, Enter, or a controller's face buttons, bumpers and triggers. When two
-//! presses are one beat is told in `thumbs.rs`. A downward flick on a wing pad
-//! is a dart, and so is Down, S, or a stick or d-pad pushed down.
+//! Space, Enter, a stick or d-pad pushed up, or a controller's face buttons,
+//! bumpers and triggers. When two presses are one beat is told in `thumbs.rs`.
+//! A downward flick on a wing pad is a dart, and so is Down, S, or a stick or
+//! d-pad pushed down.
 //!
 //! What the arcade does with it:
 //!
@@ -155,8 +156,8 @@ pub struct Controls {
     fingers: BTreeMap<u32, Finger>,
     pads: Pads,
     pads_said: Reading,
-    /// Everything that holds wings down now, and the wings it holds. A
-    /// controller's flap button beats both and holds neither, so that the
+    /// Everything that holds wings down now, and the wings it holds. Up and the
+    /// flap buttons of a controller beat both and hold neither, so that the
     /// stick goes on steering.
     holders: Vec<(Holder, Wings)>,
     moves: Vec<Move>,

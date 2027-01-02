@@ -217,7 +217,7 @@ impl Controls {
         if pressed.right {
             self.hold(Holder::Stick(Side::Right), Wings::One(Side::Right));
         }
-        if pressed.flap {
+        if pressed.up || pressed.flap {
             self.press(Wings::Both);
         }
         if pressed.down {
@@ -248,6 +248,7 @@ impl Controls {
 mod tests {
     use super::*;
     use crate::input::Bird;
+    use crate::sim::state::Flap;
 
     const RESTING: [f32; 2] = [0.0, 0.0];
 
@@ -420,6 +421,25 @@ mod tests {
             assert_eq!(controls.tick(BIRD).dart, Some(dart), "{down:?}");
             controls.pads_say(down);
             assert_eq!(controls.tick(BIRD).dart, None, "once for each press");
+        }
+    }
+
+    #[test]
+    fn up_beats_both_wings_as_a_flap_button_does_and_holds_neither() {
+        let held = Reading { left: true, ..resting() };
+        for pressed in [
+            Reading { up: true, ..held },
+            Reading { flap: true, ..held },
+            Reading { up: true, flap: true, ..held },
+        ] {
+            let mut controls = flying();
+            controls.pads_say(held);
+            assert_eq!(controls.tick(BIRD).flap, Some(Flap::Left));
+            controls.pads_say(pressed);
+            let input = controls.tick(BIRD);
+            assert_eq!(input.flap, Some(Flap::Straight), "{pressed:?}");
+            assert!(input.left, "the stick goes on steering");
+            assert_eq!(controls.tick(BIRD).flap, None, "it is one beat");
         }
     }
 
