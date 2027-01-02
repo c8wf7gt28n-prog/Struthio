@@ -219,11 +219,10 @@ impl Arcade {
     fn draw_deck(&self, frame: &mut Surface, cabinet: &Cabinet, menu_up: bool) {
         let layout = &cabinet.layout;
         let choosing = self.screen == Screen::Settings;
-        // On a frame with no deck a card has the wings' place, unless it is
-        // choosing how they look.
-        let in_the_world = self.behind_the_card() == Behind::World
-            && (layout.has_deck() || !menu_up);
-        if !cabinet.touched() || !(in_the_world || choosing) {
+        let in_the_world = self.behind_the_card() == Behind::World;
+        // On a frame with no deck a card has the wings' place.
+        let room = layout.has_deck() || !menu_up;
+        if !(cabinet.touched() && room && (in_the_world || choosing)) {
             return;
         }
         let (held, darting) = match &self.demo {

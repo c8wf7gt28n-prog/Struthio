@@ -419,6 +419,21 @@ fn a_card_left_alone_is_drawn_twenty_times_a_second_on_every_screen() {
 }
 
 #[test]
+fn on_its_side_a_phone_shows_the_settings_without_wings_behind_them() {
+    let mut visit = Visit::with(Vec::new());
+    visit.game.signal(Signal::Room { width: 844.0, height: 390.0 });
+    visit.press_each(&TO_THE_SETTINGS);
+    let before = visit.picture();
+    visit.tap(LEFT_WING);
+    assert_eq!(visit.screens(), ["SETTINGS"]);
+    let after = visit.picture();
+    // The rows between the card's last choice and the note at its foot.
+    for row in 1_110..1_200 {
+        assert!(before.row(row) == after.row(row), "a wing is in row {row}");
+    }
+}
+
+#[test]
 fn turning_the_phone_pauses_the_run() {
     let mut visit = Visit::with(Vec::new());
     visit.press("Enter");
