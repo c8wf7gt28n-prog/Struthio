@@ -9,9 +9,9 @@
 // heard, that what it stores is still there after a reload and is not undone
 // by another tab, that a photograph of a run can be kept, that all this works
 // inside another page too, that it plays on without a network and without a
-// host, and that a browser too old for it, or a game that has stopped, says so
-// in words; and that docs, which GitHub Pages can serve, holds the same page.
-// It needs Playwright and its Chromium.
+// host, and that a browser too old for it, a script that does not come, or a
+// game that has stopped, is told of in words; and that docs, which GitHub Pages
+// can serve, holds the same page. It needs Playwright and its Chromium.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -42,8 +42,8 @@ const canTurn = () => {
 
 let visits = 0;
 
-/** A visit to the game with `check`, which fails if the page has said anything on its console. */
-async function visit(name, device, check) {
+/** A visit to the game with `check`, which fails if the page has said anything on its console but `words`. */
+async function visit(name, device, check, words = []) {
   while (visits === VISITS_AT_ONCE) await new Promise((done) => setTimeout(done, 100));
   visits += 1;
   const context = await browser.newContext(device);
@@ -53,7 +53,7 @@ async function visit(name, device, check) {
   page.on('console', (message) => said.push(message.text()));
   page.on('pageerror', (error) => said.push(String(error)));
   await check(page, context);
-  assert.deepEqual(said, [], `${name}: the console is quiet`);
+  assert.deepEqual(said, words, `${name}: what the console says`);
   await context.close();
   visits -= 1;
   console.log(`ok  ${name}`);
@@ -318,9 +318,23 @@ try {
     visit('a browser too old to play is told so, and offered another try', DESKTOP, async (page) => {
       await page.addInitScript(() => { WebAssembly.validate = () => false; });
       await page.goto(address);
-      await page.locator('#trouble-again').waitFor();
+      await page.locator('#trouble button').waitFor();
       assert.match(await page.locator('#trouble-words').textContent(), /too old/);
     }),
+
+    visit('a page whose script does not come, or is not understood, says so, and a finger tries again', PHONE, async (page) => {
+      for (const reply of [
+        (route) => route.abort(),
+        (route) => route.fulfill({ contentType: 'text/javascript', body: 'words of ten years later' }),
+      ]) {
+        await page.route('**/struthio.js*', reply, { times: 1 });
+        await page.goto(address);
+        await page.locator('#trouble button').waitFor();
+        assert.match(await page.locator('#trouble-words').textContent(), /could not be fetched.+too old/s);
+      }
+      await page.locator('#trouble button').tap();
+      await announced(page, 'STRUTHIO');
+    }, ['Failed to load resource: net::ERR_FAILED']),
 
     visit('a game that has stopped goes on saying why, and a finger tries again', PHONE, async (page) => {
       await page.addInitScript(() => {
@@ -338,11 +352,11 @@ try {
       ]) {
         await open(page, '/');
         await page.evaluate(stop);
-        await page.locator('#trouble-again').waitFor();
+        await page.locator('#trouble button').waitFor();
         await page.evaluate(() => window.turn('hidden'));
         await page.waitForTimeout(100);
         assert.match(await page.locator('#trouble-words').textContent(), /capacity overflow/);
-        await page.locator('#trouble-again').tap();
+        await page.locator('#trouble button').tap();
         await page.waitForFunction(() => !window.stopNow);
       }
       await announced(page, 'STRUTHIO');
