@@ -248,21 +248,23 @@ const UNWANTED = [
  */
 const ALLOWS_SOUND = ['keydown', 'pointerdown', 'pointerup', 'touchend'];
 
+/** Called off once the game has stopped: then this is a page like any other. */
+const listening = new AbortController();
+
 function listen(game) {
+  // What is not passive can keep the browser from what it would do itself.
+  const options = { passive: false, signal: listening.signal };
+  const hear = (kind, act) => addEventListener(kind, act, options);
   const prevent = (event) => event.preventDefault();
-  for (const kind of PHASES) addEventListener(kind, tellThePointer);
-  for (const kind of UNWANTED) {
-    addEventListener(kind, prevent, { passive: false });
-  }
-  for (const kind of ALLOWS_SOUND) addEventListener(kind, wakeTheSound);
-  addEventListener('keydown', pressAKey);
-  addEventListener('keyup', (event) => tell.key(false, false, event.code));
-  addEventListener('resize', tellTheRoom);
-  addEventListener('blur', () => tell.focus(false));
-  addEventListener('focus', () => tell.focus(true));
-  addEventListener('gamepaddisconnected', (event) =>
-    tell.padGone(event.gamepad.index),
-  );
+  for (const kind of PHASES) hear(kind, tellThePointer);
+  for (const kind of UNWANTED) hear(kind, prevent);
+  for (const kind of ALLOWS_SOUND) hear(kind, wakeTheSound);
+  hear('keydown', pressAKey);
+  hear('keyup', (event) => tell.key(false, false, event.code));
+  hear('resize', tellTheRoom);
+  hear('blur', () => tell.focus(false));
+  hear('focus', () => tell.focus(true));
+  hear('gamepaddisconnected', (event) => tell.padGone(event.gamepad.index));
   const comesOrGoes = guarded(game, () => comeOrGo(game));
   document.addEventListener('visibilitychange', comesOrGoes);
 }
@@ -604,9 +606,13 @@ function goOnAbove(picture) {
 
 // ---- when something goes wrong --------------------------------------------
 
-/** Never a blank page: whatever stops the game is said in words. */
+/**
+ * Never a blank page: whatever stops the game is said in words. And what has
+ * stopped is not asked again: it would only stop once more, with other words.
+ */
 function guarded(game, step) {
   return (given) => {
+    if (listening.signal.aborted) return;
     try {
       step(given);
     } catch (error) {
@@ -625,7 +631,10 @@ function lastWords(game) {
   return new TextDecoder().decode(words);
 }
 
+/** While the page listens, no finger and no key can press TRY AGAIN. */
 function stopWith(trouble) {
+  listening.abort();
+  sound.context?.close();
   byId('trouble-words').textContent = trouble;
   byId('trouble').hidden = false;
   byId('waking').hidden = true;

@@ -8,9 +8,9 @@
 // picture beside a phone's camera, that it plays by touch and by key and is
 // heard, that what it stores is still there after a reload, that a
 // photograph of a run can be kept, that all this works inside another page too,
-// that it plays on without a network, and that a browser too old for it says so
-// in words; and that docs, which GitHub Pages can serve, holds the same page. It
-// needs Playwright and its Chromium.
+// that it plays on without a network, and that a browser too old for it, or a
+// game that has stopped, says so in words; and that docs, which GitHub Pages can
+// serve, holds the same page. It needs Playwright and its Chromium.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -212,6 +212,36 @@ try {
       await page.goto(address);
       await page.locator('#trouble-again').waitFor();
       assert.match(await page.locator('#trouble-words').textContent(), /too old/);
+    }),
+
+    visit('a game that has stopped goes on saying why, and a finger tries again', PHONE, async (page) => {
+      await page.addInitScript(() => {
+        // Once `stopNow` is set, the game is asked for more room than there is.
+        const { instantiate } = WebAssembly;
+        WebAssembly.instantiate = async (code) => {
+          const game = (await instantiate(code)).instance.exports;
+          const struthio_inbox = (length) => game.struthio_inbox(window.stopNow ? -1 : length);
+          return { instance: { exports: { ...game, struthio_inbox } } };
+        };
+        window.turnAway = () => {
+          Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+      });
+      for (const stop of [
+        () => { window.stopNow = true; }, // in the next frame
+        () => { window.stopNow = true; window.turnAway(); }, // before it
+      ]) {
+        await open(page, '/');
+        await page.evaluate(stop);
+        await page.locator('#trouble-again').waitFor();
+        await page.evaluate(() => window.turnAway());
+        await page.waitForTimeout(100);
+        assert.match(await page.locator('#trouble-words').textContent(), /capacity overflow/);
+        await page.locator('#trouble-again').tap();
+        await page.waitForFunction(() => !window.stopNow);
+      }
+      await announced(page, 'STRUTHIO');
     }),
   ]);
 } finally {
