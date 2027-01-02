@@ -16,10 +16,10 @@
 //! 1662). The browser's own figures come from `tools/perf/run.mjs`.
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
-use struthio::art::islands::{Islands, glow_gain};
+use struthio::art::islands::{GlowRun, Islands, add_light, glow_gain};
 use struthio::art::riders::{self, Livery, Pose, Riders};
 use struthio::game::Struthio;
-use struthio::gfx::colour::{BLACK, lit, of_255, rgba, scaled};
+use struthio::gfx::colour::{BLACK, of_255, rgba};
 use struthio::gfx::{Rect, Stamp, Surface, soft_light};
 use struthio::host::{FRAME_WIDTH, Game, Signal};
 use struthio::save::Plumage;
@@ -339,6 +339,9 @@ fn ways<'a>(picture: &'a Surface, playfield: Rect) -> Vec<Layer<'a>> {
             frame.stamp(picture, (playfield.x, playfield.y), how)
         }
     };
+    let rows = picture.rows().enumerate();
+    let glow: Vec<GlowRun> =
+        rows.map(|(y, row)| GlowRun { x: 0, y, light: row.to_vec() }).collect();
     vec![
         layer("stamp, replacing", stamp(Stamp::REPLACE)),
         layer("stamp, replacing, mirrored", stamp(Stamp::REPLACE.mirrored())),
@@ -355,7 +358,8 @@ fn ways<'a>(picture: &'a Surface, playfield: Rect) -> Vec<Layer<'a>> {
             stamp(Stamp::LIGHT.tinted(0x40D6E8, 255)),
         ),
         layer("an island's glow, row by row", move |frame| {
-            add_light(frame, picture, playfield)
+            let corner = (playfield.x, playfield.y);
+            add_light(frame, &glow, corner, |_| 200);
         }),
         layer("fill, solid", move |frame| frame.fill(playfield, BLACK)),
         layer("fill, translucent", move |frame| {
@@ -363,18 +367,6 @@ fn ways<'a>(picture: &'a Surface, playfield: Rect) -> Vec<Layer<'a>> {
         }),
         layer("shade", move |frame| frame.shade(playfield, INK, BLACK)),
     ]
-}
-
-/// The loop that lights an island's gold, as `view::world` writes it, over
-/// every row of the playfield.
-fn add_light(frame: &mut Surface, light: &Surface, playfield: Rect) {
-    for (y, light) in light.rows().enumerate() {
-        let row = &mut frame.row_mut(playfield.y as usize + y)
-            [playfield.x as usize..playfield.right() as usize];
-        for (under, light) in row.iter_mut().zip(light) {
-            *under = lit(*under, scaled(*light, 200));
-        }
-    }
 }
 
 /// A run after `ticks` ticks with no hand on the controls: the rivals have
@@ -398,12 +390,12 @@ impl Clock {
     /// The next vantage, a tick after the last, seen from `view`.
     fn vantage(&self, view: View, calm: bool) -> Vantage {
         self.ticks.set(self.ticks.get() + 1);
-        let seconds = f64::from(self.ticks.get()) / 60.0;
-        let beat = 1.0 - (seconds * 2.0).fract() as f32;
+        let ticks = f64::from(self.ticks.get());
+        let beat = 1.0 - (ticks / 30.0).fract() as f32;
         Vantage {
             climb: view.altitude(),
-            seconds,
-            moon_turn: (seconds / 40.0).fract() as f32,
+            ticks,
+            moon_turn: (ticks / 2400.0).fract() as f32,
             beat,
             calm,
         }
@@ -454,24 +446,7 @@ fn draw_islands(
             if glow == Glow::Unlit {
                 continue;
             }
-            for run in &art.glow {
-                let lights = Rect::new(
-                    left + run.x as i32,
-                    top + run.y as i32,
-                    run.light.len() as i32,
-                    1,
-                )
-                .intersection(shown);
-                if lights.is_empty() {
-                    continue;
-                }
-                let from = (lights.x - left - run.x as i32) as usize;
-                let row = &mut frame.row_mut(lights.y as usize)
-                    [lights.x as usize..lights.right() as usize];
-                for (under, light) in row.iter_mut().zip(&run.light[from..]) {
-                    *under = lit(*under, scaled(*light, gain));
-                }
-            }
+            add_light(frame, &art.glow, (left, top), |_| gain);
         }
     }
 }

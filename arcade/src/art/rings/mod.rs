@@ -26,15 +26,14 @@
 //! A ring at rest is drawn exactly as it was painted: its band is 72 frame
 //! pixels across, its halo 96, and its sparks are painted at the sizes they
 //! are shown. Only in the 22 ticks of an arrival or a burst do pictures grow
-//! and shrink, and then `Placed::onto` is not the size of the picture and
-//! the picture is stretched to fit, as the old game stretched it.
+//! and shrink, and then `Placed::onto` is not the size of the picture, and the
+//! picture is stretched to fit.
 use super::{Placed, in_turn};
 use crate::gfx::{Rect, Surface};
 use fire::{BAND_ACROSS, Flame, HALO_ACROSS};
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 
 mod fire;
-mod paint;
 
 /// The two colourings of a ring.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -49,14 +48,15 @@ pub enum RingKind {
 pub struct Rings {
     cyan: Ring,
     gold: Ring,
+    /// The band of a ring of the round that cannot be taken yet, dark and
+    /// still. The gold ring is not there until it can be.
+    pub locked: Surface,
 }
 
 /// The pictures of one ring.
 pub struct Ring {
     /// The band at each step of its turn.
     pub bands: [Surface; BAND_STEPS],
-    /// The band of a ring that cannot be taken yet, dark and still.
-    pub locked: Surface,
     /// The halo, from its faintest to its brightest.
     pub halos: [Surface; 4],
     /// The shockwave, as it fades.
@@ -72,17 +72,17 @@ pub struct Ring {
 /// The band turns through this many pictures, and then is where it began:
 /// its eight segments have each moved on to the next one's place.
 pub const BAND_STEPS: usize = 10;
-/// The shockwave is painted this many pixels across and stretched to the size
-/// it has reached: twice as fine as the old game painted it, since it is shown
-/// at up to 276.
+/// The shockwave is painted this many pixels across, and stretched to the size
+/// that it has reached: 276 at most.
 const SHOCK_ACROSS: usize = 192;
 
 impl Rings {
     /// Paints every picture. It takes a few hundredths of a second.
     pub fn load() -> Rings {
         Rings {
-            cyan: Ring::paint(&fire::CYAN, &fire::LOCKED_CYAN),
-            gold: Ring::paint(&fire::GOLD, &fire::LOCKED_GOLD),
+            cyan: Ring::paint(&fire::CYAN),
+            gold: Ring::paint(&fire::GOLD),
+            locked: fire::paint_band(&fire::LOCKED, 0),
         }
     }
 
@@ -99,9 +99,6 @@ impl Rings {
 pub const RING_INTRO_TICKS: i64 = 22;
 /// A ring that is taken bursts for this many ticks.
 pub const RING_BURST_TICKS: i64 = 22;
-/// The six rings of a round do not turn in step: each is drawn with its tick
-/// this many ticks ahead of the ring before it.
-pub const RING_STAGGER_TICKS: i64 = 9;
 
 /// The band holds each step of its turn for this many ticks.
 const BAND_HELD: i64 = 3;
@@ -109,10 +106,11 @@ const BAND_HELD: i64 = 3;
 /// pictures, and holds each for so many ticks.
 const BREATH: [usize; 8] = [0, 1, 2, 3, 3, 2, 1, 0];
 const BREATH_HELD: i64 = 8;
-/// Three sparks go round a ring at rest: how far each is ahead of the first, in
-/// radians on its way and in ticks at its twinkling.
+/// Three sparks go round a ring at rest, a third of the way apart, and a third
+/// of their twinkling: how far each is ahead of the first, in radians and in
+/// ticks.
 const IN_ORBIT: [(f64, i64); 3] =
-    [(0.0, 0), (TAU / 3.0, 8), (2.0 * TAU / 3.0, 16)];
+    [(0.0, 0), (TAU / 3.0, 5), (2.0 * TAU / 3.0, 11)];
 /// They go this many frame pixels from its centre, and this many radians
 /// further in each tick.
 const ORBIT_RADIUS: f64 = 43.5;
@@ -132,15 +130,14 @@ const SWELL_PER_TICK: f64 = 9.6;
 const SECOND_BEHIND: i64 = 3;
 
 impl Ring {
-    fn paint(live: &Flame, locked: &Flame) -> Ring {
-        let spark = |(across, reach)| fire::paint_spark(live, across, reach);
+    fn paint(flame: &Flame) -> Ring {
+        let spark = |(across, reach)| fire::paint_spark(flame, across, reach);
         Ring {
-            bands: std::array::from_fn(|step| fire::paint_band(live, step)),
-            locked: fire::paint_band(locked, 0),
+            bands: std::array::from_fn(|step| fire::paint_band(flame, step)),
             halos: [0.34, 0.48, 0.62, 0.78]
-                .map(|strength| fire::paint_halo(live, strength)),
+                .map(|strength| fire::paint_halo(flame, strength)),
             shocks: [1.0, 0.72, 0.46, 0.22].map(|strength| {
-                fire::paint_shock(live, SHOCK_ACROSS, strength)
+                fire::paint_shock(flame, SHOCK_ACROSS, strength)
             }),
             orbiting: [(12, 3.2), (17, 5.2), (21, 7.2)].map(spark),
             arriving: [(15, 7.2), (15, 5.2), (15, 3.2)].map(spark),
@@ -150,12 +147,12 @@ impl Ring {
 
     /// A ring that is there to be taken, first picture to last.
     ///
-    /// `centre` is its centre in frame pixels. `tick` is the clock it turns,
-    /// breathes and twinkles to (see `RING_STAGGER_TICKS`). `age` is how many
-    /// ticks ago its arrival began: through the first `RING_INTRO_TICKS` it
-    /// springs open inside a closing shockwave, and at any other age,
-    /// before or after, it is at rest. The six rings of a round arrive
-    /// together when the round begins, the gold ring when it opens.
+    /// Its centre is given in frame pixels. `tick` is the clock that it turns,
+    /// breathes and twinkles to. `age` is how many ticks ago its arrival began:
+    /// through the first `RING_INTRO_TICKS` it springs open inside a closing
+    /// shockwave, and at any other age, before or after, it is at rest. The six
+    /// rings of a round arrive together when the round begins, the gold ring
+    /// when it opens.
     pub fn live(
         &self,
         (x, y): (i32, i32),
@@ -240,7 +237,7 @@ impl Ring {
         let gone = slowing(age, RING_BURST_TICKS);
         let shock = once_through(&self.shocks, RING_BURST_TICKS, age);
         drawn.push(sized(shock, between(90.0, 276.0, gone), centre));
-        if age > SECOND_BEHIND {
+        if age >= SECOND_BEHIND {
             let age = age - SECOND_BEHIND;
             let ticks = RING_BURST_TICKS - SECOND_BEHIND;
             let shock = once_through(&self.shocks[1..], ticks, age);
@@ -298,4 +295,38 @@ fn spring(along: f64) -> f64 {
     const OVERSHOOT: f64 = 1.9;
     let back = along - 1.0;
     1.0 + (OVERSHOOT + 1.0) * back.powi(3) + OVERSHOOT * back.powi(2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn the_second_wave_of_a_taken_ring_opens_a_little_behind_the_first() {
+        let rings = Rings::load();
+        for age in 0..RING_BURST_TICKS {
+            let taken = rings.gold.burst((0, 0), age);
+            let waves = taken
+                .iter()
+                .filter(|placed| placed.picture.width() == SHOCK_ACROSS)
+                .count();
+            let opened = if age < SECOND_BEHIND { 1 } else { 2 };
+            assert_eq!(waves, opened, "{age} ticks after it was taken");
+        }
+    }
+
+    #[test]
+    fn the_sparks_around_a_ring_twinkle_one_after_another() {
+        let rings = Rings::load();
+        for tick in 0..100 {
+            let at_rest = rings.cyan.live((0, 0), tick, RING_INTRO_TICKS);
+            let sizes: BTreeSet<i32> = at_rest
+                .iter()
+                .map(|placed| placed.onto.w)
+                .filter(|across| *across < BAND_ACROSS as i32)
+                .collect();
+            assert!(sizes.len() > 1, "all three are alike at tick {tick}");
+        }
+    }
 }

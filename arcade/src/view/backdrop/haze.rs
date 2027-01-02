@@ -148,7 +148,8 @@ fn smear(
 mod tests {
     use super::*;
 
-    const BLACK: Graded = Graded { old: [0; 3], colour: [0; 3], alpha: 255 };
+    const BLACK: Graded =
+        Graded { painted: [0; 3], colour: [0; 3], alpha: 255 };
     /// Well below the horizon, where there are no clouds.
     const ROW: usize = PLATE_ROWS - 300;
 

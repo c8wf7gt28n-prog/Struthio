@@ -7,7 +7,7 @@
 use super::Picture;
 use super::collage::Collage;
 use super::pieces::{
-    ANKLE, GRIP, GROUND, HIP, KNEE, MIDDLE, NAPE, Part, Pieces, SEAT, SHOULDER,
+    ANKLE, GROUND, HIP, KNEE, MIDDLE, NAPE, Part, Pieces, SEAT, SHOULDER,
     THROAT,
 };
 use super::posture::{Leg, Partway, Posture, Reach, Wing};
@@ -36,7 +36,6 @@ pub fn strike(pieces: &Pieces, posture: &Posture, scale: f32) -> Picture {
     let neck = Affine::turned(NAPE, posture.neck).then(body);
     let head = Affine::turned(THROAT, posture.head).then(neck);
     let rider = Affine::turned(SEAT, posture.lean).then(body);
-    let lance = Affine::turned(GRIP, posture.lance).then(rider);
     let hung = |part: Part, turn: f32, bone: Affine| {
         (part, part.piece().turned(turn).then(bone))
     };
@@ -68,7 +67,7 @@ pub fn strike(pieces: &Pieces, posture: &Posture, scale: f32) -> Picture {
         shank,
         thigh,
         hung(Part::Knight, 0.0, rider),
-        hung(Part::Lance, 0.0, lance),
+        hung(Part::Lance, posture.lance, rider),
         hung(Part::Hands, 0.0, rider),
         spread(near_wing, SHOULDER, body),
     ] {

@@ -33,14 +33,14 @@
 //! let mut backdrop = Backdrop::load();
 //! // A tall phone: the playfield starts under a HUD 120 rows deep, and there is room for thumbs beneath it.
 //! let mut frame = Surface::new(WIDTH, 120 + PLAYFIELD_ROWS + 300);
-//! let halfway = Vantage { climb: 0.5, seconds: 12.0, ..Vantage::default() };
+//! let halfway = Vantage { climb: 0.5, ticks: 720.0, ..Vantage::default() };
 //! backdrop.draw(&mut frame, 120, &halfway);
 //! assert!(frame.pixels().iter().all(|pixel| pixel >> 24 == 255), "it is night from edge to edge");
 //! ```
 use super::camera::{ACROSS, DOWN, SCREEN};
 use crate::art::decode;
 use crate::gfx::Surface;
-use crate::sim::rules::{PIXEL, TICKS_PER_SECOND, WORLD_WIDTH};
+use crate::sim::rules::{PIXEL, WORLD_WIDTH};
 
 mod clouds;
 mod falling;
@@ -57,7 +57,7 @@ pub(crate) mod waves;
 
 pub use moon::moon_turn_after_tick;
 
-use grade::{NEAR, REAR, grade};
+use grade::{NEAR_LIGHT, REAR_LIGHT, grade};
 use moon::Moon;
 use night::Night;
 use pillars::Pillars;
@@ -81,9 +81,9 @@ pub struct Vantage {
     /// How far up the tower the camera is: 0 at the grid floor, 1 at the
     /// moon. It is `View::altitude()`.
     pub climb: f64,
-    /// How long the backdrop has been alive, in seconds. Everything that
-    /// moves keeps time by it.
-    pub seconds: f64,
+    /// How long the backdrop has been alive, in ticks and parts of one.
+    /// Everything that moves keeps time by it.
+    pub ticks: f64,
     /// How far the moon has turned, in turns. The music hurries it: carry
     /// it from tick to tick with `moon_turn_after_tick`.
     pub moon_turn: f32,
@@ -97,7 +97,7 @@ pub struct Vantage {
 /// What everything alive in the night moves by.
 #[derive(Clone, Copy)]
 struct Now {
-    /// How long the backdrop has been alive, in ticks and parts of one.
+    /// How long the backdrop has been alive.
     ticks: f64,
     /// The music's beat, 0 to 1.
     beat: f32,
@@ -124,7 +124,7 @@ impl Rear {
         let mut painting =
             decode(include_bytes!("../../../art/background-rear.webp"));
         let moon = Moon::lift(&mut painting);
-        let mut plate = grade(&painting, &REAR);
+        let mut plate = grade(&painting, REAR_LIGHT);
         let stars = Stars::new(&plate);
         haze::lay_over(&mut plate);
         Rear { night: Night::new(&plate), stars, moon }
@@ -134,7 +134,7 @@ impl Rear {
     pub fn with_pillars(self) -> Backdrop {
         let painting =
             decode(include_bytes!("../../../art/background-near.webp"));
-        let plate = grade(&painting, &NEAR);
+        let plate = grade(&painting, NEAR_LIGHT);
         Backdrop { rear: self, pillars: Pillars::new(&plate) }
     }
 }
@@ -163,7 +163,7 @@ impl Backdrop {
             vantage.climb.clamp(0.0, 1.0)
         };
         let now = (!vantage.calm).then(|| Now {
-            ticks: vantage.seconds * TICKS_PER_SECOND as f64,
+            ticks: vantage.ticks,
             beat: vantage.beat.clamp(0.0, 1.0),
         });
 
@@ -216,13 +216,13 @@ mod tests {
     fn vantages() -> impl Iterator<Item = Vantage> {
         let climbs =
             [0.0, 0.0004, 0.13, 0.25, 0.5, 0.7, 0.75, 0.9, 0.9996, 1.0];
-        let times = [0.0, 0.4, 3.1, 7.6, 61.0, 4000.5];
+        let times = [0.0, 24.0, 186.0, 456.0, 3660.0, 240_030.0];
         climbs.into_iter().zip(times.into_iter().cycle()).map(
-            |(climb, seconds)| Vantage {
+            |(climb, ticks)| Vantage {
                 climb,
-                seconds,
-                moon_turn: seconds as f32 / 50.0,
-                beat: (seconds as f32).fract(),
+                ticks,
+                moon_turn: ticks as f32 / 3000.0,
+                beat: (ticks as f32 / 60.0).fract(),
                 calm: false,
             },
         )
@@ -281,11 +281,11 @@ mod tests {
             drawn(&Vantage { climb: f64::NAN, ..Vantage::default() }),
             summit
         );
-        for seconds in [f64::NAN, f64::INFINITY, -1e300, 1e300, -5.0] {
+        for ticks in [f64::NAN, f64::INFINITY, -1e300, 1e300, -300.0] {
             for beat in [f32::NAN, f32::INFINITY, -2.0, 7.0] {
                 let frame = drawn(&Vantage {
                     climb: 0.9,
-                    seconds,
+                    ticks,
                     moon_turn: beat,
                     beat,
                     calm: false,
@@ -342,20 +342,20 @@ mod tests {
         assert_ne!(floor, drawn(&Vantage { climb: 0.5, ..Vantage::default() }));
         assert_ne!(
             floor,
-            drawn(&Vantage { seconds: 0.5, ..Vantage::default() })
+            drawn(&Vantage { ticks: 30.0, ..Vantage::default() })
         );
     }
 
     #[test]
     fn with_motion_reduced_the_clock_changes_nothing_but_the_moon() {
-        let still = |seconds: f64| {
+        let still = |ticks: f64| {
             drawn(&Vantage {
                 climb: 0.3,
-                seconds,
+                ticks,
                 calm: true,
                 ..Vantage::default()
             })
         };
-        assert_eq!(still(0.0), still(33.3), "and that keeps its own time");
+        assert_eq!(still(0.0), still(2000.0), "and that keeps its own time");
     }
 }

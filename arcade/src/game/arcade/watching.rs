@@ -135,8 +135,10 @@ impl Arcade {
             // There is nothing to be seen yet.
             self.curtain = CURTAIN_SHUT;
         } else if !darkroom.exposed() {
-            for ring in darkroom.expose(hurried) {
-                self.director.chime(ring);
+            let rings = darkroom.expose(hurried);
+            // All that are left, in one blow, would be a clang and no chord.
+            if !hurried {
+                rings.into_iter().for_each(|ring| self.director.chime(ring));
             }
             if darkroom.exposed() {
                 self.director.moment(Moment::Shutter);

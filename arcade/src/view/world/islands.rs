@@ -1,7 +1,7 @@
 //! The islands, and the light that moves in them.
 use super::*;
-use crate::art::islands::{GlowRun, glow_gain, heat};
-use crate::gfx::colour::{lit, of_255};
+use crate::art::islands::{add_light, glow_gain, heat};
+use crate::gfx::colour::of_255;
 
 impl World {
     pub(super) fn draw_islands(
@@ -26,32 +26,6 @@ impl World {
                     add_light(frame, &art.lava, corner, |x| heat[x]);
                 }
             }
-        }
-    }
-}
-
-/// Adds the light of a picture whose corner is at a place on the frame: of each
-/// of its columns the `share` that it is to have, of 255.
-fn add_light(
-    frame: &mut Surface,
-    glow: &[GlowRun],
-    (left, top): (i32, i32),
-    share: impl Fn(usize) -> u32,
-) {
-    for run in glow {
-        let (x, y) = (left + run.x as i32, top + run.y as i32);
-        let area = Rect::new(x, y, run.light.len() as i32, 1);
-        let seen = area.intersection(frame.bounds());
-        if seen.is_empty() {
-            continue;
-        }
-        // What is beyond the left edge is passed over; at the right edge the
-        // row comes to its end.
-        let hidden = (seen.x - x) as usize;
-        let row = &mut frame.row_mut(y as usize)[seen.x as usize..];
-        let lights = row.iter_mut().zip(&run.light[hidden..]);
-        for ((under, light), column) in lights.zip(run.x + hidden..) {
-            *under = lit(*under, scaled(*light, share(column)));
         }
     }
 }

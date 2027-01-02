@@ -31,10 +31,6 @@ const INK: Pixel = rgb(0x04060F);
 /// that is nearly level or upright better than sixteen on a grid.
 const LOOKS: [[u8; 2]; 8] =
     [[1, 7], [3, 13], [5, 3], [7, 9], [9, 15], [11, 5], [13, 11], [15, 1]];
-/// A row of pixels is followed so far past either edge of a piece, since what a
-/// pixel looks at lies beside its corner. It is enough for a piece at its own
-/// size: a wing seen from its edge loses a faint pixel here and there.
-const SPARE: f32 = 2.0;
 
 impl Collage<'_> {
     /// A picture with room for a bird in any posture, with `scale` of its
@@ -91,15 +87,15 @@ impl Collage<'_> {
         let looks = LOOKS.map(|look| {
             back.way(look.map(|at| f32::from(at) / 16.0)).map(fixed)
         });
+        // A row of pixels is followed as far past the edges of the piece as a
+        // pixel looks from its corner.
+        let reach =
+            |axis: usize| back.right[axis].abs() + back.down[axis].abs();
+        let (past, below) = (reach(0), reach(1) + most);
         for y in area.y..area.bottom() {
             let start = back.of([area.x as f32, y as f32]);
-            let across = crossing(start[0], back.right[0], -SPARE, w + SPARE);
-            let down = crossing(
-                start[1],
-                back.right[1],
-                -most - SPARE,
-                h + most + SPARE,
-            );
+            let across = crossing(start[0], back.right[0], -past, w + past);
+            let down = crossing(start[1], back.right[1], -below, h + below);
             let from = across.start.max(down.start).clamp(0, area.w);
             let to = across.end.min(down.end).clamp(from, area.w);
             let mut at = moved(start, back.right, from as f32).map(fixed);
@@ -226,6 +222,28 @@ mod tests {
             crossing(90.0, 1.0, 0.0, 20.0).end <= 0,
             "what lies behind is not looked for"
         );
+    }
+
+    #[test]
+    fn a_piece_seen_from_its_very_edge_keeps_its_paint() {
+        const WIDE: usize = 40;
+        let board = || Surface::filled(WIDE, WIDE, rgb(0xFFFFFF));
+        let pieces: Pieces = std::array::from_fn(|_| board());
+        let (flat, painted) = (0.05, (WIDE * WIDE) as f32 * 0.05);
+        for degrees in 0..180 {
+            let on_edge =
+                Affine { right: [1.0, 0.0], down: [0.0, flat], corner: GROUND };
+            let turned = on_edge.then(Affine::turned(GROUND, degrees as f32));
+            let mut collage = Collage::new(&pieces, 1.0);
+            collage.lay((Part::Wing, turned), 0);
+            let paint = collage.picture.pixels().iter().map(|at| alpha(*at));
+            let seen = paint.sum::<u32>() as f32 / 255.0;
+            // Eight looks are a little wrong about an edge that slants.
+            assert!(
+                (seen - painted).abs() < 0.12 * painted,
+                "{seen} pixels of {painted} at {degrees} degrees"
+            );
+        }
     }
 
     #[test]

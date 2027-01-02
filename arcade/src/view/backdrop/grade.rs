@@ -1,11 +1,7 @@
-//! The grade: how a painted plate becomes the colours the game shows. All of
-//! it happens once, when the plates load, in linear light.
-//!
-//! Every point is graded twice. The old game hung its plates far back, dimmed
-//! and greyed and hazed over, and chose by the colours that left which stars
-//! twinkle and which vines glint: those colours are still worked out, and
-//! nobody sees them. What is seen is the painting nearly as bright as it was
-//! painted, in the mood of its height on the tower.
+//! The grade: how a painted plate becomes the colours the game shows. It loses
+//! some of its light, the more the further back it hangs, and takes on the mood
+//! of its height on the tower. All of it happens once, when the plates load, in
+//! linear light.
 use super::journey::mood_at;
 use super::{MOST_ROWS_BELOW, WIDTH};
 use crate::art::look;
@@ -22,36 +18,10 @@ pub(super) fn between(from: Light, to: Light, share: f32) -> Light {
     from_fn(|channel| from[channel] + (to[channel] - from[channel]) * share)
 }
 
-/// How far back a plate hangs.
-pub(super) struct Depth {
-    /// What is left of the plate's light.
-    light: f32,
-    /// What was left of it in the old game, how far its colours fell towards
-    /// grey there, and how much was mixed in of the air in front of it.
-    old_light: f32,
-    old_grey: f32,
-    old_haze: f32,
-    /// The colour of that air, in linear light.
-    haze: Light,
-}
-
-/// The rear plate: the sky, the moon, the city and the grid floor.
-pub(super) const REAR: Depth = Depth {
-    light: 0.6,
-    old_light: 0.52,
-    old_grey: 0.36,
-    old_haze: 0.10,
-    haze: [0.010, 0.016, 0.034],
-};
-
-/// The near plate: the pillars either side of the tower.
-pub(super) const NEAR: Depth = Depth {
-    light: 0.7,
-    old_light: 0.80,
-    old_grey: 0.18,
-    old_haze: 0.05,
-    haze: [0.006, 0.010, 0.022],
-};
+/// What is left of the light of the rear plate (the sky, the moon, the city and
+/// the grid floor), and of the near one (the pillars either side of the tower).
+pub(super) const REAR_LIGHT: f32 = 0.6;
+pub(super) const NEAR_LIGHT: f32 = 0.7;
 
 /// Paint this solid, of 255, is stone: the night does not show through it.
 const STONE: u8 = 240;
@@ -59,8 +29,8 @@ const STONE: u8 = 240;
 /// One point of a plate, graded.
 #[derive(Clone, Copy)]
 pub(super) struct Graded {
-    /// The colour the old game showed, by which what moves is chosen.
-    pub old: [u8; 3],
+    /// The colour it was painted in, by which what moves is chosen.
+    pub painted: [u8; 3],
     /// The colour that is drawn.
     pub colour: [u8; 3],
     /// How much of the point is there, as the picture file holds it.
@@ -68,15 +38,14 @@ pub(super) struct Graded {
 }
 
 impl Graded {
-    /// The brightest channel of the old colour, 0 to 1.
-    pub fn peak(&self) -> f32 {
-        let [red, green, blue] = self.old;
-        f32::from(red.max(green).max(blue)) / 255.0
+    /// Red, green and blue as they were painted, each 0 to 1.
+    pub fn as_painted(&self) -> [f32; 3] {
+        self.painted.map(|channel| f32::from(channel) / 255.0)
     }
 
-    /// The old colour, each channel 0 to 1.
-    pub fn old_unit(&self) -> Light {
-        self.old.map(|channel| f32::from(channel) / 255.0)
+    /// The brightest of them.
+    pub fn peak(&self) -> f32 {
+        self.as_painted().into_iter().fold(0.0, f32::max)
     }
 
     /// What is drawn here.
@@ -112,7 +81,7 @@ pub(super) fn cut_out(
 /// the tower: the first is the summit, and the last the grid floor. Beneath
 /// that the plate goes on with the same row over and over, for as far as a
 /// frame may show, and sinks into the dark.
-pub(super) fn grade(painting: &Surface, depth: &Depth) -> Vec<Graded> {
+pub(super) fn grade(painting: &Surface, light: f32) -> Vec<Graded> {
     let curve = Curve::new();
     let last = painting.height() - 1;
     let beneath = repeat_n(painting.row(last), MOST_ROWS_BELOW);
@@ -123,37 +92,19 @@ pub(super) fn grade(painting: &Surface, depth: &Depth) -> Vec<Graded> {
         // Most points are painted like the one beside them, or not at all.
         for alike in row.chunk_by(|a, b| a == b) {
             let [red, green, blue, alpha] = straight(alike[0]);
-            let painted = [red, green, blue].map(|byte| curve.light_of(byte));
-            let old = depth.of_old(painted);
-            // Air shows where the plate does, so a pillar's edge keeps its own
-            // colour.
-            let shown = mood.colour(painted.map(|light| light * depth.light));
-            let point = Graded {
-                old: old.map(|light| curve.byte_of(light)),
-                colour: look::shown_bytes(
-                    shown.map(|light| curve.byte_of(light)),
-                ),
-                alpha,
-            };
+            let painted = [red, green, blue];
+            let shown =
+                mood.colour(painted.map(|byte| light * curve.light_of(byte)));
+            let colour =
+                look::shown_bytes(shown.map(|light| curve.byte_of(light)));
+            let point = Graded { painted, colour, alpha };
             plate.extend(repeat_n(point, alike.len()));
         }
     }
     plate
 }
 
-impl Depth {
-    /// Painted light as the old game showed it.
-    fn of_old(&self, light: Light) -> Light {
-        let dimmed = light.map(|channel| channel * self.old_light);
-        let [red, green, blue] = dimmed;
-        // How bright a colour looks, which is mostly how green it is.
-        let grey = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-        let greyed = between(dimmed, [grey; 3], self.old_grey);
-        between(greyed, self.haze, self.old_haze)
-    }
-}
-
-/// The sRGB curve both ways, as tables: the old game's own, step for step.
+/// The sRGB curve both ways, as tables.
 struct Curve {
     to_linear: [f32; 256],
     from_linear: Vec<u8>,
@@ -211,31 +162,11 @@ mod tests {
         }
     }
 
-    fn graded(colour: [u8; 3], depth: &Depth) -> Graded {
-        let [red, green, blue] = colour;
-        grade(&Surface::filled(1, 2, opaque(red, green, blue)), depth)[0]
-    }
-
     #[test]
-    fn what_moves_is_chosen_by_the_colours_the_old_game_showed() {
-        let old = |colour: [u8; 3], depth: &Depth| graded(colour, depth).old;
-        assert_eq!(old([255, 128, 0], &REAR), [162, 100, 72]);
-        assert_eq!(old([0, 0, 0], &REAR), [3, 5, 11]);
-        assert_eq!(old([12, 200, 255], &REAR), [82, 139, 167]);
-        assert_eq!(old([255, 128, 0], &NEAR), [214, 119, 64]);
-        assert_eq!(old([0, 0, 0], &NEAR), [1, 2, 4]);
-        assert_eq!(old([12, 200, 255], &NEAR), [74, 175, 217]);
-    }
-
-    #[test]
-    fn a_plate_is_shown_brighter_and_more_vivid_than_the_old_game_showed_it() {
-        for depth in [&REAR, &NEAR] {
-            let Graded { old, colour, .. } = graded([12, 200, 255], depth);
-            let vivid = |[red, _, blue]: [u8; 3]| blue - red;
-            assert!(
-                colour[2] > old[2] && vivid(colour) > vivid(old),
-                "{old:?} was {colour:?}"
-            );
-        }
+    fn the_further_back_a_plate_hangs_the_darker_it_is() {
+        let painting = Surface::filled(1, 2, opaque(12, 200, 120));
+        let [rear, near] = [REAR_LIGHT, NEAR_LIGHT]
+            .map(|light| grade(&painting, light)[0].colour);
+        assert!(rear[1] < near[1] && rear[2] < near[2], "{rear:?}, {near:?}");
     }
 }

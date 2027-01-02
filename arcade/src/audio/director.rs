@@ -198,7 +198,7 @@ impl Director {
             Moment::Title => self.enter(Occasion::Title),
             Moment::RunStart => self.enter(Occasion::Run),
             Moment::Replay => self.enter(Occasion::Replay),
-            Moment::GameOver => self.music.occasion = Occasion::Over,
+            Moment::GameOver => self.enter(Occasion::Over),
             Moment::Pause => self.music.paused = true,
             // A run that an earlier visit left is heard here for the first
             // time.
@@ -514,6 +514,22 @@ mod tests {
     }
 
     #[test]
+    fn rings_that_come_into_the_photograph_together_are_a_chord() {
+        let mut director = directing_a_run();
+        director.music_at(FIRST_BEAT_MS + 30.0);
+        for ring in [[0.1, 0.2], [0.5, 0.5], [0.9, 0.7]] {
+            director.chime(ring);
+        }
+        director.clock(5000.0 + 90.0);
+        director.music_at(FIRST_BEAT_MS + 120.0);
+        let chord = pitches(&director.requests());
+        assert!(
+            chord.len() == 3 && chord.is_sorted_by(|low, high| low < high),
+            "{chord:?}"
+        );
+    }
+
+    #[test]
     fn without_music_a_ring_chimes_at_once() {
         let mut director = directing_a_run();
         director.chime([0.5, 0.5]);
@@ -547,6 +563,31 @@ mod tests {
         director.clock(5000.0 + 12.0 * FRAME_MS);
         director.music_at(FIRST_BEAT_MS + 500.0);
         assert_eq!(played(&director.requests()), [Sound::GameOver]);
+    }
+
+    #[test]
+    fn a_run_ended_from_the_pause_card_sounds_like_any_that_is_over() {
+        let [fallen, given_up] = [false, true].map(|paused| {
+            let mut director = directing_a_run();
+            if paused {
+                director.moment(Moment::Pause);
+            }
+            director.moment(Moment::GameOver);
+            last_mix(&mut director)
+        });
+        assert_eq!(given_up, fallen);
+    }
+
+    #[test]
+    fn a_record_is_told_with_the_end_of_its_run() {
+        let mut director = directing_a_run();
+        director.music_at(FIRST_BEAT_MS + 300.0);
+        director.moment(Moment::GameOver);
+        director.moment(Moment::Record);
+        director.clock(5000.0 + 12.0 * FRAME_MS);
+        director.music_at(FIRST_BEAT_MS + 500.0);
+        let endings = [Sound::GameOver, Sound::Record];
+        assert_eq!(played(&director.requests()), endings);
     }
 
     #[test]

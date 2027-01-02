@@ -1,7 +1,6 @@
 //! The rings there to be taken, each in its light, and those just taken, flying
 //! apart.
 use super::*;
-use crate::art::rings::RING_STAGGER_TICKS;
 use crate::view::camera::column;
 
 /// The light around a ring...
@@ -12,6 +11,10 @@ pub(super) const RING_LIGHT_REACH: usize = 104;
 /// ...and how bright it is, of 255: at rest, and what a beat adds.
 const RING_LIGHT: f32 = 100.0;
 const RING_LIGHT_ON_THE_BEAT: f32 = 90.0;
+
+/// The six rings of a round do not turn in step: each is drawn with its tick
+/// this many ticks ahead of the ring before it.
+const STAGGER_TICKS: i64 = 9;
 
 /// A ring just taken, flying apart.
 pub(super) struct Burst {
@@ -48,7 +51,7 @@ impl World {
         };
         for (order, &at) in (0..).zip(state.rules().rings) {
             if state.climb.ring_mask >> order & 1 == 0 {
-                let clock = state.tick + RING_STAGGER_TICKS * order;
+                let clock = state.tick + STAGGER_TICKS * order;
                 let age = self.ticks_since(self.past.rings_born);
                 hang(RingKind::Cyan, at, clock, age);
             }

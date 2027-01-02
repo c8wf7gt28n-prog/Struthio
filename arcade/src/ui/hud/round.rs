@@ -2,11 +2,16 @@
 //! with the one in the sky, and the six rings of the round on either side of
 //! it, which light up as they are taken. Once the gold ring is out it hangs
 //! around the moon here, as it does there.
-use super::moon::moon;
 use super::{Notes, Since};
+use crate::art::moon_map;
 use crate::art::rings::{BAND_STEPS, RingKind, Rings};
 use crate::gfx::{Globe, Stamp, Surface, soft_light};
 use crate::sim::state::Climb;
+
+/// The moon is the one in the sky, made so small, and its map with it: that has
+/// a column and a row for every pixel of the moon where it faces the viewer.
+const RADIUS: f32 = 28.0;
+const MAP_SIZE: (usize, usize) = (176, 88);
 
 /// The light around the moon: how far it reaches, and how strong it is, of 255,
 /// at rest and by how much more as a beat lands. It has another colour once the
@@ -49,11 +54,11 @@ pub struct Round {
 impl Round {
     /// Makes the pictures out of the tower's own `rings`.
     pub fn new(rings: &Rings) -> Round {
-        let cyan = rings.of(RingKind::Cyan);
+        let (columns, rows) = MAP_SIZE;
         Round {
-            moon: moon(),
+            moon: Globe::new(moon_map().resized(columns, rows), RADIUS),
             halo: soft_light(HALO),
-            rings: [&cyan.locked, &cyan.bands[0]]
+            rings: [&rings.locked, &rings.of(RingKind::Cyan).bands[0]]
                 .map(|ring| ring.resized(RING_SIDE, RING_SIDE)),
             ring_light: soft_light(RING_SIDE),
             gold: rings.of(RingKind::Gold).bands.clone(),
@@ -108,7 +113,9 @@ impl Round {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::BLACK;
+    use crate::gfx::Pixel;
+    use crate::gfx::colour::{BLACK, unpack};
+    use crate::view::backdrop::Backdrop;
 
     const STILL: Notes = Notes {
         beat: 0.0,
@@ -142,6 +149,35 @@ mod tests {
             .filter(|x| (0..120).any(|y| a.at(*x, y) != b.at(*x, y)))
             .map(|x| x as i32)
             .collect()
+    }
+
+    /// Whether a pixel is land, and not sea.
+    fn is_gold(pixel: Pixel) -> bool {
+        let [red, _, blue, _] = unpack(pixel);
+        red > blue
+    }
+
+    #[test]
+    fn the_moon_shows_the_same_lands_as_the_one_in_the_sky() {
+        let (backdrop, round) = (Backdrop::load(), begun(climbing(0)));
+        for turn in [0.0, 0.25, 0.5, 0.75] {
+            let sky = backdrop.moon(turn);
+            let larger = sky.width() as f32 / (2 * round.moon.reach()) as f32;
+            let mut small = Surface::filled(80, 80, BLACK);
+            round.moon.draw(&mut small, (40, 40), turn);
+            let (mut land, mut alike) = (0, 0);
+            for (x, y) in (20..60).flat_map(|y| (20..60).map(move |x| (x, y))) {
+                let gold = is_gold(small.at(x, y));
+                let [x, y] = [x, y].map(|at| {
+                    let from_the_middle = (at as f32 - 39.5) * larger;
+                    (from_the_middle + sky.width() as f32 / 2.0) as usize
+                });
+                land += i32::from(gold);
+                alike += i32::from(gold == is_gold(sky.at(x, y)));
+            }
+            assert!((200..1400).contains(&land), "{land} of 1600 are land");
+            assert!(alike > 1400, "{alike} of 1600 are alike");
+        }
     }
 
     #[test]

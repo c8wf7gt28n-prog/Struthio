@@ -108,7 +108,7 @@ mod tests {
     /// are the bright ones.
     fn looked_at(rows: &[&[usize]], row: usize) -> Vec<std::ops::Range<usize>> {
         let point = |bright: bool| Graded {
-            old: [0; 3],
+            painted: [0; 3],
             colour: [if bright { 200 } else { 0 }; 3],
             alpha: 255,
         };

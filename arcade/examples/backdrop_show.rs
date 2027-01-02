@@ -15,7 +15,7 @@ fn main() {
     for percent in [0, 25, 50, 75, 100] {
         let vantage = Vantage {
             climb: f64::from(percent) / 100.0,
-            seconds: 2.4,
+            ticks: 144.0,
             moon_turn: 0.0,
             beat: 0.0,
             calm: false,
@@ -56,7 +56,7 @@ fn moving(backdrop: &mut Backdrop) -> Surface {
             let beat = 1.0 - across as f32 / 3.0;
             let vantage = Vantage {
                 climb: subject.climb,
-                seconds,
+                ticks: seconds * 60.0,
                 moon_turn: seconds as f32 / 50.0,
                 beat,
                 calm: false,

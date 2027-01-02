@@ -1,7 +1,5 @@
 //! The pictures of the small things: the eggs, the shimmer and the rings, held
-//! to what they must show. What of the rings is still painted as the old game
-//! painted it is held to the old game's own pictures where it is painted, in
-//! `art::rings`.
+//! to what they must show.
 use struthio::art::props::{EggFrame, Props};
 use struthio::art::rings::{BAND_STEPS, Ring, RingKind, Rings};
 use struthio::gfx::Surface;
@@ -12,7 +10,6 @@ const KINDS: [RingKind; 2] = [RingKind::Cyan, RingKind::Gold];
 fn pictures(ring: &Ring) -> impl Iterator<Item = &Surface> {
     ring.bands
         .iter()
-        .chain([&ring.locked])
         .chain(&ring.halos)
         .chain(&ring.shocks)
         .chain(&ring.orbiting)

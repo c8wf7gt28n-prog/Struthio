@@ -4,84 +4,79 @@
 //! dark. Round it are its halo, the shockwaves it comes and goes in, and its
 //! sparks.
 //!
-//! Every distance is in pixels from the middle of a picture, in the measures of
-//! the old game: a band is 72 pixels across, a halo and a shock 96, a spark 15.
+//! Every distance is in pixels from the middle of a picture. A shock and a
+//! spark are painted at several sizes, and measured as if the one were 96 pixels
+//! across and the other 15.
 use super::BAND_STEPS;
-use super::paint::{Paint, bell, blended, ease, paint, painted};
-use crate::gfx::Surface;
-use std::f64::consts::{FRAC_PI_4, TAU};
+use crate::gfx::colour::{dimmed, mix, of_255, over, rgb};
+use crate::gfx::{Pixel, Surface, ease};
+use std::f32::consts::{FRAC_PI_4, TAU};
 
 /// The paints of a ring, from the dark that it stands in to its fire.
 pub struct Flame {
-    void: Paint,
-    shadow: Paint,
-    aura: Paint,
-    outer: Paint,
-    inner: Paint,
-    fire: Paint,
+    void: Pixel,
+    shadow: Pixel,
+    aura: Pixel,
+    outer: Pixel,
+    inner: Pixel,
+    fire: Pixel,
     /// How brightly the fire burns, of 1.
-    heat: f64,
+    heat: f32,
 }
 
 pub const CYAN: Flame = Flame {
-    void: paint(0x020814),
-    shadow: paint(0x043A78),
-    aura: paint(0x0A8CF8),
-    outer: paint(0x08AEF4),
-    inner: paint(0x30E4FC),
-    fire: paint(0xE8FFFF),
+    void: rgb(0x020814),
+    shadow: rgb(0x043A78),
+    aura: rgb(0x0A8CF8),
+    outer: rgb(0x08AEF4),
+    inner: rgb(0x30E4FC),
+    fire: rgb(0xE8FFFF),
     heat: 1.0,
 };
 
 pub const GOLD: Flame = Flame {
-    void: paint(0x100602),
-    shadow: paint(0x6C2404),
-    aura: paint(0xF06A08),
-    outer: paint(0xFF8410),
-    inner: paint(0xFFD83C),
-    fire: paint(0xFFFBE0),
+    void: rgb(0x100602),
+    shadow: rgb(0x6C2404),
+    aura: rgb(0xF06A08),
+    outer: rgb(0xFF8410),
+    inner: rgb(0xFFD83C),
+    fire: rgb(0xFFFBE0),
     heat: 1.0,
 };
 
 /// A ring that cannot be taken yet is the same metal, all but cold.
-pub const LOCKED_CYAN: Flame = Flame {
-    shadow: paint(0x04102C),
-    outer: paint(0x103C74),
-    inner: paint(0x1C5C8C),
-    fire: paint(0x3C88B4),
+pub const LOCKED: Flame = Flame {
+    shadow: rgb(0x04102C),
+    outer: rgb(0x103C74),
+    inner: rgb(0x1C5C8C),
+    fire: rgb(0x3C88B4),
     heat: 0.35,
     ..CYAN
 };
 
-pub const LOCKED_GOLD: Flame = Flame {
-    shadow: paint(0x2A1206),
-    outer: paint(0x6A3A10),
-    inner: paint(0x8A5A20),
-    fire: paint(0xB88438),
-    heat: 0.35,
-    ..GOLD
-};
-
 pub const BAND_ACROSS: usize = 72;
 /// How far from the middle the two lines of fire run.
-const FIRE: f64 = 27.6;
-const OUTER_FIRE: f64 = 31.4;
+const FIRE: f32 = 27.6;
+const OUTER_FIRE: f32 = 31.4;
 /// The fire brightens this many times round the band, so an eighth of a turn
 /// brings it back to itself.
-const SEGMENTS: f64 = 8.0;
-const SEGMENT: f64 = TAU / SEGMENTS;
+const SEGMENTS: f32 = 8.0;
+const SEGMENT: f32 = TAU / SEGMENTS;
 
 /// The band of a ring at one step of its turn.
 pub fn paint_band(flame: &Flame, step: usize) -> Surface {
-    let turn = (step as f64 / BAND_STEPS as f64) * SEGMENT;
-    painted(BAND_ACROSS, |[x, y], pixel| {
+    let turn = (step as f32 / BAND_STEPS as f32) * SEGMENT;
+    Surface::painted_from_the_middle(BAND_ACROSS, |[x, y]| {
         let (away, angle) = (x.hypot(y), y.atan2(x));
-        pixel.lay(flame.shadow, hoop(21.8, 35.6, away) * 0.9);
+        let shadow = dimmed(flame.shadow, hoop(21.8, 35.6, away) * 0.9);
         let band = hoop(23.2, 34.4, away);
-        let metal = blended(flame.inner, flame.outer, ease(24.0, 34.0, away));
-        pixel.lay(metal, band);
+        let outwards = of_255(ease(24.0, 34.0, away));
+        let metal = mix(flame.inner, flame.outer, outwards);
+        let mut pixel = over(shadow, dimmed(metal, band));
 
-        let mut burn = |light: f64| pixel.lay(flame.fire, light * flame.heat);
+        let mut burn = |light: f32| {
+            pixel = over(pixel, dimmed(flame.fire, light * flame.heat));
+        };
         burn(band * bell(away, FIRE, 2.0) * 0.45);
         let brighter = (0.5 + 0.5 * (SEGMENTS * (angle - turn)).cos()).powi(2);
         burn(bell(away, FIRE, 0.75) * (0.55 + 0.45 * brighter));
@@ -95,20 +90,26 @@ pub fn paint_band(flame: &Flame, step: usize) -> Surface {
         let reach = 3.0 + 3.0 * (star - FRAC_PI_4).cos().powi(2);
         let [x, y] = [x - star.cos() * FIRE, y - star.sin() * FIRE];
         burn(rays([x, y], reach, 1.2).max(ease(2.0, 0.3, x.hypot(y))));
+        pixel
     })
+}
+
+/// 1 at `middle`, falling away to either side of it.
+fn bell(x: f32, middle: f32, width: f32) -> f32 {
+    (-((x - middle) / width).powi(2)).exp()
 }
 
 /// How much there is of a hoop so far away from the middle: all of it between
 /// `from` and `to`, but for a soft pixel at either edge.
-fn hoop(from: f64, to: f64, away: f64) -> f64 {
+fn hoop(from: f32, to: f32, away: f32) -> f32 {
     ease(from, from + 1.0, away) * ease(to, to - 1.0, away)
 }
 
 /// How bright the four rays of a star are at a point given from its middle:
 /// full at the middle, and gone at the end of their reach or at half their
 /// thickness to either side.
-fn rays([x, y]: [f64; 2], reach: f64, half: f64) -> f64 {
-    let ray = |along: f64, beside: f64| {
+fn rays([x, y]: [f32; 2], reach: f32, half: f32) -> f32 {
+    let ray = |along: f32, beside: f32| {
         ease(reach, 0.0, along) * ease(half, 0.3, beside)
     };
     let (across, down) = (x.abs(), y.abs());
@@ -120,46 +121,44 @@ pub const HALO_ACROSS: usize = 96;
 /// The halo behind a ring: the dark that its middle opens on, and the light the
 /// band sheds, farther outwards than inwards. `strength` is 0 to 1, and its
 /// root brings the steps of a breath closer together.
-pub fn paint_halo(flame: &Flame, strength: f64) -> Surface {
-    painted(HALO_ACROSS, |[x, y], pixel| {
+pub fn paint_halo(flame: &Flame, strength: f32) -> Surface {
+    Surface::painted_from_the_middle(HALO_ACROSS, |[x, y]| {
         let away = x.hypot(y);
         let edge = ease(48.0, 40.0, away);
         let dark = (-(away / 25.0).powi(4)).exp() * 0.55;
-        pixel.lay(flame.void, dark * edge);
         let reach = if away < 29.0 { 5.5 } else { 9.5 };
         let light = bell(away, 29.0, reach) * strength.sqrt();
-        pixel.lay(flame.aura, light * edge);
+        over(dimmed(flame.void, dark * edge), dimmed(flame.aura, light * edge))
     })
 }
 
 /// The shockwave: one thin bright circle at the very edge of its picture, hot
 /// at its middle. It is painted `across` pixels wide and high, and `strength`
 /// is 0 to 1.
-pub fn paint_shock(flame: &Flame, across: usize, strength: f64) -> Surface {
-    let scale = 96.0 / across as f64;
-    painted(across, |[x, y], pixel| {
+pub fn paint_shock(flame: &Flame, across: usize, strength: f32) -> Surface {
+    let scale = 96.0 / across as f32;
+    Surface::painted_from_the_middle(across, |[x, y]| {
         let away = x.hypot(y) * scale;
-        let wave = ease(40.5, 43.5, away) * ease(47.5, 45.8, away);
-        pixel.lay(flame.inner, wave * strength * 0.75);
-        pixel.lay(flame.fire, hoop(43.4, 46.4, away) * strength);
+        let wave = ease(40.5, 43.5, away) * ease(47.5, 45.8, away) * 0.75;
+        let heart = hoop(43.4, 46.4, away);
+        let [wave, heart] = [(flame.inner, wave), (flame.fire, heart)]
+            .map(|(paint, light)| dimmed(paint, light * strength));
+        over(wave, heart)
     })
 }
 
 /// A spark: a star with four rays, white where it is brightest, painted
 /// `across` pixels wide and high. `reach` is how far its rays reach.
-pub fn paint_spark(flame: &Flame, across: usize, reach: f64) -> Surface {
-    let scale = 15.0 / across as f64;
-    painted(across, |at, pixel| {
+pub fn paint_spark(flame: &Flame, across: usize, reach: f32) -> Surface {
+    let scale = 15.0 / across as f32;
+    Surface::painted_from_the_middle(across, |at| {
         let [x, y] = at.map(|side| side * scale);
         let heart = ease(reach * 0.45, 0.0, x.hypot(y)) * 0.8;
         let light = rays([x, y], reach, 1.3).max(heart);
-        let white = ease(0.5, 1.0, light);
-        pixel.lay(blended(flame.inner, flame.fire, white), light);
+        let white = of_255(ease(0.5, 1.0, light));
+        dimmed(mix(flame.inner, flame.fire, white), light)
     })
 }
-
-#[cfg(test)]
-mod old;
 
 #[cfg(test)]
 mod tests {
@@ -229,9 +228,7 @@ mod tests {
                 .map(u64::from)
                 .sum()
         };
-        for (locked, live) in [(LOCKED_CYAN, CYAN), (LOCKED_GOLD, GOLD)] {
-            assert!(light_of(locked) * 3 < light_of(live) * 2);
-        }
+        assert!(light_of(LOCKED) * 3 < light_of(CYAN) * 2);
     }
 
     #[test]

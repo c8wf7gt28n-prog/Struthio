@@ -12,18 +12,25 @@ repository's history, and so are the scripts that recorded it:
 
 | files | what they hold | held to it by |
 | --- | --- | --- |
-| `*.frames`, `*.chain`, `*.seen` | whole flights: the input of every tick, the digest of the state every 600 ticks, and what happened how often | `golden.rs`, `flight_golden.rs`, `save_flights.rs`, `riders_gait.rs` |
+| `*.frames`, `*.chain`, `*.seen` | whole flights: the input of every tick, the digest of the state every 600 ticks, and what happened how often | `golden.rs`, `flight_golden.rs`, `save_flights.rs` |
 | `scenes/` | short flights from saves arranged to reach what no new run can | `golden.rs` |
 | `joust.txt` | who wins a contact, for every pairing of speeds and heights | `joust_rules.rs` |
 | `layout.txt` | which islands and rings can be reached from where, and with how few flaps | `tower_layout.rs` |
 | `islands.json` | the measurements of the island sheet | `tower_rings.rs` |
 | `input/flights.txt` | touches, keys and pads, and the wing beats they made | `input_oracle.rs` |
-| `props/` | the eggs and rings as they were painted, and where each was drawn | `art/rings/fire/old.rs`, `props_placing.rs` |
+| `props/` | where the eggs and the rings were drawn; some lines are written anew, see below | `props_placing.rs` |
 | `saves/` | what was left in storage at some moments, and the states it was read back as | `save_old_game.rs` |
 
 One thing is meant to be different: this game forgives two thumbs that do not
 keep time, and the first did not. `input_oracle.rs` therefore flies its
 recordings with no grace, and `two_thumbs.rs` says what the grace does.
+
+## What has been mended since
+
+In `props/placing.txt`, `burst` lines three ticks after the taking have a second
+wave: the first game left out its first moment. In the `live` lines of a ring at
+rest the sparks twinkle one after another: in the first game two of the three
+were always alike.
 
 ## A flight
 

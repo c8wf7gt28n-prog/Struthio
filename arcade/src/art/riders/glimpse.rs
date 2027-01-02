@@ -28,7 +28,8 @@ pub struct Glimpse {
     pub landing_gap: Option<i64>,
     /// Its lance is levelled at an enemy.
     pub jousting: bool,
-    /// Its lance has just clashed with another: told of the player alone.
+    /// Its lance has clashed with another since the last glimpse of it: told of
+    /// the player alone.
     pub hurt: bool,
     /// It sinks in the lava: nobody but the player does.
     pub sinking: bool,
