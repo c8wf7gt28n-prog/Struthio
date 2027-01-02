@@ -2,7 +2,7 @@
 //! picture goes, and the slot its requests to the host leave by.
 use super::seeds::Seeds;
 use crate::gfx::{Rect, Surface};
-use crate::host::{FRAME_WIDTH, Request, Signal, Tool};
+use crate::host::{Extra, FRAME_WIDTH, Request, Signal, Tool};
 use crate::input::{Controls, DART_TRAVEL, Device, Mode, WingPads};
 use crate::save::{Memory, Seat};
 use crate::ui::Layout;
@@ -21,8 +21,8 @@ pub struct Cabinet {
     pub calm: bool,
     /// The host can keep a picture for the player.
     pub keeps_pictures: bool,
-    /// The host has what comes with the game.
-    pub has_extras: bool,
+    /// What the host can hand over.
+    pub extras: Vec<Extra>,
     pub requests: Vec<Request>,
 }
 
@@ -37,7 +37,7 @@ impl Cabinet {
             seeds: Seeds { entropy: 1, asked: None, today: String::new() },
             calm: false,
             keeps_pictures: false,
-            has_extras: false,
+            extras: Vec::new(),
             requests: Vec::new(),
         }
     }
@@ -52,7 +52,7 @@ impl Cabinet {
             Signal::Room { width, height } => self.room = (*width, *height),
             Signal::Pointer { tool, .. } => self.mouse = *tool == Tool::Mouse,
             Signal::KeepsPictures(keeps) => self.keeps_pictures = *keeps,
-            Signal::HasExtras => self.has_extras = true,
+            Signal::HasExtra(extra) => self.extras.push(*extra),
             _ => {}
         }
     }

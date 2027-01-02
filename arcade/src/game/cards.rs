@@ -31,8 +31,8 @@ pub struct Facts<'a> {
     pub flown: bool,
     /// The host can keep a picture for the player.
     pub keeps_pictures: bool,
-    /// The host has what comes with the game.
-    pub has_extras: bool,
+    /// What the host can hand over.
+    pub extras: &'a [Extra],
     /// Nothing can be stored here: records last only as long as the visit.
     pub forgetful: bool,
     /// The run as it was last saved lasts only as long as the visit.
@@ -311,9 +311,14 @@ fn settings(facts: &Facts) -> Menu {
             (Choice::set_to(name, value), Act::Turn(setting))
         })
         .to_vec();
-    if facts.has_extras {
+    let has = |extra| facts.extras.contains(&extra);
+    if has(Extra::Book) && has(Extra::Stencil) {
         let extras = Act::Visit(Screen::Extras);
         choices.push((Choice::new("BOOK AND STENCIL"), extras));
+    }
+    if has(Extra::Licences) {
+        let licences = Act::HandOver(Extra::Licences);
+        choices.push((Choice::new("SAVE THE LICENCES"), licences));
     }
     choices.push((Choice::new("BACK"), Act::Back));
     let note = if facts.keys {
@@ -422,7 +427,7 @@ mod tests {
             for (which, ending) in
                 (0..64).flat_map(|which| endings.map(|ending| (which, ending)))
             {
-                let [daily, keys, desk, keeps_pictures, forgetful, has_extras] =
+                let [daily, keys, desk, keeps_pictures, forgetful, sold] =
                     [1, 2, 4, 8, 16, 32].map(|bit| which & bit != 0);
                 let at_risk = forgetful;
                 let facts = Facts {
@@ -431,7 +436,7 @@ mod tests {
                     keys,
                     desk,
                     keeps_pictures,
-                    has_extras,
+                    extras: if sold { &Extra::ALL } else { &[] },
                     forgetful,
                     at_risk,
                     ..facts.clone()
@@ -551,15 +556,16 @@ mod tests {
     }
 
     #[test]
-    fn the_extras_are_offered_only_where_there_are_any() {
-        let acts = |has_extras| {
-            Screen::Settings
-                .menu(&Facts { has_extras, ..Facts::default() })
-                .expect("the settings are a menu")
-                .acts
+    fn what_the_host_can_hand_over_is_offered_and_nothing_else() {
+        let offers = |extras: &[Extra]| {
+            let facts = Facts { extras, ..Facts::default() };
+            let menu = Screen::Settings.menu(&facts).expect("a menu");
+            [Act::Visit(Screen::Extras), Act::HandOver(Extra::Licences)]
+                .map(|act| menu.acts.contains(&act))
         };
-        assert!(acts(true).contains(&Act::Visit(Screen::Extras)));
-        assert!(!acts(false).contains(&Act::Visit(Screen::Extras)));
+        assert_eq!(offers(&[]), [false, false]);
+        assert_eq!(offers(&[Extra::Licences]), [false, true]);
+        assert_eq!(offers(&Extra::ALL), [true, true]);
     }
 
     #[test]

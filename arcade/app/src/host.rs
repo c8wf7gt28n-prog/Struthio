@@ -10,6 +10,18 @@ use struthio::game::Struthio;
 use struthio::gfx::Surface;
 use struthio::host::{Extra, Frame, Game, Request, Signal};
 
+/// What `Extra::Licences` says: no copy of the game goes without it.
+pub const LICENCES: &str = include_str!("../../licences.txt");
+
+/// What the player finds it under once it is theirs.
+pub fn file_name(extra: Extra) -> &'static str {
+    match extra {
+        Extra::Book => "STRUTHIO The Source Code.pdf",
+        Extra::Stencil => "STRUTHIO Make your own stencil.zip",
+        Extra::Licences => "STRUTHIO Licences.txt",
+    }
+}
+
 /// What a phone can do for the game beyond showing its pictures and playing its
 /// sounds.
 pub trait Phone {
@@ -27,13 +39,13 @@ pub trait Phone {
     /// Offers the player a picture, to keep or to send to somebody.
     fn offer(&self, name: &str, picture: &Surface);
 
-    /// Whether the app was packed with what comes with the game.
-    fn has_extras(&self) -> bool {
-        false
+    /// Whether it can give the player this. Every app has the licences.
+    fn has(&self, extra: Extra) -> bool {
+        extra == Extra::Licences
     }
 
-    /// Gives the player one of them to keep.
-    fn hand_over(&self, _extra: Extra) {}
+    /// Gives the player something that it has, to keep.
+    fn hand_over(&self, extra: Extra);
 
     /// Lets the player out of the game, if that is up to the game here.
     fn leave(&self);
@@ -100,8 +112,10 @@ impl<P: Phone> Host<P> {
         // Rust's library has no dice, but it seeds its hashing by chance.
         self.tell(Signal::Entropy(RandomState::new().hash_one(0) as u32));
         self.tell(Signal::KeepsPictures(true));
-        if self.phone.has_extras() {
-            self.tell(Signal::HasExtras);
+        for extra in Extra::ALL {
+            if self.phone.has(extra) {
+                self.tell(Signal::HasExtra(extra));
+            }
         }
     }
 

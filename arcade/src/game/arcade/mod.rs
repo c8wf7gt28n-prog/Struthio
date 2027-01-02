@@ -280,7 +280,7 @@ impl Arcade {
             last_flight: self.run.state.tick > 0,
             flown: self.run.profile.ticks() >= SHORTEST_SHOWN_TICKS,
             keeps_pictures: keeps,
-            has_extras: cabinet.has_extras,
+            extras: &cabinet.extras,
             forgetful: memory.is_forgetful(),
             at_risk: memory.run_at_risk(),
             settings: memory.settings(),

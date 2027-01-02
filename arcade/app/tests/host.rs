@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use struthio::gfx::Surface;
-use struthio::host::{FRAME_WIDTH, Phase, Signal, Tool};
+use struthio::host::{Extra, FRAME_WIDTH, Phase, Signal, Tool};
 use struthio_app::host::{Host, Phone, Shake};
 use struthio_app::sound::Mixer;
 
@@ -24,6 +24,10 @@ impl Phone for Notebook {
 
     fn offer(&self, name: &str, picture: &Surface) {
         self.0.borrow_mut().push(format!("offer {name} {}", picture.width()));
+    }
+
+    fn hand_over(&self, extra: Extra) {
+        self.0.borrow_mut().push(format!("hand over {extra:?}"));
     }
 
     fn leave(&self) {
@@ -101,8 +105,8 @@ impl App {
         }
     }
 
-    fn asked_to_leave(&self) -> bool {
-        self.notes.0.borrow().contains(&"leave".to_string())
+    fn asked_to(&self, what: &str) -> bool {
+        self.notes.0.borrow().contains(&what.to_string())
     }
 
     fn said(&self, words: &str) -> bool {
@@ -170,13 +174,27 @@ fn the_way_back_leads_out_of_the_game_only_from_its_title() {
     assert!(app.said("PAUSED"));
     app.press("Escape");
     app.run(30);
-    assert!(!app.asked_to_leave(), "from the pause it leads to the run again");
+    assert!(!app.asked_to("leave"), "from the pause it leads to the run again");
     drop(app);
 
     let mut app = App::open(&folder);
     app.run(OPENING);
     app.press("Escape");
-    assert!(app.asked_to_leave());
+    assert!(app.asked_to("leave"));
+    fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn every_app_has_the_licences_for_the_player_to_keep() {
+    let folder = folder("licences");
+    let mut app = App::open(&folder);
+    app.run(OPENING);
+    for code in
+        ["ArrowDown", "ArrowRight", "Enter", "ArrowUp", "ArrowUp", "Enter"]
+    {
+        app.press(code);
+    }
+    assert!(app.asked_to("hand over Licences"));
     fs::remove_dir_all(folder).unwrap();
 }
 
