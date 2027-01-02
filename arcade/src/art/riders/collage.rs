@@ -71,7 +71,7 @@ impl Collage<'_> {
         &mut self,
         (part, place): (Part, Affine),
         shade: u32,
-        bends: &[i32],
+        bends: &[i64],
         most: f32,
     ) {
         let piece = &self.pieces[part as usize];
@@ -132,17 +132,18 @@ impl Collage<'_> {
 }
 
 /// A place on a piece is kept in whole numbers, the last so many bits of which
-/// are the part of a pixel.
+/// are the part of a pixel. They are wide: on a wing that is seen from its very
+/// edge, two neighbours in the picture are millions of pixels apart.
 const FRACTION: i32 = 16;
 
-fn fixed(place: f32) -> i32 {
-    (place * (1 << FRACTION) as f32) as i32
+fn fixed(place: f32) -> i64 {
+    (place * (1 << FRACTION) as f32) as i64
 }
 
 /// How far down every column of a cloth is moved, in parts of its pixels. It
 /// hangs still at its joint, and the further from it the more it swings, and the
 /// later.
-fn bends(columns: usize, joint: f32, most: f32, turn: f32) -> Vec<i32> {
+fn bends(columns: usize, joint: f32, most: f32, turn: f32) -> Vec<i64> {
     let end = columns as f32 - joint;
     let bend = |column: usize| {
         let along = ((column as f32 - joint) / end).max(0.0);
@@ -156,16 +157,20 @@ fn bends(columns: usize, joint: f32, most: f32, turn: f32) -> Vec<i32> {
 /// at this place on it.
 fn average(
     piece: &Surface,
-    bends: &[i32],
-    at: [i32; 2],
-    looks: &[[i32; 2]],
+    bends: &[i64],
+    at: [i64; 2],
+    looks: &[[i64; 2]],
 ) -> Pixel {
+    let (width, height) = (bends.len() as i64, piece.height() as i64);
     let mut sums = [0; 4];
     for look in looks {
         let column = (at[0] + look[0]) >> FRACTION;
-        let Some(bend) = bends.get(column as usize) else { continue };
+        if !(0..width).contains(&column) {
+            continue;
+        }
+        let bend = bends[column as usize];
         let row = (at[1] + look[1] - bend) >> FRACTION;
-        if (0..piece.height() as i32).contains(&row) {
+        if (0..height).contains(&row) {
             let seen = unpack(piece.at(column as usize, row as usize));
             for (sum, channel) in sums.iter_mut().zip(seen) {
                 *sum += u32::from(channel);
@@ -194,7 +199,7 @@ mod tests {
     fn cloth_hangs_still_at_its_joint_and_swings_at_its_end() {
         let swung = bends(80, 4.0, 5.0, 0.3);
         assert!(swung[..=4].iter().all(|bend| *bend == 0));
-        let most = |bends: &[i32]| bends.iter().map(|bend| bend.abs()).max();
+        let most = |bends: &[i64]| bends.iter().map(|bend| bend.abs()).max();
         assert!(most(&swung[..20]) < most(&swung[60..]));
         assert_eq!(most(&bends(80, 4.0, 0.0, 0.3)), Some(0));
     }
@@ -243,6 +248,22 @@ mod tests {
                 (seen - painted).abs() < 0.12 * painted,
                 "{seen} pixels of {painted} at {degrees} degrees"
             );
+        }
+    }
+
+    #[test]
+    fn a_piece_pressed_as_flat_as_a_line_leaves_nothing_in_the_picture() {
+        let pieces: Pieces =
+            std::array::from_fn(|_| Surface::filled(40, 40, rgb(0xFFFFFF)));
+        for degrees in 0..180 {
+            let line =
+                Affine { right: [1.0, 0.0], down: [0.0, 1e-8], corner: GROUND };
+            let turned = line.then(Affine::turned(GROUND, degrees as f32));
+            let mut collage = Collage::new(&pieces, 1.0);
+            collage.lay((Part::Wing, turned), 0);
+            let paint = collage.picture.pixels().iter();
+            let seen = paint.filter(|pixel| **pixel != CLEAR).count();
+            assert_eq!(seen, 0, "pixels of a line at {degrees} degrees");
         }
     }
 
