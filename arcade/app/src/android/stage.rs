@@ -99,6 +99,9 @@ impl Stage {
     }
 
     fn look_at_the_window(&mut self) {
+        // A window that has grown has new edges, and a thumb that comes in from
+        // those would still leave the game.
+        self.handset.fill_the_screen();
         let native = self.app.native_window();
         let measures = self.handset.window();
         self.window = native
