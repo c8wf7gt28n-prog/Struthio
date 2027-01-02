@@ -59,7 +59,7 @@ use crate::gfx::Cutout;
 use crate::sim::rules::WORLD_WIDTH;
 use crate::sim::tower::{ISLANDS, Island};
 use crate::view::camera::{ACROSS, View, column};
-use crate::view::steady::Spot;
+use crate::view::steady::Position;
 use bake::bake;
 use std::collections::BTreeMap;
 
@@ -127,7 +127,7 @@ impl IslandArt {
     /// above, below or to a side.
     pub fn places(
         &self,
-        [x, y]: Spot,
+        [x, y]: Position,
         view: View,
     ) -> impl Iterator<Item = [i64; 2]> {
         let left = column(x).rem_euclid(AROUND) + self.offset[0];

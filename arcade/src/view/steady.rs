@@ -2,67 +2,61 @@
 //!
 //! The rules move an island by whole pixels, one every several ticks, and a
 //! pixel of theirs is six rows of the frame: drawn like that, a gentle bob
-//! is a stutter. Here an island is where its cycle puts it, to the subpixel,
+//! is a stutter. Here an island is where its swing puts it, to the subpixel,
 //! and whoever stands on it is carried along.
+use crate::gfx::ease;
 use crate::sim::State;
-use crate::sim::physics::{self, WRAP};
+use crate::sim::physics::{standing, wrapped};
 use crate::sim::rules::PIXEL;
 use crate::sim::state::{Actor, Body};
 use crate::sim::tower::{ISLAND_COUNT, ISLANDS, Island, Swing};
 
 /// A place in the world, across and down, in the rules' subpixels.
-pub type Spot = [i64; 2];
+pub type Position = [i64; 2];
 
 /// Where the top-left corner of every island is.
-pub fn islands(state: &State) -> [Spot; ISLAND_COUNT] {
+pub fn islands(state: &State) -> [Position; ISLAND_COUNT] {
     std::array::from_fn(|number| {
         place(&ISLANDS[number], state.platforms[number].tick)
     })
 }
 
 /// Where the player's bird is.
-pub fn player(state: &State) -> Spot {
+pub fn player(state: &State) -> Position {
     carried(&state.player.body, state.player.grounded, state)
 }
 
 /// Where a rival, its fallen rider or its egg is.
-pub fn actor(state: &State, actor: &Actor) -> Spot {
-    carried(
-        &actor.body,
-        physics::standing(&actor.body, actor.bounds(), &state.platforms),
-        state,
-    )
+pub fn actor(state: &State, actor: &Actor) -> Position {
+    let on = standing(&actor.body, actor.bounds(), &state.platforms);
+    carried(&actor.body, on, state)
 }
 
-/// Where an island is, `tick` ticks into its cycle. The rules round it down to
+/// Where an island is, `tick` ticks into its swing. The rules round it down to
 /// a pixel, so half a pixel is taken off here: what is seen is never far from
 /// what is felt.
-fn place(island: &Island, tick: i64) -> Spot {
+fn place(island: &Island, tick: i64) -> Position {
     let mut place = [island.rect[0] * PIXEL, island.rect[1] * PIXEL];
     let Some(Swing { axis, reach, period, .. }) = island.swing else {
         return place;
     };
-    // Half the cycle goes out and half comes back, each setting off and
+    // Half the swing goes out and half comes back, each setting off and
     // arriving gently.
     let half = period / 2;
-    let way = (tick % half) as f64 / half as f64;
-    let eased = way * way * (3.0 - 2.0 * way);
+    let eased = ease(0.0, half as f32, (tick % half) as f32);
     let out = if tick < half { eased } else { 1.0 - eased };
     place[axis as usize] +=
-        ((reach * PIXEL) as f64 * (2.0 * out - 1.0)) as i64 - PIXEL / 2;
+        ((reach * PIXEL) as f32 * (2.0 * out - 1.0)) as i64 - PIXEL / 2;
     place
 }
 
 /// Where a body is that the rules have standing on an island, or on none.
-fn carried(body: &Body, on: Option<usize>, state: &State) -> Spot {
+fn carried(body: &Body, on: Option<usize>, state: &State) -> Position {
     let Some(number) = on else { return [body.x, body.y] };
     let platform = &state.platforms[number];
     let [x, y] = place(&ISLANDS[number], platform.tick);
     let [ruled_x, ruled_y, ..] = platform.rect;
-    [
-        (body.x + x - ruled_x * PIXEL).rem_euclid(WRAP),
-        body.y + y - ruled_y * PIXEL,
-    ]
+    [wrapped(body.x + x - ruled_x * PIXEL), body.y + y - ruled_y * PIXEL]
 }
 
 #[cfg(test)]
@@ -75,8 +69,8 @@ mod tests {
         island.swing.map_or(1, |swing| swing.period)
     }
 
-    /// Every tick of every island's cycle.
-    fn cycles() -> impl Iterator<Item = (&'static Island, i64)> {
+    /// Every tick of every island's swing.
+    fn swings() -> impl Iterator<Item = (&'static Island, i64)> {
         ISLANDS.iter().flat_map(|island| {
             (0..period(island)).map(move |tick| (island, tick))
         })
@@ -84,7 +78,7 @@ mod tests {
 
     #[test]
     fn an_island_is_drawn_within_a_pixel_of_where_the_rules_have_it() {
-        for (island, tick) in cycles() {
+        for (island, tick) in swings() {
             let (seen, felt) = (place(island, tick), island.at(tick).rect);
             let apart =
                 [0, 1].map(|axis| (seen[axis] - felt[axis] * PIXEL).abs());
@@ -98,7 +92,7 @@ mod tests {
 
     #[test]
     fn an_island_glides_where_the_rules_have_it_jump_by_whole_pixels() {
-        for (island, tick) in cycles() {
+        for (island, tick) in swings() {
             let (now, next) = (
                 place(island, tick),
                 place(island, (tick + 1) % period(island)),

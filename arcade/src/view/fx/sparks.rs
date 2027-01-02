@@ -1,9 +1,10 @@
 //! Specks of light: the sparks a blow strikes, and the glitter of something
 //! won.
-use super::air::{Passing, Sight, Throw};
+use super::air::{Passing, Sight};
+use super::law::Throw;
 use crate::gfx::Pixel;
 use crate::gfx::colour::dimmed;
-use crate::gfx::plane::from_to;
+use crate::gfx::plane::{from_to, moved};
 use std::f32::consts::TAU;
 
 /// How often a point of glitter twinkles in a tick.
@@ -17,28 +18,18 @@ pub struct Spark {
     /// behind it.
     pub across: i32,
     pub tail: f32,
-    pub ticks: f32,
 }
 
 impl Passing for Spark {
-    fn ticks(&self) -> f32 {
-        self.ticks
-    }
-
-    fn draw(&self, age: f32, sight: &mut Sight) {
-        let (head, tail) =
-            (self.throw.at(age), self.throw.at((age - self.tail).max(0.0)));
+    fn draw(&self, age: f32, ticks: f32, sight: &mut Sight) {
+        let head = self.throw.at(age);
+        let tail = self.throw.at((age - self.tail).max(0.0));
         let back = from_to(head, tail);
-        let light = dimmed(self.light, 1.0 - age / self.ticks);
-        for spot in sight
-            .spots(head, back[0].abs().max(back[1].abs()) + self.across as f32)
-        {
-            sight.frame.streak(
-                [spot[0] + back[0], spot[1] + back[1]],
-                spot,
-                self.across,
-                light,
-            );
+        let reach = back[0].abs().max(back[1].abs()) + self.across as f32;
+        let light = dimmed(self.light, 1.0 - age / ticks);
+        for spot in sight.spots(head, reach) {
+            let tail = moved(spot, back, 1.0);
+            sight.frame.streak(tail, spot, self.across, light);
         }
     }
 }
@@ -50,23 +41,15 @@ pub struct Glitter {
     pub light: Pixel,
     /// Where in its twinkling it begins, in turns.
     pub phase: f32,
-    pub ticks: f32,
 }
 
 impl Passing for Glitter {
-    fn ticks(&self) -> f32 {
-        self.ticks
-    }
-
-    fn draw(&self, age: f32, sight: &mut Sight) {
+    fn draw(&self, age: f32, ticks: f32, sight: &mut Sight) {
         let twinkle = 0.6 + 0.4 * ((self.phase + age * TWINKLES) * TAU).sin();
-        let strength = twinkle * (1.5 * (1.0 - age / self.ticks)).min(1.0);
+        let strength = twinkle * (1.5 * (1.0 - age / ticks)).min(1.0);
+        let light = dimmed(self.light, strength);
         for spot in sight.spots(self.throw.at(age), self.arm) {
-            sight.frame.star(
-                spot,
-                self.arm * strength,
-                dimmed(self.light, strength),
-            );
+            sight.frame.star(spot, self.arm * strength, light);
         }
     }
 }
@@ -76,23 +59,21 @@ mod tests {
     use super::*;
     use crate::gfx::Surface;
     use crate::gfx::colour::{BLACK, WHITE, unpack};
-    use crate::view::fx::air::Drift;
-    use crate::view::fx::scraps::Shapes;
+    use crate::view::fx::law::Drift;
+    use crate::view::fx::shapes::Shapes;
 
     /// All the light a speck sheds at an age.
-    fn shed(speck: &impl Passing, age: f32) -> u32 {
+    fn shed(speck: &impl Passing, age: f32, ticks: f32) -> u32 {
         let mut frame = Surface::filled(768, 300, BLACK);
-        let field = frame.bounds();
         let shapes = Shapes::draw();
         let mut sight = Sight {
             frame: &mut frame,
             shapes: &shapes,
-            field,
+            zero: 0.0,
             clear_from: 0,
-            top: 0.0,
-            since: 0.0,
+            lag: 0.0,
         };
-        speck.draw(age, &mut sight);
+        speck.draw(age, ticks, &mut sight);
         frame.pixels().iter().map(|pixel| u32::from(unpack(*pixel)[1])).sum()
     }
 
@@ -111,10 +92,9 @@ mod tests {
             light: WHITE,
             across: 3,
             tail: 2.5,
-            ticks: 30.0,
         };
         let [early, late, last] =
-            [4.0, 20.0, 29.9].map(|age| shed(&spark, age));
+            [4.0, 20.0, 29.9].map(|age| shed(&spark, age, 30.0));
         assert!(
             early > 2 * late && late > last && last < 200,
             "{early} {late} {last}"
@@ -128,12 +108,11 @@ mod tests {
             arm: 16.0,
             light: WHITE,
             phase: 0.0,
-            ticks: 60.0,
         };
         let light: Vec<u32> =
-            (0..24).map(|age| shed(&glitter, age as f32)).collect();
+            (0..24).map(|age| shed(&glitter, age as f32, 60.0)).collect();
         let rises = light.windows(2).any(|pair| pair[1] > pair[0]);
         let falls = light.windows(2).any(|pair| pair[1] < pair[0]);
-        assert!(rises && falls && shed(&glitter, 59.9) < 50);
+        assert!(rises && falls && shed(&glitter, 59.9, 60.0) < 50);
     }
 }

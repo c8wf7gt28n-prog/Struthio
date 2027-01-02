@@ -20,7 +20,7 @@ use crate::ui::palette::{GOLD, NIGHT};
 use crate::ui::theme::Theme;
 use crate::ui::title::Lights;
 use crate::ui::{Layout, Title, dusk};
-use crate::view::world::Shot;
+use crate::view::shot::Shot;
 
 /// How dark the veil behind a card is, of 255, and behind one with a picture of
 /// its own to show.

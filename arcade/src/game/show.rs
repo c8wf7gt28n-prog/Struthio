@@ -13,7 +13,8 @@ use crate::sim::state::PLAYER;
 use crate::ui::Hud;
 use crate::ui::banner::Banner;
 use crate::view::fx::Effects;
-use crate::view::world::{Shot, World};
+use crate::view::shot::Shot;
+use crate::view::world::World;
 
 /// Whatever arrives as a run begins is in its place after so many ticks.
 const ARRIVAL_TICKS: usize = 60;
@@ -51,7 +52,7 @@ impl Show {
             world,
             director,
             hud,
-            effects: Effects::new(),
+            effects: Effects::load(),
             banner: None,
             to_follow: None,
             present: false,

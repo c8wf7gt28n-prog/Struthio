@@ -63,7 +63,7 @@ use crate::gfx::{Cutout, Stamp, Surface};
 use crate::sim::rules::{BIRD, PIXEL, WORLD_WIDTH};
 use crate::sim::state::Side;
 use crate::view::camera::{ACROSS, View, column};
-use crate::view::steady::Spot;
+use crate::view::steady::Position;
 use pieces::{Pieces, Sheet};
 use std::cell::OnceCell;
 
@@ -210,7 +210,7 @@ impl Place {
 ///
 /// The world wraps, so a rider near either edge is in two places at once:
 /// draw it at each.
-pub fn places([x, y]: Spot, view: View) -> impl Iterator<Item = Place> {
+pub fn places([x, y]: Position, view: View) -> impl Iterator<Item = Place> {
     let left = (column(x) - BODY_AT[0] * ACROSS) as i32;
     let top = view.row(y + BIRD.bottom * PIXEL) as i32 - FEET_AT;
     let reach = (REACH[0] * SCALE) as i32;

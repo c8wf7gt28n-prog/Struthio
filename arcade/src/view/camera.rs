@@ -11,6 +11,7 @@
 //! on the summit, where the gold ring hangs on the painted moon.
 //!
 //! ```
+//! use struthio::sim::rules::PIXEL;
 //! use struthio::sim::tower::GROUND_Y;
 //! use struthio::sim::{Input, State, step};
 //! use struthio::view::camera::{Camera, FLOOR_TOP};
@@ -20,7 +21,7 @@
 //! step(&mut state, &Input::default());
 //! let view = camera.follow(&state);
 //! assert_eq!(view.top, FLOOR_TOP, "a run starts at the bottom of the tower");
-//! assert_eq!(view.row(GROUND_Y * 256), 1008, "with the grid floor an eighth of the screen from its foot");
+//! assert_eq!(view.row(GROUND_Y * PIXEL), 1008, "with the grid floor an eighth of the screen from its foot");
 //! ```
 use super::steady;
 use crate::sim::State;
@@ -39,6 +40,43 @@ pub const SUMMIT_TOP: i64 = TOP_Y * PIXEL;
 /// the camera travels seven.
 pub const FLOOR_TOP: i64 = SUMMIT_TOP + 7 * SCREEN;
 
+/// What is on screen: the tower from the height `top` down to `top + SCREEN`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct View {
+    pub top: i64,
+}
+
+impl View {
+    /// The same view where the ground may lie so many rows lower on the screen
+    /// than the camera puts it, because the picture goes on beneath the
+    /// playfield. On the first screen of the tower it is raised, by less with
+    /// every row, until it is what it was: more of the tower is in sight for
+    /// it, and nothing jumps.
+    pub fn with_room_below(self, rows: i64) -> View {
+        let near_the_ground = (SCREEN - (FLOOR_TOP - self.top)).max(0);
+        let most = rows * PIXEL / DOWN;
+        let raised = most * near_the_ground / SCREEN * near_the_ground / SCREEN;
+        View { top: self.top - raised }
+    }
+
+    /// The row of the playfield, 0 at its top edge, on which a height of the
+    /// world is drawn.
+    pub fn row(self, y: i64) -> i64 {
+        ((y - self.top) * DOWN).div_euclid(PIXEL)
+    }
+
+    /// How far up the tower the view is: 0 at the grid floor, 1 at the moon.
+    /// The backdrop scrolls by this.
+    pub fn altitude(self) -> f64 {
+        (FLOOR_TOP - self.top) as f64 / (FLOOR_TOP - SUMMIT_TOP) as f64
+    }
+}
+
+/// The column of the playfield on which a place across the world is drawn.
+pub fn column(x: i64) -> i64 {
+    (x * ACROSS).div_euclid(PIXEL)
+}
+
 /// The player's feet roam this band of the screen without moving the camera.
 const DEAD_ZONE: RangeInclusive<i64> = 75 * PIXEL..=145 * PIXEL;
 /// The feet are never shown outside this band, however fast they move.
@@ -51,58 +89,6 @@ const EASE_DENOMINATOR: i64 = 25;
 /// ...but never less than a row of the frame, nor more than twenty pixels of
 /// the rules.
 const EASE_STEPS: RangeInclusive<i64> = PIXEL / DOWN..=20 * PIXEL;
-
-/// What is on screen: the tower from the height `top` down to `top + SCREEN`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct View {
-    pub top: i64,
-}
-
-impl View {
-    /// The view that holds the player's feet in the middle of the dead zone:
-    /// where a camera starts, and the way to picture a moment on its own.
-    pub fn centred_on(state: &State) -> View {
-        let middle = (DEAD_ZONE.start() + DEAD_ZONE.end()) / 2;
-        View { top: (feet(state) - middle).clamp(SUMMIT_TOP, FLOOR_TOP) }
-    }
-
-    /// The same view where the ground may lie so many rows lower on the screen
-    /// than the camera puts it, because the picture goes on beneath the
-    /// playfield. On the first screen of the tower it is raised, by less with
-    /// every row, until it is what it was: more of the tower is in sight for
-    /// it, and nothing jumps.
-    pub fn with_room_below(self, rows: i64) -> View {
-        let near_the_ground = (SCREEN - (FLOOR_TOP - self.top)).max(0);
-        let most = rows * PIXEL / DOWN;
-        View {
-            top: self.top
-                - most * near_the_ground / SCREEN * near_the_ground / SCREEN,
-        }
-    }
-
-    /// The row of the playfield, 0 at its top edge, on which a height of the
-    /// world is drawn.
-    pub fn row(&self, y: i64) -> i64 {
-        ((y - self.top) * DOWN).div_euclid(PIXEL)
-    }
-
-    /// How far up the tower the view is: 0 at the grid floor, 1 at the moon.
-    /// The backdrop scrolls by this.
-    pub fn altitude(&self) -> f64 {
-        ((FLOOR_TOP - self.top) as f64 / (FLOOR_TOP - SUMMIT_TOP) as f64)
-            .clamp(0.0, 1.0)
-    }
-}
-
-/// The column of the playfield on which a place across the world is drawn.
-pub fn column(x: i64) -> i64 {
-    (x * ACROSS).div_euclid(PIXEL)
-}
-
-/// The height the player's feet are drawn at.
-fn feet(state: &State) -> i64 {
-    steady::player(state)[1] + BIRD.bottom * PIXEL
-}
 
 /// Follows the player up and down the tower, a step each tick. One camera
 /// watches one run.
@@ -124,32 +110,51 @@ impl Camera {
     /// A tick has passed, leaving `state`: the camera moves with it, and gives
     /// its view.
     pub fn follow(&mut self, state: &State) -> View {
-        let (feet, in_sight) = (feet(state), state.player.active());
-        let top = self.view.top;
-        let wanted = if !in_sight {
-            View::centred_on(state).top
+        let (feet, now) = (feet(state), self.view);
+        self.view = if !state.player.active() {
+            now.eased_to(View::centred_on(state))
         } else if feet - SUMMIT_TOP < SUMMIT_HOLD {
-            SUMMIT_TOP
+            now.eased_to(View { top: SUMMIT_TOP }).holding(feet, KEEP)
         } else {
-            top.clamp(feet - DEAD_ZONE.end(), feet - DEAD_ZONE.start())
-                .clamp(SUMMIT_TOP, FLOOR_TOP)
+            now.eased_to(now.holding(feet, DEAD_ZONE)).holding(feet, KEEP)
         };
-        let mut top = eased(top, wanted);
-        if in_sight {
-            top = top.clamp(feet - KEEP.end(), feet - KEEP.start());
-        }
-        self.view = View { top: top.clamp(SUMMIT_TOP, FLOOR_TOP) };
         self.view
     }
 }
 
-/// One tick nearer to `wanted`.
-fn eased(top: i64, wanted: i64) -> i64 {
-    let gap = (wanted - top).abs();
-    let step = (gap * EASE_NUMERATOR / EASE_DENOMINATOR)
-        .clamp(*EASE_STEPS.start(), *EASE_STEPS.end())
-        .min(gap);
-    top + (wanted - top).signum() * step
+/// Where a camera looks.
+impl View {
+    /// The view that holds the player's feet in the middle of the dead zone:
+    /// where a camera starts, and the way to picture a moment on its own.
+    pub fn centred_on(state: &State) -> View {
+        let middle = (DEAD_ZONE.start() + DEAD_ZONE.end()) / 2;
+        View::within_the_tower(feet(state) - middle)
+    }
+
+    /// The nearest view that has the feet in a band of the screen.
+    fn holding(self, feet: i64, band: RangeInclusive<i64>) -> View {
+        let (highest, lowest) = (feet - band.end(), feet - band.start());
+        View::within_the_tower(self.top.clamp(highest, lowest))
+    }
+
+    /// The view from a height, or the nearest that shows nothing but the tower.
+    fn within_the_tower(top: i64) -> View {
+        View { top: top.clamp(SUMMIT_TOP, FLOOR_TOP) }
+    }
+
+    /// The view a tick later, on its way to another.
+    fn eased_to(self, wanted: View) -> View {
+        let gap = wanted.top - self.top;
+        let step = (gap.abs() * EASE_NUMERATOR / EASE_DENOMINATOR)
+            .clamp(*EASE_STEPS.start(), *EASE_STEPS.end())
+            .min(gap.abs());
+        View { top: self.top + gap.signum() * step }
+    }
+}
+
+/// The height the player's feet are drawn at.
+fn feet(state: &State) -> i64 {
+    steady::player(state)[1] + BIRD.bottom * PIXEL
 }
 
 #[cfg(test)]

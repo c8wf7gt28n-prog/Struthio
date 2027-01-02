@@ -36,8 +36,9 @@ use struthio::view::backdrop::{Backdrop, Moment, Motion};
 use struthio::view::camera::{FLOOR_TOP, SCREEN, View};
 use struthio::view::fx::Effects;
 use struthio::view::places::Places;
+use struthio::view::shot::Shot;
 use struthio::view::steady;
-use struthio::view::world::{Shot, World};
+use struthio::view::world::World;
 
 /// The room of a tall phone and of a desktop, in CSS pixels.
 const PHONE: (f32, f32) = (390.0, 844.0);
@@ -538,7 +539,7 @@ fn the_gold_ring_taken() -> Vec<Event> {
 
 /// What is in the air when the light of a blow is at its brightest.
 fn two_ticks_after(events: &[Event], state: &State) -> Effects {
-    let mut effects = Effects::new();
+    let mut effects = Effects::load();
     effects.take_in(events, state);
     (0..2).for_each(|_| effects.tick(1.0));
     effects

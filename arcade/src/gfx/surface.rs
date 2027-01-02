@@ -130,7 +130,7 @@ impl Surface {
     /// The part of each row that lies inside `area`, and the place where it
     /// begins. This is where shapes, stamps and cutouts are cut off at the
     /// edges.
-    pub(super) fn runs_within(
+    pub(crate) fn runs_within(
         &mut self,
         area: Rect,
     ) -> impl Iterator<Item = ((i32, i32), &mut [Pixel])> {

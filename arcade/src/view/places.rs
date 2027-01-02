@@ -4,32 +4,30 @@
 //! when it likes, and slow motion for many between one tick and the next: a
 //! picture in between shows everything on its way.
 use super::camera::View;
-use super::steady::{self, Spot};
+use super::steady::{self, Position};
 use crate::sim::State;
-use crate::sim::physics::{WRAP, short_way};
+use crate::sim::physics::{short_way, wrapped};
 use crate::sim::rules::PIXEL;
 use crate::sim::tower::ISLAND_COUNT;
-
-/// Nothing flies this far in a tick, across or down, in subpixels: it was put
-/// there, as a player is who comes back to life, and is not shown on the way.
-const LEAP: i64 = 16 * PIXEL;
+use std::collections::BTreeMap;
 
 /// Where everything is at one moment.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Places {
     pub view: View,
-    pub player: Spot,
+    pub player: Position,
     /// The bird of the best flight, if it flies beside the player.
-    pub ghost: Option<Spot>,
-    pub islands: [Spot; ISLAND_COUNT],
+    pub ghost: Option<Position>,
+    pub islands: [Position; ISLAND_COUNT],
     /// Rivals, fallen riders and eggs, by id.
-    actors: Vec<(i64, Spot)>,
+    actors: BTreeMap<i64, Position>,
 }
 
 impl Places {
     /// Where everything is in `state`, with a ghost's own state beside it, seen
     /// from `view`.
     pub fn of(state: &State, ghost: Option<&State>, view: View) -> Places {
+        let place = |actor| steady::actor(state, actor);
         Places {
             view,
             player: steady::player(state),
@@ -38,53 +36,51 @@ impl Places {
             actors: state
                 .actors
                 .iter()
-                .map(|actor| (actor.id, steady::actor(state, actor)))
+                .map(|actor| (actor.id, place(actor)))
                 .collect(),
         }
     }
 
     /// Where the rival, fallen rider or egg of this id is.
-    pub fn actor(&self, id: i64) -> Option<Spot> {
-        self.actors.iter().find(|actor| actor.0 == id).map(|actor| actor.1)
+    pub fn actor(&self, id: i64) -> Option<Position> {
+        self.actors.get(&id).copied()
     }
 
     /// Where everything is with a `share`, 0 to 1, of the way gone from here to
-    /// `next`.
-    pub fn towards(&self, next: &Places, share: f64) -> Places {
-        let went = |from: Option<Spot>, to: Spot| {
-            from.map_or(to, |from| on_the_way(from, to, share))
-        };
+    /// `next`. Who was not here yet is where it arrives.
+    fn towards(&self, next: &Places, share: f64) -> Places {
+        let went = |from, to| on_the_way(from, to, share);
+        let rise = next.view.top - self.view.top;
         Places {
-            view: View {
-                top: self.view.top + part(next.view.top - self.view.top, share),
-            },
-            player: went(Some(self.player), next.player),
-            ghost: next.ghost.map(|to| went(self.ghost, to)),
+            view: View { top: self.view.top + part(rise, share) },
+            player: went(self.player, next.player),
+            ghost: next.ghost.map(|to| went(self.ghost.unwrap_or(to), to)),
             islands: std::array::from_fn(|number| {
-                went(Some(self.islands[number]), next.islands[number])
+                went(self.islands[number], next.islands[number])
             }),
             actors: next
                 .actors
                 .iter()
-                .map(|&(id, to)| (id, went(self.actor(id), to)))
+                .map(|(&id, &to)| (id, went(self.actor(id).unwrap_or(to), to)))
                 .collect(),
         }
     }
 }
 
-fn on_the_way(from: Spot, to: Spot, share: f64) -> Spot {
-    let step = [short_way(from[0], to[0]), to[1] - from[1]];
-    if step.iter().any(|step| step.abs() > LEAP) {
+/// Nothing flies this far in a tick, across or down, in subpixels: it was put
+/// there, as a player is who comes back to life, and is not shown on the way.
+const TOO_FAR: i64 = 16 * PIXEL;
+
+fn on_the_way(from: Position, to: Position, share: f64) -> Position {
+    let way = [short_way(from[0], to[0]), to[1] - from[1]];
+    if way.iter().any(|step| step.abs() > TOO_FAR) {
         return to;
     }
-    [
-        (from[0] + part(step[0], share)).rem_euclid(WRAP),
-        from[1] + part(step[1], share),
-    ]
+    [wrapped(from[0] + part(way[0], share)), from[1] + part(way[1], share)]
 }
 
-fn part(step: i64, share: f64) -> i64 {
-    (step as f64 * share).round() as i64
+fn part(way: i64, share: f64) -> i64 {
+    (way as f64 * share).round() as i64
 }
 
 /// Everything on the move by the ticks of a clock: where it was at the last
@@ -115,6 +111,7 @@ impl Moving {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sim::physics::WRAP;
     use crate::sim::state::Flap;
     use crate::sim::{Input, step};
     use crate::view::camera::Camera;
@@ -149,7 +146,10 @@ mod tests {
 
     #[test]
     fn who_comes_back_to_life_elsewhere_is_there_at_once() {
-        assert_eq!(on_the_way([0, 0], [100, LEAP + 1], 0.1), [100, LEAP + 1]);
+        assert_eq!(
+            on_the_way([0, 0], [100, TOO_FAR + 1], 0.1),
+            [100, TOO_FAR + 1]
+        );
     }
 
     #[test]
