@@ -258,6 +258,21 @@ fn a_run_that_was_left_is_a_whole_run_when_it_is_taken_up() {
     );
 }
 
+/// An old save has no flight beside it, and neither has one whose flight was
+/// refused.
+#[test]
+fn last_flight_is_offered_only_if_there_is_one() {
+    let mut remembered = a_run_flown_for(600);
+    remembered.retain(|signal| {
+        !matches!(signal, Signal::Stored { key, .. } if key.ends_with("flight"))
+    });
+    let mut visit = Visit::with(remembered);
+    ["Enter", "ArrowUp", "Enter"].iter().for_each(|key| visit.press(key));
+    let over = visit.said.last().expect("the end of the run").clone();
+    assert_eq!(visit.screens(), ["PAUSED", "GAME OVER"]);
+    assert!(!over.contains("LAST FLIGHT"), "nothing was flown here: {over}");
+}
+
 #[test]
 fn a_long_run_is_waited_for_and_nothing_pressed_meanwhile_counts() {
     let mut visit = Visit::with(a_run_flown_for(36_000));

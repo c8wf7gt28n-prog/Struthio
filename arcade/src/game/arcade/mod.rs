@@ -274,7 +274,7 @@ impl Arcade {
             saved_round: memory
                 .run_to_continue()
                 .map(|saved| saved.climb.round),
-            last_flight: self.run.state.tick > 0,
+            last_flight: self.run.profile.ticks() > 0,
             flown: self.run.profile.ticks() >= SHORTEST_SHOWN_TICKS,
             keeps_pictures: keeps,
             has_extras: cabinet.has_extras,
