@@ -190,11 +190,20 @@ function tellTheDay() {
 /** Other pages of the same address may keep things too. */
 const STORED_UNDER = 'struthio.';
 
-function tellWhatIsStored() {
+/** Every key with its value. To ask may be forbidden: then there is nothing. */
+function whatIsStored() {
   try {
-    for (const [key, value] of Object.entries(localStorage)) {
-      if (key.startsWith(STORED_UNDER)) tell.stored(key, value);
-    }
+    return Object.entries(localStorage)
+      .filter(([key]) => key.startsWith(STORED_UNDER))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+function tellWhatIsStored() {
+  for (const [key, value] of whatIsStored()) tell.stored(key, value);
+  try {
     // Whether anything more can be kept shows only when it is tried.
     localStorage.setItem(`${STORED_UNDER}probe`, '1');
     localStorage.removeItem(`${STORED_UNDER}probe`);
@@ -303,9 +312,18 @@ function pressAKey(event) {
   tell.key(true, event.repeat, event.code);
 }
 
+/** What was stored when this page began, or when the player turned away. */
+let storedBefore = String(whatIsStored());
+
 /** The player turned to another page, or is back. */
 function comeOrGo(game) {
   const here = document.visibilityState === 'visible';
+  if (here && String(whatIsStored()) !== storedBefore) {
+    // The game was played in another tab. This one would store what it knows
+    // of records and settings over the new ones: so it begins afresh.
+    location.reload();
+    return;
+  }
   tellTheDay();
   tell.focus(here);
   if (here) {
@@ -317,6 +335,7 @@ function comeOrGo(game) {
   // the run is saved at once.
   deliver(game);
   obey(game);
+  storedBefore = String(whatIsStored());
 }
 
 // ---- carrying out what the game asks --------------------------------------

@@ -6,11 +6,12 @@
 // show: that the page starts without a word on the console, that the box it
 // shows meanwhile is where the game draws it, that the sky goes on above the
 // picture beside a phone's camera, that it plays by touch and by key and is
-// heard, that what it stores is still there after a reload, that a
-// photograph of a run can be kept, that all this works inside another page too,
-// that it plays on without a network, and that a browser too old for it, or a
-// game that has stopped, says so in words; and that docs, which GitHub Pages can
-// serve, holds the same page. It needs Playwright and its Chromium.
+// heard, that what it stores is still there after a reload and is not undone
+// by another tab, that a photograph of a run can be kept, that all this works
+// inside another page too, that it plays on without a network, and that a
+// browser too old for it, or a game that has stopped, says so in words; and
+// that docs, which GitHub Pages can serve, holds the same page. It needs
+// Playwright and its Chromium.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -27,9 +28,18 @@ const PAUSE = [365, 26];
 const { address, close } = await serve();
 const browser = await chromium.launch();
 
+/** In every page, `turn('hidden')` is the player turning to another tab, and `turn('visible')` coming back. */
+const canTurn = () => {
+  window.turn = (state) => {
+    Object.defineProperty(document, 'visibilityState', { get: () => state, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+};
+
 /** A visit to the game with `check`, which fails if the page has said anything on its console. */
 async function visit(name, device, check) {
   const context = await browser.newContext(device);
+  await context.addInitScript(canTurn);
   const page = await context.newPage();
   const said = [];
   page.on('console', (message) => said.push(message.text()));
@@ -209,6 +219,20 @@ try {
       assert.match(await game.evaluate(() => window.kept), /^struthio-.+\.png$/);
     }),
 
+    visit('a tab begins afresh if the game was played in another meanwhile', DESKTOP, async (page) => {
+      await open(page, '/');
+      await page.evaluate(() => { window.isOld = true; window.turn('hidden'); window.turn('visible'); });
+      await page.waitForTimeout(500);
+      assert.ok(await page.evaluate(() => window.isOld), 'nothing was stored meanwhile');
+      await page.evaluate(() => {
+        window.turn('hidden');
+        localStorage.setItem('struthio.arcade.v1.settings', '{"sound":3}'); // as another tab may
+        window.turn('visible');
+      });
+      await page.waitForFunction(() => !window.isOld);
+      await announced(page, 'STRUTHIO');
+    }),
+
     visit('a page that may not ask for controllers plays without them', DESKTOP, async (page) => {
       await page.route(`${address}/`, async (route) => {
         const response = await route.fetch();
@@ -248,19 +272,15 @@ try {
           const struthio_inbox = (length) => game.struthio_inbox(window.stopNow ? -1 : length);
           return { instance: { exports: { ...game, struthio_inbox } } };
         };
-        window.turnAway = () => {
-          Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true });
-          document.dispatchEvent(new Event('visibilitychange'));
-        };
       });
       for (const stop of [
         () => { window.stopNow = true; }, // in the next frame
-        () => { window.stopNow = true; window.turnAway(); }, // before it
+        () => { window.stopNow = true; window.turn('hidden'); }, // before it
       ]) {
         await open(page, '/');
         await page.evaluate(stop);
         await page.locator('#trouble-again').waitFor();
-        await page.evaluate(() => window.turnAway());
+        await page.evaluate(() => window.turn('hidden'));
         await page.waitForTimeout(100);
         assert.match(await page.locator('#trouble-words').textContent(), /capacity overflow/);
         await page.locator('#trouble-again').tap();
