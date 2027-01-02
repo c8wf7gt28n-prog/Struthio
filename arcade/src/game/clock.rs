@@ -14,11 +14,9 @@ const TICK_MS: f64 = 1000.0 / TICKS_PER_SECOND as f64;
 const MOST_TICKS_A_FRAME: u32 = 5;
 /// Screens keep better time than the clocks that report on them, some of which
 /// know only whole milliseconds: a frame this close to a whole number of half
-/// ticks, in ticks, took exactly that.
+/// ticks, in ticks, took exactly that. So a screen of nearly sixty frames a
+/// second sets the pace, and every frame of it flies one tick.
 const UNSTEADINESS: f64 = 0.045;
-/// A tick is not due until this much of the next has passed too, or the last
-/// frame before it would show less than the whole of it.
-const PATIENCE: f64 = 0.1;
 
 /// Remembers when the last frame was and what time is still owed.
 #[derive(Default)]
@@ -43,14 +41,15 @@ impl Clock {
         if passed_ms > 0.0 {
             self.owed += steadied(passed_ms / TICK_MS);
         }
-        let due = (self.owed - PATIENCE) as u32;
+        // The next tick is not due until the last has been shown whole.
+        let due = (self.owed.ceil() - 1.0) as u32;
         // Whatever is owed beyond a frame's fill is let go, and the picture is
         // of the very last tick.
         if due > MOST_TICKS_A_FRAME {
             self.owed = 1.0;
             return MOST_TICKS_A_FRAME;
         }
-        self.owed = (self.owed - f64::from(due)).min(1.0);
+        self.owed -= f64::from(due);
         due
     }
 
@@ -89,16 +88,33 @@ mod tests {
         (0..frames).map(frame).collect()
     }
 
-    /// The moment each frame shows, in ticks.
-    fn moments(shown: &[(u32, f64)]) -> Vec<f64> {
-        let mut flown = 0;
-        shown
-            .iter()
-            .map(|(due, share)| {
+    /// A minute has its 3600 ticks, each of its frames moves on as far as the
+    /// last, and none shows what has not been flown. Only where a frame is
+    /// nearly a whole number of half ticks does the screen set the pace.
+    #[test]
+    fn every_screen_plays_as_fast_as_any_other_and_evenly() {
+        for hertz in 30..=360 {
+            let frame_ms = 1000.0 / f64::from(hertz);
+            let frame = steadied(frame_ms / TICK_MS);
+            let mut clock = Clock::default();
+            clock.ticks_due(1000.0);
+            let shown = shown(&mut clock, 60 * hertz as usize, |_| frame_ms);
+            let (mut flown, mut passed) = (0, 0.0);
+            for (due, share) in shown {
                 flown += due;
-                f64::from(flown) + share
-            })
-            .collect()
+                passed += frame;
+                let moment = f64::from(flown) + share;
+                assert!(
+                    (moment - passed).abs() < 1e-6 && share <= 1.0,
+                    "{hertz} Hz: {moment} after {passed} ticks"
+                );
+            }
+            let sets_the_pace = frame != frame_ms / TICK_MS;
+            assert!(
+                sets_the_pace || flown.abs_diff(3600) <= 1,
+                "{hertz} Hz: {flown} ticks in a minute"
+            );
+        }
     }
 
     #[test]
@@ -125,24 +141,6 @@ mod tests {
                 |frame| if frame % 3 == 0 { 16.0 } else { 17.0 },
             );
         assert!(shown[1..].iter().all(|frame| *frame == (1, 1.0)));
-    }
-
-    #[test]
-    fn a_faster_screen_shows_moments_between_the_ticks_evenly_spaced() {
-        for hertz in [75.0, 90.0, 120.0, 144.0, 165.0, 240.0] {
-            let mut clock = Clock::default();
-            clock.ticks_due(1000.0);
-            let moments = moments(&shown(&mut clock, 1000, |_| 1000.0 / hertz));
-            let steps = moments.windows(2).map(|pair| pair[1] - pair[0]);
-            let (least, most) = steps
-                .fold((f64::MAX, 0.0), |(least, most), step| {
-                    (step.min(least), step.max(most))
-                });
-            assert!(
-                most - least < 0.11,
-                "{hertz} Hz: a frame moves on by {least} to {most} ticks"
-            );
-        }
     }
 
     #[test]
