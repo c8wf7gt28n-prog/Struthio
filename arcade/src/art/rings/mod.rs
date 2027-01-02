@@ -49,14 +49,15 @@ pub enum RingKind {
 pub struct Rings {
     cyan: Ring,
     gold: Ring,
+    /// The band of a ring of the round that cannot be taken yet, dark and
+    /// still. The gold ring is not there until it can be.
+    pub locked: Surface,
 }
 
 /// The pictures of one ring.
 pub struct Ring {
     /// The band at each step of its turn.
     pub bands: [Surface; BAND_STEPS],
-    /// The band of a ring that cannot be taken yet, dark and still.
-    pub locked: Surface,
     /// The halo, from its faintest to its brightest.
     pub halos: [Surface; 4],
     /// The shockwave, as it fades.
@@ -81,8 +82,9 @@ impl Rings {
     /// Paints every picture. It takes a few hundredths of a second.
     pub fn load() -> Rings {
         Rings {
-            cyan: Ring::paint(&fire::CYAN, &fire::LOCKED_CYAN),
-            gold: Ring::paint(&fire::GOLD, &fire::LOCKED_GOLD),
+            cyan: Ring::paint(&fire::CYAN),
+            gold: Ring::paint(&fire::GOLD),
+            locked: fire::paint_band(&fire::LOCKED, 0),
         }
     }
 
@@ -133,15 +135,14 @@ const SWELL_PER_TICK: f64 = 9.6;
 const SECOND_BEHIND: i64 = 3;
 
 impl Ring {
-    fn paint(live: &Flame, locked: &Flame) -> Ring {
-        let spark = |(across, reach)| fire::paint_spark(live, across, reach);
+    fn paint(flame: &Flame) -> Ring {
+        let spark = |(across, reach)| fire::paint_spark(flame, across, reach);
         Ring {
-            bands: std::array::from_fn(|step| fire::paint_band(live, step)),
-            locked: fire::paint_band(locked, 0),
+            bands: std::array::from_fn(|step| fire::paint_band(flame, step)),
             halos: [0.34, 0.48, 0.62, 0.78]
-                .map(|strength| fire::paint_halo(live, strength)),
+                .map(|strength| fire::paint_halo(flame, strength)),
             shocks: [1.0, 0.72, 0.46, 0.22].map(|strength| {
-                fire::paint_shock(live, SHOCK_ACROSS, strength)
+                fire::paint_shock(flame, SHOCK_ACROSS, strength)
             }),
             orbiting: [(12, 3.2), (17, 5.2), (21, 7.2)].map(spark),
             arriving: [(15, 7.2), (15, 5.2), (15, 3.2)].map(spark),

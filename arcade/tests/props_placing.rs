@@ -1,6 +1,6 @@
-//! What is drawn where, and when, is what the old game drew: the live, the
-//! locked and the bursting ring over a spread of ticks and ages, and the whole
-//! life of an egg, a hatching, a fallen rider and an arrival. Every line of
+//! What is drawn where, and when, is what the old game drew: the live and the
+//! bursting ring over a spread of ticks and ages, and the whole life of an egg,
+//! a hatching, a fallen rider and an arrival. Every line of
 //! `golden/props/placing.txt` is one such moment: the pictures the old game
 //! drew, furthest first, each with its left, top, width and height in the old
 //! screen's pixels.
@@ -131,7 +131,6 @@ fn ring_picture<'a>(
     let frame: usize = frame.parse().expect("a frame");
     match name {
         "band" => &ring.bands[frame],
-        "locked" => &ring.locked,
         "halo" => &ring.halos[frame],
         "shock" => &ring.shocks[frame],
         "spark" => sparks[frame],
@@ -199,20 +198,6 @@ fn a_ring_being_taken_bursts_as_the_old_game_burst_it() {
         rings.of(RingKind::Gold).burst(CENTRE, -1).is_empty(),
         "a ring not yet taken has no burst"
     );
-}
-
-#[test]
-fn a_locked_ring_is_drawn_as_the_old_game_would_have_drawn_it() {
-    let rings = Rings::load();
-    for moment in moments().filter(|moment| moment.what == "locked") {
-        let ring = rings.of(KINDS[moment.numbers[0] as usize]);
-        // Its faintest halo, and the band with the light gone out of it.
-        let placed = [&ring.halos[0], &ring.locked].map(|picture| {
-            let half = picture.width() as i32 / 2;
-            Placed::at(picture, (CENTRE.0 - half, CENTRE.1 - half))
-        });
-        assert_ring(ring, &placed, &moment, ring.orbiting.each_ref());
-    }
 }
 
 #[test]

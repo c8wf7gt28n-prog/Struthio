@@ -63,15 +63,12 @@ fn sheet(props: &Props, rings: &Rings) -> Surface {
     let mut row = Row { sheet: &mut sheet, x: MARGIN, y: MARGIN, height: 0 };
     for kind in KINDS {
         let ring = rings.of(kind);
-        row.title(&format!(
-            "THE {} RING: ITS BAND, TURNING, AND LOCKED",
-            name(kind)
-        ));
+        row.title(&format!("THE {} RING: ITS BAND, TURNING", name(kind)));
         for (step, band) in ring.bands.iter().enumerate() {
             row.show(&format!("STEP {step}"), band, 1);
         }
-        row.show("LOCKED", &ring.locked, 1);
     }
+    row.show("LOCKED", &rings.locked, 1);
     let strengths = ["FAINT", "SOFT", "STRONG", "FULL"];
     row.title("THE HALO, FAINT TO FULL");
     for kind in KINDS {

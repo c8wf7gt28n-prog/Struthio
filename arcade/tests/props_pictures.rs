@@ -12,7 +12,6 @@ const KINDS: [RingKind; 2] = [RingKind::Cyan, RingKind::Gold];
 fn pictures(ring: &Ring) -> impl Iterator<Item = &Surface> {
     ring.bands
         .iter()
-        .chain([&ring.locked])
         .chain(&ring.halos)
         .chain(&ring.shocks)
         .chain(&ring.orbiting)

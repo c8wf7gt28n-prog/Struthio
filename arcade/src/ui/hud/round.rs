@@ -49,11 +49,10 @@ pub struct Round {
 impl Round {
     /// Makes the pictures out of the tower's own `rings`.
     pub fn new(rings: &Rings) -> Round {
-        let cyan = rings.of(RingKind::Cyan);
         Round {
             moon: moon(),
             halo: soft_light(HALO),
-            rings: [&cyan.locked, &cyan.bands[0]]
+            rings: [&rings.locked, &rings.of(RingKind::Cyan).bands[0]]
                 .map(|ring| ring.resized(RING_SIDE, RING_SIDE)),
             ring_light: soft_light(RING_SIDE),
             gold: rings.of(RingKind::Gold).bands.clone(),

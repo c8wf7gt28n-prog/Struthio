@@ -44,22 +44,13 @@ pub const GOLD: Flame = Flame {
 };
 
 /// A ring that cannot be taken yet is the same metal, all but cold.
-pub const LOCKED_CYAN: Flame = Flame {
+pub const LOCKED: Flame = Flame {
     shadow: paint(0x04102C),
     outer: paint(0x103C74),
     inner: paint(0x1C5C8C),
     fire: paint(0x3C88B4),
     heat: 0.35,
     ..CYAN
-};
-
-pub const LOCKED_GOLD: Flame = Flame {
-    shadow: paint(0x2A1206),
-    outer: paint(0x6A3A10),
-    inner: paint(0x8A5A20),
-    fire: paint(0xB88438),
-    heat: 0.35,
-    ..GOLD
 };
 
 pub const BAND_ACROSS: usize = 72;
@@ -229,9 +220,7 @@ mod tests {
                 .map(u64::from)
                 .sum()
         };
-        for (locked, live) in [(LOCKED_CYAN, CYAN), (LOCKED_GOLD, GOLD)] {
-            assert!(light_of(locked) * 3 < light_of(live) * 2);
-        }
+        assert!(light_of(LOCKED) * 3 < light_of(CYAN) * 2);
     }
 
     #[test]
