@@ -73,7 +73,7 @@ use beats::Beats;
 use fingers::Finger;
 use pads::{Pads, Reading};
 use thumbs::Thumbs;
-use wings::Wings;
+use wings::{Holder, Wings};
 
 pub use keys::is_wing_key;
 pub use wing_pads::WingPads;
@@ -153,12 +153,12 @@ pub struct Controls {
     beats: Beats,
     wing_pads: WingPads,
     fingers: BTreeMap<u32, Finger>,
-    keys_held: Option<Wings>,
     pads: Pads,
     pads_said: Reading,
-    /// The wings that sticks and d-pads hold. A pad's flap button beats both
-    /// wings and holds neither, so that the stick goes on steering.
-    pads_held: Option<Wings>,
+    /// Everything that holds wings down now, and the wings it holds. A
+    /// controller's flap button beats both and holds neither, so that the
+    /// stick goes on steering.
+    holders: Vec<(Holder, Wings)>,
     moves: Vec<Move>,
 }
 
@@ -177,10 +177,9 @@ impl Controls {
             beats: Beats::default(),
             wing_pads: WingPads::default(),
             fingers: BTreeMap::new(),
-            keys_held: None,
             pads: Pads::default(),
             pads_said: Reading::default(),
-            pads_held: None,
+            holders: Vec::new(),
             moves: Vec::new(),
         }
     }
@@ -232,13 +231,7 @@ impl Controls {
     pub fn let_go(&mut self) {
         self.thumbs.let_go();
         self.beats.clear();
-        self.keys_held = None;
-        self.pads_held = None;
-        for finger in self.fingers.values_mut() {
-            if let Finger::Flapping { holds, .. } = finger {
-                *holds = None;
-            }
-        }
+        self.holders.clear();
     }
 
     /// Lets go of the fingers as well: for when no lift will be heard, or none
@@ -291,27 +284,34 @@ impl Controls {
         self.device
     }
 
+    /// Something presses wings in flight, and holds them from now on. If it
+    /// held any before, its release has gone unheard.
+    fn hold(&mut self, holder: Holder, wings: Wings) {
+        self.release(&holder);
+        self.press(wings);
+        self.holders.push((holder, wings));
+    }
+
+    fn release(&mut self, gone: &Holder) {
+        self.holders.retain(|(holder, _)| holder != gone);
+    }
+
     /// Wings were pressed in flight, by whatever means: that is a beat of
     /// their own, unless a single wing joins the other one's.
     fn press(&mut self, wings: Wings) {
         let Wings::One(side) = wings else { return self.beats.flap(wings) };
         let first = side.other();
-        let first_held = self.held().is_some_and(|held| held.has(first));
-        if self.thumbs.join(side, self.now_ms, first_held) {
+        if self.thumbs.join(side, self.now_ms, self.wing_held(first)) {
             self.beats.straighten(first);
         } else {
             self.beats.flap(wings);
         }
     }
 
-    /// The wings that are held, by all the devices together.
+    /// The wings that are held, by everything together.
     fn held(&self) -> Option<Wings> {
-        self.fingers
-            .values()
-            .filter_map(Finger::held)
-            .chain(self.keys_held)
-            .chain(self.pads_held)
-            .fold(None, |all, wings| Some(wings.and(all)))
+        let held = self.holders.iter().map(|(_, wings)| wings);
+        held.fold(None, |all, wings| Some(wings.and(all)))
     }
 
     fn say(&mut self, a_move: Move) {

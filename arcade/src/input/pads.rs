@@ -5,7 +5,7 @@
 //! unplugged.
 use std::collections::BTreeMap;
 
-use super::wings::Wings;
+use super::wings::{Holder, Wings};
 use super::{Controls, Device, Mode, Move};
 use crate::sim::state::Side;
 
@@ -222,15 +222,11 @@ impl Controls {
     /// A stick or d-pad beats a wing and holds it. One that is down since
     /// before the controls last let go does neither until it is released.
     fn stick_holds(&mut self, side: Side, down: bool, pressed: bool) {
-        let wing = Wings::One(side);
         if !down {
-            self.pads_held = self.pads_held.and_then(|held| held.without(wing));
+            self.release(&Holder::Stick(side));
         }
-        if pressed {
-            self.pads_held = Some(wing.and(self.pads_held));
-            if self.mode == Mode::Flying {
-                self.press(wing);
-            }
+        if pressed && self.mode == Mode::Flying {
+            self.hold(Holder::Stick(side), Wings::One(side));
         }
     }
 }

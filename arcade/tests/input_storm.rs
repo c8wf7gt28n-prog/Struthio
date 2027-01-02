@@ -1,6 +1,9 @@
 //! Whatever a host sends, in whatever order, the controls neither panic nor
-//! get stuck: once every finger has lifted, every key is up and every pad is
-//! unplugged, no wing is down.
+//! get stuck. A wing is down as long as anything holds it, and no longer: once
+//! every finger has lifted, every key is up and every pad is unplugged, both
+//! are up.
+use std::collections::BTreeMap;
+
 use struthio::host::{Phase, Signal, Tool};
 use struthio::input::{Bird, Controls, Device, Mode, WingPads};
 use struthio::sim::state::Side;
@@ -203,6 +206,142 @@ fn storm(seed: u64, signals: usize) {
                 "steering after {count} signals of storm {seed}"
             );
         }
+    }
+}
+
+/// Each wing has a half of the frame, and the spot for both lies between them.
+const WINGS: WingPads = WingPads {
+    left: [0.0, 900.0, 384.0, 400.0],
+    right: [384.0, 900.0, 384.0, 400.0],
+    both: [290.0, 1100.0, 188.0, 200.0],
+};
+
+/// Where a finger may land on them, and the wings it holds there: the left and
+/// the right.
+const LANDINGS: [([f32; 2], [bool; 2]); 4] = [
+    ([100.0, 1000.0], [true, false]),
+    ([600.0, 1000.0], [false, true]),
+    ([384.0, 1200.0], [true, true]),
+    ([384.0, 100.0], [false, false]),
+];
+
+/// The wings a key holds.
+const WING_KEYS: [(&str, [bool; 2]); 6] = [
+    ("ArrowLeft", [true, false]),
+    ("KeyA", [true, false]),
+    ("ArrowRight", [false, true]),
+    ("KeyD", [false, true]),
+    ("Space", [true, true]),
+    ("KeyW", [true, true]),
+];
+
+/// Left and right on a controller's d-pad.
+const D_PAD: [u32; 2] = [1 << 14, 1 << 15];
+
+/// A player with a keyboard, a controller and a screen to touch.
+struct Hands {
+    controls: Controls,
+    /// The buttons that are down on the d-pad.
+    pushed: [bool; 2],
+    /// What came down in flight and has not been let go of since, and the
+    /// wings it holds.
+    holding: BTreeMap<String, [bool; 2]>,
+}
+
+impl Hands {
+    fn touch(&mut self, dice: &mut Dice) {
+        let id = dice.roll(3);
+        let phase = dice.pick(&PHASES);
+        let ([x, y], wings) = dice.pick(&LANDINGS);
+        let tool = Tool::Finger;
+        self.controls.hear(&Signal::Pointer { id, phase, tool, x, y }, 0.0);
+        let finger = format!("finger {id}");
+        match phase {
+            Phase::Down => drop(self.holding.insert(finger, wings)),
+            Phase::Move => {}
+            Phase::Up | Phase::Cancel => drop(self.holding.remove(&finger)),
+        }
+    }
+
+    fn press_a_key(&mut self, dice: &mut Dice) {
+        let (code, wings) = dice.pick(&WING_KEYS);
+        let down = dice.roll(2) == 0;
+        let key = Signal::Key { code: code.into(), down, repeat: false };
+        self.controls.hear(&key, 0.0);
+        if down {
+            self.holding.insert(code.into(), wings);
+        } else {
+            self.holding.remove(code);
+        }
+    }
+
+    /// Pushes the d-pad some other way, or pulls its plug.
+    fn push_the_d_pad(&mut self, dice: &mut Dice) {
+        let before = self.pushed;
+        if dice.roll(8) == 0 {
+            self.pushed = [false; 2];
+            self.controls.hear(&Signal::PadGone { index: 0 }, 0.0);
+        } else {
+            self.pushed = [(); 2].map(|()| dice.roll(2) == 0);
+            let down = (0..2).filter(|&side| self.pushed[side]);
+            let buttons = down.map(|side| D_PAD[side]).sum();
+            let axes = vec![0.0, 0.0];
+            self.controls.hear(
+                &Signal::Pad { index: 0, standard: true, buttons, axes },
+                0.0,
+            );
+        }
+        for side in 0..2 {
+            let button = format!("d-pad {side}");
+            if !self.pushed[side] {
+                self.holding.remove(&button);
+            } else if !before[side] {
+                self.holding.insert(button, [side == 0, side == 1]);
+            }
+        }
+    }
+
+    /// Something after which what is held is held no more.
+    fn let_go(&mut self, dice: &mut Dice) {
+        match dice.roll(4) {
+            0 => self.controls.let_go(),
+            1 => self.controls.hear(&Signal::Focus(false), 0.0),
+            2 => {
+                self.controls.set_mode(Mode::Menu);
+                self.controls.set_mode(Mode::Flying);
+            }
+            _ => {
+                // A Mac says nothing of the other keys while this one is down.
+                let code = "MetaLeft".into();
+                let released = Signal::Key { code, down: false, repeat: false };
+                self.controls.hear(&released, 0.0);
+                return self.holding.retain(|name, _| name.contains(' '));
+            }
+        }
+        self.holding.clear();
+    }
+}
+
+#[test]
+fn a_wing_is_held_as_long_as_anything_holds_it() {
+    let mut dice = Dice(1);
+    let mut controls = Controls::new(Device::Touch);
+    controls.set_wing_pads(WINGS);
+    controls.set_mode(Mode::Flying);
+    let (pushed, holding) = ([false; 2], BTreeMap::new());
+    let mut hands = Hands { controls, pushed, holding };
+    for count in 1..=200_000 {
+        match dice.roll(20) {
+            0..=6 => hands.touch(&mut dice),
+            7..=13 => hands.press_a_key(&mut dice),
+            14..=18 => hands.push_the_d_pad(&mut dice),
+            _ => hands.let_go(&mut dice),
+        }
+        let held = [Side::Left, Side::Right]
+            .map(|side| hands.controls.wing_held(side));
+        let meant =
+            [0, 1].map(|side| hands.holding.values().any(|wings| wings[side]));
+        assert_eq!(held, meant, "after {count}: {:?}", hands.holding);
     }
 }
 

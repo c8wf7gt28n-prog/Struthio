@@ -1,5 +1,5 @@
 //! One wing, or both at once: what a press beats, and what is held. Where no
-//! wing may be held at all, it is an `Option<Wings>`.
+//! wing may be held at all, it is an `Option<Wings>`. And what can hold them.
 use crate::sim::state::{Flap, Side};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -29,17 +29,16 @@ impl Wings {
             _ => self,
         }
     }
+}
 
-    /// What is still held of these wings when those are let go.
-    pub fn without(self, gone: Wings) -> Option<Wings> {
-        match (self, gone) {
-            (Wings::Both, Wings::One(side)) => Some(Wings::One(side.other())),
-            (Wings::One(side), Wings::One(other)) if side != other => {
-                Some(self)
-            }
-            _ => None,
-        }
-    }
+/// Whatever can hold wings down.
+#[derive(PartialEq, Eq, Debug)]
+pub enum Holder {
+    Finger(u32),
+    /// A key, by its code.
+    Key(String),
+    /// A stick or a d-pad that is pushed to this side.
+    Stick(Side),
 }
 
 #[cfg(test)]
@@ -55,13 +54,5 @@ mod tests {
         assert_eq!(LEFT.and(Some(LEFT)), LEFT);
         assert_eq!(LEFT.and(Some(RIGHT)), Wings::Both);
         assert_eq!(Wings::Both.and(Some(RIGHT)), Wings::Both);
-    }
-
-    #[test]
-    fn a_wing_let_go_leaves_the_other() {
-        assert_eq!(Wings::Both.without(LEFT), Some(RIGHT));
-        assert_eq!(RIGHT.without(LEFT), Some(RIGHT));
-        assert_eq!(RIGHT.without(RIGHT), None);
-        assert_eq!(RIGHT.without(Wings::Both), None);
     }
 }
