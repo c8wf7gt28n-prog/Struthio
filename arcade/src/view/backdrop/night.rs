@@ -76,7 +76,7 @@ fn light_share(row: usize, point: &Graded) -> f32 {
     if row < CITY_TOP {
         return 0.0;
     }
-    let bright = ((point.peak() - 0.16) * 3.0).clamp(0.0, 1.0);
+    let bright = ((point.peak() - 0.26) * 2.1).clamp(0.0, 1.0);
     let from_the_horizon = (row as f32 - HORIZON as f32).abs();
     let near = (1.0 - from_the_horizon / HAZE_ROWS).max(0.0);
     bright.max(HAZE_GLOW * near * near)
@@ -116,7 +116,7 @@ mod tests {
     /// A plate that is one painted line colour throughout.
     fn night() -> Night {
         let line = Graded {
-            old: [150, 150, 150],
+            painted: [150, 150, 150],
             colour: [100, 120, 140],
             alpha: 255,
         };

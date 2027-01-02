@@ -57,7 +57,7 @@ pub(crate) mod waves;
 
 pub use moon::moon_turn_after_tick;
 
-use grade::{NEAR, REAR, grade};
+use grade::{NEAR_LIGHT, REAR_LIGHT, grade};
 use moon::Moon;
 use night::Night;
 use pillars::Pillars;
@@ -124,7 +124,7 @@ impl Rear {
         let mut painting =
             decode(include_bytes!("../../../art/background-rear.webp"));
         let moon = Moon::lift(&mut painting);
-        let mut plate = grade(&painting, &REAR);
+        let mut plate = grade(&painting, REAR_LIGHT);
         let stars = Stars::new(&plate);
         haze::lay_over(&mut plate);
         Rear { night: Night::new(&plate), stars, moon }
@@ -134,7 +134,7 @@ impl Rear {
     pub fn with_pillars(self) -> Backdrop {
         let painting =
             decode(include_bytes!("../../../art/background-near.webp"));
-        let plate = grade(&painting, &NEAR);
+        let plate = grade(&painting, NEAR_LIGHT);
         Backdrop { rear: self, pillars: Pillars::new(&plate) }
     }
 }

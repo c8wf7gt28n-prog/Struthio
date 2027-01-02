@@ -13,8 +13,8 @@ use std::mem::take;
 
 /// The sky is the plate rows above this one.
 pub(super) const SKY_ROWS: usize = HORIZON - 330;
-/// A point this bright in the old game's colours is the heart of a star.
-const HEART: f32 = 0.42;
+/// A point that is painted this bright is the heart of a star.
+const HEART: f32 = 0.63;
 /// A point has to be brighter than the night by more than this, in steps of
 /// 255, to be seen as part of a star.
 const BARELY_SEEN: u8 = 5;
@@ -253,12 +253,12 @@ mod tests {
     /// far, and a second heart in each of them.
     fn sky_of_one(x: usize, y: usize, rays: usize) -> Vec<Star> {
         let night =
-            Graded { old: [10, 10, 14], colour: [16, 8, 30], alpha: 255 };
+            Graded { painted: [10, 10, 14], colour: [16, 8, 30], alpha: 255 };
         let mut graded = vec![night; WIDTH * PLATE_ROWS];
         for away in 0..=rays {
             let light: u8 = if away == 0 || away == 5 { 100 } else { 30 };
             let point = Graded {
-                old: [2 * light; 3],
+                painted: [2 * light; 3],
                 colour: night.colour.map(|dark| dark + light),
                 alpha: 255,
             };

@@ -98,9 +98,9 @@ fn shimmer(row: usize, ticks: f64) -> i32 {
 
 /// How much a point is the gold of a vine, 0 to 1.
 fn goldness(point: &Graded) -> f32 {
-    let [red, green, blue] = point.old_unit();
-    if green >= blue && point.peak() >= 0.35 {
-        ((red - blue - 0.20) * 3.0).clamp(0.0, 1.0)
+    let [red, green, blue] = point.as_painted();
+    if green >= blue && point.peak() >= 0.43 {
+        ((red - blue - 0.28) * 1.6).clamp(0.0, 1.0)
     } else {
         0.0
     }
@@ -108,8 +108,8 @@ fn goldness(point: &Graded) -> f32 {
 
 /// How much a point is the cyan of a pillar's edge, 0 to 1.
 fn cyanness(point: &Graded) -> f32 {
-    let [red, green, blue] = point.old_unit();
-    ((green.min(blue) - red - 0.12) * 3.333).clamp(0.0, 1.0)
+    let [red, green, blue] = point.as_painted();
+    ((green.min(blue) - red - 0.20) * 1.8).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
@@ -120,20 +120,23 @@ mod tests {
 
     #[test]
     fn gold_is_warm_and_bright_and_cyan_is_cold() {
-        let point = |old: [u8; 3]| Graded { old, colour: old, alpha: 255 };
-        assert!(goldness(&point([230, 180, 60])) > 0.9);
+        let point = |painted| Graded { painted, colour: [0; 3], alpha: 255 };
+        assert!(goldness(&point([250, 200, 20])) > 0.9);
         assert_eq!(goldness(&point([60, 30, 10])), 0.0, "too dim to glint");
-        assert_eq!(goldness(&point([40, 200, 230])), 0.0);
-        assert!(cyanness(&point([40, 200, 230])) > 0.9);
-        assert_eq!(cyanness(&point([230, 180, 60])), 0.0);
+        assert_eq!(goldness(&point([20, 210, 240])), 0.0);
+        assert!(cyanness(&point([20, 210, 240])) > 0.9);
+        assert_eq!(cyanness(&point([250, 200, 20])), 0.0);
     }
 
     /// Pillars of gold in the first hundred columns and of stone in the rest.
     fn gilded() -> Pillars {
-        let gold =
-            Graded { old: [230, 180, 60], colour: [200, 160, 50], alpha: 255 };
+        let gold = Graded {
+            painted: [230, 180, 60],
+            colour: [200, 160, 50],
+            alpha: 255,
+        };
         let stone =
-            Graded { old: [40, 40, 44], colour: [40, 40, 44], alpha: 255 };
+            Graded { painted: [40, 40, 44], colour: [40, 40, 44], alpha: 255 };
         let columns = (0..WIDTH * PLATE_ROWS).map(|index| index % WIDTH);
         Pillars::new(
             &columns
