@@ -240,7 +240,7 @@ impl Ring {
         let gone = slowing(age, RING_BURST_TICKS);
         let shock = once_through(&self.shocks, RING_BURST_TICKS, age);
         drawn.push(sized(shock, between(90.0, 276.0, gone), centre));
-        if age > SECOND_BEHIND {
+        if age >= SECOND_BEHIND {
             let age = age - SECOND_BEHIND;
             let ticks = RING_BURST_TICKS - SECOND_BEHIND;
             let shock = once_through(&self.shocks[1..], ticks, age);
@@ -298,4 +298,23 @@ fn spring(along: f64) -> f64 {
     const OVERSHOOT: f64 = 1.9;
     let back = along - 1.0;
     1.0 + (OVERSHOOT + 1.0) * back.powi(3) + OVERSHOOT * back.powi(2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_second_wave_of_a_taken_ring_opens_a_little_behind_the_first() {
+        let rings = Rings::load();
+        for age in 0..RING_BURST_TICKS {
+            let taken = rings.gold.burst((0, 0), age);
+            let waves = taken
+                .iter()
+                .filter(|placed| placed.picture.width() == SHOCK_ACROSS)
+                .count();
+            let opened = if age < SECOND_BEHIND { 1 } else { 2 };
+            assert_eq!(waves, opened, "{age} ticks after it was taken");
+        }
+    }
 }
