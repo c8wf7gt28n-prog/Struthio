@@ -28,7 +28,9 @@ recordings with no grace, and `two_thumbs.rs` says what the grace does.
 ## What has been mended since
 
 In `props/placing.txt`, `burst` lines three ticks after the taking have a second
-wave: the first game left out its first moment.
+wave: the first game left out its first moment. In the `live` lines of a ring at
+rest the sparks twinkle one after another: in the first game two of the three
+were always alike.
 
 ## A flight
 

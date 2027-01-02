@@ -109,10 +109,11 @@ const BAND_HELD: i64 = 3;
 /// pictures, and holds each for so many ticks.
 const BREATH: [usize; 8] = [0, 1, 2, 3, 3, 2, 1, 0];
 const BREATH_HELD: i64 = 8;
-/// Three sparks go round a ring at rest: how far each is ahead of the first, in
-/// radians on its way and in ticks at its twinkling.
+/// Three sparks go round a ring at rest, a third of the way apart, and a third
+/// of their twinkling: how far each is ahead of the first, in radians and in
+/// ticks.
 const IN_ORBIT: [(f64, i64); 3] =
-    [(0.0, 0), (TAU / 3.0, 8), (2.0 * TAU / 3.0, 16)];
+    [(0.0, 0), (TAU / 3.0, 5), (2.0 * TAU / 3.0, 11)];
 /// They go this many frame pixels from its centre, and this many radians
 /// further in each tick.
 const ORBIT_RADIUS: f64 = 43.5;
@@ -303,6 +304,7 @@ fn spring(along: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn the_second_wave_of_a_taken_ring_opens_a_little_behind_the_first() {
@@ -315,6 +317,20 @@ mod tests {
                 .count();
             let opened = if age < SECOND_BEHIND { 1 } else { 2 };
             assert_eq!(waves, opened, "{age} ticks after it was taken");
+        }
+    }
+
+    #[test]
+    fn the_sparks_around_a_ring_twinkle_one_after_another() {
+        let rings = Rings::load();
+        for tick in 0..100 {
+            let at_rest = rings.cyan.live((0, 0), tick, RING_INTRO_TICKS);
+            let sizes: BTreeSet<i32> = at_rest
+                .iter()
+                .map(|placed| placed.onto.w)
+                .filter(|across| *across < BAND_ACROSS as i32)
+                .collect();
+            assert!(sizes.len() > 1, "all three are alike at tick {tick}");
         }
     }
 }
