@@ -1,5 +1,5 @@
-//! The trim of the game's box: its four stripes, and the panels and the rail
-//! around the picture.
+//! The trim of the game's box: its four stripes, the panel under the picture with
+//! its rail of gold, and the rules beside the small print.
 use super::palette::{GOLD, GOLD_DEEP, GOLD_PALE, INK, NIGHT};
 use crate::gfx::colour::{rgb, tinted};
 use crate::gfx::{Pixel, Rect, Surface};
@@ -15,14 +15,11 @@ pub struct Stripes {
     pub gap: i32,
 }
 
-/// Paints a panel: night, darker towards its foot.
+/// Paints a panel: night, darker towards its foot, with the rail along its top
+/// edge.
 pub fn draw_panel(frame: &mut Surface, area: Rect) {
     frame.shade(area, NIGHT, INK);
-}
-
-/// Lays the rail along the top edge of a panel.
-pub fn draw_rail(frame: &mut Surface, area: Rect) {
-    let half = Rect::new(area.x, area.y, area.w, RAIL_ROWS / 2);
+    let half = Rect { h: RAIL_ROWS / 2, ..area };
     frame.shade(half, GOLD_PALE, GOLD);
     frame.shade(half.moved(0, half.h), GOLD, GOLD_DEEP);
 }
@@ -46,13 +43,35 @@ pub fn draw_rules(
     }
 }
 
+/// The row at which something so many `rows` high begins if it is to stand
+/// halfway down an area.
+pub fn halfway_down(area: Rect, rows: i32) -> i32 {
+    area.y + (area.h - rows) / 2
+}
+
 impl Stripes {
+    /// Clear columns between the stripes and the words they run up to.
+    pub const BESIDE_WORDS: i32 = 26;
     /// How far into shade a stripe falls from its top to its foot, of 255.
     const SHADE: i32 = 34;
 
     /// Rows from the top of the first stripe to the foot of the last.
     pub const fn height(self) -> i32 {
         4 * self.rows + 3 * self.gap
+    }
+
+    /// Draws them halfway down an area, `run` columns in from both of its ends.
+    pub fn close_in(
+        self,
+        frame: &mut Surface,
+        area: Rect,
+        colours: &[Pixel; 4],
+        run: i32,
+    ) {
+        let top = halfway_down(area, self.height());
+        for left in [area.x, area.right() - run] {
+            self.draw(frame, colours, top, |_| (left, run));
+        }
     }
 
     /// Draws them with the first one's top at row `top`. `run` says which
@@ -82,7 +101,7 @@ impl Stripes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, rgba};
+    use crate::gfx::colour::{BLACK, rgba, unpack};
 
     const STRIPES: Stripes = Stripes { rows: 18, gap: 4 };
 
@@ -134,9 +153,8 @@ mod tests {
     #[test]
     fn a_rail_keeps_to_the_top_of_its_panel() {
         let mut frame = Surface::filled(8, 40, BLACK);
-        draw_rail(&mut frame, Rect::new(0, 10, 8, 20));
-        assert!(
-            (0..40).all(|y| (frame.at(3, y) != BLACK) == (10..16).contains(&y))
-        );
+        draw_panel(&mut frame, Rect::new(0, 10, 8, 20));
+        let golden = |y| unpack(frame.at(3, y))[0] > 128;
+        assert!((0..40).all(|y| golden(y) == (10..16).contains(&y)));
     }
 }

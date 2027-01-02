@@ -2,80 +2,34 @@
 //! with the one in the sky, and the six rings of the round on either side of
 //! it, which light up as they are taken. Once the gold ring is out it hangs
 //! around the moon here, as it does there.
-use std::f32::consts::{PI, TAU};
-
-use super::fresh;
+use super::moon::moon;
+use super::{Notes, Since};
 use crate::art::rings::{BAND_STEPS, RingKind, Rings};
-use crate::gfx::colour::{mix, of_255, rgb};
-use crate::gfx::{Globe, Pixel, Stamp, Surface, chance, soft_light};
+use crate::gfx::{Globe, Stamp, Surface, soft_light};
 use crate::sim::state::Climb;
 
-pub const RINGS_IN_A_ROUND: usize = 6;
-
-/// The moon's map, once round it and from pole to pole: `#` is land. It lies
-/// where the moon in the sky has its own, so that both show the same face.
-const LAND: [&str; 20] = [
-    "................................................",
-    "................................................",
-    "#..............##..............................#",
-    "###...........####............................##",
-    "###...........#####..........................###",
-    "###.........#######...........................##",
-    "##...........######.............##..........####",
-    "##............####.............###...........###",
-    "#.............#####...........................##",
-    "##.............###..............##.............#",
-    "................##.............####.............",
-    "###...........................#####.............",
-    ".#..............###...........######............",
-    ".................#...........######.............",
-    "............................#######.............",
-    "..............................#####.............",
-    "..............................####..............",
-    "...............................##...............",
-    "................................................",
-    "................................................",
-];
-
-/// Columns and rows of the map as it is wrapped round the moon to each of
-/// `LAND`.
-const FINE: usize = 5;
-/// How sharply land ends in the sea, and the width of the wires on it in frame
-/// pixels.
-const COAST: f32 = 3.0;
-const WIRE: f32 = 1.3;
-/// From one wire to the next.
-const WIRES_APART: f32 = TAU / 12.0;
-const SEA: Pixel = rgb(0x030A1E);
-const WIRES: Pixel = rgb(0x35D0FF);
-const GOLDEN: Pixel = rgb(0xFFC844);
-/// What the wires are on land, and the specks in it: so much of it is specks.
-const CRACKS: Pixel = rgb(0x0C3F86);
-const SPECKS: f32 = 0.14;
-
-const RADIUS: f32 = 28.0;
-/// The light around the moon, at rest and for as much more as a beat gives it,
-/// and around it as the gold ring opens.
+/// The light around the moon: how far it reaches, and how strong it is, of 255,
+/// at rest and by how much more as a beat lands. It has another colour once the
+/// gold ring is out.
 pub const HALO: usize = 72;
-const MOONLIGHT: u32 = 0x1C6CE0;
 const MOONSHINE: [f32; 2] = [105.0, 75.0];
+const MOONLIGHT: u32 = 0x1C6CE0;
 const GOLDLIGHT: u32 = 0xF08018;
 
-/// A ring of the round is so large, the first are so far from the middle of the
-/// moon, and the others so far apart.
-const RING: usize = 28;
-const FIRST_RING: i32 = 55;
-const RINGS_APART: i32 = 33;
+/// How large a ring of the round is, and how far to the right of the moon each
+/// has its place: three are on either side.
+const RING_SIDE: usize = 28;
+const PLACES: [i32; 6] = [-121, -88, -55, 55, 88, 121];
 /// From the middle of the moon to the far side of the last ring.
-pub const REACH: i32 = FIRST_RING + 2 * RINGS_APART + RING as i32 / 2;
+pub const REACH: i32 = PLACES[5] + RING_SIDE as i32 / 2;
 /// The light of a ring that is lit, and as much more as one just taken has, of
 /// 255.
 const RING_LIGHT: u32 = 60;
 const TAKEN_LIGHT: u32 = 195;
 /// Ticks for which a ring just taken is seen to be.
-pub const RING_TICKS: u32 = 40;
+const RING_TICKS: u32 = 40;
 /// The gold ring turns by a step every so many ticks.
-const BAND_TICKS: u32 = 5;
+const BAND_TICKS: usize = 5;
 
 pub struct Round {
     moon: Globe,
@@ -85,19 +39,11 @@ pub struct Round {
     ring_light: Surface,
     /// The gold ring at every step of its turn.
     gold: [Surface; BAND_STEPS],
-}
-
-/// What moves in the middle of the HUD.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Motion<'a> {
-    /// How far the moon in the sky has turned, in turns.
-    pub moon_turn: f32,
-    /// The music's beat, 1 as it lands.
-    pub beat: f32,
+    /// The climb as it was last seen, and since each ring was taken.
+    climb: Climb,
+    taken: [Since; PLACES.len()],
     /// Ticks the gold ring has turned for.
-    pub age: u32,
-    /// Ticks since each ring was taken.
-    pub taken: &'a [u32; RINGS_IN_A_ROUND],
+    age: usize,
 }
 
 impl Round {
@@ -105,41 +51,51 @@ impl Round {
     pub fn new(rings: &Rings) -> Round {
         let cyan = rings.of(RingKind::Cyan);
         Round {
-            moon: Globe::new(map(), RADIUS),
+            moon: moon(),
             halo: soft_light(HALO),
             rings: [&cyan.locked, &cyan.bands[0]]
-                .map(|ring| ring.resized(RING, RING)),
-            ring_light: soft_light(RING),
+                .map(|ring| ring.resized(RING_SIDE, RING_SIDE)),
+            ring_light: soft_light(RING_SIDE),
             gold: rings.of(RingKind::Gold).bands.clone(),
+            climb: Climb::round(1, 0),
+            taken: [Since::LONG_AGO; PLACES.len()],
+            age: 0,
         }
     }
 
+    pub fn begin(&mut self, climb: Climb) {
+        (self.climb, self.taken) = (climb, [Since::LONG_AGO; PLACES.len()]);
+    }
+
+    pub fn tick(&mut self, climb: Climb) {
+        let new = climb.ring_mask & !self.climb.ring_mask;
+        for (ring, since) in self.taken.iter_mut().enumerate() {
+            since.tick(new >> ring & 1 == 1);
+        }
+        self.climb = climb;
+        self.age += 1;
+    }
+
     /// Draws it around the middle of the moon, which is at (`x`, `y`).
-    pub fn draw(
-        &self,
-        frame: &mut Surface,
-        (x, y): (i32, i32),
-        climb: &Climb,
-        motion: &Motion,
-    ) {
-        let open = climb.gold_open();
-        let beat = motion.beat.clamp(0.0, 1.0);
-        let shine = (MOONSHINE[0] + MOONSHINE[1] * beat) as u32;
+    pub fn draw(&self, frame: &mut Surface, (x, y): (i32, i32), notes: &Notes) {
+        let open = self.climb.gold_open();
+        let shine = (MOONSHINE[0] + MOONSHINE[1] * notes.beat) as u32;
         let moonlight = if open { GOLDLIGHT } else { MOONLIGHT };
         let light = Stamp::LIGHT.tinted(moonlight, shine);
         frame.stamp_centred(&self.halo, (x, y), light);
-        self.moon.draw(frame, (x, y), motion.moon_turn);
+        self.moon.draw(frame, (x, y), notes.moon_turn);
         if open {
-            let step = (motion.age / BAND_TICKS) as usize % BAND_STEPS;
-            frame.stamp_centred(&self.gold[step], (x, y), Stamp::OVER);
+            let age = if notes.lively { self.age } else { 0 };
+            let band = &self.gold[age / BAND_TICKS % BAND_STEPS];
+            frame.stamp_centred(band, (x, y), Stamp::OVER);
         }
 
-        for (ring, since) in motion.taken.iter().enumerate() {
-            let place = (ring_from_the_middle(ring) + x, y);
-            let taken = climb.ring_mask >> ring & 1 == 1;
+        for (ring, aside) in PLACES.into_iter().enumerate() {
+            let place = (x + aside, y);
+            let taken = self.climb.ring_mask >> ring & 1 == 1;
             if taken {
-                let shine =
-                    RING_LIGHT + TAKEN_LIGHT * fresh(*since, RING_TICKS) / 255;
+                let news = self.taken[ring].fresh(RING_TICKS);
+                let shine = RING_LIGHT + TAKEN_LIGHT * news / 255;
                 let light = Stamp::LIGHT.tinted(MOONLIGHT, shine);
                 frame.stamp_centred(&self.ring_light, place, light);
             }
@@ -149,84 +105,30 @@ impl Round {
     }
 }
 
-/// How far to the right of the moon a ring of the round has its place: three
-/// are on either side.
-fn ring_from_the_middle(ring: usize) -> i32 {
-    let (half, ring) = (RINGS_IN_A_ROUND as i32 / 2, ring as i32);
-    if ring < half {
-        (ring + 1 - half) * RINGS_APART - FIRST_RING
-    } else {
-        (ring - half) * RINGS_APART + FIRST_RING
-    }
-}
-
-/// The map of the moon: a dark sea, with a bright wire for every thirty
-/// degrees, and gold land.
-fn map() -> Surface {
-    let (columns, rows) = (LAND[0].len(), LAND.len());
-    let mut map = Surface::new(columns * FINE, rows * FINE);
-    for (down, row) in map.rows_mut().enumerate() {
-        let latitude = ((down as f32 + 0.5) / (rows * FINE) as f32 - 0.5) * PI;
-        for (along, pixel) in row.iter_mut().enumerate() {
-            let longitude =
-                (along as f32 + 0.5) / (columns * FINE) as f32 * TAU;
-            let aside = [longitude * latitude.cos().max(0.01), latitude + PI];
-            let spread = [WIRES_APART * latitude.cos().max(0.01), WIRES_APART];
-            // How near the nearest wire is, in frame pixels where the moon
-            // faces the viewer.
-            let near = [0, 1].map(|way| {
-                let past = aside[way].rem_euclid(spread[way]);
-                past.min(spread[way] - past) * RADIUS
-            });
-            let wire = near
-                .map(|away| (WIRE / 2.0 + 0.5 - away).clamp(0.0, 1.0))
-                .into_iter()
-                .fold(0.0, f32::max);
-            let land =
-                ((land_at(along, down) - 0.5) * COAST + 0.5).clamp(0.0, 1.0);
-            let speck =
-                chance((down / 2 * columns * FINE + along / 2) as u32, 0)
-                    < SPECKS;
-            let gold =
-                mix(GOLDEN, CRACKS, of_255(if speck { 0.8 } else { wire }));
-            *pixel = mix(mix(SEA, WIRES, of_255(wire)), gold, of_255(land));
-        }
-    }
-    map
-}
-
-/// How much of what lies around a pixel of the map is land, from 0 to 1.
-fn land_at(along: usize, down: usize) -> f32 {
-    let cell = |at: usize| (at as f32 + 0.5) / FINE as f32 - 0.5;
-    let (across, down) = (cell(along), cell(down));
-    let is_land = |column: f32, row: f32| {
-        let row = LAND[(row.max(0.0) as usize).min(LAND.len() - 1)].as_bytes();
-        f32::from(u8::from(
-            row[column.rem_euclid(row.len() as f32) as usize % row.len()]
-                == b'#',
-        ))
-    };
-    let (left, above) = (across.floor(), down.floor());
-    let (right_share, below_share) = (across - left, down - above);
-    let blend = |row| {
-        is_land(left, row) * (1.0 - right_share)
-            + is_land(left + 1.0, row) * right_share
-    };
-    blend(above) * (1.0 - below_share) + blend(above + 1.0) * below_share
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::colour::{BLACK, unpack};
+    use crate::gfx::colour::BLACK;
 
-    const STILL: Motion<'static> =
-        Motion { moon_turn: 0.0, beat: 0.0, age: 0, taken: &[999; 6] };
+    const STILL: Notes = Notes {
+        beat: 0.0,
+        moon_turn: 0.0,
+        lively: false,
+        touch: false,
+        pausable: false,
+        to_beat: None,
+    };
     const MIDDLE: (i32, i32) = (200, 50);
 
-    fn drawn(climb: &Climb, motion: &Motion) -> Surface {
+    fn begun(climb: Climb) -> Round {
+        let mut round = Round::new(&Rings::load());
+        round.begin(climb);
+        round
+    }
+
+    fn drawn(round: &Round) -> Surface {
         let mut frame = Surface::filled(400, 120, BLACK);
-        Round::new(&Rings::load()).draw(&mut frame, MIDDLE, climb, motion);
+        round.draw(&mut frame, MIDDLE, &STILL);
         frame
     }
 
@@ -244,10 +146,10 @@ mod tests {
 
     #[test]
     fn a_ring_taken_lights_up_in_its_own_place() {
-        let none = drawn(&climbing(0), &STILL);
-        for ring in 0..RINGS_IN_A_ROUND {
-            let columns = changed(&none, &drawn(&climbing(1 << ring), &STILL));
-            let place = MIDDLE.0 + ring_from_the_middle(ring);
+        let none = drawn(&begun(climbing(0)));
+        for (ring, aside) in PLACES.into_iter().enumerate() {
+            let columns = changed(&none, &drawn(&begun(climbing(1 << ring))));
+            let place = MIDDLE.0 + aside;
             let (first, last) = (columns[0], columns[columns.len() - 1]);
             assert!(
                 ((first + last) / 2 - place).abs() <= 2,
@@ -259,38 +161,23 @@ mod tests {
     #[test]
     fn the_gold_ring_comes_out_around_the_moon_once_all_six_are_taken() {
         let (five, six) = (
-            drawn(&climbing(0b01_1111), &STILL),
-            drawn(&climbing(0b11_1111), &STILL),
+            drawn(&begun(climbing(0b01_1111))),
+            drawn(&begun(climbing(0b11_1111))),
         );
         let top = MIDDLE.1 as usize - 32;
         assert_ne!(five.at(200, top), six.at(200, top));
     }
 
-    /// Whether a pixel is land, and not sea, wire or the bright line around the
-    /// moon.
-    fn is_gold(pixel: Pixel) -> bool {
-        let [red, _, blue, _] = unpack(pixel).map(u32::from);
-        red > 80 && red > 2 * blue
-    }
-
     #[test]
-    fn the_moon_always_shows_some_gold_and_never_only_gold() {
-        let round = Round::new(&Rings::load());
-        for step in 0..24 {
-            let mut disc = Surface::new(64, 64);
-            round.moon.draw(&mut disc, (32, 32), step as f32 / 24.0);
-            let gold =
-                disc.pixels().iter().filter(|pixel| is_gold(**pixel)).count();
-            assert!(
-                (40..1000).contains(&gold),
-                "{gold} pixels of gold at step {step}"
-            );
-        }
-    }
-
-    #[test]
-    fn there_is_land_all_round_the_map_as_it_is_written() {
-        let width = LAND[0].len();
-        assert!(LAND.iter().all(|row| row.len() == width));
+    fn a_ring_taken_is_news_for_a_moment_and_a_run_begun_is_none() {
+        let mut round = begun(climbing(0b11));
+        assert!(round.taken.iter().all(|since| since.0 > RING_TICKS));
+        round.tick(climbing(0b111));
+        assert_eq!(round.taken[2].0, 0);
+        assert!(round.taken[1].0 > RING_TICKS);
+        assert_ne!(drawn(&round), {
+            (0..RING_TICKS).for_each(|_| round.tick(climbing(0b111)));
+            drawn(&round)
+        });
     }
 }

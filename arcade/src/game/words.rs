@@ -1,20 +1,20 @@
 //! The words that appear over the playfield while a bird is in the air: how
 //! a round begins, the news of the run, the frame of LAST FLIGHT, and what
 //! the demonstration has to say.
-use crate::gfx::colour::{BLACK, mix, rgba};
+use crate::gfx::colour::{BLACK, mix};
 use crate::gfx::{Pixel, Rect, Surface, Typeface};
 use crate::sim::State;
 use crate::sim::event::Event;
 use crate::sim::state::Shell;
 use crate::ui::Layout;
 use crate::ui::banner::Banner;
-use crate::ui::card::draw_ruled;
+use crate::ui::card::{LINE, draw_ruled};
+use crate::ui::dusk;
 use crate::ui::palette::{CREAM, CYAN, GOLD, LAVA, NIGHT, QUIET};
 
 static TITLE: Typeface = Typeface::heavy(84);
 static CALL: Typeface = Typeface::heavy(52);
 static NAME: Typeface = Typeface::heavy(34);
-static LINE: Typeface = Typeface::light(21);
 
 /// Those who made Joust in 1982, one line for each of the six rings.
 pub const TEAM_OF_1982: [&str; 6] = [
@@ -30,14 +30,12 @@ pub const TEAM_OF_1982: [&str; 6] = [
 const DOC: &str = "GEORGE A. SKELLY";
 
 /// How long those that a ring is named for stay.
-const RING_NEWS_TICKS: u16 = 110;
+const RING_NEWS_TICKS: u32 = 110;
 /// How long the news of a round stays, and the news of one more life.
-const ROUND_NEWS_TICKS: u16 = 150;
-const LIFE_NEWS_TICKS: u16 = 100;
-/// The dusk behind words: its rows above and below its middle, and how dark it
-/// is there.
+const ROUND_NEWS_TICKS: u32 = 150;
+const LIFE_NEWS_TICKS: u32 = 100;
+/// The rows of dusk above and below the middle of words.
 const DUSK_ROWS: i32 = 150;
-const DUSK: u32 = 190;
 /// How far into the playfield the two bars reach that frame LAST FLIGHT: the
 /// one at the foot no further than to the crystal under the tower's ground.
 const FILM_BAR_ROWS: i32 = 72;
@@ -199,14 +197,8 @@ fn blinks(age: u64) -> bool {
 /// Dusk behind words, darkest at row `level`, so that they read over any
 /// scenery.
 fn draw_dusk(frame: &mut Surface, playfield: Rect, level: i32) {
-    let above =
-        Rect::new(playfield.x, level - DUSK_ROWS, playfield.w, DUSK_ROWS);
-    frame.shade(above, rgba(0x000000, 0), rgba(0x000000, DUSK));
-    frame.shade(
-        above.moved(0, DUSK_ROWS),
-        rgba(0x000000, DUSK),
-        rgba(0x000000, 0),
-    );
+    let area = Rect { y: level - DUSK_ROWS, h: 2 * DUSK_ROWS, ..playfield };
+    dusk::draw_behind_words(frame, area, 255);
 }
 
 #[cfg(test)]

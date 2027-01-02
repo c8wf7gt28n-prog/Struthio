@@ -4,13 +4,15 @@
 //! The paint is still. What moves is light laid over it: a gleam that runs
 //! across the name every few seconds, the stars on the name and at the tip of
 //! the lance, and the glow of the nearest ring.
-use super::card::{Card, Choice, Tone};
-use super::palette::{CYAN, WHITE};
+use super::card::{Accent, Card, Choice};
+use super::palette::STARLIGHT;
 use super::{plate, trim};
 use crate::art::decode;
 use crate::gfx::colour::{BLACK, lit, of_255, scaled, unpack};
 use crate::gfx::{Pixel, Rect, Stamp, Surface, soft_light};
 use crate::host::FRAME_WIDTH;
+use std::f64::consts::TAU;
+use std::ops::Range;
 
 /// Where the painted picture ends on the box, and where the box does, in frame
 /// rows: good places for the panel to begin.
@@ -24,71 +26,58 @@ const SHALLOWEST_PANEL: i32 = 296;
 pub(super) const WAKING: &str = "WAKING THE BIRDS";
 
 /// The rows of the box the name is painted on.
-const NAME: std::ops::Range<usize> = 30..232;
+const NAME: Range<usize> = 30..232;
 /// The gleam crosses the name every so many seconds, at this many frame pixels
-/// a second. It is this wide, and leans a column to the left for every two rows
-/// down.
+/// a second. It reaches so far to each side, and leans a column to the left for
+/// every two rows down.
 const GLEAM_EVERY: f64 = 6.0;
 const GLEAM_SPEED: f64 = 760.0;
-const GLEAM_REACH: i64 = 70;
-const GLEAM_STRENGTH: i64 = 150;
+const GLEAM_REACH: i32 = 70;
+const GLEAM_STRENGTH: i32 = 150;
+/// The paint that shines the most has so much more red than blue, and what has
+/// less than half of it does not shine.
+const MOST_SHINE: i32 = 120;
 
-/// A light on the box: where it is, how far it reaches, its colour, how it
-/// breathes, and what the beat adds.
+/// A light on the box.
 struct Lamp {
     at: (i32, i32),
     reach: i32,
-    colour: Pixel,
+    /// As `0xRRGGBB`.
+    colour: u32,
     /// Seconds from one breath to the next.
     breath: f64,
+    /// How bright it is, of 1, between two breaths and at the height of one.
     dim: f32,
     bright: f32,
 }
 
+/// The two stars on the name, the one at the tip of the lance, and the golden
+/// glow in the nearest ring.
 const LAMPS: [Lamp; 4] = [
-    Lamp {
-        at: (383, 47),
-        reach: 57,
-        colour: WHITE,
-        breath: 3.7,
-        dim: 0.05,
-        bright: 0.55,
-    },
-    Lamp {
-        at: (383, 174),
-        reach: 66,
-        colour: WHITE,
-        breath: 2.9,
-        dim: 0.10,
-        bright: 0.60,
-    },
-    Lamp {
-        at: (742, 339),
-        reach: 74,
-        colour: 0xFFFF_D9A0,
-        breath: 1.3,
-        dim: 0.15,
-        bright: 0.80,
-    },
-    Lamp {
-        at: (213, 999),
-        reach: 127,
-        colour: CYAN,
-        breath: 4.6,
-        dim: 0.10,
-        bright: 0.45,
-    },
+    lamp((383, 47), 57, 0xFFF7F4, 3.7, [0.05, 0.55]),
+    lamp((383, 174), 66, 0xFFF7F4, 2.9, [0.10, 0.60]),
+    lamp((742, 339), 74, 0xFFD9A0, 1.3, [0.15, 0.80]),
+    lamp((213, 999), 127, 0xE8D640, 4.6, [0.10, 0.45]),
 ];
 
-/// The moment of the title being drawn.
+const fn lamp(
+    at: (i32, i32),
+    reach: i32,
+    colour: u32,
+    breath: f64,
+    [dim, bright]: [f32; 2],
+) -> Lamp {
+    Lamp { at, reach, colour, breath, dim, bright }
+}
+
+/// What moves the lights on the box. For a player who asked for less motion
+/// there is none of it, and they burn steadily.
 #[derive(Clone, Copy, Debug)]
-pub struct Lights {
+pub struct Glimmer {
     /// Seconds on the clock of the menus.
     pub seconds: f64,
     /// The music's beat, 1 as it lands.
     pub beat: f32,
-    /// False for a player who asked for less motion: the lights burn steadily.
-    pub lively: bool,
 }
 
 pub struct Title {
@@ -98,17 +87,13 @@ pub struct Title {
     glows: [Surface; LAMPS.len()],
 }
 
-/// The front of the box as it was painted, `width` pixels wide.
-fn cover(width: usize) -> Surface {
-    let painted = decode(include_bytes!("../../art/hero-art.webp"));
-    painted.resized(width, painted.height() * width / painted.width())
-}
-
 impl Title {
     /// Takes the box out and puts its lights on. It takes a moment: do it once.
     pub fn load() -> Title {
+        let painted = decode(include_bytes!("../../art/hero-art.webp"));
+        let rows = painted.height() * FRAME_WIDTH / painted.width();
         Title {
-            front: cover(FRAME_WIDTH),
+            front: painted.resized(FRAME_WIDTH, rows),
             glows: LAMPS.map(|lamp| soft_light(lamp.reach as usize)),
         }
     }
@@ -124,39 +109,22 @@ impl Title {
     }
 
     /// Draws the box, from the top of the frame down.
-    pub fn draw_box(&self, frame: &mut Surface, lights: &Lights) {
-        let foot = self.front.height().min(frame.height());
+    pub fn draw_box(&self, frame: &mut Surface, glimmer: Option<Glimmer>) {
         frame.stamp(&self.front, (0, 0), Stamp::REPLACE);
-        frame.fill(
-            Rect::new(
-                0,
-                foot as i32,
-                FRAME_WIDTH as i32,
-                (frame.height() - foot) as i32,
-            ),
-            BLACK,
-        );
+        frame.fill(frame.bounds().moved(0, BOX_FOOT), BLACK);
         for (lamp, light) in LAMPS.iter().zip(&self.glows) {
-            let strength =
-                if lights.lively { lamp.strength(lights) } else { lamp.dim };
-            let how = Stamp::LIGHT.tinted(lamp.colour, of_255(strength));
-            frame.stamp(
-                light,
-                (lamp.at.0 - lamp.reach, lamp.at.1 - lamp.reach),
-                how,
-            );
+            let strength = of_255(lamp.strength(glimmer));
+            let how = Stamp::LIGHT.tinted(lamp.colour, strength);
+            frame.stamp_centred(light, lamp.at, how);
         }
-        if lights.lively {
-            draw_gleam(frame, lights.seconds);
+        if let Some(Glimmer { seconds, .. }) = glimmer {
+            draw_gleam(frame, seconds);
         }
     }
 
     /// Draws the box while the game behind it wakes.
     pub fn draw_waking(&self, frame: &mut Surface, progress: f32) {
-        self.draw_box(
-            frame,
-            &Lights { seconds: 0.0, beat: 0.0, lively: false },
-        );
+        self.draw_box(frame, None);
         self.draw_wait(frame, WAKING, progress);
     }
 
@@ -166,11 +134,10 @@ impl Title {
     pub fn draw_wait(&self, frame: &mut Surface, words: &str, progress: f32) {
         let panel = Title::panel(frame.height() as i32);
         trim::draw_panel(frame, panel);
-        trim::draw_rail(frame, panel);
         // Laid out like the title's own card, so that nothing moves when that
         // takes its place.
         let choices = vec![Choice::grand(""), Choice::small("")];
-        let note = Some((words.into(), Tone::Quiet));
+        let note = Some((words.into(), Accent::Quiet));
         let card = Card { choices, note, ..Card::default() };
         card.draw_note(frame, panel);
         plate::draw_filling(frame, card.spots(panel)[0], progress);
@@ -186,46 +153,42 @@ impl Title {
     ) {
         let panel = Title::panel(frame.height() as i32);
         trim::draw_panel(frame, panel);
-        trim::draw_rail(frame, panel);
         card.draw(frame, panel, chosen, pulse);
     }
 }
 
 impl Lamp {
-    fn strength(&self, lights: &Lights) -> f32 {
-        let breath = 0.5
-            - 0.5
-                * (lights.seconds / self.breath * std::f64::consts::TAU).cos()
-                    as f32;
-        (self.dim + (self.bright - self.dim) * breath.max(lights.beat))
-            .clamp(0.0, 1.0)
+    /// How brightly it burns, of 1.
+    fn strength(&self, glimmer: Option<Glimmer>) -> f32 {
+        let Some(Glimmer { seconds, beat }) = glimmer else { return self.dim };
+        let breath = 0.5 - 0.5 * (seconds / self.breath * TAU).cos() as f32;
+        self.dim + (self.bright - self.dim) * breath.max(beat)
     }
 }
 
-/// The gleam on its way across the name: light on its gold and its reds, and on
-/// nothing else.
+/// The gleam on its way across the name.
 fn draw_gleam(frame: &mut Surface, seconds: f64) {
-    let along = (seconds.rem_euclid(GLEAM_EVERY) * GLEAM_SPEED) as i64;
-    let across = frame.width() as i64;
-    for row in NAME.start..NAME.end.min(frame.height()) {
-        let middle = along - (row - NAME.start) as i64 / 2;
-        let reach = (middle - GLEAM_REACH).clamp(0, across)
-            ..(middle + GLEAM_REACH).clamp(0, across);
-        let pixels =
-            &mut frame.row_mut(row)[reach.start as usize..reach.end as usize];
-        for (pixel, column) in pixels.iter_mut().zip(reach) {
-            let [red, _, blue, _] = unpack(*pixel).map(i64::from);
-            let paint = (red - blue - 60).clamp(0, 120);
+    let along = (seconds.rem_euclid(GLEAM_EVERY) * GLEAM_SPEED) as i32;
+    let rows = frame.rows_mut().skip(NAME.start).take(NAME.len());
+    for (down, row) in (0..).zip(rows) {
+        let middle = along - down / 2;
+        let [from, to] = [middle - GLEAM_REACH, middle + GLEAM_REACH]
+            .map(|column| column.clamp(0, row.len() as i32));
+        let pixels = &mut row[from as usize..to as usize];
+        for (column, pixel) in (from..).zip(pixels) {
             let near = GLEAM_REACH - (column - middle).abs();
-            *pixel = lit(
-                *pixel,
-                scaled(
-                    WHITE,
-                    (GLEAM_STRENGTH * near / GLEAM_REACH * paint / 120) as u32,
-                ),
-            );
+            let light = GLEAM_STRENGTH * near / GLEAM_REACH * shine(*pixel)
+                / MOST_SHINE;
+            *pixel = lit(*pixel, scaled(STARLIGHT, light as u32));
         }
     }
+}
+
+/// How much the paint of a pixel shines: the gold and the reds of the name do,
+/// and nothing else.
+fn shine(pixel: Pixel) -> i32 {
+    let [red, _, blue, _] = unpack(pixel).map(i32::from);
+    (red - blue - MOST_SHINE / 2).clamp(0, MOST_SHINE)
 }
 
 #[cfg(test)]
@@ -233,8 +196,8 @@ mod tests {
     use super::*;
     use crate::ui::card::Choice;
 
-    fn lights(seconds: f64) -> Lights {
-        Lights { seconds, beat: 0.0, lively: true }
+    fn glimmer(seconds: f64) -> Option<Glimmer> {
+        Some(Glimmer { seconds, beat: 0.0 })
     }
 
     #[test]
@@ -283,15 +246,8 @@ mod tests {
     #[test]
     fn the_gleam_lights_the_name_as_it_passes_and_nothing_below_it() {
         let title = Title::load();
-        let drawn = |seconds| {
-            let mut frame = Surface::filled(FRAME_WIDTH, 400, BLACK);
-            title.draw_box(
-                &mut frame,
-                &Lights { lively: false, ..lights(seconds) },
-            );
-            frame
-        };
-        let still = drawn(0.0);
+        let mut still = Surface::filled(FRAME_WIDTH, 400, BLACK);
+        title.draw_box(&mut still, None);
         let mut passing = still.clone();
         draw_gleam(&mut passing, 0.5);
         let changed = |rows: std::ops::Range<usize>| {
@@ -332,7 +288,7 @@ mod tests {
         for rows in [200, 1264, 1664] {
             Title::load().draw_box(
                 &mut Surface::filled(FRAME_WIDTH, rows, BLACK),
-                &lights(0.4),
+                glimmer(0.4),
             );
         }
     }

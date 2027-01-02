@@ -15,75 +15,44 @@
 //! told where there is time to read: as a round begins, and when the run is
 //! over.
 mod altimeter;
+mod lives;
+mod moon;
 mod round;
+mod score;
 mod strength;
 
-use super::Layout;
 use super::layout::HUD_ROWS;
-use super::palette::{CREAM, GOLD, LAVA, LAVA_PALE, WHITE};
 use super::signs;
 use super::theme::Theme;
-use crate::art::riders::{Action, Pose, Rider};
 use crate::art::rings::Rings;
-use crate::gfx::colour::{mix, of_255};
-use crate::gfx::{Rect, Stamp, Surface, Typeface, grouped};
+use crate::gfx::{Rect, Stamp, Surface, Typeface};
 use crate::host::FRAME_WIDTH;
 use crate::save::Plumage;
 use crate::sim::State;
 use crate::sim::event::Event;
-use crate::sim::rules::WING_MAX;
-use crate::sim::state::{Flap, Side};
 use altimeter::Altimeter;
-use round::{Motion, RINGS_IN_A_ROUND, Round};
-use strength::{Pulse, Strength};
-
-/// Large figures, and smaller ones for a score that has grown too long for
-/// them.
-static FIGURES: [Typeface; 2] = [Typeface::heavy(40), Typeface::heavy(30)];
+use lives::Lives;
+use round::Round;
+use score::Score;
+use strength::Strength;
 
 /// The middle of the moon, and the row through the middle of the stripes
 /// beneath it.
 const MOON: (i32, i32) = (FRAME_WIDTH as i32 / 2, 36);
 const STRIPES_AT: i32 = 71;
-/// From either edge of the strip to the figures there, and the row they begin
+/// From either edge of the frame to the figures there, and the row they begin
 /// on.
 const MARGIN: i32 = 16;
 const FIGURES_AT: i32 = 8;
-/// Between a picture and the figures that belong to it.
-const APART: i32 = 10;
-/// The jouster beside the lives: how large it is beside those in the tower, how
-/// far the middle of its feet is from the lives, and the row it stands on.
-const JOUSTER_SHARE: f32 = 0.75;
-const JOUSTER_AHEAD: i32 = 50;
-const JOUSTER_AT: i32 = 56;
-/// The button to pause with, and where a finger presses for it: more than it
-/// covers, and right into the corner.
+/// Large figures, and smaller ones for a score that has grown too long for
+/// them.
+static FIGURES: [Typeface; 2] = [Typeface::heavy(40), Typeface::heavy(30)];
+/// The corner of the button to pause with, and where a finger presses for it:
+/// more than it covers, and right into the corner of the frame.
 const PAUSE: (i32, i32) = (708, 5);
-const PAUSE_SPOT: Rect = Rect::new(676, 0, 92, HUD_ROWS);
-/// The lives end here where there is a button.
-const BEFORE_THE_BUTTON: i32 = 690;
-
-/// Fewer lives than this and their number turns the colour of lava.
-const FEW_LIVES: i64 = 3;
-/// With less than this share of its strength a wing is tired, and shows the
-/// colour of lava too.
-const TIRED: f32 = 0.25;
-
-/// Ticks for which a change is seen: a life lost or won, points won.
-const LIFE_TICKS: u32 = 45;
-const POINTS_TICKS: u32 = 24;
-/// The jouster reels from a lost life for so many of them, and then finds its
-/// feet.
-const REELING_TICKS: u32 = 15;
-/// A lost life shakes what counts them by so much, from side to side as its
-/// news grows older by so much.
-const SHAKES_BY: i32 = 4;
-const SHAKE: u32 = 17;
-/// The score counts up to what it is: so much of the way with every tick.
-const COUNTING: i64 = 7;
-/// Spent strength glows on for a moment: what it loses each tick, in parts of a
-/// whole wing.
-const SPENT_FADE: f32 = 0.012;
+pub const PAUSE_SPOT: Rect = Rect::new(676, 0, 92, HUD_ROWS);
+/// How much of the button there is, of 255, while there is nothing to pause.
+const PAUSE_IDLE: u32 = 70;
 
 /// What the HUD shows besides the run itself.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -92,8 +61,7 @@ pub struct Notes {
     pub beat: f32,
     /// How far the moon in the sky has turned, in turns.
     pub moon_turn: f32,
-    /// Crystal may glint and the gold ring may turn: the player has not asked
-    /// for less motion.
+    /// The gold ring may turn: the player has not asked for less motion.
     pub lively: bool,
     /// A finger plays: there is a button to pause with.
     pub touch: bool,
@@ -104,70 +72,17 @@ pub struct Notes {
     pub to_beat: Option<i64>,
 }
 
-/// The HUD's pictures, and what it remembers of the run so that a change is
-/// seen as it happens.
+/// The instruments. Each remembers what it has seen of the run, so that a
+/// change shows as it happens.
 pub struct Hud {
     plumage: Plumage,
-    theme: Theme,
-    altimeter: Altimeter,
+    score: Score,
+    lives: Lives,
     round: Round,
-    /// The player's own bird and rider, made small.
-    jouster: Rider,
+    strength: Strength,
     pause: Surface,
-    /// Ticks this HUD has seen.
-    age: u32,
-    /// The run as it was last seen, and the score as far as it has been counted
-    /// up.
-    seen: Seen,
-    counted: i64,
-    /// How much of the strength spent still glows, in parts of a whole wing.
-    spent: f32,
-    life_lost: bool,
-    since: Since,
-}
-
-/// What the HUD shows of a run.
-#[derive(Clone, Copy, PartialEq)]
-struct Seen {
-    score: i64,
-    lives: i64,
-    ring_mask: i64,
-    /// The strength in the player's wings, 0 to 1.
-    strength: f32,
-}
-
-impl Seen {
-    fn of(state: &State) -> Seen {
-        Seen {
-            score: state.score,
-            lives: state.lives,
-            ring_mask: state.climb.ring_mask,
-            strength: state.player.wing.clamp(0, WING_MAX) as f32
-                / WING_MAX as f32,
-        }
-    }
-}
-
-/// Ticks since something last changed.
-#[derive(Clone, Copy)]
-struct Since {
-    /// The left wing beat, and the right.
-    beats: [u32; 2],
-    points: u32,
-    life: u32,
-    rings: [u32; RINGS_IN_A_ROUND],
-}
-
-const LONG_AGO: Since = Since {
-    beats: [999; 2],
-    points: 999,
-    life: 999,
-    rings: [999; RINGS_IN_A_ROUND],
-};
-
-/// Where a finger presses to pause, when the HUD shows it.
-pub fn pause_spot(layout: &Layout) -> Rect {
-    PAUSE_SPOT.moved(layout.hud.x, layout.hud.y)
+    /// It stands on the playfield, and is drawn by itself.
+    pub altimeter: Altimeter,
 }
 
 impl Hud {
@@ -175,17 +90,12 @@ impl Hud {
         let theme = Theme::of(plumage);
         Hud {
             plumage,
-            theme,
-            altimeter: Altimeter::new(&theme),
+            score: Score::new(0),
+            lives: Lives::new(&theme),
             round: Round::new(rings),
-            jouster: Rider::of_the_player(&theme.feathers, JOUSTER_SHARE),
+            strength: Strength::new(&theme),
             pause: signs::pause(),
-            age: 0,
-            seen: Seen { score: 0, lives: 0, ring_mask: 0, strength: 1.0 },
-            counted: 0,
-            spent: 0.0,
-            life_lost: false,
-            since: LONG_AGO,
+            altimeter: Altimeter::new(&theme),
         }
     }
 
@@ -193,188 +103,69 @@ impl Hud {
     pub fn dress(&mut self, plumage: Plumage) {
         if plumage != self.plumage {
             let theme = Theme::of(plumage);
-            (self.plumage, self.theme) = (plumage, theme);
+            self.plumage = plumage;
+            self.lives.dress(&theme);
+            self.strength.dress(&theme);
             self.altimeter = Altimeter::new(&theme);
-            self.jouster = Rider::of_the_player(&theme.feathers, JOUSTER_SHARE);
         }
     }
 
     /// A run, or a replay of one, begins: how it stands is no news.
     pub fn begin(&mut self, state: &State) {
-        self.seen = Seen::of(state);
-        self.counted = state.score;
-        self.spent = 0.0;
-        self.since = LONG_AGO;
+        self.score = Score::new(state.score);
+        self.lives.begin(state.lives);
+        self.round.begin(state.climb);
+        self.strength.begin(state.player.wing);
     }
 
     /// A tick has passed, leaving `state`.
     pub fn tick(&mut self, state: &State, events: &[Event]) {
-        let (before, now, since) =
-            (self.seen, Seen::of(state), &mut self.since);
-        let Since { beats, points, life, rings } = since;
-        for (beat, other) in beats.iter_mut().zip([Flap::Right, Flap::Left]) {
-            let beats_now = |event: &Event| match event {
-                Event::Flap(flap) => *flap != other,
-                Event::FlapChord => true,
-                _ => false,
-            };
-            note(beat, events.iter().any(beats_now));
-        }
-        note(points, now.score != before.score);
-        note(life, now.lives != before.lives);
-        for (ring, since) in rings.iter_mut().enumerate() {
-            note(since, now.ring_mask & !before.ring_mask & (1 << ring) != 0);
-        }
-        if now.lives != before.lives {
-            self.life_lost = now.lives < before.lives;
-        }
-        let spent = (before.strength - now.strength).max(0.0);
-        self.spent =
-            (self.spent + spent - SPENT_FADE).clamp(0.0, 1.0 - now.strength);
-        self.counted += (now.score - self.counted + COUNTING) / (COUNTING + 1);
-        self.seen = now;
-        self.age = self.age.wrapping_add(1);
+        self.score.tick(state.score);
+        self.lives.tick(state.lives);
+        self.round.tick(state.climb);
+        self.strength.tick(state.player.wing, events);
     }
 
-    /// Draws the altimeter over the world, with the bird of `state` on it and
-    /// the `ghost`'s, if one flies.
-    pub fn draw_altimeter(
-        &self,
-        frame: &mut Surface,
-        playfield: Rect,
-        state: &State,
-        ghost: Option<&State>,
-    ) {
-        self.altimeter.draw(frame, playfield, state, ghost);
-    }
-
-    /// Draws the HUD for a run as it stands.
-    pub fn draw(
-        &self,
-        frame: &mut Surface,
-        layout: &Layout,
-        state: &State,
-        notes: &Notes,
-    ) {
-        let strip = layout.hud;
-        let left = self.seen.strength;
-        let strength =
-            Strength { left, spent: self.spent, tired: left < TIRED };
-        let pulse = Pulse { beat: notes.beat, flaps: self.since.beats };
-        strength::draw(
-            frame,
-            &self.theme,
-            (strip.x + MOON.0, strip.y + STRIPES_AT),
-            &strength,
-            &pulse,
-        );
-
-        let motion = Motion {
-            moon_turn: notes.moon_turn,
-            beat: notes.beat,
-            age: if notes.lively { self.age } else { 0 },
-            taken: &self.since.rings,
-        };
-        self.round.draw(
-            frame,
-            (strip.x + MOON.0, strip.y + MOON.1),
-            &state.climb,
-            &motion,
-        );
-        self.draw_score(frame, strip, state, notes);
-        self.draw_tally(frame, strip, state, notes);
-    }
-
-    /// How the jouster holds itself: it stands at rest, unless a life was just
-    /// won, when it lands with its wings thrown up, or lost, when it reels
-    /// before it does.
-    fn bearing(&self) -> Pose {
-        let reeling = if self.life_lost { REELING_TICKS } else { 0 };
-        let share = |ticks: u32, of: u32| f64::from(ticks) / f64::from(of);
-        match self.since.life {
-            since if since < reeling => Action::Reel.at(share(since, reeling)),
-            since if since < LIFE_TICKS => {
-                Action::Land.at(share(since - reeling, LIFE_TICKS - reeling))
-            }
-            _ => Pose::IDLE,
-        }
-    }
-
-    /// The score: the colour of cream, and gold once it is the best on record.
-    fn draw_score(
-        &self,
-        frame: &mut Surface,
-        strip: Rect,
-        state: &State,
-        notes: &Notes,
-    ) {
-        let score = grouped(self.counted);
-        let room = MOON.0 - round::REACH - MARGIN - APART / 2;
-        let figures = Typeface::that_fits(&FIGURES, &score, room);
-        let level =
-            strip.y + FIGURES_AT + FIGURES[0].height() - figures.height();
-        let is_the_best =
-            notes.to_beat.is_some_and(|best| best > 0 && state.score >= best);
-        let resting = if is_the_best { GOLD } else { CREAM };
-        let ink = mix(resting, WHITE, fresh(self.since.points, POINTS_TICKS));
-        frame.write(&score, (strip.x + MARGIN, level), figures.left(ink));
-    }
-
-    /// The lives that are left, beside the jouster they belong to, and the
-    /// button to pause.
-    fn draw_tally(
-        &self,
-        frame: &mut Surface,
-        strip: Rect,
-        state: &State,
-        notes: &Notes,
-    ) {
-        let right = strip.x
-            + if notes.touch { BEFORE_THE_BUTTON } else { strip.w - MARGIN };
-        let throb = of_255(notes.beat);
-        let resting = if state.lives < FEW_LIVES {
-            mix(LAVA, LAVA_PALE, throb)
-        } else {
-            CREAM
-        };
-        let news = fresh(self.since.life, LIFE_TICKS);
-        let shake =
-            if self.life_lost && news / SHAKE % 2 == 1 { SHAKES_BY } else { 0 };
-        let ink = mix(resting, if self.life_lost { LAVA } else { GOLD }, news);
-        let (lives, [figures, _]) = (state.lives.to_string(), &FIGURES);
-        let left = right - figures.width(&lives) + shake;
-        frame.write(&lives, (left, strip.y + FIGURES_AT), figures.left(ink));
-        let jouster = self.jouster.picture(self.bearing());
-        let feet = (left - JOUSTER_AHEAD, strip.y + JOUSTER_AT);
-        jouster.draw(frame, feet, Side::Right, Stamp::OVER);
+    /// Draws the HUD over the top of the frame, for the run as it was last
+    /// seen.
+    pub fn draw(&self, frame: &mut Surface, notes: &Notes) {
+        self.strength.draw(frame, (MOON.0, STRIPES_AT), notes.beat);
+        self.round.draw(frame, MOON, notes);
+        self.score.draw(frame, notes.to_beat);
+        self.lives.draw(frame, notes);
         if notes.touch {
-            let light = if notes.pausable { 255 } else { 70 };
-            let button = Stamp::OVER.faded(light);
-            frame.stamp(
-                &self.pause,
-                (strip.x + PAUSE.0, strip.y + PAUSE.1),
-                button,
-            );
+            let light = if notes.pausable { 255 } else { PAUSE_IDLE };
+            frame.stamp(&self.pause, PAUSE, Stamp::OVER.faded(light));
         }
     }
 }
 
-/// How fresh the news of a change is `since` ticks after it, of 255: nothing
-/// once `ticks` have passed.
-fn fresh(since: u32, ticks: u32) -> u32 {
-    ticks.saturating_sub(since) * 255 / ticks
-}
+/// Ticks since something happened.
+#[derive(Clone, Copy)]
+struct Since(u32);
 
-/// Another tick `since` something changed, or none if it changes now.
-fn note(since: &mut u32, changes: bool) {
-    *since = if changes { 0 } else { since.saturating_add(1) };
+impl Since {
+    const LONG_AGO: Since = Since(u32::MAX);
+
+    /// A tick passes, in which it happens or does not.
+    fn tick(&mut self, happens: bool) {
+        self.0 = if happens { 0 } else { self.0.saturating_add(1) };
+    }
+
+    /// How fresh the news of it is, of 255: nothing once `ticks` have passed.
+    fn fresh(self, ticks: u32) -> u32 {
+        ticks.saturating_sub(self.0) * 255 / ticks
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::gfx::colour::BLACK;
-    use round::RING_TICKS;
+    use crate::sim::rules::WING_MAX;
+    use crate::sim::state::Flap;
+    use crate::ui::Layout;
+    use crate::ui::palette::{CREAM, GOLD};
 
     fn hud(plumage: Plumage) -> Hud {
         Hud::new(plumage, &Rings::load())
@@ -391,16 +182,16 @@ mod tests {
         }
     }
 
-    fn drawn(hud: &Hud, state: &State, notes: &Notes) -> Surface {
+    fn drawn(hud: &Hud, notes: &Notes) -> Surface {
         let mut frame = Surface::filled(FRAME_WIDTH, 1264, BLACK);
-        hud.draw(&mut frame, &Layout::fit(390.0, 600.0, false), state, notes);
+        hud.draw(&mut frame, notes);
         frame
     }
 
     /// The HUD of a run that stands so from its beginning.
     fn at_once(hud: &mut Hud, state: &State, notes: &Notes) -> Surface {
         hud.begin(state);
-        drawn(hud, state, notes)
+        drawn(hud, notes)
     }
 
     /// Whether two pictures differ anywhere in a part of them.
@@ -416,7 +207,7 @@ mod tests {
                 &state,
                 if flapped == 0 { &[Event::Flap(Flap::Straight)] } else { &[] },
             );
-            let frame = drawn(&hud, &state, &notes());
+            let frame = drawn(&hud, &notes());
             let below = &frame.pixels()[HUD_ROWS as usize * FRAME_WIDTH..];
             assert!(
                 below.iter().all(|pixel| *pixel == BLACK),
@@ -528,36 +319,15 @@ mod tests {
     }
 
     #[test]
-    fn the_score_counts_up_to_what_was_won_and_does_not_overshoot() {
-        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
-        hud.begin(&state);
-        state.score = 1750;
-        let counts: Vec<i64> = std::iter::repeat_with(|| {
-            hud.tick(&state, &[]);
-            hud.counted
-        })
-        .take(60)
-        .collect();
-        assert!(counts[0] > 0 && counts[0] < 1750 && counts.is_sorted());
-        assert_eq!(counts[59], 1750, "within a second");
-        state.score += 5;
-        hud.begin(&state);
-        assert_eq!(
-            hud.counted, 1755,
-            "a run that is taken up again begins with what it has"
-        );
-    }
-
-    #[test]
     fn nothing_on_the_hud_moves_by_itself_for_a_player_who_wants_it_calm() {
         let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
         (state.score, state.climb.ring_mask) = (9500, 0b11_1111);
         hud.begin(&state);
         let mut frames = |lively| {
             let notes = Notes { lively, ..notes() };
-            let first = drawn(&hud, &state, &notes);
+            let first = drawn(&hud, &notes);
             (0..32).for_each(|_| hud.tick(&state, &[]));
-            (first, drawn(&hud, &state, &notes))
+            (first, drawn(&hud, &notes))
         };
         let (before, after) = frames(false);
         assert_eq!(
@@ -569,95 +339,15 @@ mod tests {
     }
 
     #[test]
-    fn a_ring_taken_is_news_for_a_moment_and_a_run_begun_is_none() {
-        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
-        state.climb.ring_mask = 0b11;
-        hud.begin(&state);
-        assert!(hud.since.rings.iter().all(|age| *age > RING_TICKS));
-        state.climb.ring_mask = 0b111;
-        hud.tick(&state, &[]);
-        assert_eq!(hud.since.rings[2], 0);
-        assert!(hud.since.rings[1] > RING_TICKS);
-        assert_ne!(drawn(&hud, &state, &notes()), {
-            (0..RING_TICKS).for_each(|_| hud.tick(&state, &[]));
-            drawn(&hud, &state, &notes())
-        });
-    }
-
-    #[test]
-    fn a_life_lost_shakes_and_the_last_lives_are_red() {
-        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
-        let lives = Rect::new(560, 0, 140, JOUSTER_AT);
-        state.lives = 6;
-        hud.begin(&state);
-        state.lives = 5;
-        hud.tick(&state, &[]);
-        let news: Vec<Surface> = std::iter::repeat_with(|| {
-            hud.tick(&state, &[]);
-            drawn(&hud, &state, &notes()).part(lives)
-        })
-        .take(LIFE_TICKS as usize + 1)
-        .collect();
-        let quiet = at_once(&mut hud, &state, &notes()).part(lives);
-        assert!(news[0] != quiet && news[LIFE_TICKS as usize] == quiet);
-        let reds = |lives_left| {
-            let state = State { lives: lives_left, ..state.clone() };
-            let shown = at_once(
-                &mut self::hud(Plumage::Azure),
-                &state,
-                &Notes { beat: 0.0, ..notes() },
-            )
-            .part(lives);
-            shown.pixels().iter().filter(|pixel| **pixel == LAVA).count()
-        };
-        assert!(reds(FEW_LIVES) == 0 && reds(FEW_LIVES - 1) > 100);
-    }
-
-    #[test]
-    fn the_jouster_reels_from_a_life_lost_lands_with_one_won_and_then_stands_still()
-     {
-        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
-        state.lives = 6;
-        hud.begin(&state);
-        assert_eq!(hud.bearing(), Pose::IDLE);
-        for (lives, at_first) in [(5, Action::Reel), (6, Action::Land)] {
-            state.lives = lives;
-            let poses: Vec<Pose> = std::iter::repeat_with(|| {
-                hud.tick(&state, &[]);
-                hud.bearing()
-            })
-            .take(LIFE_TICKS as usize + 1)
-            .collect();
-            assert_eq!(poses[0].action, at_first);
-            assert_eq!(
-                poses[LIFE_TICKS as usize - 1],
-                Action::Land.at(1.0),
-                "on its feet"
-            );
-            assert_eq!(poses[LIFE_TICKS as usize], Pose::IDLE);
-        }
-    }
-
-    #[test]
-    fn spent_strength_glows_and_goes_out() {
-        let (mut hud, mut state) = (hud(Plumage::Azure), State::new(7));
-        hud.begin(&state);
-        state.player.wing = WING_MAX / 2;
-        hud.tick(&state, &[]);
-        assert!(hud.spent > 0.4);
-        (0..60).for_each(|_| hud.tick(&state, &[]));
-        assert_eq!((hud.spent, hud.seen.strength), (0.0, 0.5));
-    }
-
-    #[test]
     fn a_new_plumage_colours_the_whole_hud_at_once() {
         let frames = Plumage::ALL.map(|plumage| {
             let mut dressed = hud(Plumage::Azure);
             dressed.dress(plumage);
-            let frame = drawn(&dressed, &State::new(7), &notes());
+            let state = State::new(7);
+            let frame = at_once(&mut dressed, &state, &notes());
             assert_eq!(
                 frame,
-                drawn(&hud(plumage), &State::new(7), &notes()),
+                at_once(&mut hud(plumage), &state, &notes()),
                 "as if it had always worn it"
             );
             frame
@@ -668,7 +358,7 @@ mod tests {
     #[test]
     fn a_finger_pauses_where_the_button_is_and_nowhere_near_the_moon() {
         let layout = Layout::fit(390.0, 844.0, true);
-        let spot = pause_spot(&layout);
+        let spot = PAUSE_SPOT;
         assert!(
             spot.contains(PAUSE.0 + 23, PAUSE.1 + 23)
                 && !spot.contains(600, 45)

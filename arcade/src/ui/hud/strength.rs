@@ -5,10 +5,14 @@
 //!
 //! They are never quite still. They brighten as a beat lands, a flap sends a
 //! light along them on the side of the wing that beat, and strength that was
-//! just spent glows for a moment before it is gone.
-use crate::gfx::colour::{mix, of_255, over, rgb, scaled};
-use crate::gfx::{Pixel, Surface, ease};
-use crate::ui::palette::{LAVA, WHITE};
+//! just spent glows for a tick before it is gone.
+use super::Since;
+use crate::gfx::colour::{mix, of_255, rgb, scaled};
+use crate::gfx::{Pixel, Stamp, Surface, ease};
+use crate::sim::event::Event;
+use crate::sim::rules::WING_MAX;
+use crate::sim::state::Flap;
+use crate::ui::palette::{LAVA, STARLIGHT};
 use crate::ui::theme::Theme;
 use crate::ui::trim::Stripes;
 
@@ -19,6 +23,13 @@ const TIP: i32 = 368;
 /// Every stripe ends so much sooner than the one above it, and every row of it
 /// a column sooner than the last.
 const FOLD: i32 = 38;
+
+/// With less than this share of its strength a wing is tired, and the stripes
+/// are the colour of lava.
+const TIRED: f32 = 0.25;
+/// Spent strength glows on for a moment: what it loses each tick, in parts of a
+/// whole wing.
+const SPENT_FADE: f32 = 0.012;
 
 /// The light goes out softly at its end, over so many columns.
 const SOFT: f32 = 22.0;
@@ -35,115 +46,124 @@ const FLAP_WHITE: f32 = 0.85;
 const FLAP_SPEED: f32 = 20.0;
 const FLAP_COLUMNS: f32 = 56.0;
 
-/// How the player's wings are.
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Strength {
-    /// What is left of their strength, 0 to 1, and what was spent a moment ago.
-    pub left: f32,
-    pub spent: f32,
-    pub tired: bool,
+    stripes: [Pixel; 4],
+    /// What is left of it, 0 to 1, and what of it was spent a moment ago and
+    /// still glows.
+    left: f32,
+    spent: f32,
+    /// Since the left wing beat, and the right.
+    beats: [Since; 2],
 }
 
-/// What moves the light.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Pulse {
-    /// The music's beat, 1 as it lands.
-    pub beat: f32,
-    /// Ticks since the left wing beat, and the right.
-    pub flaps: [u32; 2],
-}
+impl Strength {
+    pub fn new(theme: &Theme) -> Strength {
+        Strength {
+            stripes: theme.stripes,
+            left: 1.0,
+            spent: 0.0,
+            beats: [Since::LONG_AGO; 2],
+        }
+    }
 
-/// The light on one column of the stripes: how far it is lit, and how much of
-/// that is white, of 255.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct Shine {
-    lit: u32,
-    white: u32,
-}
+    pub fn dress(&mut self, theme: &Theme) {
+        self.stripes = theme.stripes;
+    }
 
-/// Draws the stripes to either side of a place on the frame.
-pub fn draw(
-    frame: &mut Surface,
-    theme: &Theme,
-    (middle, level): (i32, i32),
-    strength: &Strength,
-    pulse: &Pulse,
-) {
-    let top = level - STRIPES.height() / 2;
-    let colours = if strength.tired { [LAVA; 4] } else { theme.stripes };
-    for (side, since) in pulse.flaps.into_iter().enumerate() {
-        let shine: Vec<Shine> = (0..TIP)
-            .map(|along| shine(along as f32, strength, pulse.beat, since))
-            .collect();
+    pub fn begin(&mut self, wing: i64) {
+        (self.left, self.spent) = (of_a_whole_wing(wing), 0.0);
+        self.beats = [Since::LONG_AGO; 2];
+    }
+
+    pub fn tick(&mut self, wing: i64, events: &[Event]) {
+        let others = [Flap::Right, Flap::Left];
+        for (beat, other) in self.beats.iter_mut().zip(others) {
+            // A wing beats with every flap but one of the other's alone.
+            beat.tick(events.iter().any(|event| match event {
+                Event::Flap(flap) => *flap != other,
+                Event::FlapChord => true,
+                _ => false,
+            }));
+        }
+        let left = of_a_whole_wing(wing);
+        let spent = (self.left - left).max(0.0);
+        self.spent = (self.spent + spent - SPENT_FADE).clamp(0.0, 1.0 - left);
+        self.left = left;
+    }
+
+    /// Draws the stripes to either side of a place on the frame.
+    pub fn draw(
+        &self,
+        frame: &mut Surface,
+        (middle, level): (i32, i32),
+        beat: f32,
+    ) {
+        let top = level - STRIPES.height() / 2;
+        let [left, right] = self.beats.map(|since| self.wing(beat, since));
+        frame.stamp(&left, (middle - TIP, top), Stamp::OVER.mirrored());
+        frame.stamp(&right, (middle, top), Stamp::OVER);
+    }
+
+    /// The stripes of one wing, spread to the right, `since` it beat.
+    fn wing(&self, beat: f32, since: Since) -> Surface {
+        let tired = self.left < TIRED;
+        let colours = if tired { [LAVA; 4] } else { self.stripes };
+        let mut wing = Surface::new(TIP as usize, STRIPES.height() as usize);
         for (stripe, colour) in (0..).zip(colours) {
+            let inks: Vec<Pixel> = (0..TIP)
+                .map(|along| self.ink(colour, along as f32, beat, since))
+                .collect();
             for row in 0..STRIPES.rows {
                 let down = stripe * (STRIPES.rows + STRIPES.gap) + row;
-                let columns = (0..tip(stripe, down)).zip(&shine);
-                let line = frame.row_mut((top + down) as usize);
-                for (along, Shine { lit, white }) in columns {
-                    let column = if side == 0 {
-                        middle - 1 - along
-                    } else {
-                        middle + along
-                    };
-                    let ink = mix(DARK, mix(colour, WHITE, *white), *lit);
-                    let pixel = &mut line[column as usize];
-                    *pixel = over(
-                        *pixel,
-                        scaled(ink, COVERS + (255 - COVERS) * lit / 255),
-                    );
-                }
+                let tip = (TIP - stripe * FOLD - down) as usize;
+                let row = &mut wing.row_mut(down as usize)[..tip];
+                row.copy_from_slice(&inks[..tip]);
             }
         }
+        wing
+    }
+
+    /// What a stripe of this `colour` is painted with so far `along` a wing,
+    /// `since` that beat.
+    fn ink(&self, colour: Pixel, along: f32, beat: f32, since: Since) -> Pixel {
+        let lit_to =
+            |strength: f32| 1.0 - ease(0.0, SOFT, along - reach(strength));
+        let left = lit_to(self.left);
+        let glowing = lit_to(self.left + self.spent);
+        let head = since.0 as f32 * FLAP_SPEED;
+        let flap =
+            (1.0 - (along - head).abs() / FLAP_COLUMNS).max(0.0) * FLAP_WHITE;
+        let white = (beat * BEAT_WHITE + flap).min(1.0) * left
+            + (glowing - left) * SPENT_WHITE;
+        let lit = of_255(glowing);
+        let light = mix(colour, STARLIGHT, of_255(white));
+        scaled(mix(DARK, light, lit), COVERS + (255 - COVERS) * lit / 255)
     }
 }
 
-/// Where a stripe ends on a row so far below the first, from the middle of the
-/// frame.
-fn tip(stripe: i32, down: i32) -> i32 {
-    TIP - stripe * FOLD - down
-}
-
-/// The light so far from the middle of the frame, `since` ticks after the wing
-/// on that side beat.
-fn shine(along: f32, strength: &Strength, beat: f32, since: u32) -> Shine {
-    let lit_to = |strength: f32| 1.0 - ease(0.0, SOFT, along - reach(strength));
-    let (left, glowing) =
-        (lit_to(strength.left), lit_to(strength.left + strength.spent));
-    let head = since as f32 * FLAP_SPEED;
-    let flap =
-        (1.0 - (along - head).abs() / FLAP_COLUMNS).max(0.0) * FLAP_WHITE;
-    let white = (beat.clamp(0.0, 1.0) * BEAT_WHITE + flap).min(1.0) * left
-        + (glowing - left) * SPENT_WHITE;
-    Shine { lit: of_255(glowing), white: of_255(white) }
+fn of_a_whole_wing(wing: i64) -> f32 {
+    wing as f32 / WING_MAX as f32
 }
 
 /// How far from the middle of the frame the stripes are lit for so much
 /// strength: with none they are dark.
 fn reach(strength: f32) -> f32 {
-    let (dark, bright) = (-SOFT, TIP as f32);
-    dark + (bright - dark) * strength.clamp(0.0, 1.0)
+    (TIP as f32 + SOFT) * strength - SOFT
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::Pixel;
     use crate::gfx::colour::{BLACK, unpack};
     use crate::save::Plumage;
 
-    const FRESH: Strength = Strength { left: 1.0, spent: 0.0, tired: false };
-    const STILL: Pulse = Pulse { beat: 0.0, flaps: [999; 2] };
+    fn fresh() -> Strength {
+        Strength::new(&Theme::of(Plumage::Azure))
+    }
 
-    fn drawn(strength: &Strength, pulse: &Pulse) -> Surface {
+    fn drawn(strength: &Strength) -> Surface {
         let mut frame = Surface::filled(768, 40, BLACK);
-        draw(
-            &mut frame,
-            &Theme::of(Plumage::Azure),
-            (384, 20),
-            strength,
-            pulse,
-        );
+        strength.draw(&mut frame, (384, 20), 0.0);
         frame
     }
 
@@ -162,7 +182,7 @@ mod tests {
 
     #[test]
     fn the_stripes_are_spread_like_wings() {
-        let frame = drawn(&FRESH, &STILL);
+        let frame = drawn(&fresh());
         assert!(
             frame
                 .rows()
@@ -182,10 +202,9 @@ mod tests {
 
     #[test]
     fn they_are_lit_as_far_out_as_the_wings_are_strong() {
-        let dark = drawn(&Strength { left: 0.0, ..FRESH }, &STILL);
-        let lit = |left| {
-            changed(&dark, &drawn(&Strength { left, ..FRESH }, &STILL), 1)
-        };
+        let dark = drawn(&Strength { left: 0.0, ..fresh() });
+        let lit =
+            |left| changed(&dark, &drawn(&Strength { left, ..fresh() }), 1);
         let ends: Vec<i32> = [0.02, 0.25, 0.5, 0.75, 1.0]
             .map(lit)
             .iter()
@@ -203,13 +222,9 @@ mod tests {
 
     #[test]
     fn strength_just_spent_glows_where_it_was() {
-        let spent =
-            drawn(&Strength { left: 0.5, spent: 0.2, tired: false }, &STILL);
-        let glowing = changed(
-            &drawn(&Strength { left: 0.5, ..FRESH }, &STILL),
-            &spent,
-            1,
-        );
+        let half = Strength { left: 0.5, ..fresh() };
+        let spent = Strength { spent: 0.2, ..half };
+        let glowing = changed(&drawn(&half), &drawn(&spent), 1);
         assert!(
             glowing[0] as f32 >= reach(0.5)
                 && glowing[glowing.len() - 1] as f32 <= reach(0.7) + SOFT
@@ -218,9 +233,11 @@ mod tests {
 
     #[test]
     fn a_flap_sends_a_light_outwards_on_its_own_side() {
-        let still = drawn(&FRESH, &STILL);
-        let lit =
-            |since| drawn(&FRESH, &Pulse { flaps: [since, 999], ..STILL });
+        let still = drawn(&fresh());
+        let lit = |since| {
+            let beats = [Since(since), Since::LONG_AGO];
+            drawn(&Strength { beats, ..fresh() })
+        };
         let (early, later) =
             (changed(&still, &lit(1), 0), changed(&still, &lit(9), 0));
         assert!(early[0] == 0 && early[early.len() - 1] < later[0]);
@@ -233,14 +250,11 @@ mod tests {
 
     #[test]
     fn no_light_runs_where_there_is_no_strength() {
-        let half = Strength { left: 0.5, ..FRESH };
-        let still = drawn(&half, &STILL);
+        let half = Strength { left: 0.5, ..fresh() };
+        let still = drawn(&half);
         for since in 0..30 {
-            let lit = changed(
-                &still,
-                &drawn(&half, &Pulse { flaps: [since; 2], ..STILL }),
-                1,
-            );
+            let beating = Strength { beats: [Since(since); 2], ..half };
+            let lit = changed(&still, &drawn(&beating), 1);
             assert!(
                 lit.iter().all(|column| (*column as f32) < reach(0.5) + SOFT)
             );
@@ -249,10 +263,17 @@ mod tests {
 
     #[test]
     fn tired_wings_are_as_red_as_lava() {
-        let frame =
-            drawn(&Strength { left: 0.2, spent: 0.0, tired: true }, &STILL);
+        let frame = drawn(&Strength { left: 0.2, ..fresh() });
         let [red, green, blue, _] =
             unpack(frame.at(384, 20 - STRIPES.height() as usize / 2));
         assert!(red > 200 && red > 2 * green && red > 2 * blue);
+    }
+    #[test]
+    fn spent_strength_glows_and_goes_out() {
+        let mut strength = fresh();
+        strength.tick(WING_MAX / 2, &[]);
+        assert!(strength.spent > 0.4);
+        (0..60).for_each(|_| strength.tick(WING_MAX / 2, &[]));
+        assert_eq!((strength.spent, strength.left), (0.0, 0.5));
     }
 }

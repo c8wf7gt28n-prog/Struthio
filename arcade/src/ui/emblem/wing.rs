@@ -1,15 +1,15 @@
-//! A wing, drawn feather by feather: rows of them along an arm, each row over
+//! A wing, drawn feather by feather: fans of them along an arm, each fan over
 //! the roots of the one before.
 use super::Medal;
 use crate::art::riders::Feathers;
 use crate::gfx::colour::{WHITE, mix, of_255};
 use crate::gfx::plane::{cross, direction, dot, from_to, length_of, moved};
-use crate::gfx::{Pixel, Point, chance, ease};
+use crate::gfx::{Pixel, Point, Rect, chance, ease};
 use crate::ui::palette::INK;
 
 /// The dark line around whatever is drawn, in pixels, and how much further down
 /// than up it reaches: a shadow.
-const EDGE: f32 = 1.2;
+const OUTLINE: f32 = 1.2;
 const SHADOW: f32 = 0.7;
 /// A feather is painted in streaks along it, so many pixels across, and some of
 /// them run paler further in.
@@ -34,9 +34,9 @@ pub(super) struct Feather {
     pub grain: u32,
 }
 
-/// A row of feathers. Where there are two numbers they are for its first
+/// A fan of feathers. Where there are two numbers they are for its first
 /// feather, at the hand, and its last.
-struct Row {
+struct Fan {
     feathers: usize,
     /// How far along the arm it is rooted: 0 is the shoulder, and 1 the end of
     /// the hand.
@@ -59,8 +59,8 @@ const ARM: [Point; 3] = [[66.0, 40.0], [44.0, -36.0], [0.0, -27.0]];
 const BONE: f32 = 2.4;
 const PIECES: usize = 16;
 
-const ROWS: [Row; 3] = [
-    Row {
+const FANS: [Fan; 3] = [
+    Fan {
         feathers: 10,
         roots: [1.0, 0.10],
         angles: [19.0, -72.0],
@@ -69,7 +69,7 @@ const ROWS: [Row; 3] = [
         bow: 4.0,
         shades: [-0.35, 1.08],
     },
-    Row {
+    Fan {
         feathers: 9,
         roots: [0.92, 0.08],
         angles: [16.0, -72.0],
@@ -78,7 +78,7 @@ const ROWS: [Row; 3] = [
         bow: 2.5,
         shades: [-0.35, 0.98],
     },
-    Row {
+    Fan {
         feathers: 9,
         roots: [0.86, 0.06],
         angles: [12.0, -70.0],
@@ -133,41 +133,30 @@ impl Feather {
 
     pub fn draw(&self, medal: &mut Medal, inks: &Feathers) {
         let ends = [self.root, moved(self.root, self.way, self.length)];
-        let spare = self.half + self.bow + EDGE + 2.0;
-        medal.paint(
-            ends,
-            spare,
-            |at| self.outside([at[0], at[1] - SHADOW]) - EDGE,
-            |_| INK,
-        );
-        medal.paint(
-            ends,
-            spare,
-            |at| self.outside(at),
-            |at| self.ink(at, inks),
-        );
+        let within =
+            Rect::around(&ends, self.half + self.bow + OUTLINE + SHADOW);
+        paint(medal, within, |at| self.outside(at), |at| self.ink(at, inks));
     }
 }
 
-impl Row {
-    fn feather(&self, number: usize, row: usize) -> Feather {
+impl Fan {
+    fn feather(&self, number: usize, fan: usize) -> Feather {
         let along = number as f32 / (self.feathers - 1) as f32;
         let between = |[first, last]: [f32; 2]| first + (last - first) * along;
         let [first, middle, last] = self.lengths;
         let length = first
             + (middle - first) * ease(0.0, 0.5, along)
             + (last - middle) * ease(0.5, 1.0, along);
-        let (up, left) = between(self.angles).to_radians().sin_cos();
         Feather {
             root: on_the_arm(between(self.roots)),
-            way: [-left, -up],
+            way: up_from_level(between(self.angles)),
             length,
             bow: self.bow,
             half: self.half,
             // Deeper towards the shoulder, where the wing turns away from the
             // light.
             shades: self.shades.map(|shade| shade - 0.1 * along),
-            grain: (16 * row + number) as u32,
+            grain: (16 * fan + number) as u32,
         }
     }
 }
@@ -175,11 +164,11 @@ impl Row {
 /// Draws the left wing in feathers of these colours.
 pub(super) fn draw(medal: &mut Medal, feathers: &Feathers) {
     let inks = inks(feathers);
-    for (number, row) in ROWS.iter().enumerate() {
+    for (number, fan) in FANS.iter().enumerate() {
         // The first feather is at the front of the wing and lies on the next.
-        (0..row.feathers).rev().for_each(|feather| {
-            row.feather(feather, number).draw(medal, &inks)
-        });
+        for feather in (0..fan.feathers).rev() {
+            fan.feather(feather, number).draw(medal, &inks);
+        }
     }
     draw_bone(medal, &inks);
 }
@@ -191,24 +180,33 @@ fn draw_bone(medal: &mut Medal, inks: &Feathers) {
         std::array::from_fn(|piece| [joint(piece), joint(piece + 1)]);
     let outside = |at: Point| {
         let from_piece = |(number, [from, to]): (usize, &[Point; 2])| {
-            let way = direction(*from, *to);
+            let (off, way) = (from_to(*from, at), direction(*from, *to));
             let length = length_of(from_to(*from, *to));
-            let off = from_to(*from, at);
             let along = dot(off, way).clamp(0.0, length);
             let left = 1.0 - (number as f32 + along / length) / PIECES as f32;
-            length_of([off[0] - way[0] * along, off[1] - way[1] * along])
-                - BONE * left
+            length_of(moved(off, way, -along)) - BONE * left
         };
         pieces.iter().enumerate().map(from_piece).fold(f32::MAX, f32::min)
     };
-    let (ends, spare) = ([ARM[0], [ARM[2][0], ARM[1][1]]], BONE + EDGE + 2.0);
-    medal.paint(
-        ends,
-        spare,
-        |at| outside([at[0], at[1] - SHADOW]) - EDGE,
-        |_| INK,
-    );
-    medal.paint(ends, spare, outside, |_| tone(inks, 0.86));
+    let within = Rect::around(&ARM, BONE + OUTLINE + SHADOW);
+    paint(medal, within, outside, |_| tone(inks, 0.86));
+}
+
+/// Paints a shape over its dark line and its shadow.
+fn paint(
+    medal: &mut Medal,
+    within: Rect,
+    outside: impl Fn(Point) -> f32,
+    ink: impl Fn(Point) -> Pixel,
+) {
+    medal.paint(within, |[x, y]| outside([x, y - SHADOW]) - OUTLINE, |_| INK);
+    medal.paint(within, outside, ink);
+}
+
+/// The way that points so many degrees up from level, to the left.
+pub(super) fn up_from_level(degrees: f32) -> Point {
+    let (up, left) = degrees.to_radians().sin_cos();
+    [-left, -up]
 }
 
 /// A point of the arm: 0 is the shoulder, and 1 the end of the hand.

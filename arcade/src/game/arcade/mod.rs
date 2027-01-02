@@ -20,7 +20,7 @@ use crate::sim::Input;
 use crate::sim::event::Event;
 use crate::sim::state::Flap;
 use crate::ui::theme::Theme;
-use crate::ui::{Climb, Deck, Hud, Title, hud};
+use crate::ui::{ClimbChart, Deck, Hud, Title, hud};
 use crate::view::world::World;
 
 /// What the curtain loses each tick as a screen opens from black.
@@ -50,7 +50,7 @@ pub struct Arcade {
     /// The stone that the HUD and the deck are cut from, whenever they change
     /// their colours.
     title: Title,
-    climb: Climb,
+    climb: ClimbChart,
     /// The run on the cabinet. Before the first START it is one that nobody
     /// flies.
     run: Run,
@@ -102,7 +102,7 @@ impl Arcade {
             deck: Deck::new(plumage),
             show: Show::new(world, director, hud),
             title,
-            climb: Climb::default(),
+            climb: ClimbChart::default(),
             run: Run::new(1, Tower::Fresh, None),
             screen: Screen::Title,
             came_from: Screen::Title,
@@ -162,8 +162,7 @@ impl Arcade {
                 self.press_wing(cabinet);
             }
             Signal::Pointer { phase: Phase::Down, x, y, .. }
-                if hud::pause_spot(&cabinet.layout)
-                    .contains(*x as i32, *y as i32) =>
+                if hud::PAUSE_SPOT.contains(*x as i32, *y as i32) =>
             {
                 return self.press_pause(cabinet);
             }

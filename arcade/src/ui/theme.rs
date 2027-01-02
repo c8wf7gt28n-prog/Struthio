@@ -1,5 +1,6 @@
 //! The colours the controls wear, one theme for each [`Plumage`].
-use crate::art::riders::PLAYERS_OWN;
+use super::palette::SUNSET;
+use crate::art::riders::{Feathers, PLAYERS_OWN};
 use crate::gfx::Pixel;
 use crate::gfx::colour::{WHITE, mix, rgb};
 use crate::save::Plumage;
@@ -8,8 +9,8 @@ use crate::save::Plumage;
 /// brightest to the darkest.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Theme {
-    pub feathers: [Pixel; 4],
-    /// Rings and letters.
+    pub feathers: Feathers,
+    /// The rings around the wings, and the line of the altimeter.
     pub metal: [Pixel; 3],
     /// The light of the gauge, and around a wing.
     pub spark: Pixel,
@@ -24,124 +25,73 @@ pub struct Theme {
     pub lamp: [Pixel; 2],
 }
 
-const GOLD: [Pixel; 3] = [rgb(0xFFF0B0), rgb(0xF7C83A), rgb(0xC98F14)];
-
-/// The blue the bird hatched in before it hatched cream: the azure of the
-/// tower's crystal.
-const AZURE: [Pixel; 4] =
-    [rgb(0xC4F4FF), rgb(0x62CCFF), rgb(0x18A2FC), rgb(0x0A66D6)];
-
-/// The stripes on the box: yellow, orange, vermilion, crimson.
-pub const SUNSET: [Pixel; 4] =
-    [rgb(0xFAB805), rgb(0xF7770B), rgb(0xF13413), rgb(0xE4141C)];
-
 impl Theme {
-    pub const fn of(plumage: Plumage) -> Theme {
-        // The cream bird flies in the tower's own light, as the azure one does:
-        // only their feathers differ.
+    pub fn of(plumage: Plumage) -> Theme {
+        // The tower's own light, in which the cream bird flies as well as the
+        // azure one: only their feathers differ. What another plumage does not
+        // say of itself it has from here too.
         let crystal = Theme {
-            feathers: AZURE,
-            metal: GOLD,
+            feathers: [0xC4F4FF, 0x62CCFF, 0x18A2FC, 0x0A66D6].map(rgb),
+            metal: [0xFFF0B0, 0xF7C83A, 0xC98F14].map(rgb),
             spark: rgb(0x48B8FF),
             well: rgb(0x030A18),
             haze: rgb(0x08306C),
             stripes: SUNSET,
-            lamp: [rgb(0x5A5CFF), rgb(0x2CC8FF)],
+            lamp: [0x5A5CFF, 0x2CC8FF].map(rgb),
         };
         match plumage {
             Plumage::Cream => Theme { feathers: PLAYERS_OWN, ..crystal },
             Plumage::Azure => crystal,
             Plumage::Ember => Theme {
-                feathers: [
-                    rgb(0xFFF6C8),
-                    rgb(0xFFCE52),
-                    rgb(0xFF9A20),
-                    rgb(0xE05A10),
-                ],
-                metal: GOLD,
+                feathers: [0xFFF6C8, 0xFFCE52, 0xFF9A20, 0xE05A10].map(rgb),
                 spark: rgb(0xFF8A3C),
                 well: rgb(0x140603),
                 haze: rgb(0x441206),
-                stripes: SUNSET,
-                lamp: [rgb(0xFF2E1A), rgb(0xFFB020)],
+                lamp: [0xFF2E1A, 0xFFB020].map(rgb),
+                ..crystal
             },
             Plumage::Violet => Theme {
-                feathers: [
-                    rgb(0xF3DEFF),
-                    rgb(0xCFA2FF),
-                    rgb(0x9F62F2),
-                    rgb(0x6A32C4),
-                ],
-                metal: GOLD,
+                feathers: [0xF3DEFF, 0xCFA2FF, 0x9F62F2, 0x6A32C4].map(rgb),
                 spark: rgb(0xB583FF),
                 well: rgb(0x0B0618),
                 haze: rgb(0x261258),
-                stripes: [
-                    rgb(0xFF9BE0),
-                    rgb(0xD95BE0),
-                    rgb(0x9440E0),
-                    rgb(0x5A2CC8),
-                ],
-                lamp: [rgb(0x6A3CFF), rgb(0xFF6AD8)],
+                stripes: [0xFF9BE0, 0xD95BE0, 0x9440E0, 0x5A2CC8].map(rgb),
+                lamp: [0x6A3CFF, 0xFF6AD8].map(rgb),
+                ..crystal
             },
             Plumage::Jade => Theme {
-                feathers: [
-                    rgb(0xDFFFEC),
-                    rgb(0x86F2BE),
-                    rgb(0x34CC90),
-                    rgb(0x12865F),
-                ],
-                metal: GOLD,
+                feathers: [0xDFFFEC, 0x86F2BE, 0x34CC90, 0x12865F].map(rgb),
                 spark: rgb(0x62E8B2),
                 well: rgb(0x03110C),
                 haze: rgb(0x093427),
-                stripes: [
-                    rgb(0xF4E04A),
-                    rgb(0x8CD644),
-                    rgb(0x2CB46C),
-                    rgb(0x0E7F78),
-                ],
-                lamp: [rgb(0x0E9C8C), rgb(0x9CF04A)],
+                stripes: [0xF4E04A, 0x8CD644, 0x2CB46C, 0x0E7F78].map(rgb),
+                lamp: [0x0E9C8C, 0x9CF04A].map(rgb),
+                ..crystal
             },
             Plumage::Moon => Theme {
-                feathers: [
-                    rgb(0xFFFFFF),
-                    rgb(0xD8E4F2),
-                    rgb(0xA4B6CC),
-                    rgb(0x687C96),
-                ],
-                metal: [rgb(0xFFFFFF), rgb(0xCED8E6), rgb(0x8492A6)],
+                feathers: [0xFFFFFF, 0xD8E4F2, 0xA4B6CC, 0x687C96].map(rgb),
+                metal: [0xFFFFFF, 0xCED8E6, 0x8492A6].map(rgb),
                 spark: rgb(0xBFD4EE),
                 well: rgb(0x060910),
                 haze: rgb(0x1E2A3A),
-                stripes: [
-                    rgb(0xF2F6FC),
-                    rgb(0xB4C6DC),
-                    rgb(0x7289AC),
-                    rgb(0x42567C),
-                ],
-                lamp: [rgb(0x5874B8), rgb(0xE8F0FF)],
+                stripes: [0xF2F6FC, 0xB4C6DC, 0x7289AC, 0x42567C].map(rgb),
+                lamp: [0x5874B8, 0xE8F0FF].map(rgb),
             },
         }
     }
 
-    /// The same colours with a light on them, `share` of 255 of the way to
-    /// white.
+    /// The same with a light on the wing: what it is painted with is `share` of
+    /// 255 of the way to white.
     pub fn lit(&self, share: u32) -> Theme {
-        fn up<const N: usize>(inks: [Pixel; N], share: u32) -> [Pixel; N] {
-            inks.map(|ink| mix(ink, WHITE, share))
-        }
-        let Theme { feathers, metal, spark, well, haze, stripes, lamp } = *self;
+        let up = |ink: Pixel| mix(ink, WHITE, share);
         Theme {
-            feathers: up(feathers, share),
-            metal: up(metal, share),
-            spark: mix(spark, WHITE, share),
+            feathers: self.feathers.map(up),
+            metal: self.metal.map(up),
             // The night takes a touch of its own haze, not of white: it glows,
             // and stays dark.
-            well: mix(well, haze, share),
-            haze: mix(haze, WHITE, share),
-            stripes: up(stripes, share),
-            lamp: up(lamp, share),
+            well: mix(self.well, self.haze, share),
+            haze: up(self.haze),
+            ..*self
         }
     }
 }

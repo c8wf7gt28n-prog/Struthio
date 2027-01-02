@@ -1,20 +1,25 @@
-//! Dusk at either end of the screen. The world goes on behind the figures of
-//! the HUD and beneath the player's thumbs, and sinks into the night there, so
-//! that both are plain to see.
+//! Dusk. The world goes on behind the figures of the HUD and beneath the
+//! player's thumbs, and sinks into the night there, at either end of the
+//! screen, so that both are plain to see. So it does behind words that lie over
+//! it.
 use super::Layout;
 use super::palette::NIGHT;
+use crate::gfx::colour::{CLEAR, rgba};
 use crate::gfx::{Rect, Surface, ease};
 
-/// It is night at the top of the frame. Behind the figures of the HUD the world
-/// shows just a little, and from beneath them on it clears: the rows from the
-/// top at which each of these is so.
+/// It is night on the first row of the frame. Between the first two of these
+/// rows stand the figures of the HUD, behind which the world shows just a
+/// little, and from the third on it is clear.
 const FIGURES_FROM: f32 = 30.0;
 const FIGURES_TO: f32 = 78.0;
 const CLEAR_FROM: i32 = 210;
+/// How dark it is behind the figures, of 1.
 const BEHIND_FIGURES: f32 = 0.86;
 /// It begins to grow dark so many rows above the foot of the playfield, and is
 /// night on the last row of the frame.
 const BEGINS_ABOVE_THE_FOOT: i32 = 40;
+/// And behind words, of 255.
+const BEHIND_WORDS: u32 = 190;
 
 /// Draws it over the world.
 pub fn draw(frame: &mut Surface, layout: &Layout) {
@@ -25,13 +30,19 @@ pub fn draw(frame: &mut Surface, layout: &Layout) {
         above * (1.0 - ease(FIGURES_TO, CLEAR_FROM as f32, row))
     });
     if !layout.deck.is_empty() {
-        let foot = layout.deck.y - BEGINS_ABOVE_THE_FOOT;
-        frame.veil(
-            Rect { y: foot, h: whole.h - foot, ..whole },
-            NIGHT,
-            |down| ease(0.0, 1.0, down),
-        );
+        let y = layout.deck.y - BEGINS_ABOVE_THE_FOOT;
+        let foot = Rect { y, h: whole.h - y, ..whole };
+        frame.veil(foot, NIGHT, |down| ease(0.0, 1.0, down));
     }
+}
+
+/// Draws it behind words in the middle of an area, where it is darkest: there
+/// is none at the top and the foot. `share` is how much of it there is, of 255.
+pub fn draw_behind_words(frame: &mut Surface, area: Rect, share: u32) {
+    let dark = rgba(0x000000, BEHIND_WORDS * share / 255);
+    let above = Rect { h: area.h / 2, ..area };
+    frame.shade(above, CLEAR, dark);
+    frame.shade(above.moved(0, above.h), dark, CLEAR);
 }
 
 #[cfg(test)]

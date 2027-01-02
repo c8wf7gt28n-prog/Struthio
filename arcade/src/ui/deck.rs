@@ -2,13 +2,13 @@
 //! both between them, and the stripes of the game's box running in from the
 //! edges. They float over the foot of the world.
 use super::Layout;
-use super::emblem::{self, Spot, WING_REACH};
-use super::palette::{LAVA, NIGHT, WHITE};
+use super::emblem::{self, Bead, WING_REACH};
+use super::palette::{LAVA, NIGHT, STARLIGHT};
 use super::theme::Theme;
 use super::trim::Stripes;
 use crate::gfx::colour::{lit, mix, over, scaled};
 use crate::gfx::plane::length_of;
-use crate::gfx::{Cutout, Pixel, Stamp, Surface, ease, soft_light};
+use crate::gfx::{Cutout, Stamp, Surface, ease, soft_light};
 use crate::save::Plumage;
 
 /// How much light falls on what a thumb holds, of 255, and how far it is
@@ -24,9 +24,9 @@ const SHADE: f32 = 200.0;
 const HALO_REACH: i32 = 150;
 const HALO_AT_REST: u32 = 46;
 const HALO_HELD: u32 = 190;
-/// The clear ring the stripes keep around a wing.
-const STRIPE_CLEARANCE: i32 = 10;
 const STRIPES: Stripes = Stripes { rows: 18, gap: 4 };
+/// The stripes keep this far from the middle of a wing.
+const STRIPES_CLEAR: i32 = WING_REACH + 10;
 /// How much whiter than their colour the stripes are, of 255: with each step of
 /// the beat, and beside a held wing.
 const STRIPES_A_STEP: u32 = 7;
@@ -58,15 +58,6 @@ pub struct Hands {
     pub resting: bool,
 }
 
-/// What moves the deck by itself.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Pulse {
-    /// The music's beat, 1 as it lands.
-    pub beat: f32,
-    /// Ticks since the arcade was switched on.
-    pub age: u64,
-}
-
 /// The deck's pictures in one plumage.
 pub struct Deck {
     plumage: Plumage,
@@ -80,31 +71,31 @@ pub struct Deck {
     halos: [Cutout; 3],
     /// The winged point at rest, and with both wings held.
     both: [Cutout; 2],
-    gauge: Vec<Spot>,
+    gauge: Vec<Bead>,
 }
 
-/// What the wings look like now.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct Wings {
+impl Hands {
     /// Which of its three pictures each wing shows.
-    pictures: [usize; 2],
-    /// How many steps of the gauge are lit.
-    lit: u32,
-    tired: bool,
-    /// The step of the beat.
-    pulse: u32,
-    opacity: u32,
+    fn pictures(&self) -> [usize; 2] {
+        self.held.map(|held| match (held, self.darting) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => 2,
+        })
+    }
 }
 
 impl Deck {
     pub fn new(plumage: Plumage) -> Deck {
         let theme = Theme::of(plumage);
-        let (lit, burning) =
-            (theme.lit(HELD_LIGHT), Theme::of(Plumage::Ember).lit(HELD_LIGHT));
-        let left = [theme, lit, burning].map(|theme| emblem::wing(&theme));
-        let right = left.each_ref().map(flipped);
-        let halo = soft_light(HALO_REACH as usize);
-        let lights = [
+        let held = theme.lit(HELD_LIGHT);
+        let burning = Theme::of(Plumage::Ember).lit(HELD_LIGHT);
+        let left = [theme, held, burning].map(|theme| emblem::wing(&theme));
+        let right = left
+            .each_ref()
+            .map(|wing| stamped(wing, Stamp::REPLACE.mirrored()));
+        let light = soft_light(HALO_REACH as usize);
+        let halos = [
             (theme.spark, HALO_AT_REST),
             (theme.spark, HALO_HELD),
             (LAVA, HALO_HELD),
@@ -114,10 +105,11 @@ impl Deck {
             theme,
             shades: [WING_SHADE, BOTH_SHADE].map(shade),
             wings: [left, right].map(|side| side.each_ref().map(Cutout::of)),
-            halos: lights.map(|(colour, strength)| {
-                Cutout::of(&tinted(&halo, scaled(colour, strength)))
+            halos: halos.map(|(colour, strength)| {
+                let how = Stamp::REPLACE.inked(scaled(colour, strength));
+                Cutout::of(&stamped(&light, how))
             }),
-            both: [theme, lit].map(|theme| Cutout::of(&emblem::both(&theme))),
+            both: [theme, held].map(|theme| Cutout::of(&emblem::both(&theme))),
             gauge: emblem::gauge(),
         }
     }
@@ -130,131 +122,116 @@ impl Deck {
     }
 
     /// Draws the controls over the world, which shows through them on a frame
-    /// that has no deck for them.
+    /// that has no deck for them. The music's `beat` is 1 as it lands, and the
+    /// `age` is the arcade's, in ticks.
     pub fn draw(
         &self,
         frame: &mut Surface,
         layout: &Layout,
         hands: &Hands,
-        pulse: &Pulse,
+        beat: f32,
+        age: u64,
     ) {
-        let wings = Wings::of(layout, hands, pulse);
         if layout.has_deck() {
-            self.light_up(frame, layout, &wings);
+            self.draw_lights(frame, layout, hands, beat);
         }
-        self.draw_wings(frame, layout, &wings);
+        let opacity = match (hands.resting, layout.has_deck()) {
+            (true, _) => RESTING,
+            (false, true) => 255,
+            (false, false) => OVER_THE_WORLD,
+        };
+        let ink = Stamp::OVER.faded(opacity);
+        let pressed = |(x, y): (i32, i32), held: bool| {
+            (x, y + if held { PRESS } else { 0 })
+        };
+        let [left, right] = layout.wing_centres();
+        let wings =
+            [pressed(left, hands.held[0]), pressed(right, hands.held[1])];
+        for (side, picture) in hands.pictures().into_iter().enumerate() {
+            frame.lay_centred(&self.wings[side][picture], wings[side], ink);
+        }
+        self.draw_gauges(frame, wings, hands.strength, age, opacity);
+        let held = hands.held == [true; 2];
+        let both = &self.both[usize::from(held)];
+        frame.lay_centred(both, pressed(layout.both_centre(), held), ink);
     }
 
-    /// The stripes that run in to the wings, the dark behind those, and the
-    /// light they cast.
-    fn light_up(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
+    /// The dark behind the wings, the stripes that run in to them, and the
+    /// light that they cast.
+    fn draw_lights(
+        &self,
+        frame: &mut Surface,
+        layout: &Layout,
+        hands: &Hands,
+        beat: f32,
+    ) {
+        let centres = layout.wing_centres();
         let [wing, both] = &self.shades;
         frame.lay_centred(both, layout.both_centre(), Stamp::OVER);
-        for centre in layout.wing_centres() {
+        for centre in centres {
             frame.lay_centred(wing, centre, Stamp::OVER);
         }
-        for (side, centre) in layout.wing_centres().into_iter().enumerate() {
-            let held = wings.pictures[side] > 0;
-            let white =
-                if held { STRIPES_HELD } else { STRIPES_A_STEP * wings.pulse };
-            self.draw_stripes(frame, centre, side == 1, white);
+        let resting = STRIPES_A_STEP * (beat * BEAT_STEPS) as u32;
+        for (centre, held) in centres.into_iter().zip(hands.held) {
+            let white = if held { STRIPES_HELD } else { resting };
+            self.draw_stripes(frame, centre, white);
         }
-        for (centre, picture) in
-            layout.wing_centres().into_iter().zip(wings.pictures)
-        {
+        for (centre, picture) in centres.into_iter().zip(hands.pictures()) {
             frame.lay_centred(&self.halos[picture], centre, Stamp::LIGHT);
         }
     }
 
-    /// The stripes from the edge of the frame to the ring around a wing, cut to
-    /// its curve.
+    /// The stripes from the nearer edge of the frame to the ring around a wing,
+    /// cut to its curve.
     fn draw_stripes(
         &self,
         frame: &mut Surface,
         (x, y): (i32, i32),
-        mirrored: bool,
         white: u32,
     ) {
-        let clear = WING_REACH + STRIPE_CLEARANCE;
-        let across = frame.width() as i32;
         let colours =
-            self.theme.stripes.map(|colour| mix(colour, WHITE, white));
+            self.theme.stripes.map(|colour| mix(colour, STARLIGHT, white));
+        let across = frame.width() as i32;
         STRIPES.draw(frame, &colours, y - STRIPES.height() / 2, |level| {
-            let curve = ((clear * clear - (level - y).pow(2)).max(0) as f32)
-                .sqrt() as i32;
-            if mirrored {
-                (x + curve, across - x - curve)
-            } else {
+            let squared = STRIPES_CLEAR.pow(2) - (level - y).pow(2);
+            let curve = (squared as f32).sqrt() as i32;
+            if x < across / 2 {
                 (0, x - curve)
+            } else {
+                (x + curve, across - x - curve)
             }
         });
     }
 
-    /// The two wings, their gauges, and the winged point between them.
-    fn draw_wings(&self, frame: &mut Surface, layout: &Layout, wings: &Wings) {
-        let ink = Stamp::OVER.faded(wings.opacity);
-        let light = if wings.tired { LAVA } else { self.theme.spark };
-        for (side, (x, y)) in layout.wing_centres().into_iter().enumerate() {
-            let picture = wings.pictures[side];
-            let y = y + if picture > 0 { PRESS } else { 0 };
-            frame.lay_centred(&self.wings[side][picture], (x, y), ink);
-            self.light_gauge(frame, (x, y), side == 1, wings, light);
-        }
-        let held = wings.pictures.iter().all(|picture| *picture > 0);
-        let (x, y) = layout.both_centre();
-        let y = y + if held { PRESS } else { 0 };
-        frame.lay_centred(&self.both[usize::from(held)], (x, y), ink);
-    }
-
-    /// The gauge around the wing whose middle is at (`x`, `y`), as far as it is
-    /// lit.
-    fn light_gauge(
+    /// The gauges around the wings, as far as they are lit.
+    fn draw_gauges(
         &self,
         frame: &mut Surface,
-        (x, y): (i32, i32),
-        mirrored: bool,
-        wings: &Wings,
-        light: Pixel,
+        [left, right]: [(i32, i32); 2],
+        strength: f32,
+        age: u64,
+        opacity: u32,
     ) {
-        let lit_up = self.gauge.partition_point(|spot| {
-            spot.along < wings.lit as f32 / GAUGE_STEPS
-        });
-        let line = mix(light, WHITE, GAUGE_CORE);
-        let faded = |colour: Pixel, share: u32| {
-            scaled(colour, share * wings.opacity / 255)
+        let tired = strength < TIRED;
+        let dark = tired && (age / BLINK_TICKS).is_multiple_of(2);
+        let lit_to = if dark {
+            0.0
+        } else {
+            (strength * GAUGE_STEPS).ceil() / GAUGE_STEPS
         };
-        for spot in &self.gauge[..lit_up] {
-            let column = x + if mirrored { -1 - spot.x } else { spot.x };
-            let pixel =
-                &mut frame.row_mut((y + spot.y) as usize)[column as usize];
-            *pixel = over(
-                lit(*pixel, faded(light, spot.glow)),
-                faded(line, spot.line),
-            );
-        }
-    }
-}
-
-impl Wings {
-    fn of(layout: &Layout, hands: &Hands, pulse: &Pulse) -> Wings {
-        let tired = hands.strength < TIRED;
-        let blink = tired && (pulse.age / BLINK_TICKS).is_multiple_of(2);
-        Wings {
-            pictures: hands.held.map(|held| {
-                if !held { 0 } else { 1 + usize::from(hands.darting) }
-            }),
-            lit: if blink {
-                0
-            } else {
-                (hands.strength * GAUGE_STEPS).ceil() as u32
-            },
-            tired,
-            pulse: (pulse.beat.clamp(0.0, 1.0) * BEAT_STEPS) as u32,
-            opacity: match (hands.resting, layout.has_deck()) {
-                (true, _) => RESTING,
-                (false, true) => 255,
-                (false, false) => OVER_THE_WORLD,
-            },
+        let colour = if tired { LAVA } else { self.theme.spark };
+        let core = mix(colour, STARLIGHT, GAUGE_CORE);
+        for bead in self.gauge.iter().take_while(|bead| bead.along < lit_to) {
+            let glow = scaled(colour, bead.glow * opacity / 255);
+            let line = scaled(core, bead.line * opacity / 255);
+            let places = [
+                (left.0 + bead.x, left.1 + bead.y),
+                (right.0 - 1 - bead.x, right.1 + bead.y),
+            ];
+            for (x, y) in places {
+                let pixel = &mut frame.row_mut(y as usize)[x as usize];
+                *pixel = over(lit(*pixel, glow), line);
+            }
         }
     }
 }
@@ -262,34 +239,25 @@ impl Wings {
 /// A round piece of night, whole as far from its middle as the first length
 /// says and gone at the second.
 fn shade([whole, gone]: [f32; 2]) -> Cutout {
-    Cutout::of(&Surface::painted_from_the_middle(
-        2 * gone as usize,
-        |from_the_middle| {
-            let light = ease(whole, gone, length_of(from_the_middle));
-            scaled(NIGHT, (SHADE * (1.0 - light)) as u32)
-        },
-    ))
+    let night = |from_the_middle| {
+        let light = ease(whole, gone, length_of(from_the_middle));
+        scaled(NIGHT, (SHADE * (1.0 - light)) as u32)
+    };
+    Cutout::of(&Surface::painted_from_the_middle(2 * gone as usize, night))
 }
 
-/// A picture flipped left to right.
-fn flipped(picture: &Surface) -> Surface {
-    let mut flipped = Surface::new(picture.width(), picture.height());
-    flipped.stamp(picture, (0, 0), Stamp::REPLACE.mirrored());
-    flipped
-}
-
-/// A picture in a colour.
-fn tinted(picture: &Surface, tint: Pixel) -> Surface {
-    let mut tinted = Surface::new(picture.width(), picture.height());
-    tinted.stamp(picture, (0, 0), Stamp::REPLACE.inked(tint));
-    tinted
+/// A picture as it is when it is stamped like this.
+fn stamped(picture: &Surface, how: Stamp) -> Surface {
+    let mut stamped = Surface::new(picture.width(), picture.height());
+    stamped.stamp(picture, (0, 0), how);
+    stamped
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gfx::Rect;
     use crate::gfx::colour::BLACK;
+    use crate::gfx::{Pixel, Rect};
 
     const RELAXED: Hands = Hands {
         held: [false; 2],
@@ -298,22 +266,22 @@ mod tests {
         resting: false,
     };
 
-    /// Nothing moves by itself, and nothing blinks.
-    const STILL: Pulse = Pulse { beat: 0.0, age: BLINK_TICKS };
+    /// An age at which nothing that blinks is dark.
+    const LIT: u64 = BLINK_TICKS;
 
     fn drawn_over(
         ground: Pixel,
         layout: &Layout,
         hands: &Hands,
-        pulse: &Pulse,
+        age: u64,
     ) -> Surface {
         let mut frame = Surface::filled(768, layout.height, ground);
-        Deck::new(Plumage::Azure).draw(&mut frame, layout, hands, pulse);
+        Deck::new(Plumage::Azure).draw(&mut frame, layout, hands, 0.0, age);
         frame
     }
 
     fn drawn(layout: &Layout, hands: &Hands) -> Surface {
-        drawn_over(BLACK, layout, hands, &STILL)
+        drawn_over(BLACK, layout, hands, LIT)
     }
 
     /// How many pixels are not the same in two frames.
@@ -341,13 +309,13 @@ mod tests {
     #[test]
     fn it_is_dark_behind_a_wing_however_bright_the_world_is() {
         let layout = Layout::fit(390.0, 844.0, true);
-        let frame = drawn_over(WHITE, &layout, &RELAXED, &STILL);
+        let frame = drawn_over(STARLIGHT, &layout, &RELAXED, LIT);
         let seen = |(x, y): (i32, i32)| frame.at(x as usize, y as usize);
         let [(left, row), _] = layout.wing_centres();
         assert!(seen((left + WING_REACH + 4, row + 30)) & 0xFF < 110);
         assert_eq!(
             seen((left, row - WING_SHADE[1] as i32 - 2)),
-            WHITE,
+            STARLIGHT,
             "and further off it is as it was"
         );
     }
@@ -374,12 +342,7 @@ mod tests {
     fn the_gauge_of_a_tired_wing_blinks() {
         let layout = Layout::fit(390.0, 844.0, true);
         let at = |age, strength| {
-            drawn_over(
-                BLACK,
-                &layout,
-                &Hands { strength, ..RELAXED },
-                &Pulse { age, ..STILL },
-            )
+            drawn_over(BLACK, &layout, &Hands { strength, ..RELAXED }, age)
         };
         let [dark, lit, dark_again] =
             [0, BLINK_TICKS, 2 * BLINK_TICKS].map(|age| at(age, 0.1));

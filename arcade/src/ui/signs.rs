@@ -1,84 +1,58 @@
 //! The small signs: a hoop for a ring, a cross for a fall, and the button to
 //! pause with.
-use super::medal::{EDGE, Medal};
-use super::palette::INK;
-use crate::gfx::colour::{WHITE, mix, scaled};
-use crate::gfx::plane::{dot, length_of};
+use super::medal::{EDGE, Medal, band, facing_the_light};
+use crate::gfx::colour::{WHITE, mix, of_255, scaled};
 use crate::gfx::{Pixel, Point, Rect, Surface};
+use std::f32::consts::FRAC_1_SQRT_2;
 
-/// Where the light comes from: above, and a little from the left.
-const TO_THE_LIGHT: Point = [-0.5, -0.87];
-
-/// The button to pause with: its radius, half the line around it, and its two
+/// The hoop that stands for a ring of the tower: from its middle to the middle
+/// of its band, and half the breadth of that.
+pub(super) const SMALL_RING: [f32; 2] = [6.6, 1.9];
+/// Half the breadth of an arm of a cross.
+const ARM_HALF: f32 = 1.9;
+/// How far the button to pause with reaches, the line around it, and its two
 /// bars.
-const BUTTON: f32 = 23.0;
-const BUTTON_LINE_HALF: f32 = 1.5;
+const BUTTON: i32 = 23;
+const BUTTON_LINE: [f32; 2] = [21.0, 1.5];
 const BARS: [Rect; 2] = [Rect::new(15, 14, 6, 18), Rect::new(25, 14, 6, 18)];
 
-/// A hoop, so far from its middle to the middle of its band and with a band
-/// twice `half` as wide. `inks` run from the light on it to its shade.
+/// A hoop, whose inks run from the light on it to its shade.
 pub(super) fn hoop(
-    radius: f32,
-    half: f32,
+    [radius, half]: [f32; 2],
     [bright, plain, shaded]: [Pixel; 3],
 ) -> Surface {
-    let reach = radius + half + EDGE;
-    let mut hoop = square(reach);
-    hoop.paint_round(
-        reach,
-        |away| (away - radius).abs() - half - EDGE,
-        |_| INK,
-    );
-    hoop.paint_round(
-        reach,
-        |away| (away - radius).abs() - half,
-        |at| {
-            let lit =
-                (dot(at, TO_THE_LIGHT) / length_of(at).max(1.0) * 255.0) as i32;
-            mix(
-                plain,
-                if lit > 0 { bright } else { shaded },
-                lit.unsigned_abs().min(255),
-            )
-        },
-    );
+    let mut hoop = Medal::round(radius + half + EDGE);
+    hoop.paint_edged(hoop.whole(), band(radius, half), |at| {
+        let lit = facing_the_light(at);
+        let most = if lit > 0.0 { bright } else { shaded };
+        mix(plain, most, of_255(lit.abs()))
+    });
     hoop.picture
 }
 
 /// A cross whose arms reach so far from its middle.
 pub(super) fn cross(reach: f32, ink: Pixel) -> Surface {
-    const ARM_HALF: f32 = 1.9;
-    let mut cross = square(reach + EDGE);
+    let mut cross = Medal::round(reach + EDGE);
     let outside = |[x, y]: Point| {
-        // Both arms at once: the distances along and aside, with the arms where
-        // the axes were.
-        let [along, aside] = [(x + y).abs(), (x - y).abs()]
-            .map(|sum| sum * std::f32::consts::FRAC_1_SQRT_2);
-        (along.min(aside) - ARM_HALF).max(along.max(aside) - reach)
+        // How far from each of the two lines that the arms lie along. The
+        // nearer one says how far aside of an arm the point is, and the other
+        // how far along it.
+        let [this, that] = [x + y, x - y].map(|sum| sum.abs() * FRAC_1_SQRT_2);
+        (this.min(that) - ARM_HALF).max(this.max(that) - reach)
     };
-    let room = [[-reach, -reach], [reach, reach]];
-    cross.paint(room, EDGE + 1.0, |at| outside(at) - EDGE, |_| INK);
-    cross.paint(room, 1.0, outside, |_| ink);
+    cross.paint_edged(cross.whole(), outside, |_| ink);
     cross.picture
 }
 
 /// The button to pause with: two bars in a ring, in white.
 pub(super) fn pause() -> Surface {
-    let mut button = square(BUTTON - 1.0);
-    let (radius, line) = (BUTTON - BUTTON_LINE_HALF - 0.5, scaled(WHITE, 150));
-    button.paint_round(
-        BUTTON,
-        |away| (away - radius).abs() - BUTTON_LINE_HALF,
-        |_| line,
-    );
-    BARS.iter().for_each(|bar| button.picture.fill(*bar, WHITE));
+    let mut button = Medal::new(BUTTON, BUTTON);
+    let [radius, half] = BUTTON_LINE;
+    button.paint(button.whole(), band(radius, half), |_| scaled(WHITE, 150));
+    for bar in BARS {
+        button.picture.fill(bar, WHITE);
+    }
     button.picture
-}
-
-/// A medal with room for something round that reaches so far.
-fn square(reach: f32) -> Medal {
-    let side = 2 * (reach.ceil() as i32 + 1);
-    Medal::new(side, side)
 }
 
 #[cfg(test)]
@@ -94,7 +68,7 @@ mod tests {
 
     #[test]
     fn a_hoop_is_open_in_its_middle_and_lit_from_above() {
-        let hoop = hoop(8.0, 2.0, INKS);
+        let hoop = hoop([8.0, 2.0], INKS);
         let middle = middle(&hoop);
         assert_eq!((hoop.at(middle, middle), hoop.at(0, 0)), (CLEAR, CLEAR));
         let [above, below] =
@@ -118,7 +92,7 @@ mod tests {
 
     #[test]
     fn no_colour_of_a_sign_is_brighter_than_it_is_there() {
-        for sign in [hoop(8.0, 2.0, INKS), cross(7.0, INKS[0]), pause()] {
+        for sign in [hoop([8.0, 2.0], INKS), cross(7.0, INKS[0]), pause()] {
             let possible = |pixel: &Pixel| {
                 unpack(*pixel)
                     .iter()

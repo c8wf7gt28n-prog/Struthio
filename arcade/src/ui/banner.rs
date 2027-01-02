@@ -1,68 +1,64 @@
 //! A banner: a line of news that crosses the playfield and goes. The stripes of
 //! the box run in from both sides to bring it, and draw back again to let it
-//! go.
-use super::palette::{CREAM, GOLD, INK};
-use super::plate::close_in;
-use super::theme::SUNSET;
-use super::trim::Stripes;
-use crate::gfx::colour::{rgba, scaled};
-use crate::gfx::{Rect, Surface, Typeface};
+//! go. A credit has neither band nor stripes: two lines of gold, and a little
+//! dusk to read it by.
+use super::dusk;
+use super::palette::{CREAM, GOLD, INK, SUNSET};
+use super::trim::{Stripes, halfway_down};
+use crate::gfx::colour::scaled;
+use crate::gfx::{Pixel, Rect, Surface, Typeface};
 
 /// A banner is set in the largest of these that fits.
 static LETTERS: [Typeface; 3] =
     [Typeface::heavy(34), Typeface::heavy(29), Typeface::heavy(24)];
 /// Ticks a banner takes to come and to go.
-const FADE_TICKS: u16 = 14;
+const FADE_TICKS: u32 = 14;
 /// How far down the playfield a banner hangs, in sixteenths.
 const HANGS_AT: i32 = 3;
 const BAND_ROWS: i32 = 84;
 /// How dark the band is, of 255.
-const BAND: u32 = 215;
-/// The dusk behind a credit is darkest in its middle.
-const DUSK: u32 = 190;
+const BAND_SHADE: u32 = 215;
+const STRIPES: Stripes = Stripes { rows: 13, gap: 4 };
+/// The least columns of the stripes there must be beside the words.
+const SHORTEST_STRIPE: i32 = 24;
 /// The two lines of gold that run out from the middle of a credit: how thick,
-/// how far, and for how many ticks.
+/// how clear of its letters, how far, and for how many ticks.
 const GILT: i32 = 3;
+const GILT_CLEAR: i32 = 11;
 const GILT_REACH: i32 = 300;
 const GILT_TICKS: i32 = 36;
-const STRIPES: Stripes = Stripes { rows: 13, gap: 4 };
-/// Clear columns between the words and the stripes, and the least there must be
-/// of those.
-const BESIDE: i32 = 26;
-const SHORTEST_STRIPE: i32 = 24;
-
-/// How a name is set.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Credit {
-    Cream,
-    /// In letters of gold, and larger.
-    Gold,
-}
 
 /// A line of news and how long it has left.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Banner {
     words: String,
-    /// A credit has no band and no stripes: two lines of gold, and a little
-    /// dusk to read it by.
-    credit: Option<Credit>,
-    age: u16,
-    ticks: u16,
+    style: Style,
+    age: u32,
+    ticks: u32,
+}
+
+/// How a banner is set.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Style {
+    News,
+    Credit,
+    /// A credit in letters of gold, and larger.
+    Gold,
 }
 
 impl Banner {
-    pub fn new(words: impl Into<String>, ticks: u16) -> Banner {
-        Banner { words: words.into(), credit: None, age: 0, ticks }
+    pub fn new(words: impl Into<String>, ticks: u32) -> Banner {
+        Banner { words: words.into(), style: Style::News, age: 0, ticks }
     }
 
     /// The names of those to whom something is owed.
-    pub fn credit(names: impl Into<String>, ticks: u16) -> Banner {
-        Banner { credit: Some(Credit::Cream), ..Banner::new(names, ticks) }
+    pub fn credit(names: impl Into<String>, ticks: u32) -> Banner {
+        Banner { style: Style::Credit, ..Banner::new(names, ticks) }
     }
 
     /// The name on the gold ring.
-    pub fn gold(name: impl Into<String>, ticks: u16) -> Banner {
-        Banner { credit: Some(Credit::Gold), ..Banner::new(name, ticks) }
+    pub fn gold(name: impl Into<String>, ticks: u32) -> Banner {
+        Banner { style: Style::Gold, ..Banner::new(name, ticks) }
     }
 
     pub fn words(&self) -> &str {
@@ -75,86 +71,90 @@ impl Banner {
         self.age < self.ticks
     }
 
+    pub fn draw(&self, frame: &mut Surface, playfield: Rect) {
+        let y = playfield.y + playfield.h * HANGS_AT / 16;
+        let band = Rect { y, h: BAND_ROWS, ..playfield };
+        match self.style {
+            Style::News => self.draw_news(frame, band),
+            Style::Credit => self.draw_credit(frame, band, &LETTERS[2], CREAM),
+            Style::Gold => self.draw_credit(frame, band, &LETTERS[0], GOLD),
+        }
+    }
+
+    fn draw_news(&self, frame: &mut Surface, band: Rect) {
+        let strength = self.strength();
+        frame.fill(band, scaled(INK, strength * BAND_SHADE / 255));
+        let (face, run) = self.setting(band.w);
+        let colours = SUNSET.map(|colour| scaled(colour, strength));
+        STRIPES.close_in(frame, band, &colours, run * strength as i32 / 255);
+        self.write(frame, band, face, CREAM);
+    }
+
+    fn draw_credit(
+        &self,
+        frame: &mut Surface,
+        band: Rect,
+        face: &Typeface,
+        ink: Pixel,
+    ) {
+        dusk::draw_behind_words(frame, band, self.strength());
+        self.write(frame, band, face, ink);
+        // The lines of gold set out fast and arrive slowly.
+        let left = (GILT_TICKS - self.age as i32).max(0);
+        let reach =
+            GILT_REACH - GILT_REACH * left * left / (GILT_TICKS * GILT_TICKS);
+        let (middle, _) = band.middle();
+        let letters = halfway_down(band, face.height());
+        let above = letters - GILT_CLEAR - GILT;
+        let below = letters + face.height() + GILT_CLEAR;
+        for y in [above, below] {
+            let line = Rect::new(middle - reach, y, 2 * reach, GILT);
+            frame.fill(line, scaled(GOLD, self.strength()));
+        }
+    }
+
+    /// Writes the words in the middle of the band.
+    fn write(
+        &self,
+        frame: &mut Surface,
+        band: Rect,
+        face: &Typeface,
+        ink: Pixel,
+    ) {
+        let (middle, _) = band.middle();
+        let top = halfway_down(band, face.height());
+        let ink = scaled(ink, self.strength());
+        frame.write(&self.words, (middle, top), face.centred(ink));
+    }
+
     /// How much of the banner shows, of 255: it fades in and fades out.
     fn strength(&self) -> u32 {
-        let near_an_end = self.age.min(self.ticks.saturating_sub(self.age));
-        u32::from(near_an_end.min(FADE_TICKS)) * 255 / u32::from(FADE_TICKS)
+        let near_an_end = self.age.min(self.ticks - self.age);
+        near_an_end.min(FADE_TICKS) * 255 / FADE_TICKS
     }
 
     /// The typeface that leaves room for the stripes across so many columns,
     /// and how far those then run in.
     fn setting(&self, across: i32) -> (&'static Typeface, i32) {
-        let face = Typeface::that_fits(
-            &LETTERS,
-            &self.words,
-            across - 2 * (BESIDE + SHORTEST_STRIPE),
-        );
-        (face, (across - face.width(&self.words)) / 2 - BESIDE)
-    }
-
-    /// Whether the words have outgrown a playfield so wide: whoever writes a
-    /// banner makes sure they have not.
-    #[cfg(test)]
-    pub(crate) fn outgrown(&self, across: i32) -> bool {
-        self.setting(across).1 < SHORTEST_STRIPE
-    }
-
-    pub fn draw(&self, frame: &mut Surface, playfield: Rect) {
-        let strength = self.strength();
-        let band = Rect::new(
-            playfield.x,
-            playfield.y + playfield.h * HANGS_AT / 16,
-            playfield.w,
-            BAND_ROWS,
-        );
-        if let Some(credit) = self.credit {
-            let (half, dusk) = (
-                Rect { h: BAND_ROWS / 2, ..band },
-                rgba(0x000000, strength * DUSK / 255),
-            );
-            frame.shade(half, rgba(0x000000, 0), dusk);
-            frame.shade(half.moved(0, half.h), dusk, rgba(0x000000, 0));
-            let (face, ink) = match credit {
-                Credit::Cream => (&LETTERS[2], CREAM),
-                Credit::Gold => (&LETTERS[0], GOLD),
-            };
-            let (x, y) =
-                (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
-            frame.write(
-                &self.words,
-                (x, y),
-                face.centred(scaled(ink, strength)),
-            );
-            // They set out fast and arrive slowly.
-            let left = (GILT_TICKS - i32::from(self.age)).max(0);
-            let reach = GILT_REACH
-                - GILT_REACH * left * left / (GILT_TICKS * GILT_TICKS);
-            for row in [y - 14, y + face.height() + 14 - GILT] {
-                frame.fill(
-                    Rect::new(x - reach, row, 2 * reach, GILT),
-                    scaled(GOLD, strength),
-                );
-            }
-            return;
-        }
-        frame.fill(band, scaled(INK, strength * BAND / 255));
-        let (face, run) = self.setting(band.w);
-        close_in(
-            frame,
-            band,
-            STRIPES,
-            &SUNSET.map(|colour| scaled(colour, strength)),
-            run * strength as i32 / 255,
-        );
-        let (x, y) =
-            (band.x + band.w / 2, band.y + (band.h - face.height()) / 2);
-        frame.write(&self.words, (x, y), face.centred(scaled(CREAM, strength)));
+        let least = Stripes::BESIDE_WORDS + SHORTEST_STRIPE;
+        let face =
+            Typeface::that_fits(&LETTERS, &self.words, across - 2 * least);
+        let words = face.width(&self.words);
+        (face, (across - words) / 2 - Stripes::BESIDE_WORDS)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Banner {
+        /// Whether the words have outgrown a playfield so wide: whoever writes
+        /// a banner makes sure they have not.
+        pub(crate) fn outgrown(&self, across: i32) -> bool {
+            self.setting(across).1 < SHORTEST_STRIPE
+        }
+    }
 
     #[test]
     fn a_banner_lasts_as_long_as_it_was_given_and_fades_at_both_ends() {

@@ -114,9 +114,9 @@ impl Struthio {
         self.cabinet.controls.set_wing_pads(
             match self.cabinet.controls.mode() {
                 Mode::Flying => WingPads {
-                    left: place(layout.wings[0]),
-                    right: place(layout.wings[1]),
-                    both: place(layout.both),
+                    left: place(layout.wings()[0]),
+                    right: place(layout.wings()[1]),
+                    both: place(layout.both()),
                     dart_travel: Some(DART_TRAVEL),
                 },
                 Mode::Menu => WingPads::OUT_OF_REACH,

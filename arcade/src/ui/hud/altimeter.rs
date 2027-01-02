@@ -3,14 +3,14 @@
 //! hang on it at their heights, and the head of a lance climbs it with the
 //! player's bird.
 use crate::gfx::colour::{mix, of_255, rgb, scaled};
-use crate::gfx::plane::length_of;
+use crate::gfx::plane::{from_to, length_of};
 use crate::gfx::{Pixel, Point, Rect, Stamp, Surface};
 use crate::sim::State;
-use crate::sim::rules::BIRD;
+use crate::sim::rules::{BIRD, PIXEL};
 use crate::sim::tower::altitude;
-use crate::ui::medal::{EDGE, Head, Medal};
-use crate::ui::palette::{INK, LAVA};
-use crate::ui::signs::hoop;
+use crate::ui::medal::{Head, Medal};
+use crate::ui::palette::{CYAN, INK, LAVA};
+use crate::ui::signs::{SMALL_RING, hoop};
 use crate::ui::theme::Theme;
 
 /// From the right edge of the playfield to the middle of the line, and the
@@ -33,23 +33,30 @@ const SHADE: f32 = 120.0;
 /// embers at the foot.
 const STOREY: [f32; 2] = [7.0, 1.7];
 const EMBERS: [f32; 2] = [11.0, 3.4];
-/// The moon stands so many rows above the summit, and is so large.
+/// The moon stands so many rows above the summit, is so large, and goes from
+/// one of its inks to the other away from the light.
 const MOON_ABOVE: i32 = 20;
-const MOON: f32 = 8.5;
+const MOON_RADIUS: f32 = 8.5;
+const MOON_LIGHT: Pixel = rgb(0xF4F9FF);
+const MOON_SHADE: Pixel = rgb(0x2E78B8);
 
-/// From the middle of a hoop to the middle of its band, and half of that. The
-/// gold ring goes round the moon.
-const RING: [f32; 2] = [6.6, 1.9];
+/// The gold ring goes round the moon.
 const GOLD_RING: [f32; 2] = [12.0, 1.5];
 /// The inks of a hoop, from the light on it to its shade: a ring still to take,
 /// and one taken.
-const CYANS: [Pixel; 3] = [rgb(0xD8FCFF), rgb(0x40D6E8), rgb(0x168CB4)];
+const CYANS: [Pixel; 3] = [rgb(0xD8FCFF), CYAN, rgb(0x168CB4)];
 const TAKEN: [Pixel; 3] = [rgb(0x3C5E8C), rgb(0x24406A), rgb(0x142846)];
 
-/// The head of a lance that shows how high the bird is, and how far its tip
-/// keeps from the middle of the line.
+/// The head of a lance that shows how high the bird is, how far its tip keeps
+/// from the middle of the line, and how much of a ghost's is seen, of 255.
 const HEAD: Head = Head { barbs: 20.0, notch: 14.0, half: 8.0 };
 const HEAD_GAP: i32 = 5;
+const GHOST: u32 = 110;
+
+/// What a picture has to spare for the dark line round the things in it.
+const ROOM: i32 = 3;
+/// The way from left to right.
+const LEVEL: Point = [1.0, 0.0];
 
 pub struct Altimeter {
     /// The line, with the moon at its head and the embers at its foot.
@@ -61,15 +68,12 @@ pub struct Altimeter {
 
 impl Altimeter {
     pub fn new(theme: &Theme) -> Altimeter {
-        let ring = |[radius, half]: [f32; 2], inks: [Pixel; 3]| {
-            hoop(radius, half, inks)
-        };
         Altimeter {
             line: line(theme),
             rings: [
-                ring(RING, CYANS),
-                ring(RING, TAKEN),
-                ring(GOLD_RING, theme.metal),
+                hoop(SMALL_RING, CYANS),
+                hoop(SMALL_RING, TAKEN),
+                hoop(GOLD_RING, theme.metal),
             ],
             head: lance_head(theme),
         }
@@ -100,92 +104,68 @@ impl Altimeter {
         if state.climb.gold_open() {
             centred(&self.rings[2], row(1.0) - MOON_ABOVE, Stamp::OVER);
         }
-        for (flight, how) in
-            [(ghost, Stamp::OVER.faded(110)), (Some(state), Stamp::OVER)]
-        {
+        let birds =
+            [(ghost, Stamp::OVER.faded(GHOST)), (Some(state), Stamp::OVER)];
+        for (flight, how) in birds {
             if let Some(flight) = flight.filter(|flight| flight.player.active())
             {
-                let y = flight.player.body.y / 256 + MIDDLE_OF_A_BIRD;
+                let y = flight.player.body.y / PIXEL + MIDDLE_OF_A_BIRD;
                 centred(&self.head, row(altitude(y)), how);
             }
         }
     }
 }
 
-/// The line from the ground to the summit, which are equally far from its
-/// middle.
+/// The line from the ground to the moon. The middle of the picture is halfway
+/// up the tower.
 fn line(theme: &Theme) -> Surface {
-    const HALF: i32 = ROWS / 2 + MOON_ABOVE + 12;
-    const SUMMIT: f32 = -ROWS as f32 / 2.0;
-    const GROUND: f32 = -SUMMIT;
-    let mut line = Medal::new(2 * EMBERS[0] as i32 + 6, 2 * HALF);
-    let moon: Point = [0.0, SUMMIT - MOON_ABOVE as f32];
-    let ends = [[0.0, moon[1]], [0.0, GROUND]];
-
-    // Its shadow parts it from whatever is painted behind it.
-    let shadow = |[x, _]: Point| {
-        scaled(INK, (SHADE * (1.0 - x.abs() / SHADOW).max(0.0)) as u32)
-    };
-    line.paint(
-        ends,
-        SHADOW,
-        |[x, y]| (x.abs() - SHADOW).max(moon[1] - y).max(y - GROUND),
-        shadow,
+    let mut line = Medal::new(
+        EMBERS[0] as i32 + ROOM,
+        ROWS / 2 + MOON_ABOVE + MOON_RADIUS.ceil() as i32 + ROOM,
     );
+    let ground = (ROWS / 2) as f32;
+    let moon = -ground - MOON_ABOVE as f32;
+    let beyond = |half: f32| {
+        move |[x, y]: Point| (x.abs() - half).max(moon - y).max(y - ground)
+    };
+    // Its shadow parts it from whatever is painted behind it.
+    line.paint(line.whole(), beyond(SHADOW), |[x, _]| {
+        scaled(INK, (SHADE * (1.0 - x.abs() / SHADOW).max(0.0)) as u32)
+    });
     let [pale, plain, shaded] = theme.metal;
-    let beside =
-        |[x, y]: Point| (x.abs() - LINE_HALF).max(moon[1] - y).max(y - GROUND);
-    line.paint(ends, LINE_HALF + EDGE + 1.0, |at| beside(at) - EDGE, |_| INK);
-    line.paint(ends, LINE_HALF + 1.0, beside, |[x, _]| {
+    line.paint_edged(line.whole(), beyond(LINE_HALF), |[x, _]| {
         if x < 0.0 { mix(pale, plain, 120) } else { shaded }
     });
     for storey in 1..=STOREYS {
-        let level = GROUND - (ROWS * storey) as f32 / STOREYS as f32;
-        line.paint_point([0.0, level], [1.0, 0.0], STOREY, &theme.metal);
+        let level = ground - (ROWS / STOREYS * storey) as f32;
+        line.paint_point([0.0, level], LEVEL, STOREY, theme.metal);
     }
-    line.paint_point(
-        [0.0, GROUND],
-        [1.0, 0.0],
-        EMBERS,
-        &[theme.stripes[0], theme.stripes[1], LAVA],
-    );
-
-    let room = [[-MOON, moon[1] - MOON], [MOON, moon[1] + MOON]];
-    let from_the_moon = |[x, y]: Point| [x, y - moon[1]];
-    line.paint(
-        room,
-        EDGE + 1.0,
-        |at| length_of(from_the_moon(at)) - MOON - EDGE,
-        |_| INK,
-    );
-    line.paint(
-        room,
-        1.0,
-        |at| length_of(from_the_moon(at)) - MOON,
-        |at| {
-            // A ball with the light above it, on the left.
-            let [x, y] = from_the_moon(at);
-            let shade = (length_of([x + 0.35 * MOON, y + 0.45 * MOON])
-                / (1.6 * MOON))
-                .min(1.0);
-            mix(rgb(0xF4F9FF), rgb(0x2E78B8), of_255(shade * shade))
-        },
-    );
+    let [bright, glowing, ..] = theme.stripes;
+    line.paint_point([0.0, ground], LEVEL, EMBERS, [bright, glowing, LAVA]);
+    paint_moon(&mut line, [0.0, moon]);
     line.picture
+}
+
+/// The moon: a ball with the light above it, on the left.
+fn paint_moon(line: &mut Medal, middle: Point) {
+    let outside = |at: Point| length_of(from_to(middle, at)) - MOON_RADIUS;
+    line.paint_edged(Rect::around(&[middle], MOON_RADIUS), outside, |at| {
+        let [x, y] = from_to(middle, at).map(|part| part / MOON_RADIUS);
+        let away = length_of([x + 0.35, y + 0.45]) / 1.6;
+        mix(MOON_LIGHT, MOON_SHADE, of_255(away * away))
+    });
 }
 
 /// The head of a lance, in a picture as wide to one side of the line as to the
 /// other.
 fn lance_head(theme: &Theme) -> Surface {
-    let reach = HEAD_GAP + HEAD.barbs as i32 + 3;
-    let mut head = Medal::new(2 * reach, 2 * (HEAD.half as i32 + 3));
-    let [bright, plain, shaded, _] = theme.feathers;
-    head.paint_head(
-        [-HEAD_GAP as f32, 0.0],
-        [1.0, 0.0],
-        &HEAD,
-        [bright, plain, shaded],
+    let mut head = Medal::new(
+        HEAD_GAP + HEAD.barbs as i32 + ROOM,
+        HEAD.half as i32 + ROOM,
     );
+    let [bright, plain, shaded, _] = theme.feathers;
+    let tip = [-HEAD_GAP as f32, 0.0];
+    head.paint_head(tip, LEVEL, &HEAD, [bright, plain, shaded]);
     head.picture
 }
 

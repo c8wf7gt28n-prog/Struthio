@@ -14,11 +14,11 @@ use crate::sim::State;
 use crate::sim::rules::{TICKS_PER_SECOND, WING_MAX};
 use crate::sim::state::Side;
 use crate::ui::card::Card;
-use crate::ui::deck::{Hands, Pulse};
+use crate::ui::deck::Hands;
 use crate::ui::hud::Notes;
 use crate::ui::palette::{GOLD, NIGHT};
 use crate::ui::theme::Theme;
-use crate::ui::title::Lights;
+use crate::ui::title::Glimmer;
 use crate::ui::{Layout, Title, dusk};
 use crate::view::shot::Shot;
 
@@ -119,10 +119,8 @@ impl Arcade {
                 let seconds =
                     (self.age as f64 - 1.0 + share) / TICKS_PER_SECOND as f64;
                 let lively = !cabinet.calm && self.is_on_the_box();
-                self.title.draw_box(
-                    frame,
-                    &Lights { seconds, beat: self.beat(), lively },
-                );
+                let glimmer = Glimmer { seconds, beat: self.beat() };
+                self.title.draw_box(frame, lively.then_some(glimmer));
                 if !self.is_on_the_box() {
                     frame.fill(frame.bounds(), rgba(0x000000, VEIL));
                 }
@@ -243,12 +241,7 @@ impl Arcade {
             },
             resting: menu_up && !choosing,
         };
-        self.deck.draw(
-            frame,
-            layout,
-            &hands,
-            &Pulse { beat: self.beat(), age: self.age },
-        );
+        self.deck.draw(frame, layout, &hands, self.beat(), self.age);
     }
 
     /// The world of the run, or of the film of its end, with the words that go
@@ -279,7 +272,7 @@ impl Arcade {
         };
         self.show.draw(frame, state, &shot, &settings);
         dusk::draw(frame, layout);
-        self.show.hud.draw_altimeter(frame, layout.playfield, state, ghost);
+        self.show.hud.altimeter.draw(frame, layout.playfield, state, ghost);
         if let Some(film) = &self.film {
             let notes = FilmNotes {
                 progress: film.progress(),
@@ -322,7 +315,7 @@ impl Arcade {
                 || cabinet.memory.records().best().map_or(0, |run| run.score),
             ),
         };
-        self.show.hud.draw(frame, &cabinet.layout, self.flyer(), &notes);
+        self.show.hud.draw(frame, &notes);
     }
 
     /// The state of the bird on the screen: the run's, or that of the film of

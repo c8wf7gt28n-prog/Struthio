@@ -14,7 +14,7 @@ use super::{Pixel, Point, Rect, Stamp, Surface};
 
 /// The colour of the thin dark line around every letter, which sets it off from
 /// whatever is behind it.
-const EDGE_INK: Pixel = rgb(0x01020A);
+pub const EDGE_INK: Pixel = rgb(0x01020A);
 
 /// A pen, for letters of one size.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

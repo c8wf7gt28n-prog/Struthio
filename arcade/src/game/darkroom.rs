@@ -8,6 +8,7 @@ use crate::gfx::{Rect, Stamp, Surface};
 use crate::host::FRAME_WIDTH;
 use crate::photo::{Caption, Photograph, Scene, mount};
 use crate::sim::rules::TICKS_PER_SECOND;
+use crate::ui::climb::{clock_time, plural};
 use crate::ui::theme::Theme;
 use crate::ui::title;
 use crate::view::world::World;
@@ -177,12 +178,8 @@ impl Darkroom {
 /// What the print of a run says of it. Its time is that of the exposure, and
 /// its rings are those in the picture.
 fn caption(run: &Run, ending: Ending, today: &str) -> Caption {
-    let (flight, seconds) =
-        (&run.profile, run.profile.ticks() / TICKS_PER_SECOND as usize);
-    let rings = match flight.count(Mark::Ring) + flight.count(Mark::Gold) {
-        1 => "1 RING".to_string(),
-        rings => format!("{rings} RINGS"),
-    };
+    let flight = &run.profile;
+    let rings = flight.count(Mark::Ring) + flight.count(Mark::Gold);
     let honours = [
         (ending == Ending::NewHighScore, "NEW HIGH SCORE"),
         (run.standing == Standing::Practice, "SECOND CHANCE"),
@@ -196,10 +193,10 @@ fn caption(run: &Run, ending: Ending, today: &str) -> Caption {
     Caption {
         score: run.state.score,
         facts: format!(
-            "ROUND {} · {rings} · {}:{:02}",
+            "ROUND {} · {} · {}",
             run.state.climb.round,
-            seconds / 60,
-            seconds % 60
+            plural(rings, "RING"),
+            clock_time(flight.ticks())
         ),
         honour: honours.join(" · "),
         date: today

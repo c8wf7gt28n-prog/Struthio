@@ -27,8 +27,8 @@ use struthio::sim::event::{Award, Death, Event};
 use struthio::sim::state::{Class, Side};
 use struthio::sim::tower::GOLD_RING;
 use struthio::sim::{State, step};
-use struthio::ui::card::{Card, Choice, Tone};
-use struthio::ui::deck::{Hands, Pulse};
+use struthio::ui::card::{Accent, Card, Choice};
+use struthio::ui::deck::Hands;
 use struthio::ui::hud::Notes;
 use struthio::ui::palette::INK;
 use struthio::ui::{Deck, Hud, Layout, dusk};
@@ -138,7 +138,6 @@ fn main() {
         strength: 0.7,
         resting: false,
     };
-    let pulse = Pulse { beat: 0.5, age: 0 };
     let layers = vec![
         layer("the world, at the floor", |frame| {
             draw_world(
@@ -216,10 +215,10 @@ fn main() {
             golden.draw(frame, &shot(&at_the_moon, playfield), true)
         }),
         layer("HUD", |frame| {
-            hud.draw(frame, &layout, &state, &notes);
-            hud.draw_altimeter(frame, playfield, &state, None);
+            hud.draw(frame, &notes);
+            hud.altimeter.draw(frame, playfield, &state, None);
         }),
-        layer("the wings", |frame| deck.draw(frame, &layout, &hands, &pulse)),
+        layer("the wings", |frame| deck.draw(frame, &layout, &hands, 0.5, 0)),
         layer("dusk at both ends", |frame| dusk::draw(frame, &layout)),
         layer("veil over the frame", |frame| {
             frame.fill(frame.bounds(), rgba(0x000000, VEIL))
@@ -549,13 +548,13 @@ fn paused_card() -> Card {
     Card {
         heading: "PAUSED".into(),
         lines: vec![
-            ("SCORE 12,500".into(), Tone::Plain),
-            ("ROUND 3".into(), Tone::Quiet),
+            ("SCORE 12,500".into(), Accent::Plain),
+            ("ROUND 3".into(), Accent::Quiet),
         ],
         choices: vec![Choice::new("RESUME"), Choice::new("END RUN")],
         note: Some((
             "LEFT ← → RIGHT · UP FLAP · DOWN DART · ESC PAUSE".into(),
-            Tone::Quiet,
+            Accent::Quiet,
         )),
         ..Card::default()
     }

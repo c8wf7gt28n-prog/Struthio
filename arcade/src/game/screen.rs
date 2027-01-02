@@ -3,7 +3,7 @@
 use crate::gfx::grouped;
 use crate::host::Extra;
 use crate::save::{Entry, Settings};
-use crate::ui::card::{Card, Choice, Mood, Row, Tone};
+use crate::ui::card::{Accent, Card, Choice, Row};
 use crate::ui::climb;
 
 /// Where the player is.
@@ -245,7 +245,7 @@ impl Screen {
 pub fn made_for() -> Card {
     Card {
         heading: "GEORGE A. SKELLY".into(),
-        lines: vec![("GAS PROJECT".into(), Tone::Gold)],
+        lines: vec![("GAS PROJECT".into(), Accent::Gold)],
         ..Card::default()
     }
 }
@@ -266,7 +266,9 @@ fn title(facts: &Facts) -> Laid {
     // Whoever has a score to beat knows how to fly.
     let note = match (facts.best, facts.keys) {
         _ if facts.forgetful => small_print("SAVES ARE OFF HERE"),
-        (1.., _) => Some((format!("BEST {}", grouped(facts.best)), Tone::Gold)),
+        (1.., _) => {
+            Some((format!("BEST {}", grouped(facts.best)), Accent::Gold))
+        }
         (_, true) => small_print(KEYS),
         (_, false) => small_print("TAP A SIDE TO FLAP · BOTH TO RISE"),
     };
@@ -299,8 +301,8 @@ fn ready(facts: &Facts) -> Laid {
     let card = Card {
         heading: "STRUTHIO".into(),
         lines: vec![
-            (KEYS.into(), Tone::Plain),
-            ("ESC PAUSES".into(), Tone::Quiet),
+            (KEYS.into(), Accent::Plain),
+            ("ESC PAUSES".into(), Accent::Quiet),
         ],
         note: small_print("ANY WING KEY IS THE FIRST FLAP"),
         ..Card::default()
@@ -315,8 +317,8 @@ fn ready(facts: &Facts) -> Laid {
 }
 
 /// Quiet words for the foot of a card.
-fn small_print(words: &str) -> Option<(String, Tone)> {
-    Some((words.to_string(), Tone::Quiet))
+fn small_print(words: &str) -> Option<(String, Accent)> {
+    Some((words.to_string(), Accent::Quiet))
 }
 
 fn records(facts: &Facts) -> Card {
@@ -333,7 +335,7 @@ fn records(facts: &Facts) -> Card {
     let table: Vec<Row> = facts.table.iter().map(row).collect();
     let nothing = table
         .is_empty()
-        .then(|| ("NO FLIGHTS ON RECORD YET".to_string(), Tone::Quiet));
+        .then(|| ("NO FLIGHTS ON RECORD YET".to_string(), Accent::Quiet));
     let choices = vec![Choice::new("THE 1982 TEAM"), Choice::new("BACK")];
     Card {
         heading: "RECORDS".into(),
@@ -348,10 +350,10 @@ fn records(facts: &Facts) -> Card {
 fn thanks() -> Card {
     let team = super::words::TEAM_OF_1982
         .into_iter()
-        .map(|name| (name.to_string(), Tone::Plain));
+        .map(|name| (name.to_string(), Accent::Plain));
     Card {
         heading: "WITH THANKS".into(),
-        lines: [("THE TEAM OF JOUST, 1982".to_string(), Tone::Gold)]
+        lines: [("THE TEAM OF JOUST, 1982".to_string(), Accent::Gold)]
             .into_iter()
             .chain(team)
             .collect(),
@@ -410,8 +412,8 @@ fn extras() -> Laid {
     let card = Card {
         heading: "EXTRAS".into(),
         lines: vec![
-            ("THEY COME WITH THE GAME".into(), Tone::Cyan),
-            ("YOURS TO READ AND TO MAKE".into(), Tone::Plain),
+            ("THEY COME WITH THE GAME".into(), Accent::Cyan),
+            ("YOURS TO READ AND TO MAKE".into(), Accent::Plain),
         ],
         note: small_print("SAVED TO DOWNLOADS, IN STRUTHIO"),
         ..Card::default()
@@ -429,7 +431,7 @@ fn paused(facts: &Facts) -> Card {
         heading: "PAUSED".into(),
         lines: vec![(
             format!("SCORE {} · ROUND {}", grouped(facts.score), facts.round),
-            Tone::Plain,
+            Accent::Plain,
         )],
         choices: vec![
             Choice::new("RESUME"),
@@ -448,19 +450,19 @@ fn paused(facts: &Facts) -> Card {
 fn over(facts: &Facts) -> Laid {
     let standing = match facts.ending {
         Ending::NewHighScore => {
-            Some(("NEW HIGH SCORE".to_string(), Tone::Gold))
+            Some(("NEW HIGH SCORE".to_string(), Accent::Gold))
         }
         Ending::Practice => {
-            Some(("SECOND CHANCE · NOT RANKED".to_string(), Tone::Quiet))
+            Some(("SECOND CHANCE · NOT RANKED".to_string(), Accent::Quiet))
         }
         Ending::Plain => (facts.best > 0)
-            .then(|| (format!("BEST {}", grouped(facts.best)), Tone::Quiet)),
+            .then(|| (format!("BEST {}", grouped(facts.best)), Accent::Quiet)),
     };
-    let score = (grouped(facts.score), Tone::Loud);
-    let reached = (format!("REACHED ROUND {}", facts.round), Tone::Cyan);
+    let score = (grouped(facts.score), Accent::Loud);
+    let reached = (format!("REACHED ROUND {}", facts.round), Accent::Cyan);
     let card = Card {
         heading: "GAME OVER".into(),
-        mood: Mood::Grave,
+        grave: true,
         lines: [Some(score), Some(reached), standing]
             .into_iter()
             .flatten()
@@ -501,7 +503,7 @@ fn photo(facts: &Facts) -> Laid {
         "A SCREENSHOT KEEPS IT"
     };
     let card = Card {
-        lines: vec![(words.to_string(), Tone::Quiet)],
+        lines: vec![(words.to_string(), Accent::Quiet)],
         ..Card::default()
     };
     let save = facts
