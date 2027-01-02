@@ -514,6 +514,22 @@ mod tests {
     }
 
     #[test]
+    fn rings_that_come_into_the_photograph_together_are_a_chord() {
+        let mut director = directing_a_run();
+        director.music_at(FIRST_BEAT_MS + 30.0);
+        for ring in [[0.1, 0.2], [0.5, 0.5], [0.9, 0.7]] {
+            director.chime(ring);
+        }
+        director.clock(5000.0 + 90.0);
+        director.music_at(FIRST_BEAT_MS + 120.0);
+        let chord = pitches(&director.requests());
+        assert!(
+            chord.len() == 3 && chord.is_sorted_by(|low, high| low < high),
+            "{chord:?}"
+        );
+    }
+
+    #[test]
     fn without_music_a_ring_chimes_at_once() {
         let mut director = directing_a_run();
         director.chime([0.5, 0.5]);

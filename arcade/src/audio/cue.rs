@@ -17,8 +17,8 @@ pub(super) struct Cue {
     /// Each playing is moved by up to this many semitones, so that a sound
     /// heard often is not always the same.
     pub jitter_semitones: u8,
-    /// The sound is not begun again within this long. No sound is begun twice
-    /// in the same frame: the two would only be one, louder.
+    /// The sound is not begun again within this long. Two that began in the
+    /// same frame would only be one, louder.
     pub rest_ms: f64,
 }
 
@@ -57,7 +57,11 @@ impl Cue {
             Sound::MenuMove => cue(6).at_level(0.6),
             Sound::Hatch => cue(5).jittered(1),
             Sound::Ring | Sound::GoldRing => cue(4),
-            Sound::Chime => cue(4).on_the_quarter_beat().at_level(0.7),
+            // As many as there are rings: each has its own pitch, and together
+            // they are a chord.
+            Sound::Chime => {
+                cue(4).on_the_quarter_beat().at_level(0.7).resting(0.0)
+            }
             Sound::Egg => cue(3),
             Sound::Flap => cue(2).jittered(2).resting(85.0),
         }
