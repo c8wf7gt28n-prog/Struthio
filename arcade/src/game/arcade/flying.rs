@@ -33,10 +33,8 @@ impl Arcade {
         }
     }
 
-    /// The player waits, and whatever they press meanwhile is not meant for
-    /// what comes next.
+    /// The player waits until the logbook has got there.
     pub(super) fn wait(&mut self, cabinet: &mut Cabinet) {
-        drop(cabinet.controls.moves());
         self.logbook.read_on(TICKS_IN_HASTE);
         let (awaited, _) = self.waited_for;
         if self.logbook.work_left(awaited) == 0 {
