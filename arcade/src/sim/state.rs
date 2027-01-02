@@ -296,12 +296,22 @@ named! {
         Mounted = "MOUNTED", Dismounted = "DISMOUNTED", Egg = "EGG",
         Hatching = "HATCHING", Remounting = "REMOUNTING",
     }
-    Side { Left = "LEFT", Right = "RIGHT" }
-    /// The wings of a beat: one of them, or both for straight up. A `Late` wing
-    /// is the second of a beat that the first has begun.
-    Flap {
-        Left = "LEFT", Right = "RIGHT", Straight = "STRAIGHT", Late = "LATE",
-    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+/// The wings of a beat: one of them, or both for straight up. A `Late` wing is
+/// the second of a beat that the first has begun.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Flap {
+    Left,
+    Right,
+    Straight,
+    Late,
 }
 
 impl Class {

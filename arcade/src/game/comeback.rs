@@ -26,8 +26,8 @@ struct Way {
 
 impl Comeback {
     /// The way back to `saved`, up a `tower`, by the `flight` that was saved
-    /// with it. Without one, as when the old game saved the run, nothing is
-    /// known but the save.
+    /// with it. Without one, as when its text was damaged, nothing is known but
+    /// the save.
     pub fn to(
         saved: &State,
         tower: Tower,
