@@ -80,7 +80,7 @@ impl World {
 /// How bright the shield is around a bird that cannot be harmed for so many
 /// ticks more, of 255.
 fn shield_light(ticks: i64) -> u32 {
-    if ticks <= SHIELD_BLINKS && ticks / SHIELD_BLINK_TICKS % 2 == 0 {
+    if ticks < SHIELD_BLINKS && ticks / SHIELD_BLINK_TICKS % 2 == 0 {
         return 0;
     }
     let [whole, last] = SHIELD_LIGHT;
@@ -94,16 +94,18 @@ mod tests {
     #[test]
     fn a_shield_fades_as_it_runs_out_blinks_at_the_end_and_is_gone() {
         let lights: Vec<u32> = (0..=SHIMMER).rev().map(shield_light).collect();
-        let steady = (SHIMMER - SHIELD_BLINKS) as usize;
-        assert!(
-            lights[..steady].iter().all(|light| *light > 0)
-                && lights[..steady].is_sorted_by(|a, b| a >= b)
-        );
-        let blinks = lights[steady..]
-            .windows(2)
-            .filter(|pair| pair[0] == 0 && pair[1] > 0)
-            .count();
-        assert!(blinks >= 5, "{blinks} blinks");
+        let (steady, blinking) =
+            lights.split_at((SHIMMER - SHIELD_BLINKS + 1) as usize);
+        assert!(steady.iter().all(|light| *light > 0));
+        assert!(steady.is_sorted_by(|a, b| a >= b));
+        let blinks = blinking.chunks(SHIELD_BLINK_TICKS as usize);
+        for (n, blink) in blinks.enumerate() {
+            let dark = n % 2 == 1;
+            assert!(
+                blink.iter().all(|light| (*light == 0) == dark),
+                "{blink:?}, the one after {n} others"
+            );
+        }
         assert_eq!(lights.last(), Some(&0));
     }
 }
