@@ -4,7 +4,7 @@
 //! wing beat drives down and folds on its way up, feet reach for the ground and
 //! take the weight, and a neck takes back some of what the body tilts.
 use super::SCALE;
-use super::pose::{Action, Pose, RUN_PIXELS, UPRIGHT};
+use super::pose::{Action, Pose, RUN_PIXELS, SWING_POSES, UPRIGHT};
 use super::posture::{Leg, Partway, Posture, Wing};
 use super::puppet::FOOT_HEIGHT;
 use crate::gfx::ease;
@@ -13,8 +13,7 @@ use std::f32::consts::TAU;
 
 /// How a jouster holds itself in a pose.
 pub fn posture(pose: Pose) -> Posture {
-    let step = f32::from(pose.step);
-    let poses = f32::from(pose.action.poses());
+    let (step, poses) = (pose.step as f32, pose.action.poses() as f32);
     // An action that goes on after its last pose, round to its beginning or
     // over into another, is so many turns through, and any other so much of the
     // way.
@@ -43,8 +42,7 @@ pub fn posture(pose: Pose) -> Posture {
         Action::Sink => sinking(turn),
         Action::Rise => rising(pose.risen()),
     };
-    // Cloth swings once in eight poses, whatever the bird does.
-    Posture { flutter: step / 8.0, ..posture }
+    Posture { flutter: step / SWING_POSES as f32, ..posture }
 }
 
 /// The wing through one beat: thrown up, driving down through the middle,
@@ -458,7 +456,7 @@ mod tests {
     #[test]
     fn a_leap_goes_over_into_the_beat_that_it_began_with() {
         let leap = danced(Action::Leap);
-        let beat = Pose::beating(leap.len() as i64).expect("it goes on");
+        let beat = Pose::beating(Action::Leap.poses()).expect("it goes on");
         let flight = [leap, vec![posture(beat)]].concat();
         flows(&flight, "out of a leap");
         let ways = flight.iter().map(|posture| posture.wings[0].span.way);
@@ -485,7 +483,7 @@ mod tests {
         }
         let sinking = rising((1..=UPRIGHT).rev().zip(16..).collect());
         flows(&[sinking, vec![falling(0.0)]].concat(), "sinking back");
-        let level = posture(Action::Downstroke.at(0.0));
+        let level = posture(Action::Downstroke.at(0, 1));
         assert!(
             (posture(Pose::rising(1, 0)).tilt - level.tilt).abs() < 10.0,
             "it rears out of the beat it flies with"

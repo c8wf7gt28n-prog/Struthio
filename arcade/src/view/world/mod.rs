@@ -224,7 +224,7 @@ mod tests {
             draw(&mut world, &state);
             assert_eq!(
                 world.past.gait.pose(PLAYER),
-                Some(Action::Reel.at(0.0)),
+                Action::Reel.after(0),
                 "the first of {ticks_to_a_picture} ticks was its clash"
             );
         }

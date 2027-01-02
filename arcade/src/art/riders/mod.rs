@@ -106,8 +106,7 @@ impl Rider {
     }
 
     pub fn picture(&self, pose: Pose) -> &Picture {
-        let picture =
-            &self.pictures[pose.action as usize][usize::from(pose.step)];
+        let picture = &self.pictures[pose.action as usize][pose.step as usize];
         picture.get_or_init(|| {
             puppet::strike(&self.pieces, &dance::posture(pose), self.scale)
         })
@@ -308,7 +307,7 @@ mod tests {
     fn a_rider_that_faces_left_is_the_mirror_of_one_that_faces_right() {
         let riders = Riders::load();
         for action in [Action::Rest, Action::Dive, Action::Reel] {
-            let picture = riders.picture(Livery::Player, action.at(0.5));
+            let picture = riders.picture(Livery::Player, action.at(1, 2));
             let [right, left] = [Side::Right, Side::Left].map(|facing| {
                 let mut page = Surface::new(400, 400);
                 picture.draw(&mut page, (200, 300), facing, Stamp::OVER);
@@ -328,7 +327,7 @@ mod tests {
     fn a_small_rider_is_the_same_bird() {
         let [large, small] =
             [1.0, 0.5].map(|share| Rider::of_the_player(&JADE, share));
-        for pose in [Pose::IDLE, Action::Upstroke.at(0.5)] {
+        for pose in [Pose::IDLE, Action::Upstroke.at(1, 2)] {
             let [paint, half] = [&large, &small]
                 .map(|rider| painted(rider.picture(pose)).count());
             assert!(
@@ -362,7 +361,11 @@ mod tests {
     fn the_rivals_share_a_shape_and_differ_in_colour_and_the_player_has_a_rider_of_its_own()
      {
         let riders = Riders::load();
-        for pose in [Pose::IDLE, Action::Glide.at(0.0), Action::Dive.at(0.0)] {
+        for pose in [
+            Pose::IDLE,
+            Action::Glide.coming_round(0),
+            Action::Dive.coming_round(0),
+        ] {
             let [player, bounder, hunter, shadow] =
                 Livery::ALL.map(|livery| riders.picture(livery, pose));
             let shape = |picture: &Picture| {

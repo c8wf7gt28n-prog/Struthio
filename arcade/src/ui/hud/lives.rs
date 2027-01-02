@@ -87,15 +87,17 @@ impl Lives {
     /// won, when it lands with its wings thrown up, or lost, when it reels
     /// before it does.
     fn bearing(&self) -> Pose {
-        let reeling = if self.lost { REELING_TICKS } else { 0 };
-        let share = |ticks: u32, of: u32| f64::from(ticks) / f64::from(of);
-        match self.changed.0 {
-            since if since < reeling => Action::Reel.at(share(since, reeling)),
-            since if since < LIFE_TICKS => {
-                Action::Land.at(share(since - reeling, LIFE_TICKS - reeling))
-            }
-            _ => Pose::IDLE,
+        let since = self.changed.0;
+        if since >= LIFE_TICKS {
+            return Pose::IDLE;
         }
+        let reeling = if self.lost { REELING_TICKS } else { 0 };
+        let (action, ticks, whole) = if since < reeling {
+            (Action::Reel, since, reeling)
+        } else {
+            (Action::Land, since - reeling, LIFE_TICKS - reeling)
+        };
+        action.at(ticks.into(), whole.into())
     }
 }
 
@@ -160,7 +162,7 @@ mod tests {
             assert_eq!(poses[0].action, at_first);
             assert_eq!(
                 poses[LIFE_TICKS as usize - 1],
-                Action::Land.at(1.0),
+                Action::Land.at(1, 1),
                 "on its feet"
             );
             assert_eq!(poses[LIFE_TICKS as usize], Pose::IDLE);

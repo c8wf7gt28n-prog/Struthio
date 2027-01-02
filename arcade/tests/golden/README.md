@@ -12,7 +12,7 @@ repository's history, and so are the scripts that recorded it:
 
 | files | what they hold | held to it by |
 | --- | --- | --- |
-| `*.frames`, `*.chain`, `*.seen` | whole flights: the input of every tick, the digest of the state every 600 ticks, and what happened how often | `golden.rs`, `flight_golden.rs`, `save_flights.rs`, `riders_gait.rs` |
+| `*.frames`, `*.chain`, `*.seen` | whole flights: the input of every tick, the digest of the state every 600 ticks, and what happened how often | `golden.rs`, `flight_golden.rs`, `save_flights.rs` |
 | `scenes/` | short flights from saves arranged to reach what no new run can | `golden.rs` |
 | `joust.txt` | who wins a contact, for every pairing of speeds and heights | `joust_rules.rs` |
 | `layout.txt` | which islands and rings can be reached from where, and with how few flaps | `tower_layout.rs` |

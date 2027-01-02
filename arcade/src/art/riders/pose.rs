@@ -7,7 +7,7 @@
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Pose {
     pub action: Action,
-    pub step: u16,
+    pub step: i64,
 }
 
 impl Pose {
@@ -24,17 +24,17 @@ impl Pose {
             SOARS_FROM + (beat_age - SOARS_FROM) % (RISE_TICKS - SOARS_FROM)
         };
         let step = (reared.clamp(1, UPRIGHT) - 1) * RISE_TICKS + tick;
-        Pose { action: Action::Rise, step: step as u16 }
+        Pose { action: Action::Rise, step }
     }
 
     /// The pose of a bird in level flight whose wings began to beat so many
     /// ticks ago, unless the beat is over.
     pub(super) fn beating(mut age: i64) -> Option<Pose> {
-        for (stage, ticks) in WING_BEAT {
-            if age < ticks {
-                return Some(stage.at(age as f64 / ticks as f64));
+        for stage in WING_BEAT {
+            if let Some(pose) = stage.after(age) {
+                return Some(pose);
             }
-            age -= ticks;
+            age -= stage.poses();
         }
         None
     }
@@ -42,9 +42,10 @@ impl Pose {
     /// How many steps a bird has reared in this pose, and how many ticks it is
     /// into a wing beat. It has reared none in any pose but those of `rising`.
     pub(super) fn risen(self) -> (i64, i64) {
-        let step = i64::from(self.step);
         match self.action {
-            Action::Rise => (step / RISE_TICKS + 1, step % RISE_TICKS),
+            Action::Rise => {
+                (self.step / RISE_TICKS + 1, self.step % RISE_TICKS)
+            }
             _ => (0, 0),
         }
     }
@@ -57,9 +58,9 @@ impl Pose {
     }
 }
 
-/// A wing beat in level flight: its stages, and the ticks that each takes.
-const WING_BEAT: [(Action, i64); 3] =
-    [(Action::Downstroke, 4), (Action::Upstroke, 8), (Action::Settle, 6)];
+/// A wing beat in level flight, from stage to stage.
+const WING_BEAT: [Action; 3] =
+    [Action::Downstroke, Action::Upstroke, Action::Settle];
 
 /// A bird rears up out of level flight in so many steps, until it stands
 /// upright in the air.
@@ -72,6 +73,9 @@ const SOARS_FROM: i64 = 16;
 /// Once through the poses of a run is so many pixels of ground, in four strides,
 /// and every pixel has its pose.
 pub const RUN_PIXELS: i64 = 80;
+
+/// Cloth swings once in so many poses, whatever the bird does.
+pub const SWING_POSES: i64 = 8;
 
 /// Something that a bird does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -123,26 +127,42 @@ impl Action {
         ]
     };
 
-    /// How many poses it has: as many as the first game had drawings of it, but
-    /// for a run and a rise.
-    pub fn poses(self) -> u16 {
+    /// How many poses it has.
+    pub fn poses(self) -> i64 {
+        use Action::*;
         match self {
-            Action::Reel => 6,
-            Action::Rest | Action::Sink => 8,
-            Action::Downstroke | Action::StepOff | Action::Turn => 12,
-            Action::Settle => 16,
-            Action::Upstroke => 24,
-            Action::Run => RUN_PIXELS as u16,
-            Action::Rise => (UPRIGHT * RISE_TICKS) as u16,
-            _ => 10,
+            // What is soon over has one for every tick that it lasts.
+            Downstroke => 4,
+            Settle | Turn => 6,
+            Upstroke | StepOff => 8,
+            Leap | BankLeft | BankRight | Land => 10,
+            Reel => 12,
+            // What comes round to its beginning has as many as the cloth takes
+            // to swing once.
+            Rest | Glide | Dive | Charge | Sink => SWING_POSES,
+            // These go by how fast a bird rises or falls, and by how near the
+            // ground is.
+            Climb | Fall | Flare => 10,
+            Run => RUN_PIXELS,
+            Rise => UPRIGHT * RISE_TICKS,
         }
     }
 
-    /// The pose a share of the way through: the first at 0, and the last from
-    /// just under 1 on.
-    pub fn at(self, phase: f64) -> Pose {
-        let step = (phase * f64::from(self.poses())) as u16;
-        Pose { action: self, step: step.min(self.poses() - 1) }
+    /// The pose so many ticks after it began, unless it is over.
+    pub fn after(self, ticks: i64) -> Option<Pose> {
+        (ticks < self.poses()).then_some(Pose { action: self, step: ticks })
+    }
+
+    /// The pose so many steps on, if the first follows upon the last.
+    pub fn coming_round(self, steps: i64) -> Pose {
+        Pose { action: self, step: steps.rem_euclid(self.poses()) }
+    }
+
+    /// The pose when so much of the `whole` is behind it: the first at nothing,
+    /// and the last from just under the whole on.
+    pub fn at(self, part: i64, whole: i64) -> Pose {
+        let step = part * self.poses() / whole;
+        Pose { action: self, step: step.clamp(0, self.poses() - 1) }
     }
 }
 
@@ -158,7 +178,6 @@ mod tests {
                 action as usize, number,
                 "the actions are listed in their own order"
             );
-            assert!(action.poses() > 0);
             for step in 0..action.poses() {
                 assert_eq!(
                     poses.next(),
@@ -173,16 +192,18 @@ mod tests {
     #[test]
     fn an_action_plays_from_its_first_pose_to_its_last() {
         for action in Action::ALL {
-            let first = Pose { action, step: 0 };
-            let last = Pose { action, step: action.poses() - 1 };
-            assert_eq!(action.at(0.0), first);
-            assert_eq!(action.at(1.0), last);
-            assert_eq!(action.at(0.9999999), last);
-            assert_eq!(action.at(-3.0), first, "before the start is the start");
-            assert_eq!(action.at(7.5), last, "after the end is the end");
-            assert_eq!(action.at(f64::NAN), first, "nonsense is the start");
+            let poses = action.poses();
+            let pose = |step| Pose { action, step };
+            for step in 0..poses {
+                assert_eq!(action.after(step), Some(pose(step)));
+                assert_eq!(action.coming_round(step), pose(step));
+                assert_eq!(action.at(step, poses), pose(step));
+            }
+            assert_eq!(action.after(poses), None, "then it is over,");
+            assert_eq!(action.coming_round(poses), pose(0), "begins again");
+            assert_eq!(action.at(poses, poses), pose(poses - 1), "or stays");
+            assert_eq!(action.at(-1, 1), pose(0), "nobody is before it");
         }
-        assert_eq!(Action::Run.at(0.5).step, 40);
     }
 
     #[test]
@@ -229,6 +250,6 @@ mod tests {
         assert!(Pose::all().all(|pose| pose.step < pose.action.poses()));
         assert_eq!(Pose::IDLE.action, Action::Rest);
         assert_eq!(Pose::all().next(), Some(Pose::IDLE));
-        assert_eq!(Pose::all().count(), 470);
+        assert_eq!(Pose::all().count(), 426);
     }
 }

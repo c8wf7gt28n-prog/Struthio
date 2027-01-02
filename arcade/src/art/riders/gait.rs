@@ -10,7 +10,7 @@
 //! was shown and the ticks they carry, so a replay moves exactly as the
 //! flight did. A rider that is out of sight is forgotten at once.
 use super::glimpse::{Glimpse, LANDING_REACH, glimpses};
-use super::pose::{Action, Pose, RUN_PIXELS, UPRIGHT};
+use super::pose::{Action, Pose, UPRIGHT};
 use crate::sim::State;
 use crate::sim::physics::short_way;
 use crate::sim::rules::PIXEL;
@@ -187,20 +187,11 @@ impl Watched {
     }
 }
 
-/// A clash of lances, a landing, a turn on the ground, a leap, a step over an
-/// edge and a bank in the air each show for so many ticks.
-const REELING_TICKS: i64 = 12;
-const LANDING_TICKS: i64 = 10;
-const TURNING_TICKS: i64 = 6;
-const LEAPING_TICKS: i64 = 10;
-const STEPPING_TICKS: i64 = 8;
-const BANKING_TICKS: i64 = 10;
-/// And these come round to their beginning in so many: standing, gliding,
-/// diving, and tumbling in the lava.
-const RESTING_TICKS: i64 = 96;
-const GLIDING_TICKS: i64 = 40;
-const DIVING_TICKS: i64 = 10;
-const SINKING_TICKS: i64 = 24;
+/// Whoever stands, glides or tumbles in the lava holds each pose for so many
+/// ticks.
+const RESTING_TICKS: i64 = 12;
+const GLIDING_TICKS: i64 = 5;
+const SINKING_TICKS: i64 = 3;
 /// Rivals standing about do not shift their weight in step: each is this many
 /// ticks further on than the one before it.
 const STAGGER_TICKS: i64 = 17;
@@ -209,9 +200,6 @@ const STAGGER_TICKS: i64 = 17;
 const RUN_SPEED: i64 = 20;
 /// Slower than this in the air there is nothing to lean into.
 const BANK_SPEED: i64 = 60;
-/// A charge faster than this has its cape and its ribbons caught at another
-/// moment of their swing.
-const CHARGE_SPEED: i64 = 180;
 /// Rising faster than this is a climb, steepest at so much more.
 const CLIMB_FROM: i64 = 90;
 const CLIMB_RANGE: i64 = 600;
@@ -224,9 +212,10 @@ impl Watched {
     fn pose(&self) -> Pose {
         let now = &self.last;
         if now.sinking {
-            Action::Sink.at(cycle(now.tick, SINKING_TICKS))
-        } else if let Some(share) = self.under_way(self.struck, REELING_TICKS) {
-            Action::Reel.at(share)
+            Action::Sink.coming_round(now.tick / SINKING_TICKS)
+        } else if let Some(reeling) = Action::Reel.after(self.age(self.struck))
+        {
+            reeling
         } else if now.grounded {
             self.on_the_ground()
         } else if self.reared > 0 {
@@ -238,74 +227,60 @@ impl Watched {
 
     fn on_the_ground(&self) -> Pose {
         let now = &self.last;
-        if let Some(share) = self.under_way(self.landed, LANDING_TICKS) {
-            Action::Land.at(share)
-        } else if let Some(share) = self.under_way(self.turned, TURNING_TICKS) {
-            Action::Turn.at(share)
+        if let Some(landing) = Action::Land.after(self.age(self.landed)) {
+            landing
+        } else if let Some(turning) = Action::Turn.after(self.age(self.turned))
+        {
+            turning
         } else if now.body.vx.abs() > RUN_SPEED {
-            Action::Run.at(share(self.run, RUN_PIXELS * PIXEL) % 1.0)
+            Action::Run.coming_round(self.run / PIXEL)
         } else {
             let tick = now.tick + now.id * STAGGER_TICKS;
-            Action::Rest.at(cycle(tick, RESTING_TICKS))
+            Action::Rest.coming_round(tick / RESTING_TICKS)
         }
     }
 
     fn in_level_flight(&self) -> Pose {
         let now = &self.last;
         let Body { vx, vy, .. } = now.body;
+        let bank = if vx < 0 { Action::BankLeft } else { Action::BankRight };
         // A wing beat puts an end to a leap and to a step over an edge.
-        if let Some(share) = self.under_way(self.launched, LEAPING_TICKS)
+        if let Some(leaping) = Action::Leap.after(self.age(self.launched))
             && self.beat <= self.launched
         {
-            Action::Leap.at(share)
-        } else if let Some(share) = self.under_way(self.dropped, STEPPING_TICKS)
+            leaping
+        } else if let Some(stepping) =
+            Action::StepOff.after(self.age(self.dropped))
             && self.beat <= self.dropped
         {
-            Action::StepOff.at(share)
-        } else if let Some(pose) = Pose::beating(self.age(self.beat)) {
-            pose
+            stepping
+        } else if let Some(beating) = Pose::beating(self.age(self.beat)) {
+            beating
         } else if let Some(gap) = now.landing_gap {
-            Action::Flare.at(1.0 - share(gap, LANDING_REACH))
+            Action::Flare.at(LANDING_REACH - gap, LANDING_REACH)
         } else if vy >= DIVE_FROM {
-            let since = self.beat.unwrap_or(0);
-            Action::Dive.at(cycle(now.tick - since, DIVING_TICKS))
+            Action::Dive.coming_round(now.tick)
         } else if now.jousting {
-            Action::Charge.at(if vx.abs() > CHARGE_SPEED { 0.8 } else { 0.25 })
-        } else if let Some(share) = self.under_way(self.banked, BANKING_TICKS)
+            Action::Charge.coming_round(now.tick)
+        } else if let Some(banking) = bank.after(self.age(self.banked))
             && vx.abs() > BANK_SPEED
         {
-            let side =
-                if vx < 0 { Action::BankLeft } else { Action::BankRight };
-            side.at(share)
+            banking
         } else if vy < -CLIMB_FROM {
-            Action::Climb.at(share(-vy - CLIMB_FROM, CLIMB_RANGE))
+            Action::Climb.at(-vy - CLIMB_FROM, CLIMB_RANGE)
         } else if vy > FALL_FROM {
-            Action::Fall.at(share(vy - FALL_FROM, FALL_RANGE))
+            Action::Fall.at(vy - FALL_FROM, FALL_RANGE)
         } else {
-            Action::Glide.at(cycle(now.tick, GLIDING_TICKS))
+            Action::Glide.coming_round(now.tick / GLIDING_TICKS)
         }
     }
-
-    /// How far through it is what began in some tick and shows for so many, if
-    /// it is not over.
-    fn under_way(&self, since: Option<i64>, ticks: i64) -> Option<f64> {
-        let age = self.age(since);
-        (age < ticks).then(|| share(age, ticks))
-    }
-}
-
-fn share(part: i64, whole: i64) -> f64 {
-    part as f64 / whole as f64
-}
-
-/// How far through a round of so many ticks a tick is.
-fn cycle(tick: i64, period: i64) -> f64 {
-    share(tick.rem_euclid(period), period)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::art::riders::pose::RUN_PIXELS;
+    use crate::sim::physics::wrapped;
     use crate::sim::rules::{RESPAWN_HIDDEN, SHIMMER, VERTICAL_VX};
     use crate::sim::state::{Actor, Class, Flap, Life, PLAYER};
     use crate::sim::{Input, fly_player, step};
@@ -375,7 +350,7 @@ mod tests {
         let mut state = standing_start();
         let mut gait = Gait::default();
         let mut seen = Vec::new();
-        for _ in 0..RESTING_TICKS {
+        for _ in 0..Action::Rest.poses() * RESTING_TICKS {
             state.tick += 1;
             gait.watch(&state, false);
             seen.push(gait.pose(PLAYER).expect("the player is in sight"));
@@ -384,6 +359,26 @@ mod tests {
         seen.sort_by_key(|pose| pose.step);
         seen.dedup();
         assert_eq!(seen.len(), 8, "all eight neutral poses, once round");
+    }
+
+    #[test]
+    fn a_run_has_its_own_pose_for_every_pixel_of_ground() {
+        let mut state = standing_start();
+        let mut gait = Gait::default();
+        gait.watch(&state, false);
+        state.player.body.vx = PIXEL;
+        for covered in 1..1000 {
+            state.tick += 1;
+            state.player.body.x = wrapped(state.player.body.x + PIXEL);
+            gait.watch(&state, false);
+            let pose = gait.pose(PLAYER).expect("the player is in sight");
+            assert_eq!(pose.action, Action::Run);
+            assert_eq!(
+                pose.step,
+                covered % RUN_PIXELS,
+                "{covered} pixels from where it began"
+            );
+        }
     }
 
     #[test]
@@ -523,7 +518,7 @@ mod tests {
         let mut state = standing_start();
         let mut gait = Gait::default();
         gait.watch(&state, false);
-        for age in 0..REELING_TICKS {
+        for age in 0..Action::Reel.poses() {
             state.tick += 1;
             gait.watch(&state, age < 3);
             assert_eq!(
