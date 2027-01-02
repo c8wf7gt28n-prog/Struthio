@@ -461,9 +461,11 @@ fn a_daily_run_belongs_to_the_day_of_its_tower_though_it_ends_after_midnight() {
     visit.wait(10);
     visit.game.signal(flag("date", "2026-12-26"));
     for keys in [
+        // The run is ended, and its photograph is looked at and kept.
         &["Escape", "ArrowUp", "Enter"][..],
         &["ArrowDown", "Enter"],
         &["Enter"],
+        // Two screens back is the title, and from there it is on to RECORDS.
         &["Escape"],
         &["Escape"],
         &["ArrowDown", "Enter"],
