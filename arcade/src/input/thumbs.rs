@@ -6,99 +6,73 @@
 //! with that is put right.
 //!
 //! - A second wing that comes soon after the first joins its beat
-//!   ([`Thumbs::join`]).
-//! - If that beat has flown by then, it is straightened in the air. It has
-//!   turned the bird the way of its first wing; if that wing is still down, the
-//!   bird turns back.
-//! - When both are let go, the wing that is lifted last does not steer at once
-//!   ([`Thumbs::steer`]).
+//!   ([`Thumbs::join`]). If that beat has flown by then, it is straightened in
+//!   the air.
+//! - The first wing has turned the bird its own way by then. The bird turns
+//!   back ([`Thumbs::steer`]).
+//! - When both are let go, the wing that is lifted last does not steer at once.
 //!
 //! A thumb is whatever presses a wing here: a finger, a key, a stick.
 use super::wings::Wings;
 use crate::sim::state::Side;
 
+/// A second wing joins one that is still down if it comes within this many
+/// milliseconds of it.
+const TOGETHER_MS: f64 = 160.0;
 /// Two taps, the first thumb up again before the second is down, are one beat
-/// if they come within this many milliseconds.
+/// if they come within this many.
 const TAPS_MS: f64 = 100.0;
-
-/// How much is overlooked.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Grace {
-    /// A second wing joins one that is still down if it comes within this many
-    /// milliseconds of it.
-    pub chord_ms: f64,
-    /// A beat that has flown by then is straightened in the air, at once.
-    /// Without this, the second wing waits until the bird can flap again.
-    pub in_the_air: bool,
-    /// Ticks in which a wing that is left down of two does not steer.
-    pub lift_ticks: u32,
-}
-
-impl Grace {
-    /// As this game has it.
-    pub const GIVEN: Grace =
-        Grace { chord_ms: 160.0, in_the_air: true, lift_ticks: 6 };
-
-    /// As the old game had it, whose recordings are flown with it.
-    pub const NONE: Grace =
-        Grace { chord_ms: TAPS_MS, in_the_air: false, lift_ticks: 0 };
-}
+/// For this many ticks a wing that is left down of two does not steer.
+const LIFT_TICKS: u32 = 6;
 
 /// What must be remembered of the thumbs to tell one beat from two.
+#[derive(Default)]
 pub struct Thumbs {
-    pub grace: Grace,
     /// The last press of one wing, as long as the other can still join it.
     lone: Option<Press>,
+    /// Two presses were one beat, and the bird is to look this way again.
+    turn_back: Option<Side>,
     /// Ticks for which a single wing does not steer yet.
     quiet_ticks: u32,
-    /// The way the bird faced when a wing last came down with none held.
-    faced: Option<Side>,
 }
 
 struct Press {
     side: Side,
     at_ms: f64,
+    /// The way the bird faced before this press turned it. It is noted in the
+    /// first tick after the press.
+    faced: Option<Side>,
 }
 
 impl Thumbs {
-    pub fn new(grace: Grace) -> Thumbs {
-        Thumbs { grace, lone: None, quiet_ticks: 0, faced: None }
-    }
-
     /// One wing was pressed. True if it joins the press before it, which was
     /// the other wing's: then the two are one beat. `other_held` says that the
     /// other wing is still down.
     pub fn join(&mut self, side: Side, now_ms: f64, other_held: bool) -> bool {
-        let window = if other_held { self.grace.chord_ms } else { TAPS_MS };
-        let joined = self.lone.take().is_some_and(|first| {
+        let window = if other_held { TOGETHER_MS } else { TAPS_MS };
+        let first = self.lone.take().filter(|first| {
             first.side != side && now_ms - first.at_ms <= window
         });
-        if joined {
-            self.quiet_ticks = self.grace.lift_ticks;
+        if let Some(first) = &first {
+            self.turn_back = first.faced;
+            self.quiet_ticks = LIFT_TICKS;
         } else {
-            self.lone = Some(Press { side, at_ms: now_ms });
+            self.lone = Some(Press { side, at_ms: now_ms, faced: None });
             self.quiet_ticks = 0;
         }
-        joined
+        first.is_some()
     }
 
     /// The side to steer to in this tick, with these wings held and the bird
-    /// facing this way. `late_wing` says that the tick also brings the second
-    /// wing of a beat that has flown.
-    pub fn steer(
-        &mut self,
-        held: Option<Wings>,
-        facing: Side,
-        late_wing: bool,
-    ) -> Option<Side> {
-        self.faced = match held {
-            Some(_) => self.faced.or(Some(facing)),
-            None => None,
-        };
-        if late_wing {
-            // The first wing has turned the bird its own way. It turns back:
-            // the two were meant as one.
-            return self.faced.filter(|faced| *faced != facing);
+    /// facing this way.
+    pub fn steer(&mut self, held: Option<Wings>, facing: Side) -> Option<Side> {
+        if let Some(press) = &mut self.lone {
+            press.faced.get_or_insert(facing);
+        }
+        if let Some(faced) = self.turn_back.take()
+            && faced != facing
+        {
+            return Some(faced);
         }
         match held {
             // The quiet is kept whole for when one of them lifts.
@@ -111,13 +85,6 @@ impl Thumbs {
             None => None,
         }
     }
-
-    /// The wings are let go: the next press has nothing to join, and the next
-    /// bird does not turn back to where the last one faced.
-    pub fn let_go(&mut self) {
-        self.lone = None;
-        self.faced = None;
-    }
 }
 
 #[cfg(test)]
@@ -127,14 +94,10 @@ mod tests {
     const LEFT: Side = Side::Left;
     const RIGHT: Side = Side::Right;
 
-    fn thumbs() -> Thumbs {
-        Thumbs::new(Grace::GIVEN)
-    }
-
     #[test]
     fn two_taps_are_one_beat_within_a_tenth_of_a_second() {
         let tapped = |apart| {
-            let mut thumbs = thumbs();
+            let mut thumbs = Thumbs::default();
             assert!(!thumbs.join(LEFT, 1000.0, false));
             thumbs.join(RIGHT, 1000.0 + apart, false)
         };
@@ -144,7 +107,7 @@ mod tests {
     #[test]
     fn thumbs_that_are_down_together_have_longer() {
         let pressed = |apart, held| {
-            let mut thumbs = thumbs();
+            let mut thumbs = Thumbs::default();
             thumbs.join(LEFT, 1000.0, false);
             thumbs.join(RIGHT, 1000.0 + apart, held)
         };
@@ -155,7 +118,7 @@ mod tests {
     #[test]
     fn a_beat_of_two_spends_both_presses_so_a_third_wing_starts_afresh() {
         for third in [LEFT, RIGHT] {
-            let mut thumbs = thumbs();
+            let mut thumbs = Thumbs::default();
             assert!(!thumbs.join(LEFT, 0.0, false));
             assert!(thumbs.join(RIGHT, 10.0, false));
             assert!(!thumbs.join(third, 20.0, false));
@@ -164,17 +127,17 @@ mod tests {
 
     #[test]
     fn the_same_wing_twice_is_two_beats() {
-        let mut thumbs = thumbs();
+        let mut thumbs = Thumbs::default();
         assert!(!thumbs.join(LEFT, 0.0, false));
         assert!(!thumbs.join(LEFT, 10.0, false));
     }
 
     #[test]
     fn the_wing_that_is_lifted_last_steers_after_six_ticks() {
-        let mut thumbs = thumbs();
+        let mut thumbs = Thumbs::default();
         thumbs.join(LEFT, 0.0, false);
         thumbs.join(RIGHT, 10.0, true);
-        let mut steer = |held| thumbs.steer(Some(held), LEFT, false);
+        let mut steer = |held| thumbs.steer(Some(held), LEFT);
         assert_eq!(steer(Wings::Both), None);
         for tick in 1..=6 {
             assert_eq!(steer(Wings::One(RIGHT)), None, "tick {tick}");
@@ -183,17 +146,30 @@ mod tests {
     }
 
     #[test]
-    fn a_late_wing_turns_the_bird_back_to_where_it_faced() {
-        let mut thumbs = thumbs();
-        assert_eq!(
-            thumbs.steer(Some(Wings::One(LEFT)), RIGHT, false),
-            Some(LEFT)
-        );
-        assert_eq!(thumbs.steer(Some(Wings::Both), LEFT, true), Some(RIGHT));
-        assert_eq!(
-            thumbs.steer(Some(Wings::Both), RIGHT, true),
-            None,
-            "a bird that faces that way already"
-        );
+    fn a_second_wing_turns_the_bird_back_to_where_it_faced() {
+        for first_is_up_again in [false, true] {
+            let mut thumbs = Thumbs::default();
+            thumbs.join(LEFT, 0.0, false);
+            let held = Some(Wings::One(LEFT));
+            assert_eq!(thumbs.steer(held, RIGHT), Some(LEFT));
+            let (held, both) = if first_is_up_again {
+                (None, Some(Wings::One(RIGHT)))
+            } else {
+                (held, Some(Wings::Both))
+            };
+            thumbs.steer(held, LEFT);
+            assert!(thumbs.join(RIGHT, 50.0, held.is_some()));
+            assert_eq!(thumbs.steer(both, LEFT), Some(RIGHT));
+            assert_eq!(thumbs.steer(both, RIGHT), None, "once is enough");
+        }
+    }
+
+    #[test]
+    fn a_second_wing_does_not_turn_a_bird_that_faces_that_way_already() {
+        let mut thumbs = Thumbs::default();
+        thumbs.join(RIGHT, 0.0, false);
+        thumbs.steer(Some(Wings::One(RIGHT)), RIGHT);
+        assert!(thumbs.join(LEFT, 50.0, true));
+        assert_eq!(thumbs.steer(Some(Wings::Both), RIGHT), None);
     }
 }

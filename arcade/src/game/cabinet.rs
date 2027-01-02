@@ -3,7 +3,7 @@
 use super::seeds::Seeds;
 use crate::gfx::{Rect, Surface};
 use crate::host::{Extra, FRAME_WIDTH, Request, Signal, Tool};
-use crate::input::{Controls, DART_TRAVEL, Device, Mode, WingPads};
+use crate::input::{Controls, Device, WingPads};
 use crate::save::{Memory, Seat};
 use crate::ui::Layout;
 use crate::ui::palette::NIGHT;
@@ -112,20 +112,13 @@ impl Cabinet {
         self.layout = Layout::fit(width, height, self.touched() && !self.mouse);
     }
 
-    /// The wing pads are under the thumbs in flight and out of reach on a menu.
     fn place_wing_pads(&mut self) {
         let place = |spot: Rect| {
             [spot.x, spot.y, spot.w, spot.h].map(|side| side as f32)
         };
-        self.controls.set_wing_pads(match self.controls.mode() {
-            Mode::Flying => WingPads {
-                left: place(self.layout.wings()[0]),
-                right: place(self.layout.wings()[1]),
-                both: place(self.layout.both()),
-                dart_travel: Some(DART_TRAVEL),
-            },
-            Mode::Menu => WingPads::OUT_OF_REACH,
-        });
+        let [left, right] = self.layout.wings().map(place);
+        let both = place(self.layout.both());
+        self.controls.set_wing_pads(WingPads { left, right, both });
     }
 }
 

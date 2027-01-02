@@ -1,48 +1,17 @@
 //! Fingers on the frame. In flight a finger on a wing pad beats that wing and
 //! holds it, and a flick downwards is a dart. On a menu a finger taps.
-//!
-//! The old game moved its menus by the wing pads too, and a finger on a wing
-//! still does where a menu finds the pads within reach.
 use super::wing_pads::Flick;
-use super::wings::Wings;
+use super::wings::Holder;
 use super::{Controls, Device, Mode, Move};
 use crate::host::Phase;
-use crate::sim::state::Side;
 
 /// A finger that is down, and what it is there for.
-#[derive(PartialEq)]
 pub enum Finger {
-    /// It landed on a wing in flight, or on both.
-    Flapping {
-        /// The wings it holds, until the controls let go: a bird may die under
-        /// a finger. A flick of the same finger still darts.
-        holds: Option<Wings>,
-        flick: Flick,
-        darted: bool,
-    },
-    /// It landed on a menu's wings, and moves the menu when it lifts. If the
-    /// bird flies by then, it only lights the wings under it.
-    Choosing { wings: Wings },
-    /// It landed on a menu away from the wings.
+    /// It landed on a wing in flight, or on both. If the bird dies under it, it
+    /// holds them no longer, but a flick of it still darts.
+    Flapping { flick: Flick, darted: bool },
+    /// It landed on a menu.
     Pointing { landed: [f32; 2] },
-}
-
-impl Finger {
-    /// The wings it holds.
-    pub fn held(&self) -> Option<Wings> {
-        match self {
-            Finger::Flapping { holds, .. } => *holds,
-            _ => None,
-        }
-    }
-
-    /// The wings it lights.
-    pub fn lit(&self) -> Option<Wings> {
-        match self {
-            Finger::Choosing { wings } => Some(*wings),
-            _ => self.held(),
-        }
-    }
 }
 
 /// A finger that lifts within this many frame pixels of where it landed has
@@ -63,24 +32,24 @@ impl Controls {
                 self.watch_for_dart(id, at);
                 self.lift(id, at);
             }
-            Phase::Cancel => self.take_away(id),
+            Phase::Cancel => {
+                self.take_away(id);
+            }
         }
     }
 
     fn land(&mut self, id: u32, at: [f32; 2]) {
         self.device = Device::Touch;
-        let finger = match (self.mode, self.wing_pads.wings_at(at)) {
-            (Mode::Flying, Some(wings)) => {
-                self.press(wings);
-                let flick = self.wing_pads.flick_from(wings, at);
-                Finger::Flapping { holds: Some(wings), flick, darted: false }
+        let finger = match self.mode {
+            Mode::Menu => Finger::Pointing { landed: at },
+            Mode::Flying => {
+                let Some(wings) = self.wing_pads.wings_at(at) else { return };
+                self.hold(Holder::Finger(id), wings);
+                Finger::Flapping {
+                    flick: Flick::from(wings, at),
+                    darted: false,
+                }
             }
-            (Mode::Flying, None) => return,
-            (Mode::Menu, Some(wings)) => {
-                self.choose(wings);
-                Finger::Choosing { wings }
-            }
-            (Mode::Menu, None) => Finger::Pointing { landed: at },
         };
         self.fingers.insert(id, finger);
     }
@@ -88,7 +57,7 @@ impl Controls {
     /// Each finger darts at most once. If no more darts can wait, it may try
     /// again as it moves on.
     fn watch_for_dart(&mut self, id: u32, at: [f32; 2]) {
-        let Some(Finger::Flapping { flick, darted, .. }) =
+        let Some(Finger::Flapping { flick, darted }) =
             self.fingers.get_mut(&id)
         else {
             return;
@@ -98,57 +67,19 @@ impl Controls {
         }
     }
 
-    /// A lift means something only on a menu.
+    /// A finger that lifts from a menu may have tapped it.
     fn lift(&mut self, id: u32, at: [f32; 2]) {
-        let Some(finger) = self.fingers.remove(&id) else { return };
-        match (self.mode, finger) {
-            (Mode::Menu, Finger::Choosing { wings: Wings::One(side) }) => {
-                let left = side == Side::Left;
-                if !self.menu_answered {
-                    self.say(if left { Move::Left } else { Move::Right });
-                }
-                // Once the last has lifted, the menu can be answered anew.
-                self.menu_answered &= self.anybody_chooses();
-            }
-            (Mode::Menu, Finger::Pointing { landed: [x, y] })
-                if (at[0] - x).hypot(at[1] - y) <= TAP_SLOP_PIXELS =>
-            {
-                self.say(Move::Tap { x, y });
-            }
-            _ => {}
-        }
-    }
-
-    /// The host has taken a finger for itself: whatever it was about to do on
-    /// a menu, neither it nor the one beside it does it now.
-    fn take_away(&mut self, id: u32) {
-        if let Some(Finger::Choosing { wings: Wings::One(_) }) =
-            self.fingers.remove(&id)
+        if let Some(Finger::Pointing { landed: [x, y] }) = self.take_away(id)
+            && (at[0] - x).hypot(at[1] - y) <= TAP_SLOP_PIXELS
         {
-            self.menu_answered = self.anybody_chooses();
+            self.say(Move::Tap { x, y });
         }
     }
 
-    /// A finger comes down on a menu's wings: with both of them down, the menu
-    /// is answered.
-    fn choose(&mut self, wings: Wings) {
-        match wings {
-            Wings::Both => self.say(Move::Accept),
-            Wings::One(side) => {
-                if self.chooses(side.other()) && !self.menu_answered {
-                    self.menu_answered = true;
-                    self.say(Move::Accept);
-                }
-            }
-        }
-    }
-
-    fn chooses(&self, side: Side) -> bool {
-        let choosing = Finger::Choosing { wings: Wings::One(side) };
-        self.fingers.values().any(|finger| *finger == choosing)
-    }
-
-    fn anybody_chooses(&self) -> bool {
-        self.chooses(Side::Left) || self.chooses(Side::Right)
+    /// A finger is down no longer, if it was. One that the host has taken for
+    /// itself has not tapped.
+    fn take_away(&mut self, id: u32) -> Option<Finger> {
+        self.release(&Holder::Finger(id));
+        self.fingers.remove(&id)
     }
 }

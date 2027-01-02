@@ -52,7 +52,9 @@ impl Comeback {
     /// flight beside the run.
     pub fn fly(&mut self, ticks: usize, best: Option<&Flight>) {
         let Some(Way { seed, tower, inputs }) = &mut self.way else { return };
-        let run = self.run.get_or_insert_with(|| Run::new(*seed, *tower, best));
+        let run = self
+            .run
+            .get_or_insert_with(|| Run::new(*seed, tower.clone(), best));
         inputs.take(ticks).for_each(|input| drop(run.fly(&input)));
     }
 
@@ -117,13 +119,15 @@ mod tests {
     #[test]
     fn a_flight_that_was_saved_later_than_the_run_leads_to_it_all_the_same() {
         let (saved, later) = (flown(9, None, 1200), flown(9, None, 1500));
+        let christmas = Tower::Daily("2026-12-25".into());
+        let way = Some(&stored(&later));
         let back =
-            Comeback::to(&saved.state, Tower::Daily, Some(&stored(&later)))
-                .land(None);
+            Comeback::to(&saved.state, christmas.clone(), way).land(None);
         assert_eq!(
-            (back.standing, back.tower, back.profile.ticks()),
-            (Standing::Ranked, Tower::Daily, 1200)
+            (back.standing, back.profile.ticks()),
+            (Standing::Ranked, 1200)
         );
+        assert_eq!(back.tower, christmas);
         assert_eq!(back.state, saved.state);
     }
 

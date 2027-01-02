@@ -13,14 +13,17 @@ use super::fields::Fields;
 use super::json::{Json, LARGEST_NUMBER};
 use crate::sim::rivals::Plan;
 use crate::sim::rules::{
-    EXTRA_LIFE_EVERY, HIGHEST_TIER, LATE_WING_WINDOW, LAVA_Y_PX, MAX_LIVES,
-    MOST_MERCY, PIXEL, WING_MAX, next_life_at,
+    HIGHEST_TIER, LATE_WING_WINDOW, LAVA_Y_PX, MAX_LIVES, MOST_MERCY, PIXEL,
+    WING_MAX, extra_lives_earned,
 };
 use crate::sim::state::{
     Actor, Body, Class, Climb, Kind, Lava, Life, Manner, Platform, Player,
     Shell, State, VERSION,
 };
-use crate::sim::tower::{ALL_RINGS, GOLD_TAKEN, ISLAND_COUNT, ISLANDS, Island};
+use crate::sim::tower::{
+    ALL_RINGS, GOLD_TAKEN, ISLAND_COUNT, ISLANDS, Island, MOST_RIVALS,
+    ROUND_CLEAR_HOLD, round_rules,
+};
 
 /// The state as text.
 pub fn write(state: &State) -> String {
@@ -95,19 +98,22 @@ pub(super) fn read(json: &Json) -> Option<State> {
     rng.end()?;
     run.end()?;
     fields.end()?;
-    extra_lives_are_settled(&state).then_some(state)
+    let possible = everybody_has_a_number(&state) && lives_are_settled(&state);
+    possible.then_some(state)
 }
 
-/// The rules hand out every extra life a score has earned the moment it is
-/// earned, by counting up to the score; so a save that claims a great score
-/// with its extra lives still owed, or more of them handed out than its score
-/// could have earned, is not one the rules left. The greatest score a save can
-/// hold would have them counting for minutes while the picture stands still.
-/// (Before the first is earned, a save may claim that it was: that does no
-/// harm.)
-fn extra_lives_are_settled(state: &State) -> bool {
-    let most = state.score / EXTRA_LIFE_EVERY + 1;
-    state.life_bands <= most && state.score < next_life_at(state.life_bands)
+/// They arrived one after the other, each with a number of its own, and the
+/// next to arrive gets one that nobody has.
+fn everybody_has_a_number(state: &State) -> bool {
+    let ids = state.actors.iter().map(|actor| actor.id);
+    ids.chain([state.next_actor_id]).is_sorted_by(|a, b| a < b)
+}
+
+/// The rules hand out an extra life the moment a score has earned it, one by
+/// one. If a save owed them all for the greatest score it can hold, they would
+/// be at it for minutes while the picture stands still.
+fn lives_are_settled(state: &State) -> bool {
+    state.life_bands == extra_lives_earned(state.score)
 }
 
 fn write_player(out: &mut String, player: &Player) -> fmt::Result {
@@ -184,22 +190,20 @@ fn write_climb(out: &mut String, climb: &Climb) -> fmt::Result {
 
 /// Every ring taken and the gold one too.
 const EVERY_RING: i64 = ALL_RINGS | GOLD_TAKEN;
-/// The old game's own bounds, in ticks. The rules ask for 75 and for 240 at
-/// the most.
-const LONGEST_HOLD: i64 = 600;
-const LONGEST_COOLDOWN: i64 = 1000;
 
 fn read_climb(json: &Json) -> Option<Climb> {
     let mut fields = Fields::of(json)?;
     let check = fields.number("check", 0..=ISLAND_COUNT as i64 - 1)?;
+    // No round waits longer for the next rival than the first.
+    let longest_wait = round_rules(1).replace_delay;
     let climb = Climb {
         round: fields.number("round", ORDINAL)?,
         ring_mask: fields.number("ringMask", 0..=EVERY_RING)?,
         kills: fields.number("kills", COUNT)?,
         check: usize::try_from(check).ok()?,
         go: fields.bool("go")?,
-        hold: fields.number("hold", 0..=LONGEST_HOLD)?,
-        cooldown: fields.number("cooldown", 0..=LONGEST_COOLDOWN)?,
+        hold: fields.number("hold", 0..=ROUND_CLEAR_HOLD)?,
+        cooldown: fields.number("cooldown", 0..=longest_wait)?,
         mercy: fields.number("mercy", 0..=MOST_MERCY)?,
     };
     fields.end()?;
@@ -222,14 +226,9 @@ fn write_actor(out: &mut String, actor: &Actor) -> fmt::Result {
     write!(out, r#""vx":{vx},"vy":{vy},"x":{x},"y":{y}}}"#)
 }
 
-/// The most rivals, riders and eggs a save may hold, as in the old game.
-pub(super) const MOST_ACTORS: usize = 16;
-
 fn read_actors(json: &Json) -> Option<Vec<Actor>> {
-    let list = json.list().filter(|list| list.len() <= MOST_ACTORS)?;
-    let actors: Option<Vec<Actor>> = list.iter().map(read_actor).collect();
-    // They arrived one after the other, each with a number of its own.
-    actors.filter(|actors| actors.is_sorted_by(|a, b| a.id < b.id))
+    let list = json.list().filter(|list| list.len() as i64 <= MOST_RIVALS)?;
+    list.iter().map(read_actor).collect()
 }
 
 fn read_actor(json: &Json) -> Option<Actor> {

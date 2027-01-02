@@ -95,7 +95,10 @@ impl Arcade {
     pub(super) fn perform(&mut self, act: Act, cabinet: &mut Cabinet) {
         match act {
             Act::Start => self.wait_for(Awaited::Ghost, cabinet),
-            Act::Daily => self.begin_on(Tower::Daily, cabinet),
+            Act::Daily => {
+                let today = Tower::Daily(cabinet.seeds.today.clone());
+                self.begin_on(today, cabinet)
+            }
             Act::Continue => self.wait_for(Awaited::Run, cabinet),
             Act::Resume => self.resume(cabinet),
             Act::EndRun => self.end_run(cabinet),

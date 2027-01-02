@@ -130,7 +130,7 @@ impl<'a> Tick<'a> {
         let s = &mut *self.state;
         s.score += amount;
         self.events.push(Event::Score { award, amount });
-        while s.score >= next_life_at(s.life_bands) {
+        while s.life_bands < extra_lives_earned(s.score) {
             s.life_bands += 1;
             if s.lives < MAX_LIVES {
                 s.lives += 1;

@@ -45,13 +45,13 @@ impl Beats {
     }
 
     /// The other wing has joined the beat that the `first` one asked for. If
-    /// that beat still waits, it becomes a beat of both. If it has flown, and
-    /// `in_the_air` allows it, it is straightened there. Otherwise a beat of
-    /// both follows it.
-    pub fn straighten(&mut self, first: Side, in_the_air: bool) {
+    /// that beat still waits, it becomes a beat of both. If it has flown, it is
+    /// straightened in the air. If another waits behind it, a beat of both
+    /// follows them.
+    pub fn straighten(&mut self, first: Side) {
         match self.flaps.back_mut() {
             Some(last) if *last == Wings::One(first) => *last = Wings::Both,
-            None if in_the_air => self.late_wing = true,
+            None => self.late_wing = true,
             _ => self.flap(Wings::Both),
         }
     }
@@ -63,11 +63,6 @@ impl Beats {
             self.darts.push_back(dart);
         }
         room
-    }
-
-    /// Forgets everything that waits.
-    pub fn clear(&mut self) {
-        *self = Beats::default();
     }
 
     /// The beat for this tick, if the bird can take one. A tick the bird
@@ -112,7 +107,7 @@ mod tests {
     fn a_second_wing_straightens_a_beat_that_waits() {
         let mut beats = Beats::default();
         beats.flap(LEFT);
-        beats.straighten(Side::Left, true);
+        beats.straighten(Side::Left);
         assert_eq!(flown(&mut beats), [Flap::Straight]);
     }
 
@@ -130,7 +125,7 @@ mod tests {
         let mut beats = Beats::default();
         beats.flap(RIGHT);
         assert_eq!(flown(&mut beats), [Flap::Right]);
-        beats.straighten(Side::Right, true);
+        beats.straighten(Side::Right);
         assert_eq!(
             beats.next_flap(false),
             Some(Flap::Late),
@@ -140,13 +135,13 @@ mod tests {
     }
 
     #[test]
-    fn without_grace_it_waits_until_the_bird_can_flap() {
+    fn a_second_wing_does_not_change_a_beat_that_came_in_between() {
         let mut beats = Beats::default();
-        beats.flap(RIGHT);
-        assert_eq!(flown(&mut beats), [Flap::Right]);
-        beats.straighten(Side::Right, false);
-        assert_eq!(beats.next_flap(false), None);
-        assert_eq!(flown(&mut beats), [Flap::Straight]);
+        beats.flap(LEFT);
+        beats.flap(Wings::Both);
+        beats.straighten(Side::Left);
+        let both = Flap::Straight;
+        assert_eq!(flown(&mut beats), [Flap::Left, both, both]);
     }
 
     #[test]

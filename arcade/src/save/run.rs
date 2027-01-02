@@ -100,8 +100,7 @@ fn signed(record: &Json) -> Option<(&Json, &str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::save::state::MOST_ACTORS;
-    use crate::sim::state::Actor;
+    use crate::sim::state::{Actor, Climb};
     use crate::sim::{Input, step};
 
     /// A run some way in, with rivals about.
@@ -251,19 +250,62 @@ mod tests {
     }
 
     #[test]
+    fn a_save_has_handed_out_the_extra_lives_that_its_score_has_earned() {
+        for (score, earned) in [
+            (0, 0),
+            (29_999, 0),
+            (30_000, 1),
+            (99_999, 1),
+            (100_000, 2),
+            (199_999, 2),
+            (200_000, 3),
+        ] {
+            for life_bands in 0..=4 {
+                let state = State { score, life_bands, ..State::new(1) };
+                assert_eq!(
+                    read(&write(&state)).is_ok(),
+                    life_bands == earned,
+                    "{life_bands} extra lives for {score}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_crowd_is_refused_when_it_is_too_big_or_its_numbers_are_wrong() {
-        let mut state = flown(9, 3000);
-        let crowd = |state: &State, ids: &[i64]| -> Vec<Actor> {
+        let state = flown(9, 3000);
+        let crowd = |ids: &[i64], next_actor_id| {
             let one = state.actors[0];
-            ids.iter().map(|id| Actor { id: *id, ..one }).collect()
+            let actors = ids.iter().map(|id| Actor { id: *id, ..one });
+            let actors = actors.collect();
+            read(&write(&State { actors, next_actor_id, ..state.clone() }))
         };
-        let most: Vec<i64> = (1..=MOST_ACTORS as i64).collect();
-        state.actors = crowd(&state, &most);
-        assert_eq!(read(&write(&state)), Ok(state.clone()));
-        let one_more: Vec<i64> = (0..=MOST_ACTORS as i64).collect();
-        for ids in [&one_more[..], &[3, 3], &[4, 3]] {
-            state.actors = crowd(&state, ids);
-            assert_eq!(read(&write(&state)), Err(Rejected::Schema));
+        assert!(crowd(&[1, 2, 3, 4, 5, 6, 7, 8], 9).is_ok());
+        let one_too_many = crowd(&[1, 2, 3, 4, 5, 6, 7, 8, 9], 10);
+        assert_eq!(one_too_many, Err(Rejected::Schema));
+        assert!(crowd(&[3, 4], 5).is_ok());
+        for (ids, next) in [([3, 3], 5), ([4, 3], 5), ([3, 4], 4), ([3, 4], 1)]
+        {
+            assert_eq!(
+                crowd(&ids, next),
+                Err(Rejected::Schema),
+                "{ids:?}, and the next to arrive is {next}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_wait_is_longer_than_the_rules_ask_for() {
+        for (hold, cooldown, possible) in
+            [(75, 240, true), (76, 0, false), (0, 241, false)]
+        {
+            let mut state = State::new(1);
+            state.climb = Climb { hold, cooldown, ..state.climb };
+            assert_eq!(
+                read(&write(&state)).is_ok(),
+                possible,
+                "{hold} ticks of hold, {cooldown} of cooldown"
+            );
         }
     }
 }

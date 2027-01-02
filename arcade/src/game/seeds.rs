@@ -2,12 +2,28 @@
 use crate::sim::rng;
 
 /// Which tower a run climbs.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Tower {
     /// One nobody has seen.
     Fresh,
-    /// Today's: the same for everyone, all day.
-    Daily,
+    /// That of a day, which is the same for everyone. The day is the date as
+    /// the host wrote it.
+    Daily(String),
+}
+
+impl Tower {
+    pub fn is_daily(&self) -> bool {
+        matches!(self, Tower::Daily(_))
+    }
+
+    /// The day a run belongs to: that of its tower, even if it ends after
+    /// midnight, or else the day on which it ends, `today`.
+    pub fn day<'a>(&'a self, today: &'a str) -> &'a str {
+        match self {
+            Tower::Fresh => today,
+            Tower::Daily(day) => day,
+        }
+    }
 }
 
 /// Where the towers of new runs come from.
@@ -26,14 +42,14 @@ impl Seeds {
         let unseen = rng::next(&mut self.entropy);
         self.asked.unwrap_or(unseen)
     }
+}
 
-    /// Today's tower: the same for everyone, all day.
-    pub fn daily(&self) -> u32 {
-        // FNV-1a over the date.
-        self.today.bytes().fold(0x811C_9DC5_u32, |hash, byte| {
-            (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
-        })
-    }
+/// The seed of a day's tower.
+pub fn daily(day: &str) -> u32 {
+    // FNV-1a over the date.
+    day.bytes().fold(0x811C_9DC5_u32, |hash, byte| {
+        (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
+    })
 }
 
 #[cfg(test)]
@@ -52,10 +68,7 @@ mod tests {
 
     #[test]
     fn the_daily_tower_changes_with_the_date_and_only_with_it() {
-        let on = |date: &str| {
-            Seeds { entropy: 5, asked: Some(3), today: date.into() }.daily()
-        };
-        assert_eq!(on("2026-12-25"), on("2026-12-25"));
-        assert_ne!(on("2026-12-25"), on("2026-12-26"));
+        assert_eq!(daily("2026-12-25"), 1_294_219_629);
+        assert_ne!(daily("2026-12-25"), daily("2026-12-26"));
     }
 }

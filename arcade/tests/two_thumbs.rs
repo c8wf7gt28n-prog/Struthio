@@ -2,11 +2,20 @@
 //! straight up all the same. Here thumbs press a screen, the controls make
 //! wing beats of it, the rules fly them, and the bird is looked at every tick.
 use struthio::host::{Phase, Signal, Tool};
-use struthio::input::{Bird, Controls, Device, Grace, Mode};
+use struthio::input::{Bird, Controls, Device, Mode, WingPads};
+use struthio::sim::rules::FLAP_COOLDOWN;
 use struthio::sim::state::{Body, Flap, Shell, Side};
 use struthio::sim::{Event, State, step};
 
 const TICK_MS: f64 = 1000.0 / 60.0;
+/// Each wing has a half of the frame.
+const PADS: WingPads = WingPads {
+    left: [0.0, 900.0, 384.0, 300.0],
+    right: [384.0, 900.0, 384.0, 300.0],
+    both: [0.0; 4],
+};
+/// A thumb that is left down of two does not steer for this many ticks.
+const QUIET_TICKS: u32 = 6;
 /// The bird flies to the right, this fast, when the thumbs come down.
 const SPEED: i64 = 300;
 
@@ -19,7 +28,7 @@ struct Flight {
 }
 
 impl Flight {
-    fn new(grace: Grace) -> Flight {
+    fn new() -> Flight {
         let mut state = State::new(9);
         state.shell = Shell::Play;
         for _ in 0..5 {
@@ -30,7 +39,8 @@ impl Flight {
             Body { x: 128 * 256, y: 200 * 256, vx: SPEED, vy: 0 };
         state.player.grounded = None;
         state.player.facing = 1;
-        let mut controls = Controls::with_grace(Device::Touch, grace);
+        let mut controls = Controls::new(Device::Touch);
+        controls.set_wing_pads(PADS);
         controls.set_mode(Mode::Flying);
         Flight { highest: state.player.body.y, state, controls, now_ms: 0.0 }
     }
@@ -59,7 +69,7 @@ impl Flight {
         self.thumb(first, Phase::Down);
         (0..lag).for_each(|_| drop(self.tick()));
         self.thumb(first.other(), Phase::Down);
-        let apart = lag.min(Grace::GIVEN.lift_ticks);
+        let apart = lag.min(QUIET_TICKS);
         (0..30).all(|tick| {
             if tick == 6 {
                 self.thumb(first.other(), Phase::Up);
@@ -75,11 +85,11 @@ impl Flight {
 
 #[test]
 fn two_thumbs_out_of_time_are_one_beat_straight_up() {
-    let mut in_time = Flight::new(Grace::GIVEN);
+    let mut in_time = Flight::new();
     in_time.press_both(Side::Left, 0);
     for first in [Side::Left, Side::Right] {
         for lag in 0..=9 {
-            let mut flight = Flight::new(Grace::GIVEN);
+            let mut flight = Flight::new();
             // The last breath it has is enough for both wings.
             flight.state.player.wing = 1;
             assert!(
@@ -96,17 +106,53 @@ fn two_thumbs_out_of_time_are_one_beat_straight_up() {
     }
 }
 
+/// Taps and presses, on wings that are rested or still coming down. The first
+/// thumb is down for so many ticks; the second lands so many after it, and
+/// stays for four.
 #[test]
-fn without_grace_they_had_to_be_in_time() {
-    assert!(Flight::new(Grace::NONE).press_both(Side::Left, 0));
-    for lag in 1..=6 {
-        assert!(!Flight::new(Grace::NONE).press_both(Side::Left, lag), "{lag}");
+fn two_thumbs_that_are_one_beat_leave_the_bird_looking_as_it_did() {
+    let one_beat = |down: u32, lag: u32| {
+        let second_finds_it_down = down > lag;
+        lag <= if second_finds_it_down { 9 } else { 5 }
+    };
+    for (first, looks) in
+        [(Side::Left, 1), (Side::Left, -1), (Side::Right, 1), (Side::Right, -1)]
+    {
+        for rest in 0..=7 {
+            for (down, lag) in (1..=14).flat_map(|down| {
+                (0..=9).map(move |lag| (down, lag)).filter(|&(down, lag)| {
+                    one_beat(down, lag) && down < lag + 4 + 6
+                })
+            }) {
+                let mut flight = Flight::new();
+                flight.state.player.facing = looks;
+                flight.state.player.since_beat = FLAP_COOLDOWN - rest;
+                flight.thumb(first, Phase::Down);
+                for tick in 0..lag + 20 {
+                    if tick == down {
+                        flight.thumb(first, Phase::Up);
+                    }
+                    if tick == lag {
+                        flight.thumb(first.other(), Phase::Down);
+                    }
+                    if tick == lag + 4 {
+                        flight.thumb(first.other(), Phase::Up);
+                    }
+                    flight.tick();
+                    assert!(
+                        tick < lag || flight.state.player.facing == looks,
+                        "{first:?} for {down} ticks, the other after {lag}; \
+                         wings that rest for {rest}"
+                    );
+                }
+            }
+        }
     }
 }
 
 #[test]
 fn one_thumb_alone_is_not_kept_waiting() {
-    let mut flight = Flight::new(Grace::GIVEN);
+    let mut flight = Flight::new();
     flight.thumb(Side::Left, Phase::Down);
     let events = flight.tick();
     assert!(
@@ -119,7 +165,7 @@ fn one_thumb_alone_is_not_kept_waiting() {
 
 #[test]
 fn a_thumb_that_stays_down_steers_again_after_a_moment() {
-    let mut flight = Flight::new(Grace::GIVEN);
+    let mut flight = Flight::new();
     flight.thumb(Side::Left, Phase::Down);
     flight.thumb(Side::Right, Phase::Down);
     flight.tick();
@@ -128,13 +174,13 @@ fn a_thumb_that_stays_down_steers_again_after_a_moment() {
         flight.tick();
         flight.state.player.body.vx == 0
     });
-    assert_eq!(still.count(), Grace::GIVEN.lift_ticks as usize);
+    assert_eq!(still.count(), 6);
     assert!(flight.state.player.body.vx > 0);
 }
 
 #[test]
 fn taps_from_side_to_side_stay_what_they_are() {
-    let mut flight = Flight::new(Grace::GIVEN);
+    let mut flight = Flight::new();
     let mut flown = Vec::new();
     for side in [Side::Left, Side::Right, Side::Left, Side::Right] {
         flight.thumb(side, Phase::Down);

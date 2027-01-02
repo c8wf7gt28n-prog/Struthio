@@ -100,7 +100,8 @@ impl Arcade {
     /// practice.
     fn take_over(&mut self, cabinet: &mut Cabinet) {
         let Some(last) = self.last_flight.take() else { return };
-        self.run = Run::second_chance(last.replay.take_over(), self.run.tower);
+        let tower = self.run.tower.clone();
+        self.run = Run::second_chance(last.replay.take_over(), tower);
         self.settled = 0;
         self.go(Screen::Flying, Moment::RunStart, cabinet);
         // The beat that took the wings back is the first of the second chance.

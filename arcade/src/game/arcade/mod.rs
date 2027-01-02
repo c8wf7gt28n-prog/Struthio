@@ -291,7 +291,7 @@ impl Arcade {
             round: self.run.state.climb.round,
             best: memory.records().best().map_or(0, |run| run.score),
             ending: self.ending,
-            daily: self.run.tower == Tower::Daily,
+            daily: self.run.tower.is_daily(),
             keys: !cabinet.touched(),
             desk: cabinet.at_desk(),
             saved_round: memory

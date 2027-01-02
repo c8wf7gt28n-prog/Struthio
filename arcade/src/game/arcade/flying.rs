@@ -7,7 +7,7 @@ use crate::game::cards::Ending;
 use crate::game::logbook::{Awaited, TICKS_IN_HASTE};
 use crate::game::run::{Run, Standing};
 use crate::game::screen::Screen;
-use crate::game::seeds::Tower;
+use crate::game::seeds::{Tower, daily};
 use crate::input::{Bird, Move};
 use crate::save::Entry;
 use crate::sim::Input;
@@ -46,11 +46,12 @@ impl Arcade {
 
     /// A new run up a tower, beside the ghost of the best flight there.
     pub(super) fn begin_on(&mut self, tower: Tower, cabinet: &mut Cabinet) {
-        let seed = match tower {
+        let seed = match &tower {
             Tower::Fresh => cabinet.seeds.fresh(),
-            Tower::Daily => cabinet.seeds.daily(),
+            Tower::Daily(day) => daily(day),
         };
-        self.put_on(Run::new(seed, tower, self.logbook.best(tower)), cabinet);
+        let best = self.logbook.best(&tower);
+        self.put_on(Run::new(seed, tower, best), cabinet);
         if cabinet.at_desk() {
             return self.open(Screen::Ready, cabinet);
         }
@@ -162,8 +163,8 @@ impl Arcade {
         }
         let stood = cabinet.memory.record(Entry::of(
             &self.run.state,
-            &cabinet.seeds.today,
-            self.run.tower == Tower::Daily,
+            self.run.tower.day(&cabinet.seeds.today),
+            self.run.tower.is_daily(),
         ));
         self.ending =
             if stood.best { Ending::NewHighScore } else { Ending::Plain };

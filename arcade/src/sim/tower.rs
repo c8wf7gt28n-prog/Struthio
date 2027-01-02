@@ -18,6 +18,8 @@ pub const ARRIVAL_NEAR: i64 = 220;
 pub const ARRIVAL_FAR: i64 = 252;
 pub const FIRST_ARRIVAL: i64 = 45;
 pub const ROUND_CLEAR_HOLD: i64 = 75;
+/// No round lets in more rivals than this at once.
+pub const MOST_RIVALS: i64 = 8;
 /// Extra time out of sight while the camera sweeps back down to the ground.
 pub const ROUND_SWEEP: i64 = 60;
 
@@ -220,7 +222,7 @@ pub struct RoundRules {
 pub fn round_rules(round: i64) -> RoundRules {
     let k = round.max(1) - 1;
     RoundRules {
-        cap: (3 + k).min(8),
+        cap: (3 + k).min(MOST_RIVALS),
         fill_gap: (90 - 8 * k).max(40),
         replace_delay: (240 - 36 * k).max(60),
         class_shift: (0.12 * k as f64).min(0.5),

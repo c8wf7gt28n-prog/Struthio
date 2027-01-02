@@ -107,9 +107,9 @@ pub const CLEAN_ROUND_BONUS: i64 = 3000;
 pub const FIRST_EXTRA_LIFE: i64 = 30_000;
 pub const EXTRA_LIFE_EVERY: i64 = 100_000;
 
-/// The score that earns the next extra life, when so many have been earned.
-pub fn next_life_at(earned: i64) -> i64 {
-    if earned == 0 { FIRST_EXTRA_LIFE } else { EXTRA_LIFE_EVERY * earned }
+/// How many extra lives a score has earned.
+pub fn extra_lives_earned(score: i64) -> i64 {
+    if score < FIRST_EXTRA_LIFE { 0 } else { 1 + score / EXTRA_LIFE_EVERY }
 }
 
 /// A collision box, in pixels from a bird's top-left corner.

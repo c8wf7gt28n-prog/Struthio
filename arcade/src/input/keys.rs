@@ -2,8 +2,7 @@
 //! menu. Keys are known by their `KeyboardEvent.code`, the place on the board
 //! and not the letter printed there, so WASD is the same cluster on every
 //! layout.
-use super::beats::Dart;
-use super::wings::Wings;
+use super::wings::{Holder, Wings};
 use super::{Controls, Device, Mode, Move};
 use crate::sim::state::Side;
 
@@ -63,32 +62,18 @@ impl Controls {
             return self.say(in_menu);
         }
         match in_flight {
-            InFlight::Beat(wings) => self.hold_keys(wings),
-            InFlight::Dart => {
-                self.beats.dart(match self.keys_held {
-                    Some(Wings::One(side)) => Dart::Towards(side),
-                    _ => Dart::Ahead,
-                });
-            }
+            InFlight::Beat(wings) => self.hold(Holder::Key(code.into()), wings),
+            InFlight::Dart => self.dart(),
             InFlight::Pause => self.say(Move::Pause),
-        }
-    }
-
-    /// A key beats its wings, unless another key holds them already.
-    fn hold_keys(&mut self, wings: Wings) {
-        let before = self.keys_held;
-        self.keys_held = Some(wings.and(before));
-        if self.keys_held != before {
-            self.press(wings);
         }
     }
 
     pub(super) fn key_up(&mut self, code: &str) {
         if KEYS_THAT_SWALLOW_RELEASES.contains(&code) {
-            self.keys_held = None;
-        } else if let Some((InFlight::Beat(wings), _)) = named(code) {
-            self.keys_held =
-                self.keys_held.and_then(|held| held.without(wings));
+            self.holders
+                .retain(|(holder, _)| !matches!(holder, Holder::Key(_)));
+        } else {
+            self.release(&Holder::Key(code.into()));
         }
     }
 }
@@ -96,6 +81,7 @@ impl Controls {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::input::Bird;
 
     #[test]
     fn the_arrows_and_wasd_are_the_same_keys() {
@@ -107,6 +93,63 @@ mod tests {
         ] {
             assert!(named(arrow).is_some(), "{arrow}");
             assert_eq!(named(arrow), named(letter), "{arrow} and {letter}");
+        }
+    }
+
+    /// The keys that beat a wing or both, in flight, and what they beat.
+    fn wing_keys() -> impl Iterator<Item = (&'static str, Wings)> {
+        KEYS.into_iter().filter_map(|(code, in_flight, _)| match in_flight {
+            InFlight::Beat(wings) => Some((code, wings)),
+            _ => None,
+        })
+    }
+
+    fn flying() -> Controls {
+        let mut controls = Controls::new(Device::Keys);
+        controls.set_mode(Mode::Flying);
+        controls
+    }
+
+    fn held(controls: &Controls) -> [bool; 2] {
+        [Side::Left, Side::Right].map(|side| controls.wing_held(side))
+    }
+
+    #[test]
+    fn a_key_that_comes_up_takes_no_wing_from_another() {
+        for (kept, wings) in wing_keys() {
+            for (tapped, _) in wing_keys().filter(|(code, _)| *code != kept) {
+                let mut controls = flying();
+                controls.key_down(kept);
+                controls.key_down(tapped);
+                controls.key_up(tapped);
+                assert_eq!(
+                    held(&controls),
+                    [Side::Left, Side::Right].map(|side| wings.has(side)),
+                    "{kept} is held, and {tapped} was tapped"
+                );
+                controls.key_up(kept);
+                assert_eq!(held(&controls), [false; 2], "{kept} is up");
+            }
+        }
+    }
+
+    #[test]
+    fn every_key_that_goes_down_beats_its_wings() {
+        let bird = Bird { can_flap: true, facing: Side::Right };
+        for (kept, _) in wing_keys() {
+            // It may be the same key, whose release went unheard.
+            for (pressed, wings) in wing_keys() {
+                let mut controls = flying();
+                controls.key_down(kept);
+                assert!(controls.tick(bird).flap.is_some());
+                controls.now_ms = 1000.0;
+                controls.key_down(pressed);
+                assert_eq!(
+                    controls.tick(bird).flap,
+                    Some(wings.flap()),
+                    "{kept} is held, and {pressed} goes down"
+                );
+            }
         }
     }
 

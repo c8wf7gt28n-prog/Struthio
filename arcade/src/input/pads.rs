@@ -5,7 +5,7 @@
 //! unplugged.
 use std::collections::BTreeMap;
 
-use super::wings::Wings;
+use super::wings::{Holder, Wings};
 use super::{Controls, Device, Mode, Move};
 use crate::sim::state::Side;
 
@@ -99,8 +99,11 @@ const DPAD_DOWN: u32 = 0b0010_0000_0000_0000;
 const DPAD_LEFT: u32 = 0b0100_0000_0000_0000;
 const DPAD_RIGHT: u32 = 0b1000_0000_0000_0000;
 
-/// A stick past this far from its centre points that way.
+/// A stick points some way once it is past this far from its centre...
 const AXIS_ON: f64 = 0.5;
+/// ...and until it is back within this far. So a thumb that trembles on the
+/// line is one press and not many.
+const AXIS_OFF: f64 = 0.4;
 
 impl Pad {
     fn read(&mut self, standard: bool, buttons: u32, axes: &[f32]) {
@@ -110,14 +113,16 @@ impl Pad {
         }
         let stick = |index| self.axes.get(index).map_or(0.0, PadAxis::stick);
         let (x, y) = (stick(0), stick(1));
+        let before = self.reading;
+        let line = |pointed| if pointed { AXIS_OFF } else { AXIS_ON };
         let pressed = |mask: u32| buttons & mask != 0;
         let start_buttons =
             if standard { START_BUTTONS_STANDARD } else { START_BUTTONS_OTHER };
         let sticks_and_buttons = Reading {
-            left: x < -AXIS_ON || pressed(DPAD_LEFT),
-            right: x > AXIS_ON || pressed(DPAD_RIGHT),
-            up: y < -AXIS_ON || pressed(DPAD_UP),
-            down: y > AXIS_ON || pressed(DPAD_DOWN),
+            left: x < -line(before.left) || pressed(DPAD_LEFT),
+            right: x > line(before.right) || pressed(DPAD_RIGHT),
+            up: y < -line(before.up) || pressed(DPAD_UP),
+            down: y > line(before.down) || pressed(DPAD_DOWN),
             flap: pressed(FLAP_BUTTONS),
             start: pressed(start_buttons),
         };
@@ -194,42 +199,51 @@ impl Controls {
         if pressed != Reading::default() {
             self.device = Device::Pad;
         }
-        let moves: &[(bool, Move)] = match self.mode {
-            Mode::Flying => &[(pressed.start, Move::Pause)],
-            Mode::Menu => &[
-                (pressed.left, Move::Left),
-                (pressed.right, Move::Right),
-                (pressed.up, Move::Up),
-                (pressed.down, Move::Down),
-                (pressed.start, Move::Accept),
-                (pressed.flap, Move::Accept),
-            ],
-        };
-        for &(made, a_move) in moves {
-            if made {
-                self.say(a_move);
-            }
+        // Both first: a d-pad that is rocked over within one reading has let go
+        // of one side before it holds the other.
+        if !now.left {
+            self.release(&Holder::Stick(Side::Left));
         }
-        // The left first: rocked over from the right within one reading, it
-        // still finds the right wing held.
-        self.stick_holds(Side::Left, now.left, pressed.left);
-        self.stick_holds(Side::Right, now.right, pressed.right);
-        if pressed.flap && self.mode == Mode::Flying {
-            self.press(Wings::Both);
+        if !now.right {
+            self.release(&Holder::Stick(Side::Right));
+        }
+        match self.mode {
+            Mode::Flying => self.pads_fly(pressed),
+            Mode::Menu => self.pads_choose(pressed),
         }
     }
 
-    /// A stick or d-pad beats a wing and holds it. One that is down since
-    /// before the controls last let go does neither until it is released.
-    fn stick_holds(&mut self, side: Side, down: bool, pressed: bool) {
-        let wing = Wings::One(side);
-        if !down {
-            self.pads_held = self.pads_held.and_then(|held| held.without(wing));
+    /// What is pressed beats and holds its wings. What is down since before
+    /// the controls last let go does neither until it is pressed again.
+    fn pads_fly(&mut self, pressed: Reading) {
+        if pressed.left {
+            self.hold(Holder::Stick(Side::Left), Wings::One(Side::Left));
         }
-        if pressed {
-            self.pads_held = Some(wing.and(self.pads_held));
-            if self.mode == Mode::Flying {
-                self.press(wing);
+        if pressed.right {
+            self.hold(Holder::Stick(Side::Right), Wings::One(Side::Right));
+        }
+        if pressed.up || pressed.flap {
+            self.press(Wings::Both);
+        }
+        if pressed.down {
+            self.dart();
+        }
+        if pressed.start {
+            self.say(Move::Pause);
+        }
+    }
+
+    fn pads_choose(&mut self, pressed: Reading) {
+        for (made, a_move) in [
+            (pressed.left, Move::Left),
+            (pressed.right, Move::Right),
+            (pressed.up, Move::Up),
+            (pressed.down, Move::Down),
+            (pressed.start, Move::Accept),
+            (pressed.flap, Move::Accept),
+        ] {
+            if made {
+                self.say(a_move);
             }
         }
     }
@@ -238,6 +252,8 @@ impl Controls {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::input::Bird;
+    use crate::sim::state::Flap;
 
     const RESTING: [f32; 2] = [0.0, 0.0];
 
@@ -253,6 +269,22 @@ mod tests {
             pads.read(0, true, 0, &[-0.9, 0.9]),
             Reading { left: true, down: true, ..Reading::default() }
         );
+    }
+
+    #[test]
+    fn a_stick_that_trembles_half_way_out_points_all_the_while() {
+        for [x, y] in [[-1.0, 0.0], [1.0, 0.0], [0.0, -1.0], [0.0, 1.0]] {
+            let mut pads = Pads::default();
+            let mut at = |out: f32| pads.read(0, true, 0, &[x * out, y * out]);
+            let resting = at(0.0);
+            let pointing = at(0.55);
+            assert_ne!(pointing, resting);
+            for out in [0.45, 0.55].repeat(30) {
+                assert_eq!(at(out), pointing, "{out} of the way to {x}, {y}");
+            }
+            assert_eq!(at(0.35), resting);
+            assert_eq!(at(0.45), resting, "until it is half way out again");
+        }
     }
 
     #[test]
@@ -382,6 +414,93 @@ mod tests {
         }
         pads.unplug(0);
         assert!(pads.read(0, true, 0, &[1.0, 0.0]).right);
+    }
+
+    const BIRD: Bird = Bird { can_flap: true, facing: Side::Right };
+
+    fn flying() -> Controls {
+        let mut controls = Controls::new(Device::Pad);
+        controls.set_mode(Mode::Flying);
+        controls
+    }
+
+    #[test]
+    fn down_is_a_dart_to_the_side_that_is_held_or_else_ahead() {
+        for (left, right, dart) in [
+            (false, false, BIRD.facing),
+            (true, false, Side::Left),
+            (false, true, Side::Right),
+            (true, true, BIRD.facing),
+        ] {
+            let mut controls = flying();
+            let down =
+                Reading { left, right, down: true, ..Reading::default() };
+            controls.pads_say(down);
+            assert_eq!(controls.tick(BIRD).dart, Some(dart), "{down:?}");
+            controls.pads_say(down);
+            assert_eq!(controls.tick(BIRD).dart, None, "once for each press");
+        }
+    }
+
+    #[test]
+    fn up_beats_both_wings_as_a_flap_button_does_and_holds_neither() {
+        let held = Reading { left: true, ..Reading::default() };
+        for pressed in [
+            Reading { up: true, ..held },
+            Reading { flap: true, ..held },
+            Reading { up: true, flap: true, ..held },
+        ] {
+            let mut controls = flying();
+            controls.pads_say(held);
+            assert_eq!(controls.tick(BIRD).flap, Some(Flap::Left));
+            controls.pads_say(pressed);
+            let input = controls.tick(BIRD);
+            assert_eq!(input.flap, Some(Flap::Straight), "{pressed:?}");
+            assert!(input.left, "the stick goes on steering");
+            assert_eq!(controls.tick(BIRD).flap, None, "it is one beat");
+        }
+    }
+
+    /// Left, right and down in every order, three readings long, and so far
+    /// apart that two presses are one beat always, only while the first is
+    /// held, or never.
+    #[test]
+    fn a_d_pad_flies_as_the_arrow_keys_do() {
+        let way = |bits: u32| {
+            let [left, right, down] = [1, 2, 4].map(|bit| bits & bit != 0);
+            Reading { left, right, down, ..Reading::default() }
+        };
+        for ways in 0..8 * 8 * 8 {
+            for apart_ms in [90.0, 130.0, 170.0] {
+                let (mut pad, mut keys) = (flying(), flying());
+                let mut before = Reading::default();
+                for reading in 0..3 {
+                    let now = way(ways >> (3 * reading) & 7);
+                    let now_ms = f64::from(reading) * apart_ms;
+                    (pad.now_ms, keys.now_ms) = (now_ms, now_ms);
+                    pad.pads_say(now);
+                    let arrows = [
+                        ("ArrowLeft", before.left, now.left),
+                        ("ArrowRight", before.right, now.right),
+                        ("ArrowDown", before.down, now.down),
+                    ];
+                    for (code, ..) in arrows.iter().filter(|(.., now)| !now) {
+                        keys.key_up(code);
+                    }
+                    for (code, before, now) in arrows {
+                        if now && !before {
+                            keys.key_down(code);
+                        }
+                    }
+                    before = now;
+                    assert_eq!(
+                        pad.tick(BIRD),
+                        keys.tick(BIRD),
+                        "{now:?}, reading {reading} of {ways:o}, {apart_ms} ms"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
