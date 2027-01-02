@@ -194,44 +194,52 @@ impl Controls {
         if pressed != Reading::default() {
             self.device = Device::Pad;
         }
-        let moves: &[(bool, Move)] = match self.mode {
-            Mode::Flying => &[(pressed.start, Move::Pause)],
-            Mode::Menu => &[
-                (pressed.left, Move::Left),
-                (pressed.right, Move::Right),
-                (pressed.up, Move::Up),
-                (pressed.down, Move::Down),
-                (pressed.start, Move::Accept),
-                (pressed.flap, Move::Accept),
-            ],
-        };
-        for &(made, a_move) in moves {
-            if made {
-                self.say(a_move);
-            }
+        // Both first: a d-pad that is rocked over within one reading has let go
+        // of one side before it holds the other.
+        if !now.left {
+            self.release(&Holder::Stick(Side::Left));
         }
-        // The left first: rocked over from the right within one reading, it
-        // still finds the right wing held.
-        self.stick_holds(Side::Left, now.left, pressed.left);
-        self.stick_holds(Side::Right, now.right, pressed.right);
-        if self.mode == Mode::Flying {
-            if pressed.flap {
-                self.press(Wings::Both);
-            }
-            if pressed.down {
-                self.dart();
-            }
+        if !now.right {
+            self.release(&Holder::Stick(Side::Right));
+        }
+        match self.mode {
+            Mode::Flying => self.pads_fly(pressed),
+            Mode::Menu => self.pads_choose(pressed),
         }
     }
 
-    /// A stick or d-pad beats a wing and holds it. One that is down since
-    /// before the controls last let go does neither until it is released.
-    fn stick_holds(&mut self, side: Side, down: bool, pressed: bool) {
-        if !down {
-            self.release(&Holder::Stick(side));
+    /// What is pressed beats and holds its wings. What is down since before
+    /// the controls last let go does neither until it is pressed again.
+    fn pads_fly(&mut self, pressed: Reading) {
+        if pressed.left {
+            self.hold(Holder::Stick(Side::Left), Wings::One(Side::Left));
         }
-        if pressed && self.mode == Mode::Flying {
-            self.hold(Holder::Stick(side), Wings::One(side));
+        if pressed.right {
+            self.hold(Holder::Stick(Side::Right), Wings::One(Side::Right));
+        }
+        if pressed.flap {
+            self.press(Wings::Both);
+        }
+        if pressed.down {
+            self.dart();
+        }
+        if pressed.start {
+            self.say(Move::Pause);
+        }
+    }
+
+    fn pads_choose(&mut self, pressed: Reading) {
+        for (made, a_move) in [
+            (pressed.left, Move::Left),
+            (pressed.right, Move::Right),
+            (pressed.up, Move::Up),
+            (pressed.down, Move::Down),
+            (pressed.start, Move::Accept),
+            (pressed.flap, Move::Accept),
+        ] {
+            if made {
+                self.say(a_move);
+            }
         }
     }
 }
@@ -412,6 +420,48 @@ mod tests {
             assert_eq!(controls.tick(BIRD).dart, Some(dart), "{down:?}");
             controls.pads_say(down);
             assert_eq!(controls.tick(BIRD).dart, None, "once for each press");
+        }
+    }
+
+    /// Left, right and down in every order, three readings long, and so far
+    /// apart that two presses are one beat always, only while the first is
+    /// held, or never.
+    #[test]
+    fn a_d_pad_flies_as_the_arrow_keys_do() {
+        let way = |bits: u32| {
+            let [left, right, down] = [1, 2, 4].map(|bit| bits & bit != 0);
+            Reading { left, right, down, ..resting() }
+        };
+        for ways in 0..8 * 8 * 8 {
+            for apart_ms in [90.0, 130.0, 170.0] {
+                let (mut pad, mut keys) = (flying(), flying());
+                let mut before = resting();
+                for reading in 0..3 {
+                    let now = way(ways >> (3 * reading) & 7);
+                    let now_ms = f64::from(reading) * apart_ms;
+                    (pad.now_ms, keys.now_ms) = (now_ms, now_ms);
+                    pad.pads_say(now);
+                    let arrows = [
+                        ("ArrowLeft", before.left, now.left),
+                        ("ArrowRight", before.right, now.right),
+                        ("ArrowDown", before.down, now.down),
+                    ];
+                    for (code, ..) in arrows.iter().filter(|(.., now)| !now) {
+                        keys.key_up(code);
+                    }
+                    for (code, before, now) in arrows {
+                        if now && !before {
+                            keys.key_down(code);
+                        }
+                    }
+                    before = now;
+                    assert_eq!(
+                        pad.tick(BIRD),
+                        keys.tick(BIRD),
+                        "{now:?}, reading {reading} of {ways:o}, {apart_ms} ms"
+                    );
+                }
+            }
         }
     }
 
