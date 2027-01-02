@@ -228,16 +228,15 @@ fn paint_cracks(
     shell.brush(egg, outside, |_| ink);
 }
 
-/// Where an open egg is broken: the teeth of its rim in front, how much higher
-/// it is behind, and the teeth of the cap.
+/// Where an open egg is broken: the teeth of its rim in front, and how much
+/// higher the same teeth are behind.
 const RIM: &[Point] = &[
-    [-13.0, 1.0],
-    [-7.6, -2.6],
-    [-4.6, 1.6],
-    [-0.6, -2.4],
-    [3.0, 1.8],
-    [7.0, -2.0],
-    [13.0, 1.6],
+    [-13.0, 0.6],
+    [-6.0, -2.8],
+    [-2.4, 0.4],
+    [1.6, -3.0],
+    [5.4, 0.2],
+    [13.0, -2.0],
 ];
 
 const BEHIND: f32 = 4.6;
@@ -247,33 +246,27 @@ const HIDDEN: f32 = 2.0;
 /// The inside of the shell is as dark as this at its sides.
 const DEEP_LIGHT: Pixel = rgb(0x0A58B0);
 
-const CAP_RIM: &[Point] = &[
-    [-13.0, -4.0],
-    [-6.0, -7.4],
-    [-2.4, -4.2],
-    [1.6, -7.6],
-    [5.4, -4.4],
-    [13.0, -6.6],
-];
-
 /// The cap has been thrown up: the middle of the shell it was a part of is here
 /// now, and it is turned so far, in radians.
 const CAP_AT: Point = [19.0, 15.0];
 const CAP_TURNED: f32 = 0.44;
 
-/// How far above a jagged rim a point is, or less than nothing if it is below.
-fn above(rim: &[Point], [x, y]: Point) -> f32 {
-    let [[left, from], [right, to]] = either_side(rim, |corner| corner[0] <= x);
+/// How far above the near rim a point is, or less than nothing if it is below.
+fn above_the_rim([x, y]: Point) -> f32 {
+    let [[left, from], [right, to]] = either_side(RIM, |corner| corner[0] <= x);
     from + (to - from) * ((x - left) / (right - left)) - y
+}
+
+/// The same of the far rim, where the cap has broken off.
+fn above_the_far_rim([x, y]: Point) -> f32 {
+    above_the_rim([x, y + BEHIND])
 }
 
 /// An egg that has opened: the far rim, the light that stands out of the shell,
 /// the near rim, and the cap above.
 fn paint_open(egg: &mut Surface, shell: &Eggshell) {
-    let inside = |[x, y]: Point| {
-        outside_the_shell([x, y])
-            .max(above(RIM, [x, y + BEHIND]))
-            .max(y - HIDDEN)
+    let inside = |at: Point| {
+        outside_the_shell(at).max(above_the_far_rim(at)).max(at[1] - HIDDEN)
     };
     shell.brush(egg, |at| inside(at) - LINE, |_| INK);
     // Dark at its sides, and full of light in the middle.
@@ -282,10 +275,10 @@ fn paint_open(egg: &mut Surface, shell: &Eggshell) {
         mix(BRIGHT_LIGHT, DEEP_LIGHT, of_255(dark))
     });
     shell.brush(egg, |_| f32::MIN, beam);
-    paint_shell(egg, shell, |at| above(RIM, at));
+    paint_shell(egg, shell, above_the_rim);
 
     let cap = Eggshell::turned(CAP_AT, CAP_TURNED);
-    paint_shell(egg, &cap, |at| -above(CAP_RIM, at));
+    paint_shell(egg, &cap, |at| -above_the_far_rim(at));
 }
 
 /// How far the light that stands out of an open egg reaches to either side,
