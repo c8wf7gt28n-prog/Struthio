@@ -417,7 +417,10 @@ function makeTheSound() {
   sound.context = context;
   sound.out = new DynamicsCompressorNode(context);
   sound.out.connect(context.destination);
-  music.tone = new BiquadFilterNode(context, { type: 'lowpass' });
+  music.tone = new BiquadFilterNode(context, {
+    type: 'lowpass',
+    frequency: BRIGHT_HERTZ,
+  });
   music.level = new GainNode(context, { gain: 0 });
   music.tone.connect(music.level).connect(context.destination);
   if (music.wanted) glideTheMusic();

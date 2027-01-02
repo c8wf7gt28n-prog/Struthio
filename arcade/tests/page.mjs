@@ -120,6 +120,20 @@ try {
       assert.ok((await page.evaluate(() => window.askedOn)).includes('touchend'));
     }),
 
+    visit('the music begins as bright as it was recorded', DESKTOP, async (page) => {
+      await page.addInitScript(() => {
+        window.BiquadFilterNode = class extends BiquadFilterNode {
+          constructor(...given) {
+            super(...given);
+            window.standsAt = this.frequency.value;
+          }
+        };
+      });
+      await open(page, '/');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(() => window.standsAt), 20_000);
+    }),
+
     visit('a phone with no room left says that the run is not saved', PHONE, async (page) => {
       await page.addInitScript(() => {
         Storage.prototype.setItem = () => { throw new DOMException('no room', 'QuotaExceededError'); };
